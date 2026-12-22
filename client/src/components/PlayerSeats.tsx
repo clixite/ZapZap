@@ -183,7 +183,7 @@ function Seat({
              * Ceux qui attendent leur tour ne pâlissent pas non plus. L'anneau, la
              * lueur et le nom sur fond plein désignent le joueur actif.
              */
-            absent ? 'outline-2 -outline-offset-2 outline-paper-300 outline-dashed' : ''
+            absent ? 'outline-2 outline-paper-300 outline-dashed' : ''
           }`}
         >
           <Avatar
