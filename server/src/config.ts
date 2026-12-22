@@ -114,6 +114,14 @@ export const config = {
   smtpPass: str('SMTP_PASS'),
   smtpFrom: str('SMTP_FROM'),
 
+  /*
+   * Exploitation (voir deploy/DEPLOY.md). La sauvegarde quotidienne est active
+   * en production sans rien régler : une protection qu'il faut penser à allumer
+   * est une protection qu'on découvre éteinte le jour où l'on en a besoin.
+   */
+  backupDaily: str('BACKUP_DAILY') === undefined ? isProduction : str('BACKUP_DAILY') === '1',
+  /** Place maximale des sauvegardes ; la plus récente est gardée quoi qu'il arrive. */
+  backupMaxBytes: num('BACKUP_MAX_MB', 2_048) * 1_048_576,
   /** Donne accès à /api/metrics de l'extérieur ; absent, elle ne répond qu'en local. */
   metricsToken: str('METRICS_TOKEN'),
 } as const;

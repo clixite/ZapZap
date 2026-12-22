@@ -4,8 +4,10 @@ import { isBotId } from '@zapzap/shared';
 import { magicLinkRoutes } from './auth/magicLink';
 import { createApp } from './app';
 import { config } from './config';
+import { startDailyBackups } from './db/backup';
 import { openDatabase } from './db/db';
 import { UsersRepo } from './db/users.repo';
+import { raiseConcern } from './health';
 import { describeError, log } from './log';
 import { createMailer } from './mail/mailer';
 import { metrics, observeSockets } from './metrics';
@@ -13,6 +15,7 @@ import { PushService } from './push/push';
 import type { Room } from './rooms/Room';
 import { RoomManager } from './rooms/RoomManager';
 import { registerHandlers } from './sockets/handlers';
+import { warnIfDatabaseIsNew, warnIfSecretChanged } from './startup';
 import { buildId } from './version';
 
 /** Une ligne de compteurs au journal toutes les cinq minutes : l'historique qu'on relit après coup. */
@@ -20,7 +23,9 @@ const REPORT_EVERY_MS = 5 * 60_000;
 /** Doit rester sous le `stop_grace_period` de docker-compose.yml, qui tue sans prévenir. */
 const SHUTDOWN_TIMEOUT_MS = 5_000;
 
+warnIfDatabaseIsNew();
 const db = openDatabase();
+warnIfSecretChanged(db);
 const users = new UsersRepo(db);
 // Accesseur paresseux : l'application naît avant le gestionnaire de tables.
 let rooms: RoomManager | null = null;
@@ -101,6 +106,10 @@ registerHandlers({ io, rooms, users });
 metrics.gauge('rooms', () => rooms?.size ?? 0);
 metrics.gauge('connections', () => io.engine.clientsCount);
 
+const backups =
+  config.backupDaily && config.dbPath !== ':memory:' ? startDailyBackups(config.dbPath, config.backupMaxBytes) : null;
+if (backups) raiseConcern('backup-late', backups.late);
+
 setInterval(() => {
   const { moveMs, loopLagMs, ...counters } = metrics.snapshot();
   log('info', 'metrics', { ...counters, moveP95Ms: moveMs?.p95 ?? null, loopP99Ms: loopLagMs.p99 });
@@ -129,6 +138,7 @@ function shutdown(signal: string): void {
   stopping = true;
   const startedAt = Date.now();
   const saved = rooms?.size ?? 0;
+  backups?.stop();
   try {
     rooms?.stop();
     log('info', 'server.stopping', { signal, rooms: saved, saveMs: Date.now() - startedAt });
