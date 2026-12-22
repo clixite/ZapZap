@@ -16,18 +16,28 @@ export interface Line {
   text: string;
   /** Coupe la parole : réservé à ce qui n'attend pas. */
   urgent: boolean;
+  /** La feuille ouverte à ce moment-là, qui la dit à la place de la racine. */
+  sheet?: symbol;
 }
 
 /** Le temps de la lire, puis elle disparaît : personne ne doit la retrouver en explorant. */
 const KEPT_MS = 15_000;
 let count = 0;
+/** Les feuilles ouvertes, la dernière au-dessus. */
+const sheets: symbol[] = [];
+
+/** Prend la parole pour une feuille. Rend de quoi la rendre. */
+export function takeVoice(sheet: symbol): () => void {
+  sheets.push(sheet);
+  return () => void sheets.splice(sheets.indexOf(sheet), 1);
+}
 
 export const useNarrator = create<{ lines: Line[] }>(() => ({ lines: [] }));
 
 export function say(text: string, urgent = false): void {
   const id = ++count;
   // La coche des confirmations se voit ; lue, elle deviendrait un mot de plus.
-  const line = { id, text: text.replace('✓', '').trim(), urgent };
+  const line = { id, text: text.replace('✓', '').trim(), urgent, sheet: sheets.at(-1) };
   useNarrator.setState(({ lines }) => ({ lines: [...lines, line] }));
   setTimeout(() => useNarrator.setState(({ lines }) => ({ lines: lines.filter((line) => line.id !== id) })), KEPT_MS);
 }

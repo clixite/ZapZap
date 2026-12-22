@@ -122,6 +122,17 @@ export function openScreen(screen: Component | (() => unknown), props: Props = {
     link: (name: string | RegExp) => named('a', name).props.href,
     button: (name: string | RegExp) => named('button', name).props,
     field: (name: string) => named('input', name).props,
+    /** Ce que chaque zone vivante porte, et si elle est dans la feuille ouverte ou derrière. */
+    voices: () => {
+      const live = (root: unknown) =>
+        mini
+          .find(root, ({ props }) => 'aria-live' in props || props.role === 'status' || props.role === 'alert')
+          .map((node) => tidy(mini.textOf(node)))
+          .filter(Boolean);
+      const sheets = mini.find(drawn, ({ props }) => props['aria-modal'] === 'true');
+      const inside = sheets.flatMap(live);
+      return { inside, all: live(drawn) };
+    },
     alerts: () => mini.find(drawn, (node) => node.props.role === 'alert').map((node) => tidy(mini.textOf(node))),
     /** Le texte de chaque ligne de la première liste. */
     rows: () => all('li').map((node) => tidy(mini.textOf(node))),

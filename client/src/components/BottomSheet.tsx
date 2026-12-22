@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { useModal } from '../hooks/useModal';
 import { useT } from '../i18n';
+import { SheetVoice } from './Narrator';
 
 /** Une feuille qui monte du bas de l'écran, par-dessus la table ou le salon. */
 export function BottomSheet({ label, onClose, children }: { label: string; onClose: () => void; children: ReactNode }) {
@@ -27,6 +28,7 @@ export function BottomSheet({ label, onClose, children }: { label: string; onClo
         <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-storm-600" aria-hidden="true" />
         {children}
       </div>
+      <SheetVoice />
     </div>
   );
 }
