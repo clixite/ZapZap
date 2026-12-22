@@ -16,6 +16,10 @@ updates:
     cooldown:
       default-days: 7
     groups:
+      # React se met à jour d'un bloc, version majeure comprise : seul, `react`
+      # arrive sans `react-dom` ni ses types, et rien ne compile.
+      react:
+        patterns: [react, react-dom, '@types/react', '@types/react-dom']
       production:
         dependency-type: production
         update-types: [minor, patch]
@@ -27,6 +31,10 @@ updates:
       # dernière parue.
       - dependency-name: '@types/node'
         update-types: [version-update:semver-major]
+      # typescript-eslint refuse TypeScript à partir de 6.1 : `npm ci` échoue avant
+      # le premier contrôle. À retirer le jour où il l'accepte.
+      - dependency-name: typescript
+        versions: ['>=6.1.0']
 
   - package-ecosystem: github-actions
     directory: /
