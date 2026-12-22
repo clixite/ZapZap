@@ -105,7 +105,8 @@ export function DealPicker({ view, onDeal, busy, compact = false }: DealPickerPr
         ))}
       </div>
 
-      <p className="max-w-xs text-center text-sm text-paper-300">
+      {/* Tapis court : le conseil sortait coupé au milieu d'une ligne. Il reste dit, mais ne s'affiche plus. */}
+      <p className={compact ? 'sr-only' : 'max-w-xs text-center text-sm text-paper-300'}>
         {t.deal.explain}
       </p>
     </div>
