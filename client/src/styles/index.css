@@ -71,6 +71,8 @@
   --color-paper-50: #fbfcff;
   --color-paper-100: #eef1f8;
   --color-paper-300: #cbd2e2;
+  /* Le même carton, hors jeu : l'indigo du feutre l'a rejoint, sans transparence. */
+  --color-paper-muted: #9490b4;
 
   /* Sémantique */
   --color-ink: #12111c;

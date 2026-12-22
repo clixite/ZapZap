@@ -149,6 +149,10 @@ export const pt: Messages = {
     isEliminated: ', fora',
   },
 
+  felt: {
+    onlyEnds: 'De uma sequência só se leva a primeira ou a última carta.',
+  },
+
   hand: {
     bySuit: 'Naipes',
     byRank: 'Valores',

@@ -148,6 +148,10 @@ export const sv: Messages = {
     isEliminated: ', ute',
   },
 
+  felt: {
+    onlyEnds: 'Ur en stege kan du bara ta det första eller det sista kortet.',
+  },
+
   hand: {
     bySuit: 'Färger',
     byRank: 'Valörer',

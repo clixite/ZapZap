@@ -1,4 +1,7 @@
+import { useState } from 'react';
 import { cardId, type Card, type DrawOption, type DiscardSlot } from '@zapzap/shared';
+import { vibrate } from '../haptics';
+import { useTimers } from '../hooks/useTimers';
 import { useT } from '../i18n';
 import { Avatar } from './Avatar';
 import { CardBack, CardFace, CardStack } from './CardFace';
@@ -11,9 +14,10 @@ import { STACK_LIFT, discardFan, type FeltLayout } from './tableLayout';
  * qu'on a vu passer. Les deux tas sont donc de même taille et à la même
  * hauteur : rien ne doit suggérer que l'un est le geste par défaut.
  *
- * Sur une suite défaussée, seules la tête et la queue sont prenables. Plutôt
- * que de refuser le clic du milieu, on éteint la carte : le joueur voit la
- * règle au lieu de la découvrir en se faisant rejeter.
+ * Sur une suite défaussée, seules la tête et la queue sont prenables. La règle
+ * se voit avant de se lire : les deux bouts se soulèvent et portent « à
+ * prendre », le milieu s'assombrit sans devenir transparent. Et qui touche quand
+ * même le milieu obtient la raison, pas un silence.
  */
 
 export interface TableCentreProps {
@@ -67,6 +71,18 @@ export function TableCentre({
    * `discardFan` : elle se balaie dans un test, écran par écran.
    */
   const fan = discardFan(layout, discardCards.length);
+  // Une suite qu'on peut prendre par les bouts, et par les bouts seulement.
+  const endsOnly = canDraw && takeable.size > 0 && takeable.size < discardCards.length;
+
+  const timers = useTimers();
+  const [asked, setAsked] = useState(false);
+  const [shaking, setShaking] = useState<string | null>(null);
+  const explain = (id: string) => {
+    vibrate('tap');
+    setShaking(id);
+    setAsked(true);
+    timers.set('why', WHY_MS, () => setAsked(false));
+  };
 
   return (
     <>
@@ -129,7 +145,7 @@ export function TableCentre({
           discardCards.length === 0
             ? '—'
             : takeable.size > 0 && canDraw
-              ? takeable.size < discardCards.length
+              ? endsOnly
                 ? t.table.headOrTail
                 : t.table.takeable
               : t.table.cardsLeft(discardCards.length)
@@ -162,9 +178,11 @@ export function TableCentre({
           ) : (
             discardCards.map((card, i) => {
               const at = fan.cards[i];
+              const id = cardId(card);
+              const free = canDraw && takeable.has(id);
               return (
                 <span
-                  key={cardId(card)}
+                  key={id}
                   // `key` sur l'identifiant de carte : une pose remplace la
                   // précédente, donc React démonte et remonte — l'animation
                   // d'entrée se rejoue d'elle-même à chaque nouvelle défausse.
@@ -181,21 +199,31 @@ export function TableCentre({
                 >
                   {/* L'inclinaison vit sur un enfant : l'animation de vol occupe
                       déjà la transformation du parent. */}
-                  <span className="block" style={{ transform: `rotate(${at.angle}deg)` }}>
+                  <span
+                    className="block transition-transform duration-200 ease-out"
+                    style={{
+                      transform: `translateY(${endsOnly && free ? -fan.lift : 0}px) rotate(${at.angle}deg)`,
+                    }}
+                  >
                     <DiscardCard
                       card={card}
                       width={fan.cardW}
-                      takeable={canDraw && takeable.has(cardId(card))}
-                      onTake={() => onDrawDiscard(cardId(card))}
-                      someTakeable={canDraw}
+                      takeable={free}
+                      blocked={canDraw && !free}
+                      shaking={shaking === id}
+                      onTouch={() => (free ? onDrawDiscard(id) : explain(id))}
+                      onShaken={() => setShaking(null)}
                     />
                   </span>
                 </span>
               );
             })
           )}
+          {endsOnly && <TakeTags width={fan.right - fan.left} label={t.table.takeable} />}
         </span>
       </Pile>
+
+      {endsOnly && <Why layout={layout} x={fan.x} below={fan.bottom} text={asked ? t.felt.onlyEnds : null} />}
     </>
   );
 }
@@ -204,27 +232,90 @@ function DiscardCard({
   card,
   width,
   takeable,
-  onTake,
-  someTakeable,
+  blocked,
+  shaking,
+  onTouch,
+  onShaken,
 }: {
   card: Card;
   width: number;
   takeable: boolean;
-  onTake: () => void;
-  someTakeable: boolean;
+  /** Le milieu d'une suite : visible, touchable, pas prenable. */
+  blocked: boolean;
+  shaking: boolean;
+  onTouch: () => void;
+  onShaken: () => void;
 }) {
   return (
-    <span className={takeable ? 'zz-turn block rounded-lg' : 'block'}>
-      <CardFace
-        card={card}
-        width={width}
-        // Éteinte quand elle n'est pas prenable alors que d'autres le sont :
-        // c'est ainsi qu'on montre la règle « ni au milieu d'une suite ».
-        dimmed={someTakeable && !takeable}
-        onClick={takeable ? onTake : undefined}
-        disabled={!takeable}
-      />
+    <span
+      className={`block rounded-lg ${takeable ? 'zz-turn' : ''} ${shaking ? 'zz-shake' : ''}`}
+      onAnimationEnd={shaking ? onShaken : undefined}
+    >
+      <CardFace card={card} width={width} muted={blocked} onClick={takeable || blocked ? onTouch : undefined} />
     </span>
+  );
+}
+
+/** Le temps de lire une phrase, puis elle s'efface d'elle-même. */
+const WHY_MS = 4000;
+/** Place d'une phrase de deux lignes, et des boutons de part et d'autre. */
+const WHY_H = 44;
+const WHY_SIDE = 56;
+/** Largeur d'une étiquette, d'après son texte : « Para llevarte » n'est pas « À prendre ». */
+const tagWidth = (label: string) => label.length * 5.4 + 13;
+
+/**
+ * « À prendre », sous la tête et sous la queue.
+ *
+ * Les deux étiquettes occupent la place que les cartes viennent de quitter en se
+ * soulevant : elles ne cachent donc presque rien, et surtout aucun rang.
+ */
+function TakeTags({ width, label }: { width: number; label: string }) {
+  const room = Math.floor((width - 6) / 2);
+  return (
+    <span className="pointer-events-none absolute inset-x-0 bottom-0 flex items-end justify-between" aria-hidden="true">
+      {['head', 'tail'].map((end) => (
+        <span
+          key={end}
+          className="truncate rounded-full bg-volt-400 px-1.5 text-[10px] leading-4 font-bold text-storm-950"
+          style={{ maxWidth: room }}
+        >
+          {/* Un mot coupé dirait moins qu'une flèche. */}
+          {room >= tagWidth(label) ? label : '↑'}
+        </span>
+      ))}
+    </span>
+  );
+}
+
+/**
+ * La raison du refus, juste sous la suite.
+ *
+ * Sur un tapis court il n'y a rien sous la défausse : la phrase descend alors
+ * dans la ligne d'état, entre ses deux boutons, plutôt que de couvrir les cartes
+ * dont elle parle. La boîte est toujours là, même vide — un lecteur d'écran
+ * n'annonce que ce qui change dans une zone qu'il connaît déjà.
+ */
+function Why({ layout, x, below, text }: { layout: FeltLayout; x: number; below: number; text: string | null }) {
+  const width = Math.min(288, layout.width - WHY_SIDE * 2);
+  const half = width / 2;
+  return (
+    <div
+      role="status"
+      className="pointer-events-none absolute z-20 flex items-start justify-center"
+      style={{
+        width,
+        left: Math.max(WHY_SIDE, Math.min(x - half, layout.width - WHY_SIDE - width)),
+        top: Math.min(below + 24, layout.height - WHY_H - 2),
+        minHeight: WHY_H,
+      }}
+    >
+      {text && (
+        <p className="zz-fade-up rounded-xl bg-paper-50 px-3 py-1.5 text-center text-xs leading-4 font-medium text-ink shadow-lg">
+          {text}
+        </p>
+      )}
+    </div>
   );
 }
 

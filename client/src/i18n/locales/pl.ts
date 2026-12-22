@@ -148,6 +148,10 @@ export const pl: Messages = {
     isEliminated: ', odpadł',
   },
 
+  felt: {
+    onlyEnds: 'Z sekwensu bierzesz tylko pierwszą albo ostatnią kartę.',
+  },
+
   hand: {
     bySuit: 'Kolory',
     byRank: 'Figury',

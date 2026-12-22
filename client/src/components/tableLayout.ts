@@ -379,6 +379,8 @@ export interface DiscardFan extends Rect {
   cardW: number;
   cardH: number;
   cards: FanCard[];
+  /** De combien une carte prenable se soulève au-dessus des autres. */
+  lift: number;
   /** Place laissée à l'étiquette avant de toucher celle du talon ou le bord. */
   labelW: number;
 }
@@ -390,6 +392,13 @@ const STOCK_CLEARANCE = 12;
 const PEEK = 0.26;
 /** Recouvrement naturel d'une pose, tant que rien ne serre. */
 const FAN_STEP = 0.68;
+/**
+ * Dans une suite, la tête et la queue se soulèvent quand on peut les prendre.
+ *
+ * La place est réservée dès trois cartes, que ce soit à nous ou pas : sinon la
+ * pose changerait de taille au moment précis où on la regarde pour choisir.
+ */
+const TAKE_LIFT = 8;
 /** Inclinaison des cartes de bord : la pose se compte, et elle reste une ligne. */
 const FAN_ANGLE = 3.5;
 
@@ -427,6 +436,7 @@ export function discardFan(layout: FeltLayout, count: number): DiscardFan {
   const room = maxX - minX;
   const slotH = layout.cardH + STACK_LIFT;
   const edge = n > 1 ? FAN_ANGLE : 0;
+  const lift = n > 2 ? TAKE_LIFT : 0;
   // Un cheveu de plus que le doigt : la voisine, inclinée, mord sur la tête.
   const headMin = TOUCH + 2;
 
@@ -442,7 +452,7 @@ export function discardFan(layout: FeltLayout, count: number): DiscardFan {
     head = Math.max(even, headMin);
     mid = even >= headMin ? even : Math.min(natural, Math.max(0, steps - head) / Math.max(1, n - 2));
     const fits = head <= steps && (n === 2 || mid >= Math.min(headMin, cardW * PEEK));
-    if (cardW <= TOUCH || (fits && box.h <= slotH)) break;
+    if (cardW <= TOUCH || (fits && box.h + lift <= slotH)) break;
   }
 
   const box = tilted(cardW, edge);
@@ -464,12 +474,13 @@ export function discardFan(layout: FeltLayout, count: number): DiscardFan {
   return {
     left,
     right: left + width,
-    top: bottom - box.h,
+    top: bottom - box.h - lift,
     bottom,
     x,
     cardW,
     cardH: cardW * CARD_RATIO,
     cards,
+    lift,
     labelW: Math.max(TOUCH, 2 * Math.min(x - minX + STOCK_CLEARANCE / 2, layout.width - PAD / 2 - x)),
   };
 }

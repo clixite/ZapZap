@@ -148,6 +148,10 @@ export const cs: Messages = {
     isEliminated: ', venku',
   },
 
+  felt: {
+    onlyEnds: 'Z postupky si můžeš vzít jen první nebo poslední kartu.',
+  },
+
   hand: {
     bySuit: 'Barvy',
     byRank: 'Hodnoty',

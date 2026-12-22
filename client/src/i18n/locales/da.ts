@@ -148,6 +148,10 @@ export const da: Messages = {
     isEliminated: ', ude',
   },
 
+  felt: {
+    onlyEnds: 'Fra en række kan du kun tage det første eller det sidste kort.',
+  },
+
   hand: {
     bySuit: 'Farver',
     byRank: 'Værdier',

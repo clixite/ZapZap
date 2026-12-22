@@ -1,0 +1,84 @@
+import { cardFromId, type DiscardSlot, type DrawOption } from '@zapzap/shared';
+import { isValidElement, type ReactElement } from 'react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { TableCentre } from '../src/components/TableCentre';
+import { computeLayout } from '../src/components/tableLayout';
+import fr from '../src/i18n/locales/fr';
+import { mount } from './miniReact';
+
+vi.mock('react', () => import('./miniReact'));
+
+/**
+ * « Pourquoi la carte du milieu est bloquée ? »
+ *
+ * Le propriétaire du jeu a posé la question devant sa propre partie. Toucher le
+ * milieu d'une suite ne produisait rien : la règle n'était écrite nulle part au
+ * moment où on s'y cognait.
+ */
+
+const run: DiscardSlot = { playerId: 'lea', combo: { kind: 'run', cards: ['D3', 'D4', 'D5'].map(cardFromId) } };
+const ends = ['D3', 'D5'].map((cardId) => ({ cardId })) as unknown as DrawOption[];
+
+const props = () => ({
+  layout: computeLayout(390, 460, 3),
+  stockCount: 20,
+  discardPileCount: 4,
+  lastDiscard: run,
+  author: null,
+  origin: null,
+  drawOptions: ends as DrawOption[] | null,
+  onDrawStock: vi.fn(),
+  onDrawDiscard: vi.fn(),
+  busy: false,
+});
+
+/** L'élément qui dessine une carte donnée de la défausse. */
+function cardAt(node: unknown, id: string): ReactElement<{ onTouch: () => void }> | null {
+  if (Array.isArray(node)) {
+    for (const child of node) {
+      const found = cardAt(child, id);
+      if (found) return found;
+    }
+    return null;
+  }
+  if (!isValidElement<{ card?: { suit: string; rank: number }; children?: unknown }>(node)) return null;
+  const { card, children } = node.props;
+  if (card && `${card.suit}${card.rank}` === id) return node as never;
+  return cardAt(children, id);
+}
+const touch = (view: { output: () => unknown }, id: string) => cardAt(view.output(), id)?.props.onTouch?.();
+const shown = (view: { output: () => unknown }) => JSON.stringify(view.output()).includes(fr.felt.onlyEnds);
+
+beforeEach(() => void vi.useFakeTimers());
+afterEach(() => void vi.useRealTimers());
+
+describe('tête ou queue', () => {
+  it('explique la règle à qui touche le milieu, et ne pioche pas', () => {
+    const p = props();
+    const table = mount(TableCentre, p);
+    expect(shown(table)).toBe(false);
+    touch(table, 'D4');
+    expect(p.onDrawDiscard).not.toHaveBeenCalled();
+    expect(shown(table)).toBe(true);
+  });
+
+  it('retire la phrase au bout de quelques secondes', () => {
+    const table = mount(TableCentre, props());
+    touch(table, 'D4');
+    vi.advanceTimersByTime(6_000);
+    expect(shown(table)).toBe(false);
+  });
+
+  it('laisse prendre les deux bouts', () => {
+    const p = props();
+    const table = mount(TableCentre, p);
+    touch(table, 'D3');
+    touch(table, 'D5');
+    expect(p.onDrawDiscard.mock.calls).toEqual([['D3'], ['D5']]);
+  });
+
+  it('n’explique rien quand ce n’est pas à nous de piocher', () => {
+    const table = mount(TableCentre, { ...props(), drawOptions: null });
+    expect(shown(table)).toBe(false);
+  });
+});

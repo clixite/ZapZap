@@ -4,6 +4,7 @@ import {
   CORNER_H,
   CORNER_W,
   STATUS_H,
+  STACK_LIFT,
   TOUCH,
   computeLayout,
   discardFan,
@@ -327,6 +328,15 @@ describe('la défausse étalée', () => {
         }),
       );
       expect(lowest, where).toBeLessThanOrEqual(floor + 0.5);
+    });
+  });
+
+  it('garde au-dessus d’une suite la place où soulever ses deux bouts', () => {
+    everyFan((fan, layout, where) => {
+      if (fan.cards.length < 3 || fan.cardW <= TOUCH) return;
+      expect(fan.lift, where).toBe(8);
+      // Soulevée, la carte ne monte pas sur le nom de celui qui l'a posée.
+      expect(fan.bottom - fan.top, where).toBeLessThanOrEqual(layout.cardH + STACK_LIFT + 0.5);
     });
   });
 

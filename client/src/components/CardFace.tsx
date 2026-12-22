@@ -199,15 +199,24 @@ export interface CardFaceProps {
   width: number;
   selected?: boolean;
   dimmed?: boolean;
+  /**
+   * Hors jeu : la carte s'assombrit, et reste opaque.
+   *
+   * `dimmed` laisse deviner ce qu'il y a derrière. Sur des cartes qui se
+   * recouvrent — le milieu d'une suite —, on voyait donc la voisine à travers,
+   * et la règle ressemblait à un défaut d'affichage.
+   */
+  muted?: boolean;
   onClick?: () => void;
   /** Rend la carte cliquable au clavier et annonce son rôle. */
   label?: string;
   disabled?: boolean;
 }
 
-export function CardFace({ card, width, selected, dimmed, onClick, label, disabled }: CardFaceProps) {
+export function CardFace({ card, width, selected, dimmed, muted, onClick, label, disabled }: CardFaceProps) {
   const height = width * 1.5;
-  const ink = inkFor(card);
+  // L'encre fonce avec le carton : le rang d'une carte hors jeu se lit encore.
+  const ink = muted ? `color-mix(in srgb, ${inkFor(card)} 55%, var(--color-storm-950))` : inkFor(card);
   const glyph = SUIT_GLYPH[card.suit] ?? '?';
   const name = label ?? describeCard(card);
 
@@ -223,7 +232,9 @@ export function CardFace({ card, width, selected, dimmed, onClick, label, disabl
    */
   const content = (
     <span
-      className="relative flex h-full w-full flex-col rounded-[7%/4.7%] bg-paper-50 px-[6%] py-[4%]"
+      className={`relative flex h-full w-full flex-col rounded-[7%/4.7%] px-[6%] py-[4%] ${
+        muted ? 'bg-paper-muted' : 'bg-paper-50'
+      }`}
       style={{ color: ink, fontSize: width * 0.3 }}
     >
       <span className="flex shrink-0 items-baseline gap-[0.08em] font-display leading-none font-bold">
@@ -294,6 +305,8 @@ export function CardFace({ card, width, selected, dimmed, onClick, label, disabl
       onClick={onClick}
       disabled={disabled}
       aria-pressed={selected}
+      // Touchable pour s'expliquer, pas pour se laisser prendre.
+      aria-disabled={muted}
       aria-label={name}
       className="block rounded-[7%/4.7%] transition-[filter,opacity] duration-150 active:brightness-95 disabled:cursor-not-allowed"
       style={style}
