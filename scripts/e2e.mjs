@@ -1725,6 +1725,32 @@ story('un écran qui casse', async () => {
   await closePlayer(player);
 });
 
+story('les règles sans exécuter de script', async () => {
+  // Ce que lit un moteur de recherche, ou un navigateur qui bloque les scripts.
+  const context = await newContext({ javaScriptEnabled: false });
+  const page = await context.newPage();
+  await page.goto('/nl/spelregels');
+  check(await eventuallyVisible(page.getByRole('heading', { level: 1 })), 'la page de règles se lit sans script');
+  check((await page.locator('html').getAttribute('lang')) === 'nl', 'elle dit sa langue');
+  check((await page.getByRole('heading', { level: 2 }).count()) > 5, 'et contient tout le texte, section par section');
+  await checkNoHorizontalOverflow(page, 'Règles sans script');
+  await capture(page, 'regles-sans-script');
+  const robots = async (path) => (await context.request.get(path)).headers()['x-robots-tag'];
+  check((await robots('/nl/spelregels')) === undefined, 'elle peut être trouvée');
+  check((await robots('/table/KRTL')) === 'noindex', 'une table, non');
+  check((await context.request.get('/nulle-part')).status() === 404, 'une adresse inconnue répond 404');
+  await context.close();
+
+  // Avec les scripts, la même adresse ouvre l'écran des règles du jeu.
+  const visitor = await newContext();
+  const live = await visitor.newPage();
+  await live.goto('/fr/regles');
+  await live.waitForFunction(() => document.title === 'Comment on joue — ZapZap' && performance.now() > 500);
+  await live.getByRole('link', { name: '← Retour' }).click();
+  check(await eventuallyVisible(live.getByLabel('Votre pseudo'), 15_000), 'on en revient à l’accueil');
+  await visitor.close();
+});
+
 story('règles, historique, profil', async () => {
   const player = await newPlayer('Curieux');
   const { page } = player;

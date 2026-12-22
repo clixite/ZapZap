@@ -8,7 +8,8 @@ import { InstallPrompt } from '../components/InstallPrompt';
 import { SignIn } from '../components/SignIn';
 import { unseenExpulsions } from '../expulsions';
 import { useTitle } from '../hooks/useTitle';
-import { useT } from '../i18n';
+import { useLocale, useT } from '../i18n';
+import { rulesPath } from '../i18n/addresses';
 import { errorText } from '../i18n/errors';
 import { CODE_LENGTH, readCode } from '../invite';
 import { request } from '../socket';
@@ -41,6 +42,7 @@ import { useSession } from '../store/session';
  */
 export function Home() {
   const t = useT();
+  const locale = useLocale();
   useTitle('');
   const { user, loading, signIn } = useSession();
   const navigate = useNavigate();
@@ -462,7 +464,7 @@ export function Home() {
       <InstallPrompt />
 
       <nav className="mt-auto flex justify-center text-sm text-paper-300">
-        <Link to="/regles" className="flex min-h-11 items-center px-2 underline underline-offset-4">
+        <Link to={rulesPath(locale)} className="flex min-h-11 items-center px-2 underline underline-offset-4">
           {t.home.howToPlay}
         </Link>
         <Link to="/historique" className="flex min-h-11 items-center px-2 underline underline-offset-4">
