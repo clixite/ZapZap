@@ -581,6 +581,8 @@ export const it: Messages = {
     away:
       'Da un altro dispositivo, il tuo account è stato disconnesso qui. Per ritrovarlo, mostra un codice dove è ancora aperto, poi tocca “Ho già un account”.',
     awayMail: 'Oppure scegli un nome, poi chiedi nel tuo profilo un link al tuo indirizzo e-mail.',
+    notYet: (date) =>
+      `Questo account è stato aperto qui con un codice. Per sicurezza, puoi farlo subito dove è stato mostrato quel codice, ma qui solo a partire dal giorno ${date}.`,
   },
 
   verify: {
@@ -628,6 +630,8 @@ export const it: Messages = {
     ACCOUNT_FAILED: 'Impossibile creare l’account.',
     MAIL_FAILED: 'Invio non riuscito. Riprova più tardi.',
     CODE_REFUSED: 'Questo codice è sbagliato o scaduto. Controllalo, o mostrane uno nuovo.',
+    CODE_DEVICE:
+      'Questo account è stato aperto qui con un codice meno di tre giorni fa. Fallo dove è stato mostrato quel codice, o riprova più tardi.',
   },
 
   parcours: {

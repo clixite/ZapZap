@@ -578,6 +578,8 @@ export const sv: Messages = {
     away:
       'Ditt konto loggades ut på den här enheten från en annan enhet. För att få tillbaka det visar du en kod där det fortfarande är öppet och trycker sedan på ”Jag har redan ett konto”.',
     awayMail: 'Eller välj ett namn och be sedan i din profil om en länk till din e-postadress.',
+    notYet: (date) =>
+      `Det här kontot öppnades här med en kod. Av säkerhetsskäl kan du göra detta redan nu där den koden visades, men här först från den ${date}.`,
   },
 
   verify: {
@@ -625,6 +627,8 @@ export const sv: Messages = {
     ACCOUNT_FAILED: 'Kontot kunde inte skapas.',
     MAIL_FAILED: 'Sändningen misslyckades. Försök igen senare.',
     CODE_REFUSED: 'Koden är fel eller har gått ut. Kontrollera den eller visa en ny.',
+    CODE_DEVICE:
+      'Det här kontot öppnades här med en kod för mindre än tre dagar sedan. Gör detta där koden visades, eller försök igen senare.',
   },
 
   parcours: {

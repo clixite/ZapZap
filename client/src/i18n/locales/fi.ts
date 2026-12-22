@@ -580,6 +580,8 @@ export const fi: Messages = {
     away:
       'Tilisi kirjattiin ulos tältä laitteelta toisella laitteella. Saat sen takaisin, kun näytät koodin siellä, missä tili on yhä auki, ja napautat sitten ”Minulla on jo tili”.',
     awayMail: 'Tai valitse nimi ja pyydä sitten profiilissasi linkki sähköpostiosoitteeseesi.',
+    notYet: (date) =>
+      `Tämä tili avattiin täällä koodilla. Turvallisuussyistä voit tehdä tämän heti siellä, missä se koodi näytettiin, mutta täällä vasta ${date} alkaen.`,
   },
 
   verify: {
@@ -627,6 +629,8 @@ export const fi: Messages = {
     ACCOUNT_FAILED: 'Tilin luonti ei onnistunut.',
     MAIL_FAILED: 'Lähetys epäonnistui. Yritä myöhemmin uudelleen.',
     CODE_REFUSED: 'Koodi on väärä tai vanhentunut. Tarkista se tai näytä uusi.',
+    CODE_DEVICE:
+      'Tämä tili avattiin täällä koodilla alle kolme päivää sitten. Tee tämä siellä, missä koodi näytettiin, tai yritä myöhemmin uudelleen.',
   },
 
   parcours: {

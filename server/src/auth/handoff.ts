@@ -4,6 +4,7 @@ import type { Db } from '../db/db';
 import type { UsersRepo } from '../db/users.repo';
 import { RateLimiter } from '../rateLimit';
 import { requireUser } from './bearer';
+import { heldUntil, stillHeld } from './hold';
 import { hashToken } from './magicLink';
 import { signToken } from './tokens';
 
@@ -37,6 +38,7 @@ const TICKET = /^[\w-]{43}$/;
 interface HandoffRow {
   user_id: string;
   expires_at: number;
+  held_until: number | null;
 }
 
 /**
@@ -73,19 +75,19 @@ export function handoffRoutes(db: Db, users: UsersRepo): Router {
 
   const find = (ticket: string) =>
     db
-      .prepare('SELECT user_id, expires_at FROM handoffs WHERE ticket_hash = ? AND expires_at > ?')
+      .prepare('SELECT user_id, expires_at, held_until FROM handoffs WHERE ticket_hash = ? AND expires_at > ?')
       .get(hashToken(ticket), Date.now()) as HandoffRow | undefined;
 
   const setCookie = (req: Request, res: Response, ticket: string) =>
     res.cookie(cookieName(req), ticket, { ...cookieOptions(req), maxAge: HANDOFF_TTL_MS });
 
   /** Écrire le billet, neuf ou prolongé, et le poser. */
-  function keep(req: Request, res: Response, userId: string, ticket: string): void {
+  function keep(req: Request, res: Response, userId: string, ticket: string, held: number | undefined): void {
     db.transaction(() => {
       db.prepare(
-        `INSERT INTO handoffs (ticket_hash, user_id, expires_at) VALUES (?, ?, ?)
-         ON CONFLICT (ticket_hash) DO UPDATE SET expires_at = excluded.expires_at`,
-      ).run(hashToken(ticket), userId, Date.now() + HANDOFF_TTL_MS);
+        `INSERT INTO handoffs (ticket_hash, user_id, expires_at, held_until) VALUES (?, ?, ?, ?)
+         ON CONFLICT (ticket_hash) DO UPDATE SET expires_at = excluded.expires_at, held_until = excluded.held_until`,
+      ).run(hashToken(ticket), userId, Date.now() + HANDOFF_TTL_MS, held ?? null);
       db.prepare(
         `DELETE FROM handoffs WHERE user_id = @userId AND ticket_hash NOT IN
            (SELECT ticket_hash FROM handoffs WHERE user_id = @userId ORDER BY expires_at DESC, rowid DESC LIMIT ${MAX_PER_ACCOUNT})`,
@@ -108,7 +110,9 @@ export function handoffRoutes(db: Db, users: UsersRepo): Router {
     const ticket = presentedTicket(req);
     const row = ticket ? find(ticket) : undefined;
     const same = row?.user_id === userId;
-    if (same && row.expires_at - Date.now() > HANDOFF_TTL_MS - RENEW_AFTER_MS) {
+    // Le billet dit toujours ce que dit le jeton : sinon l'un effacerait l'attente de l'autre.
+    const held = heldUntil(req);
+    if (same && stillHeld(row.held_until) === held && row.expires_at - Date.now() > HANDOFF_TTL_MS - RENEW_AFTER_MS) {
       // Reposé à chaque visite : Safari écourte à sept jours celui d'une réponse
       // venue d'une autre adresse que la page (IPv4 puis IPv6, par exemple).
       setCookie(req, res, ticket!);
@@ -119,7 +123,7 @@ export function handoffRoutes(db: Db, users: UsersRepo): Router {
       }
       // Un autre compte s'est installé ici : le billet du précédent ne vaut plus rien.
       if (ticket && !same) db.prepare('DELETE FROM handoffs WHERE ticket_hash = ?').run(hashToken(ticket));
-      keep(req, res, userId, ticket && same ? ticket : newTicket());
+      keep(req, res, userId, ticket && same ? ticket : newTicket(), held);
     }
     res.status(204).end();
   });
@@ -161,8 +165,9 @@ export function handoffRoutes(db: Db, users: UsersRepo): Router {
       res.status(429).json({ error: 'RATE_LIMITED' });
       return;
     }
-    keep(req, res, user.id, device === 'browser' ? ticket : newTicket());
-    res.json({ token: signToken(user.id, users.tokensSince(user.id)), user });
+    const held = stillHeld(row!.held_until);
+    keep(req, res, user.id, device === 'browser' ? ticket : newTicket(), held);
+    res.json({ token: signToken(user.id, users.tokensSince(user.id), { heldUntil: held }), user });
   });
 
   return router;

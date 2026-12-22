@@ -8,6 +8,7 @@ import type { UsersRepo } from '../db/users.repo';
 import { describeError, log } from '../log';
 import type { Mailer } from '../mail/mailer';
 import { bearerUser } from './bearer';
+import { heldUntil, refuseHeld } from './hold';
 import { newUserId, signToken } from './tokens';
 
 /**
@@ -115,6 +116,15 @@ export function magicLinkRoutes(db: Db, users: UsersRepo, mailer: Mailer): Route
       return;
     }
     const { email } = parsed.data;
+    // Si la demande vient d'un invité connecté, c'est lui qu'on promouvra : son
+    // appareil doit en avoir le droit, voir hold.ts. Un compte qui a déjà une
+    // adresse n'en change pas ; la prouver rouvre le sien, ou un autre.
+    const requester = bearerUser(req, users);
+    const held = heldUntil(req);
+    if (requester?.isGuest && held) {
+      refuseHeld(res, held);
+      return;
+    }
 
     const active = db
       .prepare('SELECT COUNT(*) AS n FROM magic_links WHERE email = ? AND expires_at > ? AND used_at IS NULL')
@@ -124,14 +134,11 @@ export function magicLinkRoutes(db: Db, users: UsersRepo, mailer: Mailer): Route
       return;
     }
 
-    // Si la demande vient d'un invité connecté, c'est lui qu'on promouvra.
-    const requesterId = bearerUser(req, users)?.id ?? null;
-
     const token = crypto.randomBytes(32).toString('base64url');
     const tokenHash = hashToken(token);
     db.prepare('INSERT INTO magic_links (token_hash, user_id, email, expires_at) VALUES (?, ?, ?, ?)').run(
       tokenHash,
-      requesterId,
+      requester?.id ?? null,
       email,
       Date.now() + LINK_TTL_MS,
     );

@@ -7,6 +7,7 @@ import type { UsersRepo } from '../db/users.repo';
 import { log } from '../log';
 import { addressKey, RateLimiter } from '../rateLimit';
 import { requireUser } from './bearer';
+import { HOLD_MS } from './hold';
 import { LINK_RETRY_MS, proofHash } from './magicLink';
 import { signToken } from './tokens';
 
@@ -184,8 +185,9 @@ export function accountCodeRoutes(
   router.post('/auth/code/open', (req, res) => {
     const found = present(req, res);
     if (!found) return;
+    // Servi une première fois à l'instant : la réponse redemandée porte la même date.
+    const now = found.row.used_at ?? Date.now();
     if (found.row.used_at === null) {
-      const now = Date.now();
       // La réponse peut se perdre : le même appareil a quelques minutes pour redemander.
       db.prepare('UPDATE account_codes SET used_at = ?, expires_at = ?, proof_hash = ? WHERE id = ?').run(
         now,
@@ -194,7 +196,7 @@ export function accountCodeRoutes(
         found.row.id,
       );
     }
-    res.json({ token: signToken(found.user.id, users.tokensSince(found.user.id)), user: found.user });
+    res.json({ token: signToken(found.user.id, users.tokensSince(found.user.id), { heldUntil: now + HOLD_MS }), user: found.user });
   });
 
   return router;

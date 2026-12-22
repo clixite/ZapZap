@@ -9,6 +9,8 @@ export interface TokenPayload {
   exp?: number;
   /** Numéro, pour le reconnaître entre tous : voir devices.ts. */
   jti?: string;
+  /** Entré par un code : ce que cet appareil ne peut pas encore faire. En millisecondes, voir hold.ts. */
+  heldUntil?: number;
 }
 
 /**
@@ -50,9 +52,14 @@ export function newUserId(): string {
  * tient à la seconde ; un jeton délivré dans celle où les autres ont été retirés
  * porte donc la suivante.
  */
-export function signToken(userId: string, after = 0, id?: string): string {
+export function signToken(
+  userId: string,
+  after = 0,
+  { id, heldUntil }: { id?: string; heldUntil?: number } = {},
+): string {
   const iat = Math.max(Math.floor(Date.now() / 1000), after + 1);
-  return jwt.sign({ sub: userId, iat, ...(id && { jti: id }) } satisfies TokenPayload, secret, {
+  const claims: TokenPayload = { sub: userId, iat, ...(id && { jti: id }), ...(heldUntil && { heldUntil }) };
+  return jwt.sign(claims, secret, {
     algorithm: ALGORITHM,
     expiresIn: TOKEN_TTL,
   });
@@ -86,5 +93,5 @@ export function renewedToken(token: string, after = 0): string | null {
   const claims = readToken(token);
   if (!claims?.iat || !claims.exp) return null;
   const halfway = claims.iat + (claims.exp - claims.iat) / 2;
-  return Date.now() / 1000 > halfway ? signToken(claims.sub, after) : null;
+  return Date.now() / 1000 > halfway ? signToken(claims.sub, after, { heldUntil: claims.heldUntil }) : null;
 }

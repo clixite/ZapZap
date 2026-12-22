@@ -576,6 +576,8 @@ export const ro: Messages = {
     away:
       'De pe alt dispozitiv, contul tău a fost deconectat aici. Ca să îl regăsești, arată un cod acolo unde este încă deschis, apoi atinge „Am deja un cont”.',
     awayMail: 'Sau alege un nume, apoi cere din profilul tău un link la adresa ta de e-mail.',
+    notYet: (date) =>
+      `Acest cont a fost deschis aici cu un cod. Din motive de siguranță, poți face asta chiar acum acolo unde a fost arătat acel cod, dar aici abia începând cu ${date}.`,
   },
 
   verify: {
@@ -623,6 +625,8 @@ export const ro: Messages = {
     ACCOUNT_FAILED: 'Contul nu a putut fi creat.',
     MAIL_FAILED: 'Trimiterea a eșuat. Încearcă mai târziu.',
     CODE_REFUSED: 'Acest cod este greșit sau a expirat. Verifică-l sau arată unul nou.',
+    CODE_DEVICE:
+      'Acest cont a fost deschis aici cu un cod acum mai puțin de trei zile. Fă asta acolo unde a fost arătat codul sau încearcă mai târziu.',
   },
 
   parcours: {

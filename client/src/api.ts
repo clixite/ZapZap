@@ -49,6 +49,24 @@ export function storeToken(token: string): void {
 }
 
 /**
+ * Entré par un code, cet appareil ne peut pas encore couper les autres du compte :
+ * jusqu'à quand. `null` : rien à attendre.
+ *
+ * Lu dans le jeton, où le serveur l'a signé : la date le suit ainsi partout, sans
+ * copie à tenir à jour. C'est lui qui juge ; ici, on évite seulement un bouton qui
+ * serait refusé.
+ */
+export function heldUntil(): number | null {
+  try {
+    const claims = storedToken()!.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
+    const { heldUntil: until } = JSON.parse(atob(claims)) as { heldUntil?: number };
+    return until && until > Date.now() ? until : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
  * Cet appareil retient-il le compte ?
  *
  * Sans compte encore, la réponse vaut pour celui qu'on s'apprête à créer : c'est
@@ -337,10 +355,13 @@ export async function uploadPhoto(photo: string | null): Promise<PublicUser | nu
   return ((await res.json()) as { user: PublicUser }).user;
 }
 
-export async function deleteAccount(): Promise<boolean> {
+/** Rend ce qui a échoué, ou `null` si le compte est supprimé. */
+export async function deleteAccount(): Promise<ErrorKey | null> {
   const res = await fetch('/api/me', { method: 'DELETE', headers: authHeaders() }).catch(() => null);
-  if (res?.ok) clearToken();
-  return res?.ok ?? false;
+  if (!res) return 'OFFLINE';
+  if (!res.ok) return ((await res.json().catch(() => null)) as { error?: ErrorKey } | null)?.error ?? 'INTERNAL';
+  clearToken();
+  return null;
 }
 
 /** L'envoi d'e-mails est-il configuré sur ce serveur ? */
@@ -372,6 +393,8 @@ export async function requestMagicLink(email: string): Promise<string | null> {
       return session.mailDisabled;
     case 'RATE_LIMITED':
       return session.mailBusy;
+    case 'CODE_DEVICE':
+      return errors.CODE_DEVICE;
     default:
       return errors.MAIL_FAILED;
   }
