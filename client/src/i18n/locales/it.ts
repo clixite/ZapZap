@@ -11,6 +11,9 @@ const count = {
   game: plural({ one: '# partita', other: '# partite' }),
 };
 
+const SUITS: Record<string, string> = { S: 'picche', H: 'cuori', D: 'quadri', C: 'fiori' };
+const RANKS: Record<number, string> = { 1: 'Asso', 11: 'Fante', 12: 'Donna', 13: 'Re' };
+
 export const it: Messages = {
   language: 'Lingua',
 
@@ -33,7 +36,7 @@ export const it: Messages = {
     createTableDetail: 'Ricevi un codice da mandare via WhatsApp o SMS — e scegli tu le regole.',
     gotCode: 'Ti hanno mandato un codice?',
     enter: 'Entra',
-    againstBots: 'Allenarsi contro due bot',
+    againstBots: 'Allenati contro due bot',
     openTables: 'Tavoli aperti in questo momento',
     tableOf: (pseudo) => `Tavolo di ${pseudo} · aperto a tutti`,
     howToPlay: 'Come si gioca',
@@ -61,14 +64,14 @@ export const it: Messages = {
     players: (count, max) => `Giocatori ${count}/${max}`,
     host: 'ospita',
     you: 'tu',
-    remove: 'togliere',
-    removeNamed: (pseudo) => `Togliere ${pseudo}`,
+    remove: 'togli',
+    removeNamed: (pseudo) => `Togli ${pseudo}`,
     addBot: '+ Aggiungi un bot',
     settings: 'Impostazioni',
     start: 'Comincia',
     needPlayers: (min) => `Servono ${min} giocatori`,
     waitingHost: 'In attesa di chi ospita…',
-    leave: 'Lasciare la partita',
+    leave: 'Lascia la partita',
     whoCanEnter: 'Chi può entrare',
     onCode: 'Con il codice',
     everyone: 'Tutti',
@@ -124,7 +127,7 @@ export const it: Messages = {
     headOrTail: 'Testa o coda',
     takeable: 'Da prendere',
     drawBlind: (n) => `Pesca alla cieca, ${plural({ one: 'resta # carta', other: 'restano # carte' })(n)}`,
-    yourDeal: 'Tocca a te dare',
+    yourDeal: 'Tocca a te distribuire',
     theirDeal: (pseudo) => `${pseudo} sceglie la distribuzione`,
     roundOver: 'Mano finita',
     yourTurnDiscard: 'Tocca a te',
@@ -134,8 +137,8 @@ export const it: Messages = {
     heDraws: 'pesca',
     youPlayedShort: 'hai calato',
     pausedBanner: 'In pausa — un bot gioca per te',
-    resume: 'riprendere',
-    discardAction: 'Scartare',
+    resume: 'riprendi',
+    discardAction: 'Scarta',
     chooseCards: 'Scegli una carta, un gruppo o una scala.',
     handWorth: (n) => `La tua mano vale ${count.point(n)}.`,
     zap: (n) => `ZapZap! (${n} pt)`,
@@ -233,8 +236,8 @@ export const it: Messages = {
   push: {
     title: 'Notifiche',
     detail: 'Un avviso quando tocca a te, quando stai per essere escluso o la partita finisce, solo nelle partite «ognuno quando vuole». Mai durante una partita in diretta.',
-    on: 'Attivare le notifiche',
-    off: 'Disattivare',
+    on: 'Attiva le notifiche',
+    off: 'Disattiva',
     blocked: 'Il tuo browser le ha bloccate per questo sito. Riattivale nelle sue impostazioni.',
   },
 
@@ -248,17 +251,17 @@ export const it: Messages = {
 
   menu: {
     resume: 'Torna alla partita',
-    pause: 'Fare una pausa',
+    pause: 'Fai una pausa',
     pauseDetail: 'Un bot gioca i tuoi turni finché non torni. Non dichiarerà mai al posto tuo.',
-    unpause: 'Riprendere il mio posto',
+    unpause: 'Riprendi il tuo posto',
     unpauseDetail: 'In questo momento un bot gioca i tuoi turni.',
     mainMenu: 'Torna al menu principale',
     mainMenuInGame: 'Il tuo posto ti aspetta. Lo ritrovi in «Le mie partite in corso».',
     mainMenuLobby: 'Mantieni il tuo posto a questo tavolo.',
     rules: 'Le regole',
     profile: 'Il mio profilo',
-    quit: 'Lasciare questa partita per sempre',
-    quitConfirm: 'Lasciare per sempre',
+    quit: 'Lascia questa partita per sempre',
+    quitConfirm: 'Lascia per sempre',
     quitInGame: 'Esci da questa partita. Continua senza di te, e il tuo punteggio resta in classifica.',
     quitLobby: 'Lasci questo tavolo.',
     cancel: 'Annulla',
@@ -268,7 +271,7 @@ export const it: Messages = {
   deal: {
     question: 'Quante carte per tutti? Tu ne prendi altrettante.',
     you: ' (tu)',
-    yourChoice: 'Tocca a te dare',
+    yourChoice: 'Tocca a te distribuire',
     explain: 'Corta è una corsa. Lunga dà spazio per costruire.',
     waiting: (pseudo) => `${pseudo} sceglie quante carte distribuire…`,
   },
@@ -282,7 +285,7 @@ export const it: Messages = {
     beatenBy: (n, pseudo) =>
       `${plural({ one: 'Un giocatore sta', other: '# giocatori stanno' })(n)} alla pari o sotto. ${pseudo} prende 30.`,
     stuck: 'Mano bloccata',
-    stuckDetail: 'Nessuno ha dichiarato: ognuno conta la sua mano.',
+    stuckDetail: 'Nessuno ha dichiarato: ognuno conta le sue carte.',
     success: (pseudo) => `${pseudo} la spunta`,
     successDetail: (n) => `${count.point(n)} in mano, nessuno sotto.`,
     failed: (pseudo) => `${pseudo} viene battuto`,
@@ -342,8 +345,8 @@ export const it: Messages = {
     deals: (pseudo, n) => `${pseudo} distribuisce ${n} carte`,
     plays: (pseudo, cards) => `${pseudo} cala ${cards}`,
     drawsBlind: (pseudo) => `${pseudo} pesca alla cieca`,
-    youTake: (card) => `Raccogli il ${card}`,
-    takes: (pseudo, card) => `${pseudo} raccoglie il ${card}`,
+    youTake: (card) => `Raccogli ${card}`,
+    takes: (pseudo, card) => `${pseudo} raccoglie ${card}`,
     zapWon: (pseudo) => `${pseudo} dichiara ZapZap — e la spunta!`,
     zapLost: (pseudo) => `${pseudo} dichiara ZapZap — e viene battuto!`,
     eliminated: (pseudo) => `${pseudo} è eliminato`,
@@ -373,7 +376,7 @@ export const it: Messages = {
     wins: 'Vittorie',
     zapsWon: 'Dichiarazioni riuscite',
     zapsLost: 'Dichiarazioni battute',
-    danger: 'Cancellare il mio account',
+    danger: 'Cancella il mio account',
     dangerDetail: 'Cancella account, statistiche e storico. Senza ritorno.',
     confirmDelete: 'Conferma la cancellazione',
     cancel: 'Annulla',
@@ -419,16 +422,15 @@ export const it: Messages = {
   },
 
   card: {
-    suits: { S: 'picche', H: 'cuori', D: 'quadri', C: 'fiori' },
-    ranks: { 1: 'Asso', 11: 'Fante', 12: 'Donna', 13: 'Re' },
+    ranks: RANKS,
     joker: 'Jolly, 0 punti',
-    named: (rank, suit, value) => `${rank} di ${suit}, ${value} punt${value > 1 ? 'i' : 'o'}`,
+    name: (rank, suit) => `${RANKS[rank] ?? rank} di ${SUITS[suit] ?? suit}`,
+    named: (name, value) => `${name}, ${value} punt${value > 1 ? 'i' : 'o'}`,
   },
 
   spoken: {
     table: (code) => `Tavolo ${code}`,
     lobby: (code) => `Sala ${code}`,
-    card: (rank, suit) => `${rank} di ${suit}`,
     joker: 'Jolly',
     yourDiscard: 'Tocca a te scartare.',
     canZap: (n) => `La tua mano vale ${n} punt${n === 1 ? 'o' : 'i'}, puoi dichiarare ZapZap.`,
@@ -470,7 +472,7 @@ export const it: Messages = {
       {
         title: 'La distribuzione',
         body: [
-          'A ogni mano, chi distribuisce sceglie quante carte dare, tra 3 e 7 — **lo stesso numero per tutti, lui compreso**. La distribuzione gira verso sinistra, così ognuno esercita quel potere a turno.',
+          'A ogni mano, chi distribuisce sceglie il numero di carte, tra 3 e 7 — **lo stesso numero per tutti, lui compreso**. La distribuzione gira verso sinistra, così ognuno esercita quel potere a turno.',
           '~Corta, la mano è una corsa a chi scende per primo. Lunga, c’è spazio per costruire scale e scaricare tanto in un colpo — ma anche molto da incassare se qualcuno dichiara.',
         ],
       },
@@ -486,8 +488,8 @@ export const it: Messages = {
         title: 'La dichiarazione',
         body: [
           `A inizio turno, prima di scartare, se la tua mano vale ${v.zapThreshold} punti o meno: puoi dichiarare. Tutti scoprono le carte.`,
-          '**Nessuno sotto di te?** Tu segni 0, ognuno segna il totale della sua mano.',
-          '**Qualcuno pari o meglio?** Tu prendi 30 punti. Chi ti batte segna 0, gli altri la loro mano.',
+          '**Nessuno sotto di te?** Tu segni 0, ognuno segna il totale delle sue carte.',
+          '**Qualcuno pari o meglio?** Tu prendi 30 punti. Chi ti batte segna 0, gli altri il totale delle loro carte.',
           `!La parità favorisce sempre chi contrattacca, mai chi dichiara. Dichiarare a ${v.zapThreshold} esatti è una vera scommessa.`,
         ],
       },
@@ -506,16 +508,16 @@ export const it: Messages = {
         title: 'Qualche abitudine',
         body: [
           '-Scarica prima le figure. Tre figure fanno 30 punti se qualcuno dichiara.',
-          '-Pesca alla cieca per impostazione predefinita. Prendere dagli scarti dice a tutto il tavolo cosa stai costruendo.',
+          '-Di norma, pesca alla cieca. Prendere dagli scarti dice a tutto il tavolo cosa stai costruendo.',
           `-Conta le carte degli altri. Chi cala tre carte a turno e ne ripesca una sola scende in fretta: non dichiarare a ${v.zapThreshold} contro di lui.`,
           '-Non tenere mai una combinazione per dopo. Una coppia di Re sono 20 punti che dormono.',
-          '-Quando distribuisci, dai corto se sei in testa.',
+          '-Quando distribuisci, dai poche carte se sei in testa.',
         ],
       },
       {
         title: 'Buono a sapersi',
         body: [
-          '~L’applicazione non ti lascia mai fare una mossa illegale: niente dichiarazioni fuori turno, niente combinazioni non valide, quindi nessuna delle penalità per distrazione del gioco attorno a un tavolo vero. Se una mano si blocca — capita quando nessuno riesce più ad accoppiare le carte — finisce da sola dopo parecchio tempo: ognuno conta la sua mano, senza penalità.',
+          '~L’applicazione non ti lascia mai fare una mossa illegale: niente dichiarazioni fuori turno, niente combinazioni non valide, quindi nessuna delle penalità per distrazione del gioco attorno a un tavolo vero. Se una mano si blocca — capita quando nessuno riesce più ad accoppiare le carte — finisce da sola dopo parecchio tempo: ognuno conta le sue carte, senza penalità.',
         ],
       },
     ],
@@ -548,7 +550,7 @@ export const it: Messages = {
   },
 
   accountCode: {
-    title: 'Aprire questo account altrove',
+    title: 'Apri questo account altrove',
     intro: 'App installata o altro telefono: lì tocca “Ho già un account”, poi copia questo codice.',
     show: 'Mostra un codice',
     warning: 'Vale una sola volta, per dieci minuti. Non darlo a nessuno: apre il tuo account.',

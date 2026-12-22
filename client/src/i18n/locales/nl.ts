@@ -11,6 +11,10 @@ const count = {
   game: plural({ one: '# spel', other: '# spellen' }),
 };
 
+/** « hartenboer », « harten 7 » : une tête ou un as se soude à la couleur, et « klaveren » devient « klaver ». */
+const SUITS: Record<string, string> = { S: 'schoppen', H: 'harten', D: 'ruiten', C: 'klaveren' };
+const RANKS: Record<number, string> = { 1: 'Aas', 11: 'Boer', 12: 'Vrouw', 13: 'Heer' };
+
 export const nl: Messages = {
   language: 'Taal',
 
@@ -232,7 +236,7 @@ export const nl: Messages = {
 
   push: {
     title: 'Meldingen',
-    detail: 'Een seintje als jij aan zet bent, als je er bijna uit gezet wordt of als het spel is afgelopen, alleen in spellen op eigen tempo. Nooit tijdens een live spel.',
+    detail: 'Een seintje als jij aan zet bent, als je er bijna uit gezet wordt of als het spel is afgelopen, alleen in spellen “Ieder op zijn moment”. Nooit tijdens een live spel.',
     on: 'Meldingen aanzetten',
     off: 'Uitzetten',
     blocked: 'Je browser heeft ze voor deze site geblokkeerd. Zet ze weer aan in de instellingen.',
@@ -242,7 +246,7 @@ export const nl: Messages = {
     title: 'Jullie klassement',
     detail: 'De mensen met wie je spellen hebt uitgespeeld. De laagste gemiddelde score is de beste.',
     you: 'jij',
-    wins: plural({ one: 'zege', other: 'zeges' }),
+    wins: plural({ one: 'overwinning', other: 'overwinningen' }),
     line: (g, s) => `${count.game(g)} · gemiddeld ${s} ptn`,
   },
 
@@ -311,7 +315,7 @@ export const nl: Messages = {
     cardText: (url) => `We hebben net een spel ZapZap gespeeld ⚡ ${url}`,
     roundsPlayed: (n) => `${count.round(n)} gespeeld`,
     you: 'jij',
-    points: (n) => `${n} pt`,
+    points: (n) => `${n} ptn`,
     outSuffix: ' · uitgeschakeld',
     expelledSuffix: ' · eruit gezet wegens afwezigheid',
   },
@@ -419,16 +423,16 @@ export const nl: Messages = {
   },
 
   card: {
-    suits: { S: 'schoppen', H: 'harten', D: 'ruiten', C: 'klaveren' },
-    ranks: { 1: 'Aas', 11: 'Boer', 12: 'Vrouw', 13: 'Heer' },
+    ranks: RANKS,
     joker: 'Joker, 0 punten',
-    named: (rank, suit, value) => `${rank} ${suit}, ${value} punt${value > 1 ? 'en' : ''}`,
+    name: (rank, suit) =>
+      RANKS[rank] ? `${suit === 'C' ? 'klaver' : (SUITS[suit] ?? suit)}${RANKS[rank].toLowerCase()}` : `${SUITS[suit] ?? suit} ${rank}`,
+    named: (name, value) => `${name}, ${value} punt${value > 1 ? 'en' : ''}`,
   },
 
   spoken: {
     table: (code) => `Tafel ${code}`,
     lobby: (code) => `Lobby ${code}`,
-    card: (rank, suit) => `${rank} ${suit}`,
     joker: 'Joker',
     yourDiscard: 'Jouw beurt om af te leggen.',
     canZap: (n) => `Je hand is ${n} punt${n === 1 ? '' : 'en'} waard, je kunt ZapZap roepen.`,
@@ -478,8 +482,8 @@ export const nl: Messages = {
         title: 'Jouw beurt: twee handelingen',
         body: [
           `**1. Leg af.** Eén kaart, een set (paar, drie gelijke of vier gelijke) of een reeks van minstens ${v.minRun} kaarten ${v.sameSuitRuns ? 'in dezelfde kleur' : 'in willekeurige kleuren'}. De aas is laag: A-2-3 is een reeks, V-H-A niet. Eén combinatie per beurt.`,
-          `**2. Pak precies één kaart.** Blind van de trekstapel, of uit de aflegstapel van de vorige beurt. ${v.pickMiddle ? 'Bij een reeks of een set om het even welke.' : 'Bij een reeks alleen de kop- of staartkaart. Bij een set om het even welke.'}`,
-          '~Je pakt altijd, ook als je je hand net leeg hebt gespeeld. Je kunt dus nooit zonder kaarten eindigen — en een hand zonder combinatie wordt nooit korter.',
+          `**2. Trek precies één kaart.** Blind van de trekstapel, of uit de aflegstapel van de vorige beurt. ${v.pickMiddle ? 'Bij een reeks of een set om het even welke.' : 'Bij een reeks alleen de kop- of staartkaart. Bij een set om het even welke.'}`,
+          '~Je trekt altijd, ook als je je hand net leeg hebt gespeeld. Je kunt dus nooit zonder kaarten eindigen — en een hand zonder combinatie wordt nooit korter.',
         ],
       },
       {
@@ -506,10 +510,10 @@ export const nl: Messages = {
         title: 'Een paar gewoontes',
         body: [
           '-Ruim eerst de plaatjes op. Drie plaatjes is 30 punten als iemand roept.',
-          '-Pak standaard blind. Uit de aflegstapel pakken vertelt de hele tafel wat je bouwt.',
+          '-Trek standaard blind. Uit de aflegstapel pakken vertelt de hele tafel wat je bouwt.',
           `-Tel de kaarten van de anderen. Wie drie kaarten per beurt aflegt en er één terugpakt, zakt snel: roep niet op ${v.zapThreshold} tegen hem.`,
           '-Bewaar nooit een combinatie voor later. Een paar Heren is 20 punten die liggen te slapen.',
-          '-Als jij geeft: geef kort wanneer je op kop staat.',
+          '-Als jij deelt: deel weinig kaarten wanneer je op kop staat.',
         ],
       },
       {

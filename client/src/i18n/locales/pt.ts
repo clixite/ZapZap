@@ -11,6 +11,9 @@ const count = {
   game: plural({ one: '# jogo', other: '# jogos' }),
 };
 
+const SUITS: Record<string, string> = { S: 'espadas', H: 'copas', D: 'ouros', C: 'paus' };
+const RANKS: Record<number, string> = { 1: 'Ás', 11: 'Valete', 12: 'Dama', 13: 'Rei' };
+
 export const pt: Messages = {
   language: 'Idioma',
 
@@ -82,7 +85,7 @@ export const pt: Messages = {
     sameSuit: 'Mesmo naipe',
     anySuit: 'Qualquer naipe',
     minRun: 'Sequência mínima',
-    pickMiddle: 'Tirar do meio',
+    pickMiddle: 'Levar do meio',
     cards: (n) => `${n} cartas`,
     rebound: 'Ressalto aos 50 e aos 100',
     yes: 'Sim',
@@ -311,7 +314,7 @@ export const pt: Messages = {
     cardText: (url) => `Acabámos de jogar um jogo de ZapZap ⚡ ${url}`,
     roundsPlayed: plural({ one: '# ronda jogada', other: '# rondas jogadas' }),
     you: 'você',
-    points: (n) => `${n} pt`,
+    points: (n) => `${n} pts`,
     outSuffix: ' · eliminado',
     expelledSuffix: ' · excluído por ausência',
   },
@@ -326,11 +329,11 @@ export const pt: Messages = {
       'O baralho foi baralhado de novo: as cartas descartadas antes voltaram, as contas recomeçam.',
     remaining: 'O que ainda anda por aí',
     remainingDetail:
-      'Por valor, o que não está enterrado: na mão, no baralho, ou ainda por apanhar.',
+      'Por valor, o que não está enterrado: na mão, no baralho, ou ainda por levar.',
     rankLeft: (left, total) => `${left} de ${total} ainda em jogo`,
     known: 'O que sabemos das mãos',
     knownDetail:
-      'Cartas apanhadas do descarte, à vista de todos, e ainda não baixadas.',
+      'Cartas levadas do descarte, à vista de todos, e ainda não baixadas.',
     buried: (n) => `Enterrado — ${count.card(n)}`,
   },
 
@@ -342,8 +345,8 @@ export const pt: Messages = {
     deals: (pseudo, n) => `${pseudo} dá ${n} cartas`,
     plays: (pseudo, cards) => `${pseudo} baixa ${cards}`,
     drawsBlind: (pseudo) => `${pseudo} tira às cegas`,
-    youTake: (card) => `Você apanha o ${card}`,
-    takes: (pseudo, card) => `${pseudo} apanha o ${card}`,
+    youTake: (card) => `Você leva ${card}`,
+    takes: (pseudo, card) => `${pseudo} leva ${card}`,
     zapWon: (pseudo) => `${pseudo} anuncia ZapZap — e escapa!`,
     zapLost: (pseudo) => `${pseudo} anuncia ZapZap — e é apanhado!`,
     eliminated: (pseudo) => `${pseudo} está eliminado`,
@@ -419,16 +422,15 @@ export const pt: Messages = {
   },
 
   card: {
-    suits: { S: 'espadas', H: 'copas', D: 'ouros', C: 'paus' },
-    ranks: { 1: 'Ás', 11: 'Valete', 12: 'Dama', 13: 'Rei' },
+    ranks: RANKS,
     joker: 'Joker, 0 pontos',
-    named: (rank, suit, value) => `${rank} de ${suit}, ${value} ponto${value > 1 ? 's' : ''}`,
+    name: (rank, suit) => `${RANKS[rank] ?? rank} de ${SUITS[suit] ?? suit}`,
+    named: (name, value) => `${name}, ${value} ponto${value > 1 ? 's' : ''}`,
   },
 
   spoken: {
     table: (code) => `Mesa ${code}`,
     lobby: (code) => `Sala ${code}`,
-    card: (rank, suit) => `${rank} de ${suit}`,
     joker: 'Joker',
     yourDiscard: 'É a sua vez de descartar.',
     canZap: (n) => `A sua mão vale ${n} ponto${n === 1 ? '' : 's'}, pode anunciar ZapZap.`,
@@ -506,7 +508,7 @@ export const pt: Messages = {
         title: 'Alguns hábitos',
         body: [
           '-Largue primeiro as figuras. Três figuras são 30 pontos se alguém anunciar.',
-          '-Tire às cegas por defeito. Ir buscar ao descarte diz à mesa toda o que está a construir.',
+          '-Tire às cegas por defeito. Levar do descarte diz à mesa toda o que está a construir.',
           `-Conte as cartas dos outros. Quem baixa três cartas por vez e só tira uma desce depressa: não anuncie com ${v.zapThreshold} contra ele.`,
           '-Nunca guarde uma combinação para depois. Um par de Reis são 20 pontos a dormir.',
           '-Quando é você a dar, dê curto se for à frente.',

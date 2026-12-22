@@ -85,7 +85,7 @@ est britannique (« Practise », « colour »). Stock, discard pile, run, set, r
 | donneur | Geber | |
 | hôte | Gastgeber | |
 | manche | Runde | |
-| partie | Partie | |
+| partie | Partie | `ZapZap-Runde` `Runde ZapZap` |
 | annonce | ansagen, Ansage | `Ansagen ab` `Ansage ab` |
 | suite | Folge | |
 | ensemble | Satz (Paar, Drilling, Vierling) | |
@@ -165,7 +165,7 @@ brelan. Reeks, set : [Phase 10][mattel]. Schoppenvrouw, en un mot : [Hartenjagen
 | donneur | givare (?) | |
 | hôte | värd | |
 | manche | omgång | |
-| partie | parti | |
+| partie | parti | `ZapZap-omgång` `omgång ZapZap` |
 | annonce | ropa, rop | `utrop*` |
 | suite | stege | |
 | ensemble | samling (par, triss, fyrtal) (?) | `uppsättning*` `tretal` `en fyrtal` |
@@ -192,7 +192,7 @@ personne. Triss, fyrtal : [spelregler.org][sv-gin].
 | hôte | isäntä | |
 | manche | kierros | |
 | partie | peli | |
-| annonce | huutaa, huuto (?) | |
+| annonce | huutaa, huuto (?) | `voit ilmoittaa` `joku ilmoittaa` `vastaanilmoitt*` |
 | suite | suora | |
 | ensemble | sarja (pari, kolmoset, neloset) (?) | `neloseen` |
 | rang / points | arvo / pisteet | `arvoluok*` |
@@ -318,11 +318,11 @@ sens aux cartes dans [dexonline][ro-groapa].
 |---|---|---|
 | registre | ty | `vy` `vás` `vám` `váš` `vaše` `vaši` |
 | pioche | balíček, líznout | |
-| défausse | odhazovací hromádka, odhodit | `*stoh*` |
+| défausse | odhazovací hromádka, odhodit | `*stoh*` `vylož*` `vyklád*` |
 | donneur | rozdávající | |
 | hôte | hostitel | |
 | manche | kolo | |
-| partie | partie | |
+| partie | partie ; « hra » est le jeu lui-même | `hra skončila` `hra běží` `dohraná hra` `tvoje hry` `první hra` `do hry` |
 | annonce | hlásit, hlášení | `hlášk*` |
 | suite | postupka | |
 | ensemble | skupina (pár, trojice, čtveřice) | `kareta` |
@@ -336,7 +336,8 @@ sens aux cartes dans [dexonline][ro-groapa].
 
 Líznout, balíček : [Prší][cs-prsi]. Odhazovací hromádka, postupka, skupina : [Rummy][cs-rummy].
 Une « hláška » est au [mariáš][cs-marias] le couple roi et dame : ce n'est pas notre annonce. La
-couleur est un adjectif accordé au rang : [Piková dáma][cs-pikova].
+couleur est un adjectif accordé au rang : [Piková dáma][cs-pikova]. Un nom de carte vient après deux-points,
+jamais derrière un verbe, qui le ferait changer de forme.
 
 ## pl — Ty, toujours avec la majuscule
 
@@ -347,7 +348,7 @@ couleur est un adjectif accordé au rang : [Piková dáma][cs-pikova].
 | défausse | stos zrzutów, zrzucić (?) | |
 | donneur | rozdający | |
 | hôte | gospodarz | |
-| manche | runda | |
+| manche | runda | `kolejk*` |
 | partie | partia ; « gra » est le jeu lui-même | `gier` `grach` `koniec gry` `z gry;` `z tej gry` `ta gra` `tę grę` `opuścił grę` `w trakcie gry` `gra się skończyła` `gra już się` `gra kończy się` `gra skończona` `gra trwa` `pierwsza gra` `skończonej gry` `rozegrane gry` `trwające gry` `twoje gry` |
 | annonce | ogłosić, ogłoszenie (?) | `zapowie*` `zapowiad*` |
 | suite | sekwens | |
@@ -363,6 +364,8 @@ couleur est un adjectif accordé au rang : [Piková dáma][cs-pikova].
 Sekwens, komplet, « karty tej samej wartości », rozdający : [Remik][pl-remik], [Kurnik][pl-kurnik].
 « Partia » est une partie entière, « część gry […] stanowiąca pewną całość » ([SJP PWN][pl-partia]),
 qu'on gagne ou qu'on perd ([Wiktionnaire][pl-partia-karty], sens « szach. karc. ») ; « gra », le jeu.
+Le tour de jeu : « kolej » dit à qui de jouer ([SJP PWN][pl-kolej]), « tura » le tour lui-même
+([SJP PWN][pl-tura]) ; une « kolejka » est une file.
 Une « figura » est une tête, jamais un rang ([SJP PWN][pl-figura]) ; kareta : [SJP PWN][pl-kareta].
 
 [mattel]: https://service.mattel.com/instruction-sheets/files/FFY05%20Phase%2010%20%5BEnglish_French_German_Italian_Dutch%5D%20%5B5LD%5D.PDF
@@ -418,5 +421,7 @@ Une « figura » est une tête, jamais un rang ([SJP PWN][pl-figura]) ; kareta :
 [pl-kurnik]: https://www.kurnik.pl/remik/zasady.phtml
 [pl-partia]: https://sjp.pwn.pl/slowniki/partia.html
 [pl-partia-karty]: https://pl.wiktionary.org/wiki/partia
+[pl-kolej]: https://sjp.pwn.pl/slowniki/kolej.html
+[pl-tura]: https://sjp.pwn.pl/slowniki/tura.html
 [pl-figura]: https://sjp.pwn.pl/slowniki/figura.html
 [pl-kareta]: https://sjp.pwn.pl/slowniki/kareta.html

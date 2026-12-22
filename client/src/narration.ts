@@ -51,9 +51,7 @@ type Item =
   | { kind: 'news'; text: string };
 
 export function cardName(card: Card): string {
-  const names = t().card;
-  if (isJoker(card)) return t().spoken.joker;
-  return t().spoken.card(names.ranks[card.rank] ?? String(card.rank), names.suits[card.suit] ?? card.suit);
+  return isJoker(card) ? t().spoken.joker : t().card.name(card.rank, card.suit);
 }
 
 const list = (cards: Card[]) => cards.map(cardName).join(', ');

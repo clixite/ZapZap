@@ -10,6 +10,9 @@ const count = {
   game: plural({ one: '# partia', few: '# partie', other: '# partii' }),
 };
 
+const SUITS: Record<string, string> = { S: 'pik', H: 'kier', D: 'karo', C: 'trefl' };
+const RANKS: Record<number, string> = { 1: 'As', 11: 'Walet', 12: 'Dama', 13: 'Król' };
+
 export const pl: Messages = {
   language: 'Język',
 
@@ -87,8 +90,8 @@ export const pl: Messages = {
     yes: 'Tak',
     no: 'Nie',
     jokers: 'Jokery',
-    without: 'Bez',
-    with: 'Z',
+    without: 'Nie',
+    with: 'Tak',
     endRule: 'Partia kończy się, gdy tylko gracz przekroczy 100 punktów. Wygrywa najniższy wynik.',
   },
 
@@ -144,7 +147,7 @@ export const pl: Messages = {
     reactionNamed: (glyph) => `Reakcja ${glyph}`,
     mute: 'Wycisz',
     unmute: 'Włącz dźwięk',
-    secondsLeft: (n) => `${n} s do samoczynnego zagrania kolejki`,
+    secondsLeft: (n) => `${n} s do automatycznego ruchu`,
     playBefore: (when) => `Zagraj do ${when}, inaczej grozi Ci wykluczenie`,
     hasUntil: (pseudo, when) => `${pseudo} ma czas do ${when}`,
     dealer: 'Rozdający',
@@ -220,13 +223,13 @@ export const pl: Messages = {
     goalBody: 'Każda karta jest warta swoje punkty — as 1, figury 10. Nie chodzi o zbieranie kart, tylko o pozbywanie się ich.',
     turn: 'Twoja kolej: wyłóż, potem dobierz',
     turnBody: (min, same) =>
-      `Wyłóż jedną kartę, komplet tej samej wartości albo sekwens co najmniej ${min} kart ${same ? 'w tym samym kolorze' : 'w dowolnych kolorach'}. Jeden układ na kolejkę.`,
+      `Wyłóż jedną kartę, komplet tej samej wartości albo sekwens co najmniej ${min} kart ${same ? 'w tym samym kolorze' : 'w dowolnych kolorach'}. Jeden układ na turę.`,
     draw: 'Zawsze dobierasz jedną kartę',
     drawBody: (open) =>
-      `W ciemno z talii albo ze stosu zrzutów z poprzedniej kolejki — ${open ? 'dowolna karta sekwensu' : 'początek lub koniec sekwensu'}. Nigdy własnego zrzutu.`,
+      `W ciemno z talii albo ze stosu zrzutów z poprzedniej tury — ${open ? 'dowolna karta sekwensu' : 'początek lub koniec sekwensu'}. Nigdy własnego zrzutu.`,
     call: 'ZapZap: zakład',
     callBody: (n) =>
-      `Ręka na ${n} punktów lub mniej, na początku kolejki: ogłaszasz. Nikt niżej — masz 0. Ktoś równo lub niżej — bierzesz 30.`,
+      `Ręka na ${n} punktów lub mniej, na początku tury: ogłaszasz. Nikt niżej — masz 0. Ktoś równo lub niżej — bierzesz 30.`,
   },
 
   push: {
@@ -248,9 +251,9 @@ export const pl: Messages = {
   menu: {
     resume: 'Wróć do gry',
     pause: 'Zrób przerwę',
-    pauseDetail: 'Bot gra Twoje kolejki, aż wrócisz. Nigdy nie ogłosi za Ciebie.',
+    pauseDetail: 'Bot gra Twoje tury, aż wrócisz. Nigdy nie ogłosi za Ciebie.',
     unpause: 'Odbierz swoje miejsce',
-    unpauseDetail: 'W tej chwili bot gra Twoje kolejki.',
+    unpauseDetail: 'W tej chwili bot gra Twoje tury.',
     mainMenu: 'Powrót do menu głównego',
     mainMenuInGame: 'Twoje miejsce czeka. Znajdziesz je w „Moje trwające partie”.',
     mainMenuLobby: 'Zachowujesz miejsce przy tym stole.',
@@ -338,7 +341,7 @@ export const pl: Messages = {
     expelled: (pseudo) => `${pseudo} wykluczony za nieobecność`,
     youDeal: (n) => `Rozdajesz ${count.card(n)}`,
     deals: (pseudo, n) => `${pseudo} rozdaje ${count.card(n)}`,
-    plays: (pseudo, cards) => `${pseudo} wykłada ${cards}`,
+    plays: (pseudo, cards) => `${pseudo} wykłada: ${cards}`,
     drawsBlind: (pseudo) => `${pseudo} dobiera w ciemno`,
     youTake: (card) => `Podnosisz ${card}`,
     takes: (pseudo, card) => `${pseudo} podnosi ${card}`,
@@ -417,16 +420,15 @@ export const pl: Messages = {
   },
 
   card: {
-    suits: { S: 'pik', H: 'kier', D: 'karo', C: 'trefl' },
-    ranks: { 1: 'As', 11: 'Walet', 12: 'Dama', 13: 'Król' },
+    ranks: RANKS,
     joker: 'Joker, 0 punktów',
-    named: (rank, suit, value) => `${rank} ${suit}, ${value} punkt${value === 1 ? '' : value < 5 ? 'y' : 'ów'}`,
+    name: (rank, suit) => `${RANKS[rank] ?? rank} ${SUITS[suit] ?? suit}`,
+    named: (name, value) => `${name}, ${value} punkt${value === 1 ? '' : value < 5 ? 'y' : 'ów'}`,
   },
 
   spoken: {
     table: (code) => `Stół ${code}`,
     lobby: (code) => `Poczekalnia ${code}`,
-    card: (rank, suit) => `${rank} ${suit}`,
     joker: 'Joker',
     yourDiscard: 'Twoja kolej, wyłóż karty.',
     canZap: (n) => `Twoja ręka jest warta ${n} pkt, możesz ogłosić ZapZap.`,
@@ -434,8 +436,8 @@ export const pl: Messages = {
     takeable: (cards) => `Do wzięcia: ${cards}.`,
     drew: (card) => `Dobierasz kartę: ${card}.`,
     took: (card) => `Bierzesz kartę: ${card}.`,
-    playsTakes: (pseudo, cards, card) => `${pseudo} wykłada ${cards} i bierze ${card}.`,
-    takes: (pseudo, card) => `${pseudo} bierze ${card}.`,
+    playsTakes: (pseudo, cards, card) => `${pseudo} wykłada: ${cards}. Bierze kartę: ${card}.`,
+    takes: (pseudo, card) => `${pseudo} bierze kartę: ${card}.`,
     playedForYou: (cards) => `Zagrano za Ciebie: ${cards}.`,
     announces: (pseudo) => `${pseudo} ogłasza ZapZap.`,
     youAnnounce: 'Ogłaszasz ZapZap.',
@@ -475,9 +477,9 @@ export const pl: Messages = {
       {
         title: 'Twoja kolej: dwie czynności',
         body: [
-          `**1. Zrzuć.** Pojedynczą kartę, komplet (para, trójka, kareta) albo sekwens co najmniej ${v.minRun} kart ${v.sameSuitRuns ? 'w tym samym kolorze' : 'w dowolnych kolorach'}. As jest niski: A-2-3 to sekwens, D-K-A nie. Jedna kombinacja na turę.`,
+          `**1. Zrzuć.** Pojedynczą kartę, komplet (para, trójka, kareta) albo sekwens co najmniej ${v.minRun} kart ${v.sameSuitRuns ? 'w tym samym kolorze' : 'w dowolnych kolorach'}. As jest niski: A-2-3 to sekwens, D-K-A nie. Jeden układ na turę.`,
           `**2. Dobierz dokładnie jedną kartę.** Z talii, w ciemno, albo ze stosu zrzutów z poprzedniej tury. ${v.pickMiddle ? 'Z sekwensu lub z kompletu dowolną.' : 'Z sekwensu tylko kartę z początku lub z końca. Z kompletu dowolną.'}`,
-          '~Dobierasz zawsze, nawet jeśli właśnie opróżniłeś rękę. Nie da się więc skończyć tury bez kart — a ręka bez kombinacji nigdy się nie skraca.',
+          '~Dobierasz zawsze, nawet jeśli właśnie opróżniłeś rękę. Nie da się więc skończyć tury bez kart — a ręka bez układu nigdy się nie skraca.',
         ],
       },
       {
@@ -506,14 +508,14 @@ export const pl: Messages = {
           '-Najpierw pozbądź się figur. Trzy figury to 30 punktów, jeśli ktoś ogłosi.',
           '-Domyślnie dobieraj w ciemno. Branie ze stosu zrzutów mówi całemu stołowi, co budujesz.',
           `-Licz karty innych. Kto wykłada trzy karty na turę i dobiera jedną, schodzi szybko: nie ogłaszaj przy ${v.zapThreshold} przeciwko niemu.`,
-          '-Nigdy nie chowaj kombinacji na później. Para Króli to 20 uśpionych punktów.',
+          '-Nigdy nie chowaj układu na później. Para Króli to 20 uśpionych punktów.',
           '-Gdy rozdajesz, rozdawaj krótko, jeśli prowadzisz.',
         ],
       },
       {
         title: 'Warto wiedzieć',
         body: [
-          '~Aplikacja nigdy nie pozwoli Ci zagrać nielegalnie: żadnego ogłoszenia poza kolejnością, żadnej błędnej kombinacji, więc żadnej z kar za nieuwagę znanych z gry przy stole. Jeśli runda utknie — zdarza się, gdy nikt nie może już dopasować kart — kończy się sama po dłuższej chwili: każdy liczy swoją rękę, bez kary.',
+          '~Aplikacja nigdy nie pozwoli Ci zagrać nielegalnie: żadnego ogłoszenia poza kolejnością, żadnego błędnego układu, więc żadnej z kar za nieuwagę znanych z gry przy stole. Jeśli runda utknie — zdarza się, gdy nikt nie może już dopasować kart — kończy się sama po dłuższej chwili: każdy liczy swoją rękę, bez kary.',
         ],
       },
     ],

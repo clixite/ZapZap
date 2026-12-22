@@ -9,6 +9,10 @@ const count = {
   game: (n: number) => `${n} spil`,
 };
 
+/** « hjerter konge » : la couleur d’abord, sans rien entre les deux. */
+const SUITS: Record<string, string> = { S: 'spar', H: 'hjerter', D: 'ruder', C: 'klør' };
+const RANKS: Record<number, string> = { 1: 'Es', 11: 'Knægt', 12: 'Dame', 13: 'Konge' };
+
 export const da: Messages = {
   language: 'Sprog',
 
@@ -121,7 +125,7 @@ export const da: Messages = {
     cardsLeft: (n) => `${n} kort`,
     headOrTail: 'Først eller sidst',
     takeable: 'Til at tage',
-    drawBlind: (n) => `Træk blindt, ${n} kort tilbage`,
+    drawBlind: (n) => `Træk i blinde, ${n} kort tilbage`,
     yourDeal: 'Du giver',
     theirDeal: (pseudo) => `${pseudo} vælger givningen`,
     roundOver: 'Runden er slut',
@@ -222,7 +226,7 @@ export const da: Messages = {
       `Læg et enkelt kort, et sæt med samme værdi, eller en række på mindst ${min} kort ${same ? 'i samme farve' : 'i vilkårlige farver'}. Én kombination pr. tur.`,
     draw: 'Du trækker altid ét kort igen',
     drawBody: (open) =>
-      `Blindt fra bunken, eller fra sidste turs kastebunke — ${open ? 'et hvilket som helst kort i en række' : 'rækkens begyndelse eller slutning'}. Aldrig det, du selv har smidt af.`,
+      `I blinde fra bunken, eller fra sidste turs kastebunke — ${open ? 'et hvilket som helst kort i en række' : 'rækkens begyndelse eller slutning'}. Aldrig det, du selv har smidt af.`,
     call: 'ZapZap: væddemålet',
     callBody: (n) =>
       `Hånd på ${n} point eller mindre, i starten af din tur: du melder. Ingen under — du får 0. Nogen lige eller lavere — du tager 30.`,
@@ -338,7 +342,7 @@ export const da: Messages = {
     youDeal: (n) => `Du giver ${n} kort`,
     deals: (pseudo, n) => `${pseudo} giver ${n} kort`,
     plays: (pseudo, cards) => `${pseudo} lægger ${cards}`,
-    drawsBlind: (pseudo) => `${pseudo} trækker blindt`,
+    drawsBlind: (pseudo) => `${pseudo} trækker i blinde`,
     youTake: (card) => `Du samler ${card} op`,
     takes: (pseudo, card) => `${pseudo} samler ${card} op`,
     zapWon: (pseudo) => `${pseudo} melder ZapZap — og slipper afsted med det!`,
@@ -416,16 +420,15 @@ export const da: Messages = {
   },
 
   card: {
-    suits: { S: 'spar', H: 'hjerter', D: 'ruder', C: 'klør' },
-    ranks: { 1: 'Es', 11: 'Knægt', 12: 'Dame', 13: 'Konge' },
+    ranks: RANKS,
     joker: 'Joker, 0 point',
-    named: (rank, suit, value) => `${rank} i ${suit}, ${value} point`,
+    name: (rank, suit) => `${SUITS[suit] ?? suit} ${RANKS[rank]?.toLowerCase() ?? rank}`,
+    named: (name, value) => `${name}, ${value} point`,
   },
 
   spoken: {
     table: (code) => `Bord ${code}`,
     lobby: (code) => `Lobby ${code}`,
-    card: (rank, suit) => `${rank} i ${suit}`,
     joker: 'Joker',
     yourDiscard: 'Din tur til at lægge af.',
     canZap: (n) => `Din hånd er ${n} point værd, du kan melde ZapZap.`,

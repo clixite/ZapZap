@@ -12,6 +12,9 @@ const count = {
   game: plural({ one: '# partie', other: '# parties' }),
 };
 
+const SUITS: Record<string, string> = { S: 'pique', H: 'cœur', D: 'carreau', C: 'trèfle' };
+const RANKS: Record<number, string> = { 1: 'As', 11: 'Valet', 12: 'Dame', 13: 'Roi' };
+
 /**
  * Le français : la langue de référence.
  *
@@ -452,11 +455,10 @@ export const fr = {
    * dans toute autre langue pour ceux qui en dépendent le plus.
    */
   card: {
-    suits: { S: 'pique', H: 'cœur', D: 'carreau', C: 'trèfle' } as Record<string, string>,
-    ranks: { 1: 'As', 11: 'Valet', 12: 'Dame', 13: 'Roi' } as Record<number, string>,
+    ranks: RANKS,
     joker: 'Joker, 0 point',
-    named: (rank: string, suit: string, value: number) =>
-      `${rank} de ${suit}, ${value} point${value > 1 ? 's' : ''}`,
+    name: (rank: number, suit: string) => `${RANKS[rank] ?? rank} de ${SUITS[suit] ?? suit}`,
+    named: (name: string, value: number) => `${name}, ${value} point${value > 1 ? 's' : ''}`,
   },
 
   // Ce que dit le lecteur d’écran pendant une partie, et que l’écran montre autrement.
@@ -464,7 +466,6 @@ export const fr = {
   spoken: {
     table: (code: string) => `Table ${code}`,
     lobby: (code: string) => `Salon ${code}`,
-    card: (rank: string, suit: string) => `${rank} de ${suit}`,
     joker: 'Joker',
     yourDiscard: 'À vous de défausser.',
     canZap: (n: number) => `Votre main vaut ${n} point${n > 1 ? 's' : ''}, vous pouvez annoncer ZapZap.`,

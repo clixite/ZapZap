@@ -10,6 +10,10 @@ const count = {
   game: plural({ one: '# Partie', other: '# Partien' }),
 };
 
+/** « Herzbube », « Herz 7 » : une tête ou un as se soude à la couleur, un chiffre non. */
+const SUITS: Record<string, string> = { S: 'Pik', H: 'Herz', D: 'Karo', C: 'Kreuz' };
+const RANKS: Record<number, string> = { 1: 'Ass', 11: 'Bube', 12: 'Dame', 13: 'König' };
+
 export const de: Messages = {
   language: 'Sprache',
 
@@ -98,7 +102,7 @@ export const de: Messages = {
     share: 'Teilen…',
     copy: 'Link kopieren',
     copied: 'Kopiert ✓',
-    text: (code) => `Spiel bei meiner ZapZap-Runde mit ⚡ Code ${code}`,
+    text: (code) => `Spiel bei meiner ZapZap-Partie mit ⚡ Code ${code}`,
   },
   install: {
     title: 'Leg ZapZap auf deinen Startbildschirm',
@@ -177,8 +181,8 @@ export const de: Messages = {
   hand: {
     bySuit: 'Farben',
     byRank: 'Werte',
-    sortToRank: 'Blatt nach Wert sortieren, um Sätze zu sehen',
-    sortToSuit: 'Blatt nach Farbe sortieren, um Folgen zu sehen',
+    sortToRank: 'Hand nach Wert sortieren, um Sätze zu sehen',
+    sortToSuit: 'Hand nach Farbe sortieren, um Folgen zu sehen',
     dealing: 'Es wird gegeben…',
     yourHand: 'Deine Hand',
     single: 'Einzelkarte',
@@ -307,7 +311,7 @@ export const de: Messages = {
     share: 'Ergebnis teilen',
     shared: 'Geteilt',
     cardTitle: (rounds) => `Partie beendet — ${count.round(rounds)}`,
-    cardText: (url) => `Wir haben gerade eine Runde ZapZap gespielt ⚡ ${url}`,
+    cardText: (url) => `Wir haben gerade eine Partie ZapZap gespielt ⚡ ${url}`,
     roundsPlayed: (n) => `${count.round(n)} gespielt`,
     you: 'du',
     points: (n) => `${n} Pkt`,
@@ -418,16 +422,16 @@ export const de: Messages = {
   },
 
   card: {
-    suits: { S: 'Pik', H: 'Herz', D: 'Karo', C: 'Kreuz' },
-    ranks: { 1: 'Ass', 11: 'Bube', 12: 'Dame', 13: 'König' },
+    ranks: RANKS,
     joker: 'Joker, 0 Punkte',
-    named: (rank, suit, value) => `${rank} ${suit}, ${value} Punkt${value > 1 ? 'e' : ''}`,
+    name: (rank, suit) =>
+      RANKS[rank] ? `${SUITS[suit] ?? suit}${RANKS[rank].toLowerCase()}` : `${SUITS[suit] ?? suit} ${rank}`,
+    named: (name, value) => `${name}, ${value} Punkt${value > 1 ? 'e' : ''}`,
   },
 
   spoken: {
     table: (code) => `Tisch ${code}`,
     lobby: (code) => `Vorraum ${code}`,
-    card: (rank, suit) => `${rank} ${suit}`,
     joker: 'Joker',
     yourDiscard: 'Du bist dran, leg ab.',
     canZap: (n) => `Deine Hand ist ${n} Punkt${n === 1 ? '' : 'e'} wert, du kannst ZapZap ansagen.`,
@@ -455,7 +459,7 @@ export const de: Messages = {
       {
         title: 'Das Ziel',
         body: [
-          'Anders als bei Skat oder Whist geht es nicht darum, Stiche zu machen. Es geht darum, das schwächste Blatt zu halten, um vor allen anderen **ZapZap** ansagen zu können.',
+          'Anders als bei Skat oder Whist geht es nicht darum, Stiche zu machen. Es geht darum, die schwächste Hand zu halten, um vor allen anderen **ZapZap** ansagen zu können.',
           'Die Partie endet, sobald ein Spieler über 100 Punkte geht — für alle gleichzeitig. Der niedrigste Punktestand gewinnt, und man startet eine neue. Bei Gleichstand wird der Sieg geteilt.',
         ],
       },
@@ -478,15 +482,15 @@ export const de: Messages = {
         body: [
           `**1. Ablegen.** Eine einzelne Karte, ein Satz (Paar, Drilling, Vierling) oder eine Folge aus mindestens ${v.minRun} Karten ${v.sameSuitRuns ? 'derselben Farbe' : 'beliebiger Farben'}. Das Ass ist niedrig: A-2-3 ist eine Folge, D-K-A nicht. Eine Kombination pro Zug.`,
           `**2. Genau eine Karte ziehen.** Blind vom Talon oder vom Ablagestapel des vorherigen Zuges. ${v.pickMiddle ? 'Bei einer Folge oder einem Satz eine beliebige.' : 'Bei einer Folge nur die Kopf- oder Endkarte. Bei einem Satz eine beliebige.'}`,
-          '~Du ziehst immer, auch wenn du dein Blatt gerade geleert hast. Ohne Karten kann ein Zug also nie enden — und ein Blatt ohne Kombination wird nie kürzer.',
+          '~Du ziehst immer, auch wenn du deine Hand gerade geleert hast. Ohne Karten kann ein Zug also nie enden — und eine Hand ohne Kombination wird nie kürzer.',
         ],
       },
       {
         title: 'Die Ansage',
         body: [
-          `Zu Beginn deines Zuges, vor dem Ablegen, wenn dein Blatt ${v.zapThreshold} Punkte oder weniger wert ist: du darfst ansagen. Alle decken auf.`,
-          '**Niemand darunter?** Du bekommst 0, alle anderen ihr Blatt.',
-          '**Jemand gleichauf oder besser?** Du bekommst 30 Punkte. Wer dich schlägt bekommt 0, der Rest sein Blatt.',
+          `Zu Beginn deines Zuges, vor dem Ablegen, wenn deine Hand ${v.zapThreshold} Punkte oder weniger wert ist: du darfst ansagen. Alle decken auf.`,
+          '**Niemand darunter?** Du bekommst 0, alle anderen ihre Hand.',
+          '**Jemand gleichauf oder besser?** Du bekommst 30 Punkte. Wer dich schlägt bekommt 0, der Rest seine Hand.',
           `!Gleichstand geht immer zugunsten des Gegenspielers, nie des Ansagers. Bei genau ${v.zapThreshold} anzusagen ist ein echtes Wagnis.`,
         ],
       },

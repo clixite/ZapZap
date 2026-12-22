@@ -11,6 +11,9 @@ const count = {
   game: plural({ one: '# partidă', few: '# partide', other: '# de partide' }),
 };
 
+const SUITS: Record<string, string> = { S: 'pică', H: 'inimă roșie', D: 'romb', C: 'treflă' };
+const RANKS: Record<number, string> = { 1: 'As', 11: 'Valet', 12: 'Damă', 13: 'Rege' };
+
 export const ro: Messages = {
   language: 'Limbă',
 
@@ -119,12 +122,12 @@ export const ro: Messages = {
     stock: 'Pachet',
     discard: 'Cărți aruncate',
     turnedUp: 'Carte întoarsă',
-    youPlayed: 'Ai lăsat',
+    youPlayed: 'Ai aruncat',
     cardsLeft: count.card,
     headOrTail: 'Cap sau coadă',
     takeable: 'De luat',
     drawBlind: (n) =>
-      `Trage orbește, ${plural({ one: 'mai e # carte', few: 'mai sunt # cărți', other: 'mai sunt # de cărți' })(n)}`,
+      `Trage pe nevăzute, ${plural({ one: 'mai e # carte', few: 'mai sunt # cărți', other: 'mai sunt # de cărți' })(n)}`,
     yourDeal: 'Tu împarți',
     theirDeal: (pseudo) => `${pseudo} alege împărțeala`,
     roundOver: 'Runda s-a încheiat',
@@ -133,7 +136,7 @@ export const ro: Messages = {
     theirTurn: (pseudo) => `Rândul lui ${pseudo}`,
     heDiscards: 'aruncă',
     heDraws: 'trage',
-    youPlayedShort: 'ai lăsat',
+    youPlayedShort: 'ai aruncat',
     pausedBanner: 'În pauză — un robot joacă în locul tău',
     resume: 'reia',
     discardAction: 'Aruncă',
@@ -189,7 +192,7 @@ export const ro: Messages = {
     dropped: (kind, value) => `${kind} — cu ${count.point(value)} mai puțin`,
     choose: 'Alege o carte, un set sau o suită.',
     worth: (n) => `Mâna ta valorează ${count.point(n)}.`,
-    whyJoker: 'Un joker se lasă singur, sau într-o pereche de jokeri.',
+    whyJoker: 'Un joker se aruncă singur, sau într-o pereche de jokeri.',
     whyFour: 'Cel mult patru cărți într-un set.',
     whyPair: 'Două cărți fac pereche doar dacă au aceeași valoare.',
     whySuit: 'O suită trebuie să fie într-o singură culoare.',
@@ -215,12 +218,12 @@ export const ro: Messages = {
     goal: 'Scopul: mâna cea mai slabă',
     goalBody:
       'Fiecare carte valorează punctele ei — asul 1, figurile 10. Nu vrei să câștigi cărți, vrei să scapi de ele.',
-    turn: 'Rândul tău: lasă, apoi trage',
+    turn: 'Rândul tău: aruncă, apoi trage',
     turnBody: (min, same) =>
-      `Lași o carte singură, un set de aceeași valoare, sau o suită de cel puțin ${min} cărți ${same ? 'de aceeași culoare' : 'de orice culoare'}. O singură combinație pe rând.`,
+      `Arunci o carte singură, un set de aceeași valoare, sau o suită de cel puțin ${min} cărți ${same ? 'de aceeași culoare' : 'de orice culoare'}. O singură combinație la fiecare rând.`,
     draw: 'Tragi mereu o carte înapoi',
     drawBody: (open) =>
-      `Orbește din pachet, sau din cărțile aruncate la rândul precedent — ${open ? 'orice carte dintr-o suită' : 'capul ori coada unei suite'}. Niciodată ce ai aruncat chiar tu.`,
+      `Pe nevăzute din pachet, sau din cărțile aruncate la rândul precedent — ${open ? 'orice carte dintr-o suită' : 'capul ori coada unei suite'}. Niciodată ce ai aruncat chiar tu.`,
     call: 'ZapZap: pariul',
     callBody: (n) =>
       `Mână de ${n} puncte sau mai puțin, la începutul rândului: anunți. Nimeni sub tine, iei 0. Cineva la egalitate sau mai jos, iei 30.`,
@@ -255,7 +258,7 @@ export const ro: Messages = {
     profile: 'Profilul meu',
     quit: 'Părăsește definitiv această partidă',
     quitConfirm: 'Părăsește definitiv',
-    quitInGame: 'Ieși din această partidă. Continuă fără tine, iar punctajul tău rămâne la tabelă.',
+    quitInGame: 'Ieși din această partidă. Continuă fără tine, iar scorul tău rămâne la tabelă.',
     quitLobby: 'Părăsești această masă.',
     cancel: 'Anulează',
     close: 'Închide meniul',
@@ -326,7 +329,7 @@ export const ro: Messages = {
     rankLeft: (left, total) => `${left} din ${total} încă în joc`,
     known: 'Ce știm despre mâini',
     knownDetail:
-      'Cărți luate dintre cele aruncate, sub ochii tuturor, și încă necoborâte.',
+      'Cărți luate dintre cele aruncate, sub ochii tuturor, și încă nearuncate.',
     buried: (n) => `Îngropat — ${count.card(n)}`,
   },
 
@@ -336,8 +339,8 @@ export const ro: Messages = {
     expelled: (pseudo) => `${pseudo} este exclus pentru absență`,
     youDeal: (n) => `Împarți ${n} cărți`,
     deals: (pseudo, n) => `${pseudo} împarte ${n} cărți`,
-    plays: (pseudo, cards) => `${pseudo} lasă ${cards}`,
-    drawsBlind: (pseudo) => `${pseudo} trage orbește`,
+    plays: (pseudo, cards) => `${pseudo} aruncă ${cards}`,
+    drawsBlind: (pseudo) => `${pseudo} trage pe nevăzute`,
     youTake: (card) => `Ridici ${card}`,
     takes: (pseudo, card) => `${pseudo} ridică ${card}`,
     zapWon: (pseudo) => `${pseudo} anunță ZapZap — și scapă!`,
@@ -415,26 +418,25 @@ export const ro: Messages = {
   },
 
   card: {
-    suits: { S: 'pică', H: 'inimă roșie', D: 'romb', C: 'treflă' },
-    ranks: { 1: 'As', 11: 'Valet', 12: 'Damă', 13: 'Rege' },
+    ranks: RANKS,
     joker: 'Joker, 0 puncte',
-    named: (rank, suit, value) => `${rank} de ${suit}, ${value} punct${value > 1 ? 'e' : ''}`,
+    name: (rank, suit) => `${RANKS[rank] ?? rank} de ${SUITS[suit] ?? suit}`,
+    named: (name, value) => `${name}, ${value} punct${value > 1 ? 'e' : ''}`,
   },
 
   spoken: {
     table: (code) => `Masa ${code}`,
     lobby: (code) => `Sala ${code}`,
-    card: (rank, suit) => `${rank} de ${suit}`,
     joker: 'Joker',
-    yourDiscard: 'E rândul tău să lași cărți.',
+    yourDiscard: 'E rândul tău să arunci.',
     canZap: (n) => `Mâna ta valorează ${n} punct${n === 1 ? '' : 'e'}, poți anunța ZapZap.`,
     yourDraw: 'Acum trage o carte.',
     takeable: (cards) => `De luat: ${cards}.`,
     drew: (card) => `Ai tras ${card}.`,
     took: (card) => `Ai luat ${card}.`,
-    playsTakes: (pseudo, cards, card) => `${pseudo} lasă ${cards} și ia ${card}.`,
+    playsTakes: (pseudo, cards, card) => `${pseudo} aruncă ${cards} și ia ${card}.`,
     takes: (pseudo, card) => `${pseudo} ia ${card}.`,
-    playedForYou: (cards) => `Lăsat în locul tău: ${cards}.`,
+    playedForYou: (cards) => `Aruncat în locul tău: ${cards}.`,
     announces: (pseudo) => `${pseudo} anunță ZapZap.`,
     youAnnounce: 'Anunți ZapZap.',
     confirmZap: 'Apasă încă o dată ca să anunți ZapZap. Dacă ratezi, primești 30 de puncte în plus.',
@@ -460,7 +462,7 @@ export const ro: Messages = {
         title: 'Cât valorează cărțile',
         body: [
           'As: 1 punct. De la 2 la 10: valoarea lor. Valet, Damă, Rege: 10 puncte. Joker: 0.',
-          '~Punctele contează doar la numărătoare. Nu influențează ce poți pune jos — acolo contează valoarea cărții. Un Rege și o Damă aduc amândoi 10 puncte, dar nu fac pereche.',
+          '~Punctele contează doar la numărătoare. Nu influențează ce poți arunca — acolo contează valoarea cărții. Un Rege și o Damă aduc amândoi 10 puncte, dar nu fac pereche.',
         ],
       },
       {
@@ -473,7 +475,7 @@ export const ro: Messages = {
       {
         title: 'Rândul tău: două acțiuni',
         body: [
-          `**1. Aruncă.** O carte singură, un set (pereche, trei sau patru la fel) sau o suită de cel puțin ${v.minRun} cărți ${v.sameSuitRuns ? 'de aceeași culoare' : 'de orice culoare'}. Asul e mic: A-2-3 e suită, D-R-A nu. O singură combinație pe tură.`,
+          `**1. Aruncă.** O carte singură, un set (pereche, trei sau patru la fel) sau o suită de cel puțin ${v.minRun} cărți ${v.sameSuitRuns ? 'de aceeași culoare' : 'de orice culoare'}. Asul e mic: A-2-3 e suită, D-R-A nu. O singură combinație la fiecare rând.`,
           `**2. Trage exact o carte.** Din pachet, pe nevăzute, sau din cărțile aruncate la rândul precedent. ${v.pickMiddle ? 'Dintr-o suită sau dintr-un set, oricare.' : 'Dintr-o suită, doar cartea de la un capăt. Dintr-un set, oricare.'}`,
           '~Tragi întotdeauna, chiar dacă tocmai ți-ai golit mâna. E deci imposibil să închei o tură fără cărți — iar o mână fără combinație nu se scurtează niciodată.',
         ],
@@ -481,7 +483,7 @@ export const ro: Messages = {
       {
         title: 'Anunțul',
         body: [
-          `La începutul turei tale, înainte să arunci, dacă mâna ta valorează ${v.zapThreshold} puncte sau mai puțin: poți anunța. Toată lumea își arată cărțile.`,
+          `La începutul rândului tău, înainte să arunci, dacă mâna ta valorează ${v.zapThreshold} puncte sau mai puțin: poți anunța. Toată lumea își arată cărțile.`,
           '**Nimeni sub tine?** Tu marchezi 0, fiecare marchează totalul mâinii lui.',
           '**Cineva la fel sau mai bine?** Iei 30 de puncte. Cei care te bat marchează 0, restul mâna lor.',
           `!Egalitatea favorizează întotdeauna contraatacul, niciodată pe cel care anunță. Să anunți la exact ${v.zapThreshold} e un pariu adevărat.`,
@@ -503,7 +505,7 @@ export const ro: Messages = {
         body: [
           '-Scapă întâi de figuri. Trei figuri înseamnă 30 de puncte dacă anunță cineva.',
           '-Trage pe nevăzute din start. Să iei dintre cărțile aruncate spune întregii mese ce construiești.',
-          `-Numără cărțile celorlalți. Cine pune trei cărți pe tură și trage una singură coboară repede: nu anunța la ${v.zapThreshold} împotriva lui.`,
+          `-Numără cărțile celorlalți. Cine aruncă trei cărți la fiecare rând și trage una singură coboară repede: nu anunța la ${v.zapThreshold} împotriva lui.`,
           '-Nu păstra niciodată o combinație pentru mai târziu. O pereche de Regi înseamnă 20 de puncte care dorm.',
           '-Când împarți, împarte scurt dacă ești în frunte.',
         ],
@@ -616,7 +618,7 @@ export const ro: Messages = {
     ROOM_FULL: 'Masa e plină.',
     PLAYER_NOT_FOUND: 'Jucătorul nu a fost găsit.',
     ILLEGAL_DEAL_COUNT: 'Trebuie împărțite între 3 și 7 cărți.',
-    ILLEGAL_COMBO: 'Această combinație nu se poate lăsa.',
+    ILLEGAL_COMBO: 'Această combinație nu se poate arunca.',
     ILLEGAL_DRAW: 'Această carte nu e disponibilă.',
     ZAP_TOO_HIGH: 'Mâna ta e prea mare ca să anunți.',
     ILLEGAL_VARIANT: 'Setare nevalidă.',

@@ -11,6 +11,10 @@ const count = {
   game: plural({ one: '# peli', other: '# peliä' }),
 };
 
+/** « herttakuningas », « hertta 7 » : une tête ou un as se soude à la couleur, un chiffre non. */
+const SUITS: Record<string, string> = { S: 'pata', H: 'hertta', D: 'ruutu', C: 'risti' };
+const RANKS: Record<number, string> = { 1: 'Ässä', 11: 'Jätkä', 12: 'Rouva', 13: 'Kuningas' };
+
 export const fi: Messages = {
   language: 'Kieli',
 
@@ -88,8 +92,8 @@ export const fi: Messages = {
     yes: 'Kyllä',
     no: 'Ei',
     jokers: 'Jokerit',
-    without: 'Ilman',
-    with: 'Kanssa',
+    without: 'Ei',
+    with: 'Kyllä',
     endRule: 'Peli päättyy heti kun pelaaja ylittää 100 pistettä. Pienin pistemäärä voittaa.',
   },
 
@@ -340,7 +344,7 @@ export const fi: Messages = {
     expelled: (pseudo) => `${pseudo} poistettiin poissaolon vuoksi`,
     youDeal: (n) => `Jaat ${n} korttia`,
     deals: (pseudo, n) => `${pseudo} jakaa ${n} korttia`,
-    plays: (pseudo, cards) => `${pseudo} laskee ${cards}`,
+    plays: (pseudo, cards) => `${pseudo} laskee: ${cards}`,
     drawsBlind: (pseudo) => `${pseudo} nostaa sokkona`,
     youTake: (card) => `Poimit kortin ${card}`,
     takes: (pseudo, card) => `${pseudo} poimii kortin ${card}`,
@@ -410,7 +414,7 @@ export const fi: Messages = {
     yourGames: 'Pelisi',
     tileGames: plural({ one: 'peli', other: 'peliä' }),
     tileWins: plural({ one: 'voitto', other: 'voittoa' }),
-    tileZaps: (won, called) => `onnistuneet ilmoitukset (${won}/${called})`,
+    tileZaps: (won, called) => `onnistuneet huudot (${won}/${called})`,
     loading: 'Ladataan…',
     none: 'Ei vielä päättyneitä pelejä. Ensimmäinen voittosi odottaa.',
     won: 'Voitto',
@@ -419,16 +423,16 @@ export const fi: Messages = {
   },
 
   card: {
-    suits: { S: 'pata', H: 'hertta', D: 'ruutu', C: 'risti' },
-    ranks: { 1: 'Ässä', 11: 'Jätkä', 12: 'Rouva', 13: 'Kuningas' },
+    ranks: RANKS,
     joker: 'Jokeri, 0 pistettä',
-    named: (rank, suit, value) => `${suit} ${rank}, ${value} piste${value > 1 ? 'ttä' : ''}`,
+    name: (rank, suit) =>
+      RANKS[rank] ? `${SUITS[suit] ?? suit}${RANKS[rank].toLowerCase()}` : `${SUITS[suit] ?? suit} ${rank}`,
+    named: (name, value) => `${name}, ${value} piste${value > 1 ? 'ttä' : ''}`,
   },
 
   spoken: {
     table: (code) => `Pöytä ${code}`,
     lobby: (code) => `Aula ${code}`,
-    card: (rank, suit) => `${suit} ${rank}`,
     joker: 'Jokeri',
     yourDiscard: 'Sinun vuorosi laskea kortteja.',
     canZap: (n) => `Kätesi on ${n} pisteen arvoinen, voit huutaa ZapZap.`,
@@ -436,7 +440,7 @@ export const fi: Messages = {
     takeable: (cards) => `Otettavissa: ${cards}.`,
     drew: (card) => `Nostit kortin ${card}.`,
     took: (card) => `Otit kortin ${card}.`,
-    playsTakes: (pseudo, cards, card) => `${pseudo} laskee ${cards} ja ottaa kortin ${card}.`,
+    playsTakes: (pseudo, cards, card) => `${pseudo} laskee: ${cards}. Ottaa kortin ${card}.`,
     takes: (pseudo, card) => `${pseudo} ottaa kortin ${card}.`,
     playedForYou: (cards) => `Laskettu puolestasi: ${cards}.`,
     announces: (pseudo) => `${pseudo} huutaa ZapZap.`,
@@ -456,7 +460,7 @@ export const fi: Messages = {
       {
         title: 'Tavoite',
         body: [
-          'Toisin kuin bridgessä tai whistissä, tikkejä ei kerätä. Tavoitteena on pitää heikointa kättä, jotta voit ilmoittaa **ZapZap** ennen muita.',
+          'Toisin kuin bridgessä tai whistissä, tikkejä ei kerätä. Tavoitteena on pitää heikointa kättä, jotta voit huutaa **ZapZap** ennen muita.',
           'Peli päättyy heti kun pelaaja ylittää 100 pistettä — kaikilta yhtä aikaa. Pienin pistemäärä voittaa, ja aloitetaan uusi. Tasapisteissä voitto jaetaan.',
         ],
       },
@@ -471,7 +475,7 @@ export const fi: Messages = {
         title: 'Jako',
         body: [
           'Joka kierroksella jakaja valitsee, montako korttia jaetaan, 3:n ja 7:n väliltä — **kaikille sama määrä, itse mukaan lukien**. Jako kiertää vasemmalle, joten jokainen käyttää tuota valtaa vuorollaan.',
-          '~Lyhyt jako tekee kierroksesta kilpajuoksun pohjalle. Pitkä jako antaa tilaa rakentaa suoria ja pudottaa paljon kerralla — mutta myös paljon nieltävää, jos joku ilmoittaa.',
+          '~Lyhyt jako tekee kierroksesta kilpajuoksun pohjalle. Pitkä jako antaa tilaa rakentaa suoria ja pudottaa paljon kerralla — mutta myös paljon nieltävää, jos joku huutaa.',
         ],
       },
       {
@@ -483,12 +487,12 @@ export const fi: Messages = {
         ],
       },
       {
-        title: 'Ilmoitus',
+        title: 'Huuto',
         body: [
-          `Vuorosi alussa, ennen poistoa, jos kätesi arvo on ${v.zapThreshold} pistettä tai vähemmän: voit ilmoittaa. Kaikki näyttävät korttinsa.`,
+          `Vuorosi alussa, ennen poistoa, jos kätesi arvo on ${v.zapThreshold} pistettä tai vähemmän: voit huutaa. Kaikki näyttävät korttinsa.`,
           '**Kukaan ei ole alle?** Saat 0, muut saavat kätensä summan.',
           '**Joku yhtä hyvä tai parempi?** Otat 30 pistettä. Sinut voittaneet saavat 0, loput kätensä.',
-          `!Tasapeli suosii aina vastaanilmoittajaa, ei koskaan ilmoittajaa. Tasan ${v.zapThreshold}:llä ilmoittaminen on todellinen uhkapeli.`,
+          `!Tasapeli suosii aina vastahuutajaa, ei koskaan huutajaa. Tasan ${v.zapThreshold}:llä huutaminen on todellinen uhkapeli.`,
         ],
       },
       ...(v.rebound
@@ -505,9 +509,9 @@ export const fi: Messages = {
       {
         title: 'Muutama tapa',
         body: [
-          '-Pudota kuvakortit ensin. Kolme kuvakorttia on 30 pistettä, jos joku ilmoittaa.',
+          '-Pudota kuvakortit ensin. Kolme kuvakorttia on 30 pistettä, jos joku huutaa.',
           '-Nosta oletuksena sokkona. Poistopinosta ottaminen kertoo koko pöydälle, mitä rakennat.',
-          `-Laske muiden kortit. Se joka laskee kolme korttia vuorossa ja nostaa yhden, laskeutuu nopeasti: älä ilmoita ${v.zapThreshold}:llä häntä vastaan.`,
+          `-Laske muiden kortit. Se joka laskee kolme korttia vuorossa ja nostaa yhden, laskeutuu nopeasti: älä huuda ${v.zapThreshold}:llä häntä vastaan.`,
           '-Älä koskaan säästä yhdistelmää myöhemmäksi. Kuningaspari on 20 nukkuvaa pistettä.',
           '-Kun jaat, jaa lyhyt käsi jos johdat.',
         ],
@@ -515,7 +519,7 @@ export const fi: Messages = {
       {
         title: 'Hyvä tietää',
         body: [
-          '~Sovellus ei koskaan päästä sinua tekemään laitonta siirtoa: ei vuoron ulkopuolista ilmoitusta, ei kelvotonta yhdistelmää, eikä siis mitään pöytäpelin huolimattomuussakkoja. Jos kierros jumittuu — niin käy, kun kukaan ei enää saa kortteja yhteen — se päättyy itsestään pitkän ajan kuluttua: jokainen laskee kätensä, ilman sakkoa.',
+          '~Sovellus ei koskaan päästä sinua tekemään laitonta siirtoa: ei vuoron ulkopuolista huutoa, ei kelvotonta yhdistelmää, eikä siis mitään pöytäpelin huolimattomuussakkoja. Jos kierros jumittuu — niin käy, kun kukaan ei enää saa kortteja yhteen — se päättyy itsestään pitkän ajan kuluttua: jokainen laskee kätensä, ilman sakkoa.',
         ],
       },
     ],

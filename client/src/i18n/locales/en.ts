@@ -11,6 +11,9 @@ const count = {
   game: plural({ one: '# game', other: '# games' }),
 };
 
+const SUITS: Record<string, string> = { S: 'spades', H: 'hearts', D: 'diamonds', C: 'clubs' };
+const RANKS: Record<number, string> = { 1: 'Ace', 11: 'Jack', 12: 'Queen', 13: 'King' };
+
 export const en: Messages = {
   language: 'Language',
 
@@ -157,8 +160,8 @@ export const en: Messages = {
     pt: (n) => `${n} pts`,
     seatSummary: (pseudo, cards, score) => `${pseudo}, ${count.card(cards)} in hand, ${count.point(score)}`,
     myScore: (n, max) => `${n}/${max}`,
-    myScoreSpoken: (n, left) => `Your score: ${count.point(n)}, ${left} before being knocked out`,
-    nearOut: (n) => `, ${count.point(n)} from being knocked out`,
+    myScoreSpoken: (n, left) => `Your score: ${count.point(n)}, ${left} before you are out`,
+    nearOut: (n) => `, ${count.point(n)} from being out`,
     canZap: ' — can call',
     itsTheirTurn: ', it is their turn',
     isPaused: ', paused, a bot is playing for them',
@@ -323,7 +326,7 @@ export const en: Messages = {
     close: 'Close',
     loading: 'Reading the log…',
     reshuffled:
-      'The stock was reshuffled: cards discarded before are back in the deck, the counts start over.',
+      'The stock was reshuffled: cards discarded before are back in the stock, the counts start over.',
     remaining: 'Still in play',
     remainingDetail:
       'Per rank, what is not buried: in a hand, in the stock, or still takeable.',
@@ -419,16 +422,15 @@ export const en: Messages = {
   },
 
   card: {
-    suits: { S: 'spades', H: 'hearts', D: 'diamonds', C: 'clubs' },
-    ranks: { 1: 'Ace', 11: 'Jack', 12: 'Queen', 13: 'King' },
+    ranks: RANKS,
     joker: 'Joker, 0 points',
-    named: (rank, suit, value) => `${rank} of ${suit}, ${value} point${value > 1 ? 's' : ''}`,
+    name: (rank, suit) => `${RANKS[rank] ?? rank} of ${SUITS[suit] ?? suit}`,
+    named: (name, value) => `${name}, ${value} point${value > 1 ? 's' : ''}`,
   },
 
   spoken: {
     table: (code) => `Table ${code}`,
     lobby: (code) => `Lobby ${code}`,
-    card: (rank, suit) => `${rank} of ${suit}`,
     joker: 'Joker',
     yourDiscard: 'Your turn to discard.',
     canZap: (n) => `Your hand is worth ${n} point${n === 1 ? '' : 's'}, you can call ZapZap.`,
@@ -496,7 +498,7 @@ export const en: Messages = {
           {
             title: 'The bounce',
             body: [
-              'If your score lands on **exactly** 50, it drops back to 25. If it lands on exactly 100, it drops back to 50 and you are not eliminated.',
+              'If your score lands on **exactly** 50, it drops back to 25. If it lands on exactly 100, it drops back to 50 and you are not out.',
               '~That is what revives games that stall — and players do sometimes aim for the precise number of points that saves them.',
             ],
           },

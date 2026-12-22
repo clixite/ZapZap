@@ -8,6 +8,10 @@ const count = {
   game: plural({ one: '# parti', other: '# partier' }),
 };
 
+/** « hjärter kung » : la couleur d’abord, sans rien entre les deux. */
+const SUITS: Record<string, string> = { S: 'spader', H: 'hjärter', D: 'ruter', C: 'klöver' };
+const RANKS: Record<number, string> = { 1: 'Ess', 11: 'Knekt', 12: 'Dam', 13: 'Kung' };
+
 export const sv: Messages = {
   language: 'Språk',
 
@@ -96,7 +100,7 @@ export const sv: Messages = {
     share: 'Dela…',
     copy: 'Kopiera länk',
     copied: 'Kopierad ✓',
-    text: (code) => `Häng med i min ZapZap-omgång ⚡ Kod ${code}`,
+    text: (code) => `Häng med i mitt ZapZap-parti ⚡ Kod ${code}`,
   },
   install: {
     title: 'Lägg ZapZap på hemskärmen',
@@ -145,7 +149,7 @@ export const sv: Messages = {
     secondsLeft: (n) => `${n} s innan turen spelas av sig själv`,
     playBefore: (when) => `Spela före ${when}, annars utesluts du`,
     hasUntil: (pseudo, when) => `${pseudo} har till ${when} på sig`,
-    dealer: 'Given',
+    dealer: 'Givare',
     paused: 'PAUS',
     eliminated: 'ute',
     left: 'gick',
@@ -294,7 +298,7 @@ export const sv: Messages = {
     title: 'Partiet slut',
     winner: (pseudo) => `${pseudo} vinner`,
     youWin: 'Du vinner!',
-    sharedWin: 'Delad seger',
+    sharedWin: 'Delad vinst',
     tiedWith: (names) => `Du vinner med samma poäng som ${names}`,
     tiedWinners: (names) => `${names} vinner`,
     rank: (n) => `${n}:a`,
@@ -304,7 +308,7 @@ export const sv: Messages = {
     share: 'Dela resultatet',
     shared: 'Delad',
     cardTitle: (rounds) => `Partiet är slut — ${count.round(rounds)}`,
-    cardText: (url) => `Vi har just spelat klart en omgång ZapZap ⚡ ${url}`,
+    cardText: (url) => `Vi har just spelat klart ett parti ZapZap ⚡ ${url}`,
     roundsPlayed: plural({ one: '# spelad omgång', other: '# spelade omgångar' }),
     you: 'du',
     points: (n) => `${n} p`,
@@ -415,18 +419,17 @@ export const sv: Messages = {
   },
 
   card: {
-    suits: { S: 'spader', H: 'hjärter', D: 'ruter', C: 'klöver' },
-    ranks: { 1: 'Ess', 11: 'Knekt', 12: 'Dam', 13: 'Kung' },
+    ranks: RANKS,
     joker: 'Joker, 0 poäng',
-    named: (rank, suit, value) => `${rank} i ${suit}, ${value} poäng`,
+    name: (rank, suit) => `${SUITS[suit] ?? suit} ${RANKS[rank]?.toLowerCase() ?? rank}`,
+    named: (name, value) => `${name}, ${value} poäng`,
   },
 
   spoken: {
     table: (code) => `Bord ${code}`,
     lobby: (code) => `Lobby ${code}`,
-    card: (rank, suit) => `${rank} i ${suit}`,
     joker: 'Joker',
-    yourDiscard: 'Din tur att lägga.',
+    yourDiscard: 'Din tur att kasta.',
     canZap: (n) => `Din hand är värd ${n} poäng, du kan ropa ZapZap.`,
     yourDraw: 'Dra nu ett kort.',
     takeable: (cards) => `Att ta: ${cards}.`,
@@ -453,7 +456,7 @@ export const sv: Messages = {
         title: 'Målet',
         body: [
           'Till skillnad från bridge eller whist handlar det inte om att ta stick. Det handlar om att ha den svagaste handen, så att du kan ropa **ZapZap** före alla andra.',
-          'Partiet tar slut så snart en spelare går över 100 poäng — för alla samtidigt. Lägst poäng vinner, och man drar igång ett nytt. Vid lika poäng delas segern.',
+          'Partiet tar slut så snart en spelare går över 100 poäng — för alla samtidigt. Lägst poäng vinner, och man drar igång ett nytt. Vid lika poäng delas vinsten.',
         ],
       },
       {
@@ -612,7 +615,7 @@ export const sv: Messages = {
     BAD_PHASE: 'Inte rätt läge för det.',
     BAD_STEP: 'Du måste kasta innan du drar.',
     NOT_HOST: 'Bara värden kan göra det.',
-    NOT_DEALER: 'Det är given som väljer.',
+    NOT_DEALER: 'Det är givaren som väljer.',
     NOT_YOUR_TURN: 'Det är inte din tur.',
     NOT_ENOUGH_PLAYERS: 'Det behövs minst två spelare.',
     ROOM_FULL: 'Bordet är fullt.',

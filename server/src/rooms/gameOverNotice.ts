@@ -51,7 +51,7 @@ const TEXTS: Record<(typeof PUSH_LOCALES)[number], GameOverText> = {
   pl: { over: 'partia zakończona', table: 'Stół', won: 'wygrana jest Twoja!', shared: 'wspólna wygrana!', ranked: (r, n) => `${r}. miejsce na ${n}.` },
   pt: { over: 'o jogo acabou', table: 'Mesa', won: 'ganhou!', shared: 'vitória partilhada!', ranked: (r, n) => `ficou em ${r}.º de ${n}.` },
   ro: { over: 'partida s-a terminat', table: 'Masa', won: 'ai câștigat!', shared: 'victorie împărțită!', ranked: (r, n) => `ești pe locul ${r} din ${n}.` },
-  sv: { over: 'partiet är slut', table: 'Bord', won: 'du vann!', shared: 'delad seger!', ranked: (r, n) => `du kom på plats ${r} av ${n}.` },
+  sv: { over: 'partiet är slut', table: 'Bord', won: 'du vann!', shared: 'delad vinst!', ranked: (r, n) => `du kom på plats ${r} av ${n}.` },
 };
 
 /**
