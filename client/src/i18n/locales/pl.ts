@@ -75,7 +75,7 @@ export const pl: Messages = {
     live: 'Na żywo',
     async: 'Każdy w swoim czasie',
     asyncRule: 'Każdy ma 24 godziny na ruch. Po tym czasie zostaje wykluczony z gry; podczas pauzy gra za niego bot.',
-    zapAt: 'Ogłasza się przy',
+    zapAt: 'Ogłasza się przy najwyżej',
     points: (n) => `${n} pkt`,
     runs: 'Sekwensy',
     sameSuit: 'Ten sam kolor',
@@ -176,8 +176,8 @@ export const pl: Messages = {
 
   hand: {
     bySuit: 'Kolory',
-    byRank: 'Figury',
-    sortToRank: 'Sortuj rękę według figur, by zobaczyć zestawy',
+    byRank: 'Wartości',
+    sortToRank: 'Sortuj rękę według wartości, by zobaczyć zestawy',
     sortToSuit: 'Sortuj rękę według koloru, by zobaczyć sekwensy',
     dealing: 'Rozdanie w drodze…',
     yourHand: 'Twoja ręka',
@@ -189,7 +189,7 @@ export const pl: Messages = {
     worth: (n) => `Twoja ręka jest warta ${n} pkt.`,
     whyJoker: 'Jokera kładzie się samego albo w parze z drugim jokerem.',
     whyFour: 'Najwyżej cztery karty w karecie.',
-    whyPair: 'Dwie karty tworzą parę tylko przy tej samej figurze.',
+    whyPair: 'Dwie karty tworzą parę tylko przy tej samej wartości.',
     whySuit: 'Sekwens musi być w jednym kolorze.',
     whyAce: 'As jest niski: A-2-3 tak, dama-król-as nie.',
     whyGap: 'Brakuje jednej karty, żeby sekwens się trzymał.',
@@ -220,7 +220,7 @@ export const pl: Messages = {
     goalBody: 'Każda karta jest warta swoje punkty — as 1, figury 10. Nie chodzi o zbieranie kart, tylko o pozbywanie się ich.',
     turn: 'Twoja kolej: wyłóż, potem dobierz',
     turnBody: (min, same) =>
-      `Wyłóż jedną kartę, komplet tej samej figury albo sekwens co najmniej ${min} kart ${same ? 'w tym samym kolorze' : 'w dowolnych kolorach'}. Jeden układ na kolejkę.`,
+      `Wyłóż jedną kartę, komplet tej samej wartości albo sekwens co najmniej ${min} kart ${same ? 'w tym samym kolorze' : 'w dowolnych kolorach'}. Jeden układ na kolejkę.`,
     draw: 'Zawsze dobierasz jedną kartę',
     drawBody: (open) =>
       `W ciemno z talii albo ze stosu zrzutów z poprzedniej kolejki — ${open ? 'dowolna karta sekwensu' : 'początek lub koniec sekwensu'}. Nigdy własnego zrzutu.`,
@@ -324,7 +324,7 @@ export const pl: Messages = {
       'Stos przetasowano: wcześniej odrzucone karty wróciły, liczenie zaczyna się od nowa.',
     remaining: 'Co wciąż krąży',
     remainingDetail:
-      'Według figury to, co nie jest pogrzebane: na ręce, w stosie lub wciąż do wzięcia.',
+      'Według wartości to, co nie jest pogrzebane: na ręce, w stosie lub wciąż do wzięcia.',
     rankLeft: (left, total) => `${left} z ${total} wciąż w grze`,
     known: 'Co wiemy o rękach',
     knownDetail:
@@ -462,7 +462,7 @@ export const pl: Messages = {
         title: 'Ile warte są karty',
         body: [
           'As: 1 punkt. Od 2 do 10: wartość karty. Walet, Dama, Król: 10 punktów. Joker: 0.',
-          '~Ta wartość liczy się tylko przy podliczaniu. Nie wpływa na to, co możesz wyłożyć — tam liczy się figura. Król i Dama są warte po 10, ale pary nie tworzą.',
+          '~Te punkty liczą się tylko przy podliczaniu. Nie wpływają na to, co możesz wyłożyć — tam liczy się wartość karty. Król i Dama są warte po 10, ale pary nie tworzą.',
         ],
       },
       {
@@ -638,7 +638,7 @@ export const pl: Messages = {
     searchingDetail: 'Twój stół jest otwarty dla wszystkich. Poczekaj na graczy albo zacznij z botami.',
     startWithBots: 'Zacznij z dwoma botami',
     orInvite: 'Albo zaproś kogoś tym kodem',
-    ruleZap: (n) => `Ogłasza się przy ${n} punktach`,
+    ruleZap: (n) => `Ogłasza się przy najwyżej ${n} punktach`,
     ruleRuns: (min, same) => `Sekwensy od ${min}, ${same ? 'ten sam kolor' : 'dowolne kolory'}`,
     ruleAnyCard: 'Z sekwensu można wziąć dowolną kartę',
     ruleJokers: 'Z jokerami',

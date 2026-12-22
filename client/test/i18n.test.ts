@@ -279,6 +279,48 @@ describe('le glossaire', () => {
   });
 });
 
+/**
+ * On annonce avec cinq points ou moins, jamais à partir de cinq : une seule
+ * préposition suffit à dire la règle à l'envers, et le joueur attend alors une
+ * main forte.
+ */
+describe('le seuil de l’annonce', () => {
+  /** Ce qui dit « au plus », et ce qui dit « à partir de », dans chaque langue. */
+  const LIMIT: Record<Locale, [atMost: string, from: string]> = {
+    fr: ['au plus|ou moins', 'à partir de|dès|au moins|minimum'],
+    nl: ['hoogstens|of minder', 'vanaf|minstens|of meer'],
+    de: ['höchstens|oder weniger', 'ab|mindestens|oder mehr'],
+    en: ['at most|or less', 'from|at least|or more'],
+    da: ['højst|eller mindre', 'fra|mindst|eller mere'],
+    sv: ['högst|eller mindre', 'från|minst|eller mer'],
+    fi: ['enintään|tai alle|tai vähemmän', 'alkaen|vähintään|tai enemmän'],
+    it: ['al massimo|o meno', 'a partire da|almeno|o più'],
+    es: ['un máximo de|o menos', 'a partir de|desde|al menos|o más'],
+    pt: ['no máximo|ou menos', 'a partir de|desde|pelo menos|ou mais'],
+    ro: ['cel mult|sau mai puțin', 'de la|începând cu|cel puțin|sau mai mult'],
+    cs: ['nejvýš|či míň|nebo míň', 'od|aspoň|nejméně|nebo víc'],
+    pl: ['najwyżej|lub mniej', 'od|co najmniej|lub więcej'],
+  };
+  const says = (phrase: string, words: string) => new RegExp(`(?<!\\p{L})(${words})(?!\\p{L})`, 'iu').test(phrase);
+
+  it.each(LOCALES)('%s : au plus tant de points, jamais à partir de', (code) => {
+    const { lobby, parcours, tutorial, rules } = catalogueOf(code) as typeof fr;
+    const [atMost, from] = LIMIT[code];
+    for (const n of [5, 7] as const) {
+      const table: ZapVariants = { zapThreshold: n, sameSuitRuns: true, minRun: 3, pickMiddle: false, rebound: true, jokers: false };
+      const spoken = {
+        salon: `${lobby.zapAt} ${lobby.points(n)}`,
+        'règles de la table': parcours.ruleZap(n),
+        tutoriel: tutorial.callBody(n),
+        règles: rules.sections(table)[4].body[0],
+      };
+      for (const [where, phrase] of Object.entries(spoken)) {
+        expect([where, phrase, phrase.includes(String(n)), says(phrase, atMost), says(phrase, from)]).toEqual([where, phrase, true, true, false]);
+      }
+    }
+  });
+});
+
 describe('le choix de la langue', () => {
   let saved: Map<string, string>;
   const speak = (...languages: string[]) => vi.stubGlobal('navigator', { languages, language: languages[0] });

@@ -107,7 +107,7 @@ describe('l’hôte', () => {
 const QUESTIONS = [
   'Qui peut entrer',
   'Rythme',
-  'On annonce à',
+  'On annonce avec au plus',
   'Suites',
   'Suite minimale',
   'Prendre au milieu',

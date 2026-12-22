@@ -96,7 +96,7 @@ export const fr = {
     live: 'En direct',
     async: 'Chacun son heure',
     asyncRule: 'Chacun a 24 heures pour jouer. Passé ce délai, il est exclu de la partie\u00a0; en pause, un robot joue à sa place.',
-    zapAt: 'On annonce à',
+    zapAt: 'On annonce avec au plus',
     points: (n: number) => `${n} points`,
     runs: 'Suites',
     sameSuit: 'Même couleur',
@@ -726,7 +726,7 @@ export const fr = {
     startWithBots: 'Commencer avec deux robots',
     orInvite: 'Ou invitez quelqu’un avec ce code',
     // Les règles de la table en une ligne, au salon.
-    ruleZap: (n: number) => `Annonce à ${n} points`,
+    ruleZap: (n: number) => `Annonce à ${n} points ou moins`,
     ruleRuns: (min: number, same: boolean) => `Suites dès ${min} cartes, ${same ? 'même couleur' : 'toutes couleurs'}`,
     ruleAnyCard: 'Toute carte d’une suite se prend',
     ruleJokers: 'Avec jokers',
