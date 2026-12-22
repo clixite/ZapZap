@@ -41,6 +41,7 @@ export async function startServer(env: Record<string, string>): Promise<ServerPr
     await new Promise((resolve) => setTimeout(resolve, 50));
   }
   const url = `http://127.0.0.1:${announced()}`;
+  await fetch(`${url}/api/health`);
   return {
     url,
     child,
