@@ -22,6 +22,7 @@ import { config } from '../config';
 import { describeError, log } from '../log';
 import type { Broadcaster, Tab } from '../sockets/contract';
 import { dealChoicesFor, viewFor } from '../sockets/views';
+import { Tabs } from './tabs';
 import { KeyedTimer, PlayerTimers } from './timers';
 
 export interface RoomCallbacks {
@@ -161,7 +162,7 @@ export class Room {
 
   state: RoomState;
 
-  private sockets = new Map<string, Set<Tab>>();
+  private tabs = new Tabs();
   /** Coupures récentes : le joueur est encore considéré comme là. */
   private graces = new PlayerTimers();
   /** Au salon, sièges gardés au-delà de la grâce ordinaire. */
@@ -337,11 +338,11 @@ export class Room {
       // Au décompte, n'importe qui peut relancer : tant qu'un joueur est devant
       // les scores, on le laisse faire. Le dernier parti, c'est à tous.
       const awake = this.state.players.filter((p) => this.isAwake(p));
-      const someoneThere = awake.some((p) => this.sockets.has(p.id));
+      const someoneThere = awake.some((p) => this.tabs.has(p.id));
       return { key: `${roundIndex}:scoring`, players: someoneThere ? [] : awake };
     }
     const pending = this.pendingPlayer();
-    const reachable = pending && this.isAwake(pending) && !this.sockets.has(pending.id);
+    const reachable = pending && this.isAwake(pending) && !this.tabs.has(pending.id);
     return {
       key: `${roundIndex}:${round?.turnsPlayed}:${pending?.id}:${phase}:${round?.turnStep}`,
       players: reachable ? [pending] : [],
@@ -384,10 +385,10 @@ export class Room {
   broadcastViews(): void {
     // Personne à qui diffuser : on ne sérialise rien. Une table asynchrone est
     // vide par nature, et `viewFor` n'est pas gratuit.
-    if (this.sockets.size === 0) return;
-    for (const [userId, sockets] of this.sockets) {
+    if (this.tabs.size === 0) return;
+    for (const [userId, tabs] of this.tabs) {
       const view = this.viewOf(userId);
-      for (const socket of sockets) socket.emit('game:view', view);
+      for (const socket of tabs) socket.emit('game:view', view);
     }
   }
 
@@ -578,7 +579,7 @@ export class Room {
       if (!pending) {
         const anyone = this.state.players.find((p) => !p.eliminated);
         if (anyone) this.apply({ type: 'NEXT_ROUND', playerId: anyone.id });
-      } else if (this.sockets.has(pending.id) && !awaiting.lastCall) {
+      } else if (this.tabs.has(pending.id) && !awaiting.lastCall) {
         awaiting.lastCall = now + LAST_CALL_MS;
         this.broadcastViews();
         this.callbacks.onChanged?.(this);
@@ -607,7 +608,7 @@ export class Room {
     const pending = this.pendingPlayer();
     if (this.disposed || !awaiting || awaiting.warned || deadline === null || !pending) return false;
     const leftMs = deadline - now;
-    if (leftMs > WARN_BEFORE_MS || leftMs < WARN_AT_LEAST_MS || this.sockets.has(pending.id)) return false;
+    if (leftMs > WARN_BEFORE_MS || leftMs < WARN_AT_LEAST_MS || this.tabs.has(pending.id)) return false;
 
     void this.callbacks.onExpulsionNear?.(this, pending.id, leftMs).then((settled) => {
       // Il a pu jouer pendant l'envoi : ce n'est alors plus cette attente-là.
@@ -961,9 +962,7 @@ export class Room {
     // Le socket d'abord, l'état ensuite : c'est le changement d'état qui
     // relance la table, et elle ne repart que si quelqu'un la regarde.
     // Dans l'autre ordre, elle se croyait encore vide et ne repartait jamais.
-    let set = this.sockets.get(userId);
-    if (!set) this.sockets.set(userId, (set = new Set()));
-    set.add(socket);
+    this.tabs.add(userId, socket);
 
     // On se fie à l'état, pas au minuteur de grâce : après un redémarrage du
     // serveur, les joueurs sont marqués déconnectés sans qu'aucun minuteur
@@ -994,12 +993,7 @@ export class Room {
    */
   detach(userId: string, socket: Tab): void {
     void socket.leave(this.code);
-    const set = this.sockets.get(userId);
-    if (!set) return;
-    set.delete(socket);
-    if (set.size > 0) return;
-    this.sockets.delete(userId);
-    if (!this.isMember(userId)) return;
+    if (!this.tabs.remove(userId, socket) || !this.isMember(userId)) return;
 
     // La grâce s'ouvre avant que la table n'apprenne la coupure : c'est elle
     // qui dit si le joueur est encore attendu ou déjà remplacé.
@@ -1033,7 +1027,7 @@ export class Room {
    * bon moment, mais la barre passe : les autres n'attendent pas après lui.
    */
   private onGraceExpired(userId: string, graceMs: number): void {
-    if (this.disposed || this.sockets.has(userId)) return;
+    if (this.disposed || this.tabs.has(userId)) return;
     if (this.state.phase === 'lobby') {
       this.relieveAbsentHost();
       const lobbyMs = this.options.lobbyGraceMs ?? graceMs * LOBBY_GRACE_FACTOR;
@@ -1053,7 +1047,7 @@ export class Room {
    * la table entière.
    */
   private releaseSeat(userId: string): void {
-    if (this.disposed || this.state.phase !== 'lobby' || this.sockets.has(userId)) return;
+    if (this.disposed || this.state.phase !== 'lobby' || this.tabs.has(userId)) return;
     if (this.state.players.some((p) => !isBotId(p.id) && p.id !== userId)) this.removePlayer(userId);
   }
 
@@ -1107,23 +1101,21 @@ export class Room {
    * où il n'est plus.
    */
   private dismiss(userId: string, code: RoomClosedCode, reason: string, until?: number): void {
-    for (const socket of this.sockets.get(userId) ?? []) {
+    for (const socket of this.tabs.of(userId)) {
       socket.emit('room:closed', { reason, code, ...(until && { until }) });
       void socket.leave(this.code);
     }
-    this.sockets.delete(userId);
+    this.tabs.forget(userId);
   }
 
   leave(userId: string, socket: Tab): void {
-    const set = this.sockets.get(userId);
-    set?.delete(socket);
-    if (set?.size === 0) this.sockets.delete(userId);
+    this.tabs.remove(userId, socket);
     void socket.leave(this.code);
     const removed = this.removePlayer(userId);
     // Une partie commencée ne rend pas les sièges : celui qui quitte reste à
     // table, marqué absent, et son tour se jouera tout seul. Sans ce marquage,
     // la table le croirait présent et l'attendrait à chaque tour.
-    if (!removed.ok && this.isMember(userId) && !this.sockets.has(userId)) {
+    if (!removed.ok && this.isMember(userId) && !this.tabs.has(userId)) {
       this.apply({ type: 'SET_CONNECTED', playerId: userId, connected: false });
     }
     if (this.connectedCount() === 0) this.callbacks.onEmpty?.(this);
@@ -1150,9 +1142,7 @@ export class Room {
     if (!result.ok) return result;
 
     if (socket) {
-      const set = this.sockets.get(userId);
-      set?.delete(socket);
-      if (set?.size === 0) this.sockets.delete(userId);
+      this.tabs.remove(userId, socket);
       void socket.leave(this.code);
     }
     this.emitEvent({ type: 'player-left', playerId: userId, pseudo });
@@ -1161,7 +1151,7 @@ export class Room {
   }
 
   connectedCount(): number {
-    return this.sockets.size;
+    return this.tabs.size;
   }
 
   /**
@@ -1189,9 +1179,9 @@ export class Room {
     this.turnClock.stop();
     this.graces.cancelAll();
     this.seatHolds.cancelAll();
-    for (const sockets of this.sockets.values()) {
-      for (const socket of sockets) void socket.leave(this.code);
+    for (const [, tabs] of this.tabs) {
+      for (const socket of tabs) void socket.leave(this.code);
     }
-    this.sockets.clear();
+    this.tabs.clear();
   }
 }
