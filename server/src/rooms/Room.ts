@@ -52,6 +52,16 @@ export interface RoomOptions {
  */
 const RESTORE_SPREAD_MS = 3_000;
 
+/** Plafond de l'attente entre deux essais d'un coup automatique qui ne passe pas. */
+const AUTOPLAY_RETRY_MAX_MS = 60_000;
+
+/** Un coup que la table doit jouer d'elle-même : lequel, quand, et comment. */
+interface Autoplay {
+  key: string;
+  delayMs: number;
+  play: () => void;
+}
+
 /**
  * Une table.
  *
@@ -69,6 +79,10 @@ export class Room {
   private sockets = new Map<string, Set<Socket>>();
   private graceTimers = new Map<string, ReturnType<typeof setTimeout>>();
   private autoplayTimer: ReturnType<typeof setTimeout> | null = null;
+  /** Le coup pour lequel ce minuteur est armé. */
+  private autoplayKey: string | null = null;
+  /** Essais infructueux d'affilée du même coup : ils espacent les suivants. */
+  private autoplayFailures = 0;
   private turnTimer: ReturnType<typeof setTimeout> | null = null;
   private turnDeadline: number | null = null;
   /** Clé du tour courant : sert à ne pas réarmer le minuteur pour rien. */
@@ -152,6 +166,7 @@ export class Room {
     if (!result.ok) return result;
     this.state = result.state;
     this.updatedAt = Date.now();
+    this.autoplayFailures = 0;
     if (phaseBefore !== 'round-scoring' && this.state.phase === 'round-scoring') {
       this.accumulateRoundStats();
     }
@@ -320,6 +335,7 @@ export class Room {
     const pending = this.pendingPlayer();
     if (!pending || pending.id !== playerId) return;
 
+    const before = this.state;
     // Comme l'autoplay : on est dans un rappel de minuteur, une exception qui
     // remonte d'ici n'a personne pour l'attraper et arrête tout le serveur.
     try {
@@ -327,6 +343,13 @@ export class Room {
       if (action) this.apply(action);
     } catch (error) {
       console.error(`[room ${this.code}] coup neutre impossible`, error);
+    }
+    // Rien n'a bougé : le minuteur a servi pour rien, et personne d'autre ne
+    // peut jouer ce tour. On le réarme plutôt que de laisser la table en plan.
+    if (this.state === before) {
+      this.lastTurnKey = null;
+      this.armTurnTimer();
+      this.broadcastViews();
     }
   }
 
@@ -425,8 +448,15 @@ export class Room {
     return !this.isWatched() && !this.state.players.some((p) => this.isAwake(p));
   }
 
-  private scheduleAutoplay(): void {
-    if (this.autoplayTimer || this.isDormant()) return;
+  /**
+   * Ce que la table doit jouer d'elle-même maintenant, ou `null`.
+   *
+   * Une seule fonction répond, pour le décompte comme pour le tour de jeu, et
+   * elle donne à sa réponse une clé : c'est elle qui dit si le minuteur déjà
+   * armé est encore le bon.
+   */
+  private nextAutoplay(): Autoplay | null {
+    if (this.isDormant()) return null;
 
     /*
      * Le décompte s'enchaîne tout seul quand celui qui devrait le faire n'est
@@ -435,49 +465,79 @@ export class Room {
      */
     const advancer = this.scoringAdvancer();
     if (advancer) {
-      this.autoplayTimer = setTimeout(() => {
-        this.autoplayTimer = null;
-        if (this.disposed) return;
-        /*
-         * On redemande au dernier moment plutôt que de croire la photo prise
-         * six secondes plus tôt : l'hôte a pu reprendre sa place entre-temps,
-         * et lui arracher l'écran des scores au moment où il revient dessus
-         * serait exactement ce qu'on cherchait à éviter.
-         */
-        const still = this.scoringAdvancer();
-        if (!still) return;
-        try {
-          this.apply({ type: 'NEXT_ROUND', playerId: still.id });
-        } catch (error) {
-          console.error(`[room ${this.code}] enchaînement de manche impossible`, error);
-        }
-      }, this.options.scoringAutoAdvanceMs ?? config.scoringAutoAdvanceMs);
-      return;
+      return {
+        key: `scoring:${this.state.roundIndex}:${advancer.id}`,
+        delayMs: this.options.scoringAutoAdvanceMs ?? config.scoringAutoAdvanceMs,
+        play: () => this.apply({ type: 'NEXT_ROUND', playerId: advancer.id }),
+      };
     }
 
     const pending = this.pendingPlayer();
-    if (!pending || !this.playsItself(pending)) return;
+    if (!pending || !this.playsItself(pending)) return null;
+    return {
+      key: this.turnKey()!,
+      delayMs: this.options.botDelayMs ?? config.botDelayMs,
+      play: () => this.playBotTurn(),
+    };
+  }
 
-    const delay = (this.options.botDelayMs ?? config.botDelayMs) + this.restoreDelayMs;
-    this.autoplayTimer = setTimeout(() => {
-      this.autoplayTimer = null;
-      if (this.disposed) return;
-      /*
-       * Un robot qui trébuche ne doit pas emporter le serveur.
-       *
-       * On est dans le rappel d'un `setTimeout` : une exception qui remonte
-       * d'ici n'a personne pour l'attraper, c'est un `uncaughtException`, et
-       * Node arrête le processus — **toutes** les tables tombent parce qu'une
-       * seule main a mis le robot en défaut. On journalise et on rend la main
-       * au minuteur de tour, qui jouera le coup par défaut.
-       */
+  /**
+   * Arme le minuteur du prochain coup automatique.
+   *
+   * Il appartient au tour qui l'a armé, comme le minuteur des joueurs. Tant que
+   * la clé ne change pas on n'y touche pas — un voisin qui se déconnecte ne
+   * repousse pas le robot — et dès qu'elle change, l'ancien est annulé. Sans
+   * cette clé, un minuteur armé pour un tour révolu occupait la place : l'hôte
+   * qui sortait de pause et lançait la manche dans les six secondes laissait le
+   * robot donneur sans minuteur, et la table figée.
+   */
+  private scheduleAutoplay(): void {
+    const next = this.disposed ? null : this.nextAutoplay();
+    const key = next?.key ?? null;
+    if (key === this.autoplayKey) return;
+
+    if (this.autoplayTimer) clearTimeout(this.autoplayTimer);
+    this.autoplayTimer = null;
+    this.autoplayKey = key;
+    if (!next) return;
+
+    // Un coup qui ne passe pas se retente de moins en moins souvent : assez pour
+    // que la table reparte dès que la cause est levée, pas assez pour qu'elle
+    // occupe le serveur et le journal en attendant.
+    const delay = Math.min(next.delayMs * 2 ** this.autoplayFailures, AUTOPLAY_RETRY_MAX_MS);
+    this.autoplayTimer = setTimeout(() => this.runAutoplay(next.key), delay + this.restoreDelayMs);
+  }
+
+  /**
+   * L'échéance est là : on joue, et on réarme quoi qu'il arrive.
+   *
+   * On est dans le rappel d'un `setTimeout` : une exception qui remonte d'ici
+   * n'a personne pour l'attraper. On la journalise et on joue le coup par
+   * défaut — à condition que rien n'ait bougé, sinon on jouerait deux fois.
+   */
+  private runAutoplay(key: string): void {
+    this.autoplayTimer = null;
+    this.autoplayKey = null;
+    if (this.disposed) return;
+
+    // On redemande au dernier moment plutôt que de croire la photo prise à
+    // l'armement : arracher l'écran des scores à l'hôte qui revient dessus
+    // serait exactement ce qu'on cherche à éviter.
+    const due = this.nextAutoplay();
+    if (due?.key === key) {
+      const before = this.state;
       try {
-        this.playBotTurn();
+        due.play();
       } catch (error) {
         console.error(`[room ${this.code}] coup automatique impossible`, error);
-        this.forceDefaultMove();
       }
-    }, delay);
+      if (this.state === before) this.forceDefaultMove();
+      if (this.state === before) {
+        this.autoplayFailures += 1;
+        console.error(`[room ${this.code}] aucun coup automatique ne passe (${key}), essai ${this.autoplayFailures}`);
+      }
+    }
+    this.scheduleAutoplay();
   }
 
   /**
