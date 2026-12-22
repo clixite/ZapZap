@@ -17,11 +17,24 @@ import { config } from '../config';
 import { describeError, log } from '../log';
 import type { Broadcaster, Tab } from '../sockets/contract';
 import { viewFor } from '../sockets/views';
+import { trackWait, waitDeadline, type Awaiting } from './asyncWait';
 import { botAction, neutralAction, rescueAction } from './autoMoves';
 import { moveEvent } from './moveEvent';
 import { addRoundStats, type SessionStats } from './roundStats';
 import { Tabs } from './tabs';
 import { KeyedTimer, PlayerTimers } from './timers';
+import {
+  awaitsServer,
+  isAround,
+  isAwake,
+  isDormant,
+  isTurnTimed,
+  isWatched,
+  pendingPlayer,
+  playsItself,
+  scoringAdvancer,
+  turnKey,
+} from './whoseTurn';
 
 export interface RoomCallbacks {
   onChanged?: (room: Room) => void;
@@ -102,16 +115,6 @@ type RoomState = GameState & {
   /** Ce que la table attend, et depuis quand. Voir `trackWait`. */
   awaiting?: Awaiting;
 };
-
-/** Une attente sans minuteur : la clé dit laquelle, pour que son début ne bouge pas. */
-interface Awaiting {
-  key: string;
-  since: number;
-  /** Le dernier délai déjà accordé à un joueur présent. Voir `LAST_CALL_MS`. */
-  lastCall?: number;
-  /** On l'a prévenu qu'il allait être exclu. Voir `warnOverdue`. */
-  warned?: boolean;
-}
 
 /** Un coup que la table doit jouer d'elle-même : lequel, quand, et comment. */
 interface Autoplay {
@@ -282,12 +285,12 @@ export class Room {
     if (phase === 'round-scoring') {
       // Au décompte, n'importe qui peut relancer : tant qu'un joueur est devant
       // les scores, on le laisse faire. Le dernier parti, c'est à tous.
-      const awake = this.state.players.filter((p) => this.isAwake(p));
+      const awake = this.state.players.filter((p) => isAwake(p));
       const someoneThere = awake.some((p) => this.tabs.has(p.id));
       return { key: `${roundIndex}:scoring`, players: someoneThere ? [] : awake };
     }
-    const pending = this.pendingPlayer();
-    const reachable = pending && this.isAwake(pending) && !this.tabs.has(pending.id);
+    const pending = pendingPlayer(this.state);
+    const reachable = pending && isAwake(pending) && !this.tabs.has(pending.id);
     return {
       key: `${roundIndex}:${round?.turnsPlayed}:${pending?.id}:${phase}:${round?.turnStep}`,
       players: reachable ? [pending] : [],
@@ -297,7 +300,7 @@ export class Room {
   /** Diffusion, minuteur, robots, sauvegarde : dans cet ordre, après chaque coup. */
   private afterChange(): void {
     if (this.disposed) return;
-    this.trackWait();
+    trackWait(this.state);
     this.rearm();
     this.notifyAwaited();
     this.callbacks.onChanged?.(this);
@@ -339,9 +342,9 @@ export class Room {
 
   /** Un robot n'a pas de compte à rebours, même quand il tient le siège d'un humain. */
   private viewOf(userId: string): GameView {
-    const pending = this.pendingPlayer();
-    const turnDeadline = pending && this.playsItself(pending) ? null : this.turnClock.dueAt;
-    return viewFor(this.state, userId, turnDeadline, pending && this.waitDeadline());
+    const pending = pendingPlayer(this.state);
+    const turnDeadline = pending && playsItself(this.state, pending, this.graces) ? null : this.turnClock.dueAt;
+    return viewFor(this.state, userId, turnDeadline, pending && waitDeadline(this.state, this.noExpulsionBefore));
   }
 
   emitEvent(event: TransientEvent): void {
@@ -349,37 +352,13 @@ export class Room {
   }
 
   /* ---------------------------------------------------------------- */
-  /* Qui doit jouer                                                    */
+  /* Pour le journal                                                   */
   /* ---------------------------------------------------------------- */
-
-  /**
-   * Le joueur attendu, et à quel titre.
-   *
-   * En phase de donne c'est le donneur, sinon c'est celui dont c'est le tour.
-   * `null` quand la table n'attend personne — salon, décompte, fin de partie.
-   */
-  private pendingPlayer(): Player | null {
-    const round = this.state.round;
-    if (!round) return null;
-    if (this.state.phase === 'dealing') {
-      return this.state.players.find((p) => p.seat === round.dealerSeat) ?? null;
-    }
-    if (this.state.phase !== 'playing') return null;
-    return this.state.players.find((p) => p.seat === round.currentSeat) ?? null;
-  }
-
-  /** Identifie le tour en cours : change dès que la main passe ou que l'étape avance. */
-  private turnKey(): string | null {
-    const pending = this.pendingPlayer();
-    if (!pending) return null;
-    const round = this.state.round!;
-    return `${this.state.phase}:${round.roundIndex}:${pending.id}:${round.turnStep}:${round.turnsPlayed}`;
-  }
 
   /** Où en est la table, pour le journal : l'étape, et si l'on attend un robot. Pas qui. */
   private whereabouts() {
     const { code, phase, roundIndex, round } = this.state;
-    const pending = this.pendingPlayer();
+    const pending = pendingPlayer(this.state);
     return { table: code, phase, round: roundIndex, step: round?.turnStep, turn: round?.turnsPlayed, bot: pending && isBotId(pending.id) };
   }
 
@@ -399,34 +378,16 @@ export class Room {
    * personne ne l'attend, et le délai repart alors entier au retour de l'autre.
    */
   private armTurnTimer(): void {
-    const pending = this.isTurnTimed() ? this.pendingPlayer() : null;
+    const pending = isTurnTimed(this.state, this.graces) ? pendingPlayer(this.state) : null;
     if (!pending) return this.turnClock.disarm();
     const delay = this.options.turnTimeoutMs ?? config.turnTimeoutMs;
-    this.turnClock.arm(this.turnKey()!, delay, () => this.onTurnTimeout(pending.id));
-  }
-
-  /**
-   * Le tour en cours a-t-il une limite de temps ?
-   *
-   * Uniquement en temps réel, et jamais pour un robot : en asynchrone personne
-   * n'est joué à sa place, c'est tout l'intérêt du mode, et un robot a son
-   * propre délai.
-   *
-   * Et seulement si un **autre** humain attend. Le minuteur protège la table,
-   * pas l'horloge : seul face à des robots, on peut répondre à la porte et
-   * retrouver son tour. Un joueur en pause ou absent n'attend pas — un robot
-   * tient son siège — et il fait repartir le minuteur en revenant.
-   */
-  private isTurnTimed(): boolean {
-    const pending = this.pendingPlayer();
-    if (!pending || this.state.pace === 'async' || isBotId(pending.id)) return false;
-    return this.state.players.some((p) => p.id !== pending.id && this.isAwake(p) && this.isAround(p));
+    this.turnClock.arm(turnKey(this.state)!, delay, () => this.onTurnTimeout(pending.id));
   }
 
   /** Le temps est écoulé : on joue à sa place, voir `neutralAction`. */
   private onTurnTimeout(playerId: string): void {
     if (this.disposed) return;
-    const pending = this.pendingPlayer();
+    const pending = pendingPlayer(this.state);
     if (!pending || pending.id !== playerId) return;
 
     const before = this.state;
@@ -452,39 +413,6 @@ export class Room {
   /* ---------------------------------------------------------------- */
 
   /**
-   * Note depuis quand la table attend quelqu'un.
-   *
-   * La date est enregistrée avec la partie : un déploiement ne la remet pas à
-   * zéro. Une partie d'avant n'en a pas, son attente commence quand on la
-   * relit. Chaque coup change la clé, donc la date ; une connexion, non. Une
-   * pause l'efface — un robot tient le siège, on n'attend plus personne — et le
-   * retour rend un délai entier.
-   */
-  private trackWait(): void {
-    const key = this.waitKey();
-    if (key === (this.state.awaiting?.key ?? null)) return;
-    if (key) this.state.awaiting = { key, since: Date.now() };
-    else delete this.state.awaiting;
-  }
-
-  /** L'attente en cours, ou `null` si la table n'attend pas un humain à son heure. */
-  private waitKey(): string | null {
-    if (this.state.pace !== 'async') return null;
-    if (this.state.phase === 'round-scoring') {
-      // On n'y attend personne en particulier : chacun peut relancer.
-      return this.state.players.some((p) => this.isAwake(p)) ? `scoring:${this.state.roundIndex}` : null;
-    }
-    const pending = this.pendingPlayer();
-    return pending && this.isAwake(pending) ? this.turnKey() : null;
-  }
-
-  private waitDeadline(): number | null {
-    const { awaiting } = this.state;
-    if (!awaiting) return null;
-    return Math.max(awaiting.since + config.asyncTurnLimitMs, awaiting.lastCall ?? 0, this.noExpulsionBefore);
-  }
-
-  /**
    * L'échéance d'une attente, appliquée à chaque balayage.
    *
    * Pas un minuteur par table : il y en aurait des milliers, à réarmer après
@@ -498,10 +426,10 @@ export class Room {
    * semaine une manche que son robot était prêt à jouer.
    */
   checkOverdue(now = Date.now()): void {
-    const deadline = this.waitDeadline();
+    const deadline = waitDeadline(this.state, this.noExpulsionBefore);
     if (this.disposed || deadline === null || now < deadline) return;
     try {
-      const pending = this.pendingPlayer();
+      const pending = pendingPlayer(this.state);
       const awaiting = this.state.awaiting!;
       if (!pending) {
         const anyone = this.state.players.find((p) => !p.eliminated);
@@ -531,8 +459,8 @@ export class Room {
    */
   warnOverdue(now = Date.now()): boolean {
     const { awaiting } = this.state;
-    const deadline = this.waitDeadline();
-    const pending = this.pendingPlayer();
+    const deadline = waitDeadline(this.state, this.noExpulsionBefore);
+    const pending = pendingPlayer(this.state);
     if (this.disposed || !awaiting || awaiting.warned || deadline === null || !pending) return false;
     const leftMs = deadline - now;
     if (leftMs > WARN_BEFORE_MS || leftMs < WARN_AT_LEAST_MS || this.tabs.has(pending.id)) return false;
@@ -572,102 +500,6 @@ export class Room {
   /* ---------------------------------------------------------------- */
 
   /**
-   * Qui laisse la machine jouer : les robots, les joueurs en pause, les absents.
-   *
-   * Le remplaçant d'un joueur en pause est le même robot que les adversaires
-   * artificiels — il compte les cartes des autres, il ne les voit pas. Ce n'est
-   * donc pas un avantage : c'est exactement ce que la table sait déjà.
-   */
-  private playsItself(player: Player): boolean {
-    return isBotId(player.id) || player.away || this.isAbsent(player);
-  }
-
-  /**
-   * En direct, coupé et pas revenu dans les temps : un robot tient le siège.
-   *
-   * L'absence se **déduit** de la connexion, elle ne s'enregistre pas à côté de
-   * la pause. L'une est subie, l'autre choisie : se reconnecter met fin à la
-   * première d'elle-même et ne peut pas annuler la seconde par accident.
-   *
-   * En asynchrone il n'y a pas d'absent — n'avoir l'application ouverte que de
-   * temps en temps est le principe du mode, et personne n'y est remplacé.
-   */
-  private isAbsent(player: Player): boolean {
-    return this.state.pace !== 'async' && !isBotId(player.id) && !this.isAround(player);
-  }
-
-  /**
-   * Qui doit relancer la manche suivante, quand personne ne le fait.
-   *
-   * Le décompte de manche n'attend **personne** au sens du tour : ni donneur ni
-   * joueur actif. `pendingPlayer` y rend donc `null`, et ni le robot ni le
-   * minuteur ne s'armaient. Or en temps réel, seul l'hôte peut relancer : dès
-   * qu'il se met en pause, la table restait figée sur l'écran des scores, sans
-   * aucune issue, jusqu'à ce qu'elle expire. Se mettre en pause revenait à
-   * arrêter la partie de tout le monde — l'exact contraire de ce que la pause
-   * promet, puisqu'un robot est censé jouer à votre place.
-   *
-   * Rend le joueur au nom duquel le serveur doit relancer, ou `null` quand un
-   * humain est en mesure de le faire lui-même — c'est alors à lui de donner le
-   * rythme, et la table lit ses scores tant qu'elle veut.
-   */
-  private scoringAdvancer(): Player | null {
-    if (this.state.phase !== 'round-scoring') return null;
-
-    if (this.state.pace === 'async') {
-      // Chacun peut relancer : la table n'est bloquée que si plus personne
-      // n'est en mesure de le faire.
-      if (this.state.players.some((p) => this.isAwake(p))) return null;
-      return this.state.players.find((p) => !p.eliminated) ?? null;
-    }
-
-    // En direct, la barre est à l'hôte, et à lui seul.
-    const host = this.state.players.find((p) => p.id === this.state.hostId);
-    if (!host) return null;
-    if (this.playsItself(host) || host.eliminated) return host;
-    // Un hôte coupé est aussi absent qu'un hôte en pause, tant qu'il reste
-    // quelqu'un devant les scores. S'il est seul, rien ne presse : la table
-    // l'attend, et il retrouve son décompte au lieu d'une manche entamée.
-    return !host.connected && this.isWatched() ? host : null;
-  }
-
-  /** Un humain a la table sous les yeux. Celui qui a abandonné est parti pour de bon. */
-  private isWatched(): boolean {
-    return this.state.players.some((p) => !isBotId(p.id) && !p.forfeited && p.connected);
-  }
-
-  /** Un humain encore en jeu et qui tient sa place : la partie peut l'attendre. */
-  private isAwake(player: Player): boolean {
-    return !isBotId(player.id) && !player.eliminated && !player.away;
-  }
-
-  /**
-   * Plus personne pour qui jouer.
-   *
-   * Au redémarrage du serveur, chaque table asynchrone dont le joueur attendu
-   * est en pause reprenait sa partie toute seule, à un coup par 800 ms, vers
-   * zéro socket — et comme chaque coup rafraîchit `updatedAt`, le balayage ne
-   * la fermait jamais. Trente tables restaurées, c'était plusieurs minutes de
-   * processeur et de disque après chaque bascule de conteneur.
-   *
-   * L'absence de spectateur ne suffit pourtant pas à s'arrêter : une table
-   * asynchrone est vide par nature. Tant qu'un humain tient sa place, les robots
-   * finissent leurs tours — quelques coups, pas davantage, puisque la chaîne
-   * s'arrête sur lui et le fait prévenir. S'arrêter avant, c'était laisser la
-   * partie en suspens sur un robot que personne n'attendait plus.
-   *
-   * En temps réel on continue le temps de la grâce : la table est vide parce que
-   * quelqu'un a perdu sa connexion trente secondes, et elle doit tourner pour
-   * lui. Au-delà, tout le monde est parti. Continuer reviendrait à finir la
-   * partie entre robots et à inscrire une défaite à des joueurs absents ; elle
-   * attend plutôt le premier qui revient, ou le balayage.
-   */
-  private isDormant(): boolean {
-    if (this.state.pace !== 'async') return !this.state.players.some((p) => this.isAround(p));
-    return !this.isWatched() && !this.state.players.some((p) => this.isAwake(p));
-  }
-
-  /**
    * Ce que la table doit jouer d'elle-même maintenant, ou `null`.
    *
    * Une seule fonction répond, pour le décompte comme pour le tour de jeu, et
@@ -675,14 +507,14 @@ export class Room {
    * armé est encore le bon.
    */
   private nextAutoplay(): Autoplay | null {
-    if (this.isDormant()) return null;
+    if (isDormant(this.state, this.graces)) return null;
 
     /*
      * Le décompte s'enchaîne tout seul quand celui qui devrait le faire n'est
      * pas là. Traité avant le tour de jeu parce que c'est une autre phase, avec
      * un autre rythme : on laisse le temps de lire les scores.
      */
-    const advancer = this.scoringAdvancer();
+    const advancer = scoringAdvancer(this.state, this.graces);
     if (advancer) {
       return {
         key: `scoring:${this.state.roundIndex}:${advancer.id}`,
@@ -691,10 +523,10 @@ export class Room {
       };
     }
 
-    const pending = this.pendingPlayer();
-    if (!pending || !this.playsItself(pending)) return null;
+    const pending = pendingPlayer(this.state);
+    if (!pending || !playsItself(this.state, pending, this.graces)) return null;
     return {
-      key: this.turnKey()!,
+      key: turnKey(this.state)!,
       delayMs: this.options.botDelayMs ?? config.botDelayMs,
       play: () => this.playBotTurn(),
     };
@@ -761,11 +593,11 @@ export class Room {
    * deux de ces gels sur trois, le programmateur croyait n'avoir rien à faire.
    */
   checkStalled(now = Date.now()): void {
-    if (this.disposed || this.state.pace === 'async' || !this.isWatched()) return;
+    if (this.disposed || this.state.pace === 'async' || !isWatched(this.state)) return;
     // Un tour minuté a le droit de durer jusqu'à son échéance, et pas au-delà.
-    const deadline = this.isTurnTimed() ? this.turnClock.dueAt : null;
+    const deadline = isTurnTimed(this.state, this.graces) ? this.turnClock.dueAt : null;
     if (now - Math.max(this.updatedAt, deadline ?? 0) <= STALLED_AFTER_MS) return;
-    if (!this.awaitsServer()) return;
+    if (!awaitsServer(this.state, this.graces)) return;
 
     Room.stalledTables += 1;
     const seconds = Math.round((now - this.updatedAt) / 1000);
@@ -784,15 +616,6 @@ export class Room {
     }
   }
 
-  /** Est-ce au serveur de faire avancer la table, et non à un humain qui est là ? */
-  private awaitsServer(): boolean {
-    const { phase, players, hostId } = this.state;
-    if (phase === 'lobby' || phase === 'game-over') return false;
-    if (this.isTurnTimed()) return true; // son temps est écoulé depuis longtemps
-    const expected = phase === 'round-scoring' ? players.find((p) => p.id === hostId) : this.pendingPlayer();
-    return !expected || !this.isAwake(expected) || !expected.connected;
-  }
-
   /**
    * Joue le coup de secours, quand le robot a échoué.
    *
@@ -801,7 +624,7 @@ export class Room {
    * jouer, et les humains n'ont plus que « quitter » comme issue.
    */
   private forceDefaultMove(): void {
-    const pending = this.pendingPlayer();
+    const pending = pendingPlayer(this.state);
     if (!pending) return;
     try {
       const action = rescueAction(this.state, pending.id);
@@ -812,8 +635,8 @@ export class Room {
   }
 
   private playBotTurn(): void {
-    const pending = this.pendingPlayer();
-    if (!pending || !this.playsItself(pending)) return;
+    const pending = pendingPlayer(this.state);
+    if (!pending || !playsItself(this.state, pending, this.graces)) return;
 
     const action = botAction(this.state, pending.id);
     if (action) this.apply(action);
@@ -959,17 +782,11 @@ export class Room {
   private relieveAbsentHost(): void {
     if (this.state.phase !== 'lobby') return;
     const host = this.state.players.find((p) => p.id === this.state.hostId);
-    if (host && this.isAround(host)) return;
+    if (host && isAround(host, this.graces)) return;
     const heir = this.state.players.find((p) => !isBotId(p.id) && p.connected);
     if (!heir) return;
     this.apply({ type: 'PASS_HOST', playerId: heir.id });
     this.emitEvent({ type: 'host-changed', hostId: heir.id });
-  }
-
-  /** Un humain connecté, ou coupé depuis trop peu de temps pour le compter absent. */
-  private isAround(player: Player): boolean {
-    if (isBotId(player.id) || player.forfeited) return false;
-    return player.connected || this.graces.has(player.id);
   }
 
   /** `pausedUntil` : il sort parce qu'il est écarté des tables ouvertes à tous, jusqu'à cette date. */
@@ -1059,7 +876,7 @@ export class Room {
    * depuis cinq minutes ne fait pas une table où envoyer un inconnu.
    */
   humanCount(): number {
-    return this.state.players.filter((p) => this.isAround(p)).length;
+    return this.state.players.filter((p) => isAround(p, this.graces)).length;
   }
 
   /* ---------------------------------------------------------------- */
