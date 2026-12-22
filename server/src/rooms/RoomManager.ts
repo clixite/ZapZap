@@ -49,6 +49,8 @@ export class RoomManager {
   /** Tables dont l'état a changé et attend d'être écrit. */
   private dirty = new Map<string, Room>();
   private flushTimer: ReturnType<typeof setTimeout> | null = null;
+  /** Tables que la base refuse d'écrire : dit une fois au journal, pas toutes les deux secondes. */
+  private unsaved = new Set<string>();
 
   /**
    * L'état part sur le disque, mais pas à chaque coup.
@@ -71,6 +73,10 @@ export class RoomManager {
       return;
     }
     this.dirty.set(room.code, room);
+    this.scheduleFlush();
+  }
+
+  private scheduleFlush(): void {
     if (this.flushTimer) return;
     this.flushTimer = setTimeout(() => {
       this.flushTimer = null;
@@ -81,21 +87,44 @@ export class RoomManager {
 
   /** Écrit tout ce qui attend. Appelé par le minuteur et à l'arrêt. */
   private flush(): void {
-    for (const room of this.dirty.values()) this.write(room);
+    const rooms = [...this.dirty.values()];
     this.dirty.clear();
+    for (const room of rooms) this.write(room);
   }
 
+  /**
+   * Une écriture qui échoue ne lève pas : disque plein, on perd la sauvegarde,
+   * pas la partie, ni les autres tables, ni l'arrêt du serveur. La table reste
+   * à écrire et repasse avec le prochain groupe.
+   */
   private write(room: Room): void {
     if (!this.db) return;
-    this.writeStmt ??= this.db.prepare(
-      `INSERT INTO live_rooms (code, state, updated_at) VALUES (?, ?, ?)
-       ON CONFLICT(code) DO UPDATE SET state = excluded.state, updated_at = excluded.updated_at`,
-    );
-    this.writeStmt.run(room.code, JSON.stringify(room.state), room.updatedAt);
+    try {
+      this.writeStmt ??= this.db.prepare(
+        `INSERT INTO live_rooms (code, state, updated_at) VALUES (?, ?, ?)
+         ON CONFLICT(code) DO UPDATE SET state = excluded.state, updated_at = excluded.updated_at`,
+      );
+      this.writeStmt.run(room.code, JSON.stringify(room.state), room.updatedAt);
+      if (this.unsaved.delete(room.code)) console.log(`[room ${room.code}] enregistrée de nouveau.`);
+    } catch (error) {
+      if (!this.unsaved.has(room.code)) {
+        console.error(`[room ${room.code}] non enregistrée, nouvel essai à suivre :`, error);
+      }
+      this.unsaved.add(room.code);
+      this.dirty.set(room.code, room);
+      this.scheduleFlush();
+    }
   }
 
   private forget(code: string): void {
-    this.db?.prepare('DELETE FROM live_rooms WHERE code = ?').run(code);
+    // Sans quoi une écriture en attente ferait renaître la table effacée.
+    this.dirty.delete(code);
+    this.unsaved.delete(code);
+    try {
+      this.db?.prepare('DELETE FROM live_rooms WHERE code = ?').run(code);
+    } catch (error) {
+      console.error(`[room ${code}] non effacée :`, error instanceof Error ? error.message : 'erreur inconnue');
+    }
   }
 
   private restore(): void {
@@ -313,12 +342,13 @@ export class RoomManager {
 
   stop(): void {
     clearInterval(this.sweepTimer);
-    if (this.flushTimer) clearTimeout(this.flushTimer);
-    this.flushTimer = null;
     // Rien ne doit rester en attente d'écriture quand le processus s'arrête :
     // c'est le seul moment où le regroupement pourrait coûter une partie.
     this.flush();
     for (const room of this.rooms.values()) room.dispose();
     this.rooms.clear();
+    this.dirty.clear();
+    if (this.flushTimer) clearTimeout(this.flushTimer);
+    this.flushTimer = null;
   }
 }

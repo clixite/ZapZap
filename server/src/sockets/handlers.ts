@@ -137,7 +137,13 @@ export function registerHandlers({ io, rooms, users }: HandlerDeps): void {
 
   io.on('connection', (socket) => {
     const userId = socket.data.userId as string;
-    users.touch(userId);
+    try {
+      users.touch(userId);
+    } catch (error) {
+      // Une date de passage perdue ne vaut pas une connexion : sans ce filet,
+      // disque plein, le socket restait ouvert sans aucun gestionnaire.
+      console.error('Date de passage non enregistrée :', error instanceof Error ? error.message : 'erreur inconnue');
+    }
 
     /** Comme `reply`, avec le seau de jetons devant : un flot d'appels est rejeté, pas traité. */
     const limited = <T,>(event: string, ack: unknown, produce: () => Ack<T>): void =>
