@@ -991,7 +991,7 @@ story('un tour complet : qui joue, qui a posé quoi', async () => {
 
   // Le bandeau doit toujours nommer quelqu'un : c'est lui qui répond à « qui
   // joue ? », et il ne doit jamais être vide entre deux coups.
-  const banner = page.locator('[role="status"]').first();
+  const banner = page.locator('[data-turn]');
   const text = (await banner.textContent()) ?? '';
   check(/À vous|Au tour de/.test(text), `le bandeau de tour nomme le joueur attendu (« ${text.trim()} »)`);
 

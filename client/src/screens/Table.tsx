@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type MouseEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { ELIMINATION_SCORE, EMOTES, handValue, type EmoteId, type GameView, type Player } from '@zapzap/shared';
 import { isMuted, play, setMuted } from '../audio';
@@ -6,7 +6,7 @@ import { Avatar } from '../components/Avatar';
 import { MiniCards } from '../components/CardFace';
 import { DealPicker, DealWaiting } from '../components/DealPicker';
 import { FirstTimeTutorial, tutorialSeen } from '../components/FirstTimeTutorial';
-import { HandFan } from '../components/HandFan';
+import { HandFan, HINT_ID } from '../components/HandFan';
 import { useT } from '../i18n';
 import { EMOTE_GLYPHS, EventTicker, TurnCountdown, useEmoteBubbles } from '../components/LiveFeedback';
 import { IconBack, IconHistory, IconMuted, IconSmile, IconSound } from '../components/icons';
@@ -32,6 +32,7 @@ import { useStagedView } from '../hooks/useStagedView';
 import { useTableSounds } from '../hooks/useTableSounds';
 import { useWakeLock } from '../hooks/useWakeLock';
 import { useGame, useGameChannel } from '../store/game';
+import { say } from '../store/narrator';
 import { useSession } from '../store/session';
 
 /**
@@ -64,8 +65,11 @@ export function Table() {
   const user = useSession((s) => s.user);
   const connected = useSession((s) => s.connected);
   const [selected, setSelected] = useState<string[]>([]);
-  /** Premier tap sur ZapZap : armé. Deuxième : envoyé. Un raté coûte 30 points. */
-  const [zapArmed, setZapArmed] = useState(false);
+  /**
+   * Premier tap sur ZapZap : armé, pour ce temps-là. Deuxième : envoyé. Un raté
+   * coûte 30 points.
+   */
+  const [zapArmed, setZapArmed] = useState(0);
   const [showLog, setShowLog] = useState(false);
   const [showEmotes, setShowEmotes] = useState(false);
   const [showMenu, setShowMenu] = useState(false);
@@ -133,7 +137,7 @@ export function Table() {
   const seat = view?.round?.currentSeat;
   useEffect(() => {
     setSelected([]);
-    setZapArmed(false);
+    setZapArmed(0);
   }, [step, seat, view?.phase]);
 
   // « C'est à toi » s'entend : le joueur a souvent l'écran dans la poche.
@@ -171,7 +175,7 @@ export function Table() {
 
   useEffect(() => {
     if (!zapArmed) return;
-    const timer = setTimeout(() => setZapArmed(false), 3000);
+    const timer = setTimeout(() => setZapArmed(0), zapArmed);
     return () => clearTimeout(timer);
   }, [zapArmed]);
 
@@ -224,12 +228,15 @@ export function Table() {
     });
   };
 
-  const zap = async () => {
+  const zap = async (event: MouseEvent) => {
     if (!zapArmed) {
-      setZapArmed(true);
+      // `detail` compte les clics d'un pointeur : zéro, c'est le clavier ou un
+      // lecteur d'écran. Entendre la question prend déjà les trois secondes.
+      setZapArmed(event.detail === 0 ? 12_000 : 3_000);
+      say(t.spoken.confirmZap);
       return;
     }
-    setZapArmed(false);
+    setZapArmed(0);
     await playMove('game:zap', undefined, { kind: 'zap' });
   };
 
@@ -564,7 +571,7 @@ export function Table() {
           interactive={canDiscard && !busy}
           onDiscard={discard}
           onZap={zap}
-          zapArmed={zapArmed}
+          zapArmed={zapArmed > 0}
           busy={busy}
           total={total}
           dealing={dealing}
@@ -613,7 +620,7 @@ function HandArea({
   onToggle: (id: string) => void;
   interactive: boolean;
   onDiscard: () => void;
-  onZap: () => void;
+  onZap: (event: MouseEvent) => void;
   zapArmed: boolean;
   busy: boolean;
   total: number;
@@ -677,6 +684,7 @@ function HandArea({
             type="button"
             onClick={onDiscard}
             disabled={!interactive || selected.length === 0 || busy}
+            aria-describedby={selected.length > 0 ? HINT_ID : undefined}
             className="flex-1 rounded-xl bg-volt-500 py-3 font-display text-lg font-bold text-storm-950 transition-transform active:scale-[0.98] disabled:opacity-40"
           >
             {t.table.discardAction}

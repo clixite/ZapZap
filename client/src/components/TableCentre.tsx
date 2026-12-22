@@ -4,7 +4,7 @@ import { vibrate } from '../haptics';
 import { useTimers } from '../hooks/useTimers';
 import { useT } from '../i18n';
 import { Avatar } from './Avatar';
-import { CardBack, CardFace, CardStack } from './CardFace';
+import { CardBack, CardFace, CardStack, describeCard } from './CardFace';
 import { STACK_LIFT, discardFan, type FeltLayout } from './tableLayout';
 
 /**
@@ -115,6 +115,8 @@ export function TableCentre({
       <Pile
         x={fan.x}
         y={layout.discard.y}
+        // L'étiquette ne dit que « Volt » : à l'oreille, il manque de quoi l'on parle.
+        name={author === null ? t.table.discard : `${t.table.discard} — ${author.isMe ? t.table.youPlayed : author.pseudo}`}
         labelW={fan.labelW}
         slotH={layout.cardH + STACK_LIFT}
         showLabel={layout.showPileLabels}
@@ -246,12 +248,20 @@ function DiscardCard({
   onTouch: () => void;
   onShaken: () => void;
 }) {
+  const t = useT();
   return (
     <span
       className={`block rounded-lg ${takeable ? 'zz-turn' : ''} ${shaking ? 'zz-shake' : ''}`}
       onAnimationEnd={shaking ? onShaken : undefined}
     >
-      <CardFace card={card} width={width} muted={blocked} onClick={takeable || blocked ? onTouch : undefined} />
+      <CardFace
+        card={card}
+        width={width}
+        muted={blocked}
+        onClick={takeable || blocked ? onTouch : undefined}
+        // « Dame de trèfle » seul, à côté de la pioche, ne dit pas qu'on peut la prendre.
+        label={takeable ? t.spoken.take(describeCard(card)) : undefined}
+      />
     </span>
   );
 }
@@ -332,6 +342,7 @@ function EmptySlot({ width }: { width: number }) {
 function Pile({
   x,
   y,
+  name,
   labelW = 144,
   slotH,
   showLabel,
@@ -341,6 +352,8 @@ function Pile({
 }: {
   x: number;
   y: number;
+  /** Le nom parlé du tas, quand son étiquette ne suffit pas à le désigner. */
+  name?: string;
   /** Au-delà, l'étiquette passerait sur celle du tas voisin. */
   labelW?: number;
   /** Voir `showPileLabels` : sur un feutre court, l'étiquette gêne plus qu'elle n'aide. */
@@ -368,6 +381,8 @@ function Pile({
 }) {
   return (
     <div
+      role={name ? 'group' : undefined}
+      aria-label={name}
       className="absolute flex flex-col items-center gap-1"
       style={{ left: x, top: y, transform: 'translate(-50%, -50%)' }}
     >

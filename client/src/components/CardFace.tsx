@@ -211,9 +211,11 @@ export interface CardFaceProps {
   /** Rend la carte cliquable au clavier et annonce son rôle. */
   label?: string;
   disabled?: boolean;
+  /** Dans un groupe parcouru aux flèches, une seule carte est un arrêt de Tab. */
+  tabIndex?: number;
 }
 
-export function CardFace({ card, width, selected, dimmed, muted, onClick, label, disabled }: CardFaceProps) {
+export function CardFace({ card, width, selected, dimmed, muted, onClick, label, disabled, tabIndex }: CardFaceProps) {
   const height = width * 1.5;
   // L'encre fonce avec le carton : le rang d'une carte hors jeu se lit encore.
   const ink = muted ? `color-mix(in srgb, ${inkFor(card)} 55%, var(--color-storm-950))` : inkFor(card);
@@ -304,6 +306,7 @@ export function CardFace({ card, width, selected, dimmed, muted, onClick, label,
       data-card={cardId(card)}
       onClick={onClick}
       disabled={disabled}
+      tabIndex={tabIndex}
       aria-pressed={selected}
       // Touchable pour s'expliquer, pas pour se laisser prendre.
       aria-disabled={muted}
