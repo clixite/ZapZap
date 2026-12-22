@@ -5,7 +5,7 @@ import type { PushPayload } from './push';
  *
  * Les catalogues du client ne sont pas importés : ils tireraient toute
  * l'interface dans le serveur pour deux phrases. Le vocabulaire, lui, en vient
- * mot pour mot — « jij bent aan zet », « twoja kolej » — pour que la
+ * mot pour mot — « jij bent aan zet », « Twoja kolej » — pour que la
  * notification parle comme l'application qu'elle rouvre, tutoiement compris.
  *
  * Trois formes de pluriel suffisent aux treize langues, d'où `Intl.PluralRules`
@@ -99,15 +99,15 @@ const TEXTS = {
     report: 'Een melding om te bekijken',
   },
   pl: {
-    yourTurn: 'twoja kolej',
+    yourTurn: 'Twoja kolej',
     table: 'Stół',
     waiting: {
-      one: 'przeciwnik czeka na ciebie',
-      few: 'przeciwnicy czekają na ciebie',
-      other: 'przeciwników czeka na ciebie',
+      one: 'przeciwnik czeka na Ciebie',
+      few: 'przeciwnicy czekają na Ciebie',
+      other: 'przeciwników czeka na Ciebie',
     },
     timeLeft: (time) => `masz jeszcze ${time} na ruch`,
-    orExpelled: 'zagraj, inaczej grozi ci wykluczenie z gry',
+    orExpelled: 'zagraj, inaczej grozi Ci wykluczenie z partii',
     report: 'Zgłoszenie do rozpatrzenia',
   },
   pt: {

@@ -17,7 +17,7 @@ it.each(LOCALES)('%s : une exclusion se dit, et autrement qu’un départ', asyn
   const { table, gameOver, lobby, home, errors } = t();
   expect(new Set([table.expelled, table.left, table.eliminated]).size).toBe(3);
   expect(new Set([table.wasExpelled, table.hasLeft, table.isEliminated]).size).toBe(3);
-  expect(gameOver.expelledSuffix).not.toBe(gameOver.outSuffix);
+  expect(gameOver.expelled).not.toBe(gameOver.out);
   // La durée est écrite dans les textes : elle doit y être la bonne partout.
   for (const text of [lobby.asyncRule, errors.EXPELLED, home.expelled('ABCD')]) expect(text).toMatch(/\b24\b/);
   expect(home.expelled('ABCD')).toContain('ABCD');

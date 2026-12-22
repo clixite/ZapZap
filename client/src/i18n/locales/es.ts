@@ -11,11 +11,14 @@ const count = {
   game: plural({ one: '# partida', other: '# partidas' }),
 };
 
+const SUITS: Record<string, string> = { S: 'picas', H: 'corazones', D: 'diamantes', C: 'tréboles' };
+const RANKS: Record<number, string> = { 1: 'As', 11: 'Jota', 12: 'Reina', 13: 'Rey' };
+
 export const es: Messages = {
   language: 'Idioma',
 
   home: {
-    tagline: 'Descarta, canta, gana la mano más baja.',
+    tagline: 'Descártate, canta, gana la mano más baja.',
     myProfile: (pseudo) => `Mi perfil — ${pseudo}`,
     ongoing: 'Mis partidas en curso',
     yourTurn: 'Te toca',
@@ -130,12 +133,12 @@ export const es: Messages = {
     yourTurnDiscard: 'Tu turno',
     yourTurnDraw: 'Tu turno — roba una carta',
     theirTurn: (pseudo) => `Turno de ${pseudo}`,
-    heDiscards: 'descarta',
+    heDiscards: 'se descarta',
     heDraws: 'roba',
     youPlayedShort: 'has bajado',
     pausedBanner: 'En pausa — un bot juega por ti',
     resume: 'reanudar',
-    discardAction: 'Descartar',
+    discardAction: 'Descartarse',
     chooseCards: 'Elige una carta, un grupo o una escalera.',
     handWorth: (n) => `Tu mano vale ${count.point(n)}.`,
     zap: (n) => `¡ZapZap! (${n} pts)`,
@@ -192,7 +195,7 @@ export const es: Messages = {
     whyFour: 'Cuatro cartas como mucho para un póquer.',
     whyPair: 'Dos cartas solo hacen pareja si comparten valor.',
     whySuit: 'Una escalera tiene que ser de un solo palo.',
-    whyAce: 'El as va bajo: A-2-3 sí, dama-rey-as no.',
+    whyAce: 'El as va bajo: A-2-3 sí, reina-rey-as no.',
     whyGap: 'Falta una carta para que la escalera se sostenga.',
   },
 
@@ -312,8 +315,8 @@ export const es: Messages = {
     roundsPlayed: plural({ one: '# ronda jugada', other: '# rondas jugadas' }),
     you: 'tú',
     points: (n) => `${n} pt`,
-    outSuffix: ' · eliminado',
-    expelledSuffix: ' · expulsado por ausencia',
+    out: 'eliminado',
+    expelled: 'expulsado por ausencia',
   },
 
   passed: {
@@ -326,11 +329,11 @@ export const es: Messages = {
       'El mazo se ha barajado de nuevo: las cartas descartadas antes han vuelto, la cuenta empieza otra vez.',
     remaining: 'Lo que sigue vivo',
     remainingDetail:
-      'Por valor, lo que no está enterrado: en mano, en el mazo, o aún cogible.',
+      'Por valor, lo que no está enterrado: en mano, en el mazo, o lo que aún se puede llevar.',
     rankLeft: (left, total) => `${left} de ${total} aún en juego`,
     known: 'Lo que sabemos de las manos',
     knownDetail:
-      'Cartas cogidas del descarte, a la vista de todos, y aún no bajadas.',
+      'Cartas que alguien se ha llevado del descarte, a la vista de todos, y aún no bajadas.',
     buried: (n) => `Enterrado — ${count.card(n)}`,
   },
 
@@ -419,18 +422,17 @@ export const es: Messages = {
   },
 
   card: {
-    suits: { S: 'picas', H: 'corazones', D: 'diamantes', C: 'tréboles' },
-    ranks: { 1: 'As', 11: 'Jota', 12: 'Reina', 13: 'Rey' },
+    ranks: RANKS,
     joker: 'Comodín, 0 puntos',
-    named: (rank, suit, value) => `${rank} de ${suit}, ${value} punto${value > 1 ? 's' : ''}`,
+    name: (rank, suit) => `${RANKS[rank] ?? rank} de ${SUITS[suit] ?? suit}`,
+    named: (name, value) => `${name}, ${value} punto${value > 1 ? 's' : ''}`,
   },
 
   spoken: {
     table: (code) => `Mesa ${code}`,
     lobby: (code) => `Sala ${code}`,
-    card: (rank, suit) => `${rank} de ${suit}`,
     joker: 'Comodín',
-    yourDiscard: 'Te toca descartar.',
+    yourDiscard: 'Te toca descartarte.',
     canZap: (n) => `Tu mano vale ${n} punto${n === 1 ? '' : 's'}, puedes cantar ZapZap.`,
     yourDraw: 'Te toca robar.',
     takeable: (cards) => `Para llevarte: ${cards}.`,
@@ -464,7 +466,7 @@ export const es: Messages = {
         title: 'Cuánto valen las cartas',
         body: [
           'As: 1 punto. Del 2 al 10: su valor. Jota, Reina, Rey: 10 puntos. Comodín: 0.',
-          '~Ese valor solo cuenta al puntuar. No influye en lo que puedes bajar — ahí lo que manda es el rango. Un Rey y una Reina valen 10 los dos, pero no forman pareja.',
+          '~Estos puntos solo cuentan al puntuar. No influyen en lo que puedes bajar — ahí lo que manda es el valor de la carta. Un Rey y una Reina valen 10 los dos, pero no forman pareja.',
         ],
       },
       {
@@ -477,15 +479,15 @@ export const es: Messages = {
       {
         title: 'Tu turno: dos acciones',
         body: [
-          `**1. Descarta.** Una carta suelta, un grupo (pareja, trío, póker) o una escalera de al menos ${v.minRun} cartas ${v.sameSuitRuns ? 'del mismo palo' : 'de cualquier palo'}. El As es bajo: A-2-3 es escalera, Q-K-A no. Una sola combinación por turno.`,
+          `**1. Descártate.** Una carta suelta, un grupo (pareja, trío, póquer) o una escalera de al menos ${v.minRun} cartas ${v.sameSuitRuns ? 'del mismo palo' : 'de cualquier palo'}. El As es bajo: A-2-3 es escalera, Reina-Rey-As no. Una sola combinación por turno.`,
           `**2. Roba exactamente una carta.** Del mazo, a ciegas, o del descarte del turno anterior. ${v.pickMiddle ? 'En una escalera o en un grupo, cualquiera.' : 'En una escalera, solo la carta de cabeza o de cola. En un grupo, cualquiera.'}`,
           '~Siempre robas, aunque acabes de vaciar la mano. Es imposible terminar un turno sin cartas — y una mano sin combinación nunca se acorta.',
         ],
       },
       {
-        title: 'El canto',
+        title: 'El cante',
         body: [
-          `Al empezar tu turno, antes de descartar, si tu mano vale ${v.zapThreshold} puntos o menos: puedes cantar. Todo el mundo enseña.`,
+          `Al empezar tu turno, antes de descartarte, si tu mano vale ${v.zapThreshold} puntos o menos: puedes cantar. Todo el mundo enseña.`,
           '**¿Nadie por debajo?** Tú marcas 0, cada cual marca el total de su mano.',
           '**¿Alguien iguala o mejora?** Tú te llevas 30 puntos. Quienes te ganan marcan 0, el resto su mano.',
           `!El empate siempre favorece a quien contraataca, nunca a quien canta. Cantar con ${v.zapThreshold} justos es una apuesta de verdad.`,
@@ -496,7 +498,7 @@ export const es: Messages = {
           {
             title: 'El rebote',
             body: [
-              'Si tu marcador cae **exactamente** en 50, baja a 25. Si cae exactamente en 100, baja a 50 y no quedas eliminado.',
+              'Si tu puntuación cae **exactamente** en 50, baja a 25. Si cae exactamente en 100, baja a 50 y no quedas eliminado.',
               '~Es lo que reanima las partidas que se atascan — y a veces alguien busca justo los puntos que le salvan.',
             ],
           },
@@ -506,7 +508,7 @@ export const es: Messages = {
         title: 'Algunos hábitos',
         body: [
           '-Suelta las figuras primero. Tres figuras son 30 puntos si alguien canta.',
-          '-Roba a ciegas por defecto. Coger del descarte le cuenta a toda la mesa lo que estás construyendo.',
+          '-Roba a ciegas por defecto. Llevarse una carta del descarte le cuenta a toda la mesa lo que estás construyendo.',
           `-Cuenta las cartas de los demás. Quien baja tres cartas por turno y solo roba una, baja rápido: no cantes con ${v.zapThreshold} contra él.`,
           '-Nunca guardes una combinación para después. Una pareja de Reyes son 20 puntos durmiendo.',
           '-Cuando repartas, reparte corto si vas por delante.',
@@ -613,7 +615,7 @@ export const es: Messages = {
 
   errors: {
     BAD_PHASE: 'No es el momento de hacer eso.',
-    BAD_STEP: 'Hay que descartar antes de robar.',
+    BAD_STEP: 'Hay que descartarse antes de robar.',
     NOT_HOST: 'Solo el anfitrión puede hacer eso.',
     NOT_DEALER: 'Le toca elegir al repartidor.',
     NOT_YOUR_TURN: 'No es tu turno.',
