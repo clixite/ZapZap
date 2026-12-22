@@ -51,9 +51,12 @@ export function StatusBar({
         le décompte, où elle passait par-dessus la feuille des scores et
         barrait le nom d'un joueur au moment précis où on lisait sa main. Et
         sauf pendant le suspense : elle dirait le verdict avant le verdict.
+
+        Elle laisse passer le doigt, elle aussi : sur un écran bas, sa place
+        réservée couvre le bas des piles, même quand il n'y a rien à lire.
       */}
       {view.phase !== 'round-scoring' && caller === null && (
-        <div className="absolute inset-x-0" style={{ bottom: STATUS_H }}>
+        <div className="pointer-events-none absolute inset-x-0" style={{ bottom: STATUS_H }}>
           <LiveTicker view={view} />
         </div>
       )}
