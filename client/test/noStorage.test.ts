@@ -55,7 +55,6 @@ const signIn = () =>
 const profile = (user: PublicUser) =>
   render(async () => {
     vi.doMock('../src/store/session', () => ({
-      AVATAR_CHOICES: ['⚡'],
       useSession: (select: (state: unknown) => unknown) => select({ user, setUser: () => {} }),
     }));
     return createElement((await import('../src/screens/Profile')).Profile);

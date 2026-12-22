@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { gameAvatar } from '@zapzap/shared';
 
 /**
  * Le pseudo et l'avatar, tels que toute la table les verra.
@@ -73,5 +74,9 @@ const displayText = (max: number) =>
 /** Partagé par la création de compte, `PATCH /api/me` et `profile:update`. */
 export const profileSchema = z.object({
   pseudo: displayText(20),
-  avatar: displayText(8),
+  avatar: z
+    .string()
+    .max(RAW_MAX)
+    .transform(gameAvatar)
+    .refine((avatar) => avatar !== null),
 });

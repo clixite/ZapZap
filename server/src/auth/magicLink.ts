@@ -1,7 +1,7 @@
 import crypto from 'node:crypto';
 import { Router, type Request } from 'express';
 import { z } from 'zod';
-import type { PublicUser } from '@zapzap/shared';
+import { DEFAULT_AVATAR, type PublicUser } from '@zapzap/shared';
 import { config } from '../config';
 import type { Db } from '../db/db';
 import type { UsersRepo } from '../db/users.repo';
@@ -92,7 +92,7 @@ export function magicLinkRoutes(db: Db, users: UsersRepo, mailer: Mailer): Route
     }
     // 3. Nouveau compte, pseudo tiré de l'adresse.
     const pseudo = link.email.split('@')[0].slice(0, 20) || 'Joueur';
-    return users.createWithEmail(newUserId(), pseudo, '⚡', link.email);
+    return users.createWithEmail(newUserId(), pseudo, DEFAULT_AVATAR, link.email);
   });
 
   /**

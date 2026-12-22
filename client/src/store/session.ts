@@ -18,14 +18,6 @@ import { backoffMs, keepTrying, type Retrying } from '../retry';
 import { closeSocket, connectSocket, type GameSocket } from '../socket';
 import { hiddenReceived } from './hidden';
 
-const AVATARS = ['⚡', '🌩️', '🔥', '❄️', '🌊', '🍀', '🎲', '🐙', '🦊', '🐺', '🦅', '🐉'] as const;
-
-export function randomAvatar(): string {
-  return AVATARS[Math.floor(Math.random() * AVATARS.length)];
-}
-
-export const AVATAR_CHOICES = AVATARS;
-
 interface SessionState {
   user: PublicUser | null;
   /**

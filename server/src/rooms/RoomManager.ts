@@ -1,5 +1,7 @@
 import {
+  DEFAULT_AVATAR,
   isBotId,
+  shownAvatar,
   type ActiveGame,
   type ExpulsionNotice,
   type GameState,
@@ -272,7 +274,9 @@ export class RoomManager {
         // antérieure y écrivait l'image entière, et le joueur a pu en changer —
         // ou supprimer son compte — pendant que le serveur était arrêté.
         for (const player of state.players) {
-          if (!isBotId(player.id)) player.photo = users.get(player.id)?.photo ?? null;
+          if (isBotId(player.id)) continue;
+          player.photo = users.get(player.id)?.photo ?? null;
+          if (!player.deleted) player.avatar = shownAvatar(player.avatar);
         }
         room = new Room(this.io, state.code, host, this.callbacks(), this.roomOptions, state);
         room.updatedAt = row.updated_at;
@@ -531,7 +535,7 @@ export class RoomManager {
         return {
           code: state.code,
           hostPseudo: host?.pseudo ?? '?',
-          hostAvatar: host?.avatar ?? '⚡',
+          hostAvatar: host?.avatar ?? DEFAULT_AVATAR,
           ...(hidden.has(state.hostId) && { hostPseudo: HIDDEN_NAME.pseudo, hostAvatar: HIDDEN_NAME.avatar, hostHidden: true }),
           playersCount: state.players.length,
           maxPlayers: state.maxPlayers,
