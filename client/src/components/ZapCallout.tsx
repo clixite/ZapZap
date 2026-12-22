@@ -50,10 +50,7 @@ export function ZapCallout({ event, nameOf }: { event: TransientEvent | null; na
     <div
       key={call.key}
       className="zz-fade-up zz-strike pointer-events-none absolute inset-0 z-30 flex flex-col items-center justify-center gap-2 overflow-hidden bg-storm-950/75"
-      // `status` et non `alert` : c'est un compte rendu de ce qui vient de se
-      // passer, pas une erreur à corriger. Le lecteur d'écran l'annonce sans
-      // couper ce qu'il est en train de lire.
-      role="status"
+      // Muet : le narrateur dit l'annonce et le verdict, au même rythme que l'écran.
     >
       <span className="zz-zap flex items-center gap-2 font-display text-4xl font-bold text-flash-400 drop-shadow-lg">
         <IconBolt size={34} />

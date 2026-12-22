@@ -27,6 +27,7 @@ import {
   type TableFrame,
 } from '../components/tableLayout';
 import { vibrate } from '../haptics';
+import { useNarration } from '../hooks/useNarration';
 import { useStagedView } from '../hooks/useStagedView';
 import { useTableSounds } from '../hooks/useTableSounds';
 import { useWakeLock } from '../hooks/useWakeLock';
@@ -83,6 +84,7 @@ export function Table() {
   const [dealing, setDealing] = useState(false);
 
   useGameChannel();
+  useNarration();
 
   // L'écran reste allumé tant qu'on est à table : regarder les autres jouer,
   // c'est ne pas toucher son téléphone.
@@ -649,7 +651,6 @@ function HandArea({
             type="button"
             onClick={onZap}
             disabled={busy}
-            aria-live="polite"
             className={`zz-zap w-32 flex-none rounded-xl py-3 font-display text-base font-bold text-storm-950 transition-transform active:scale-[0.98] disabled:opacity-50 ${
               zapArmed ? 'bg-danger-solid text-white' : 'bg-flash-400'
             }`}
@@ -763,8 +764,8 @@ function TurnBanner({
 
   return (
     <div
-      role="status"
-      aria-live="polite"
+      // Muet pour le lecteur d'écran : le narrateur dit le tour, une seule fois.
+      data-turn={myTurn ? 'mine' : 'theirs'}
       // `relative z-10` : les cartes de la donne s'animent depuis le tapis et
       // passaient par-dessus le bandeau, illisible pendant une seconde.
       /*

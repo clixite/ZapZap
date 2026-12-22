@@ -412,6 +412,27 @@ export const pl: Messages = {
     named: (rank, suit, value) => `${rank} ${suit}, ${value} punkt${value === 1 ? '' : value < 5 ? 'y' : 'ów'}`,
   },
 
+  spoken: {
+    card: (rank, suit) => `${rank} ${suit}`,
+    joker: 'Joker',
+    yourDiscard: 'Twoja kolej, wyłóż karty.',
+    canZap: (n) => `Twoja ręka jest warta ${n} pkt, możesz ogłosić ZapZap.`,
+    yourDraw: 'Teraz dobierz kartę.',
+    takeable: (cards) => `Do wzięcia: ${cards}.`,
+    drew: (card) => `Dobierasz kartę: ${card}.`,
+    took: (card) => `Bierzesz kartę: ${card}.`,
+    playsTakes: (pseudo, cards, card) => `${pseudo} wykłada ${cards} i bierze ${card}.`,
+    takes: (pseudo, card) => `${pseudo} bierze ${card}.`,
+    playedForYou: (cards) => `Zagrano za Ciebie: ${cards}.`,
+    announces: (pseudo) => `${pseudo} ogłasza ZapZap.`,
+    youAnnounce: 'Ogłaszasz ZapZap.',
+    confirmZap: 'Naciśnij jeszcze raz, aby ogłosić ZapZap. Pudło kosztuje 30 punktów.',
+    score: (n) => `Twoje punkty w tej rundzie: ${n}.`,
+    total: (n) => `Razem: ${n}.`,
+    hurry: (n) => `Zostało ${n} sekund na ruch.`,
+    take: (card) => `Weź: ${card}`,
+  },
+
   rules: {
     back: '← Wstecz',
     title: 'Jak się gra',

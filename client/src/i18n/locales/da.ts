@@ -412,6 +412,27 @@ export const da: Messages = {
     named: (rank, suit, value) => `${rank} i ${suit}, ${value} point`,
   },
 
+  spoken: {
+    card: (rank, suit) => `${rank} i ${suit}`,
+    joker: 'Joker',
+    yourDiscard: 'Din tur til at lægge af.',
+    canZap: (n) => `Din hånd er ${n} point værd, du kan melde ZapZap.`,
+    yourDraw: 'Træk nu et kort.',
+    takeable: (cards) => `Til at tage: ${cards}.`,
+    drew: (card) => `Du trækker ${card}.`,
+    took: (card) => `Du tager ${card}.`,
+    playsTakes: (pseudo, cards, card) => `${pseudo} lægger ${cards} og tager ${card}.`,
+    takes: (pseudo, card) => `${pseudo} tager ${card}.`,
+    playedForYou: (cards) => `Lagt for dig: ${cards}.`,
+    announces: (pseudo) => `${pseudo} melder ZapZap.`,
+    youAnnounce: 'Du melder ZapZap.',
+    confirmZap: 'Tryk igen for at melde ZapZap. Går det galt, koster det 30 point.',
+    score: (n) => n === 0 ? 'Du får ingen point.' : `Du får ${n} point.`,
+    total: (n) => `Din samlede score: ${n}.`,
+    hurry: (n) => `${n} sekunder tilbage til at spille.`,
+    take: (card) => `Tag: ${card}`,
+  },
+
   rules: {
     back: '← Tilbage',
     title: 'Sådan spiller man',

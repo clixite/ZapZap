@@ -12,8 +12,8 @@ import { t as messages, useT } from '../i18n';
  * avancer que par différence entre deux états : il sait que quelque chose s'est
  * passé, jamais quoi. Ces composants transforment le flux en trois choses :
  *
- *  - une **ligne d'annonce** éphémère, doublée d'une région `aria-live` pour
- *    les lecteurs d'écran — le même texte sert aux deux publics ;
+ *  - une **ligne d'annonce** éphémère, pour l'œil ; à l'oreille, c'est le
+ *    narrateur qui raconte (`narration.ts`), autrement et moins souvent ;
  *  - des **bulles d'émotes** au-dessus des sièges ;
  *  - le **compte à rebours** du tour, qui rend visible ce que le serveur fait
  *    déjà : jouer à la place de celui qui laisse filer son temps.
@@ -105,7 +105,7 @@ export function EventTicker({ view, lastEvent }: { view: GameView; lastEvent: Tr
   }, [lastEvent]);
 
   return (
-    <div aria-live="polite" className="pointer-events-none flex h-6 items-center justify-center px-4">
+    <div className="pointer-events-none flex h-6 items-center justify-center px-4">
       {text && (
         <span className="zz-fade-up max-w-full truncate rounded-full bg-storm-950/80 px-3 py-0.5 text-xs text-paper-100">
           {text}
@@ -142,8 +142,11 @@ export function useEmoteBubbles(lastEvent: TransientEvent | null): Record<string
  *
  * Le serveur joue à la place du joueur qui laisse filer son temps — c'était
  * déjà vrai, mais invisible : on se faisait jouer une carte sans avertissement.
- * La barre descend, passe à l'ambre dans les dix dernières secondes, et le
- * texte est annoncé aux lecteurs d'écran au même moment.
+ * La barre descend et passe à l'ambre dans les dix dernières secondes.
+ *
+ * Le chiffre change chaque seconde : annoncé tel quel, chaque nombre coupait le
+ * précédent et on n'en entendait aucun. Le narrateur prévient deux fois, et c'est
+ * tout.
  */
 export function TurnCountdown({ deadline, mine }: { deadline: number; mine: boolean }) {
   const t = useT();
@@ -161,7 +164,7 @@ export function TurnCountdown({ deadline, mine }: { deadline: number; mine: bool
         />
       </div>
       {mine && seconds !== null && (
-        <span className="text-[11px] font-bold text-flash-300" role="status" aria-live="assertive">
+        <span className="text-[11px] font-bold text-flash-300">
           {t.table.secondsLeft(seconds)}
         </span>
       )}
