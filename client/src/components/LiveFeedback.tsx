@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type { EmoteId, GameView, TransientEvent } from '@zapzap/shared';
 import { useTimers } from '../hooks/useTimers';
+import { lengthOf, useLastSeconds } from '../hooks/useTurnClock';
 import { t as messages, useT } from '../i18n';
 
 /**
@@ -144,33 +145,20 @@ export function useEmoteBubbles(lastEvent: TransientEvent | null): Record<string
  */
 export function TurnCountdown({ deadline, mine }: { deadline: number; mine: boolean }) {
   const t = useT();
-  const [now, setNow] = useState(() => Date.now());
-
-  useEffect(() => {
-    const interval = setInterval(() => setNow(Date.now()), 250);
-    return () => clearInterval(interval);
-  }, [deadline]);
-
-  const remaining = Math.max(0, deadline - now);
-  const seconds = Math.ceil(remaining / 1000);
+  const seconds = useLastSeconds(deadline);
   // La durée totale n'est pas transmise : on la déduit du premier affichage.
-  const totalRef = useRef(remaining);
-  if (remaining > totalRef.current) totalRef.current = remaining;
-  const ratio = totalRef.current > 0 ? remaining / totalRef.current : 0;
-  const urgent = seconds <= 10;
+  const length = useMemo(() => lengthOf(deadline), [deadline]);
 
   return (
     <div className="pointer-events-none flex flex-col items-center gap-0.5">
       <div className="h-1 w-24 overflow-hidden rounded-full bg-storm-700">
         <div
-          className="h-full rounded-full transition-[width] duration-300 ease-linear"
-          style={{
-            width: `${ratio * 100}%`,
-            background: urgent ? 'var(--color-flash-400)' : 'var(--color-volt-400)',
-          }}
+          key={deadline}
+          className={`zz-drain h-full ${seconds === null ? 'bg-volt-400' : 'bg-flash-400'}`}
+          style={{ '--zz-length': `${length}ms` } as React.CSSProperties}
         />
       </div>
-      {mine && urgent && (
+      {mine && seconds !== null && (
         <span className="text-[11px] font-bold text-flash-300" role="status" aria-live="assertive">
           {t.table.secondsLeft(seconds)}
         </span>
