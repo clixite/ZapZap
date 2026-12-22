@@ -5,6 +5,7 @@ import { nameDeletedPlayers, nameLeaver } from '../deletedPlayer';
 import { vibrate } from '../haptics';
 import { errorText, roomClosedText } from '../i18n/errors';
 import { dropConnection, getSocket, request } from '../socket';
+import { onPhoneClock } from './clock';
 import { applyPending, type Pending } from './optimistic';
 import { useSession } from './session';
 
@@ -175,7 +176,7 @@ export const useGame = create<GameStore>((set, get) => ({
     const onView = (view: GameView) => {
       const wanted = get().wantedCode;
       if (wanted && view.code !== wanted) return;
-      set({ serverView: nameDeletedPlayers(view), pending: null });
+      set({ serverView: onPhoneClock(nameDeletedPlayers(view)), pending: null });
     };
     const onEvent = (event: TransientEvent) => {
       set({ lastEvent: nameLeaver(event, get().serverView) });

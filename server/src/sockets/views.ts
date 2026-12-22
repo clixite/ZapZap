@@ -121,5 +121,6 @@ export function viewFor(state: GameState, playerId: string, turnDeadline: number
     you: playerId,
     round: state.round ? roundViewFor(state, playerId) : null,
     turnDeadline,
+    ...(turnDeadline === null ? {} : { serverTime: Date.now() }),
   };
 }
