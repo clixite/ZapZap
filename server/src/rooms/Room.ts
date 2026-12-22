@@ -1,12 +1,8 @@
 import { randomBytes } from 'node:crypto';
 import {
   applyAction,
-  botMove,
   botProfile,
   createGame,
-  defaultDealChoice,
-  defaultDiscard,
-  defaultDraw,
   isBotId,
   type EngineErrorCode,
   type EngineResult,
@@ -20,7 +16,8 @@ import {
 import { config } from '../config';
 import { describeError, log } from '../log';
 import type { Broadcaster, Tab } from '../sockets/contract';
-import { dealChoicesFor, viewFor } from '../sockets/views';
+import { viewFor } from '../sockets/views';
+import { botAction, neutralAction, rescueAction } from './autoMoves';
 import { moveEvent } from './moveEvent';
 import { addRoundStats, type SessionStats } from './roundStats';
 import { Tabs } from './tabs';
@@ -426,13 +423,7 @@ export class Room {
     return this.state.players.some((p) => p.id !== pending.id && this.isAwake(p) && this.isAround(p));
   }
 
-  /**
-   * Le temps est écoulé : on joue à sa place, le plus neutre possible.
-   *
-   * Jamais le meilleur coup — un joueur absent ne doit ni être avantagé, ni
-   * voir sa partie sabotée. Surtout, on n'annonce jamais à sa place : une
-   * annonce est un pari, elle appartient au joueur.
-   */
+  /** Le temps est écoulé : on joue à sa place, voir `neutralAction`. */
   private onTurnTimeout(playerId: string): void {
     if (this.disposed) return;
     const pending = this.pendingPlayer();
@@ -442,7 +433,7 @@ export class Room {
     // Comme l'autoplay : on est dans un rappel de minuteur, une exception qui
     // remonte d'ici n'a personne pour l'attraper et arrête tout le serveur.
     try {
-      const action = this.neutralAction(playerId);
+      const action = neutralAction(this.state, playerId);
       if (action) this.apply(action);
     } catch (error) {
       this.complain('turn.timeout_failed', error);
@@ -454,18 +445,6 @@ export class Room {
       this.armTurnTimer();
       this.broadcastViews();
     }
-  }
-
-  private neutralAction(playerId: string): GameAction | null {
-    if (this.state.phase === 'dealing') {
-      const choices = dealChoicesFor(this.state);
-      const handSize = choices.includes(defaultDealChoice()) ? defaultDealChoice() : choices[0];
-      return { type: 'DEAL', playerId, handSize };
-    }
-    if (this.state.phase !== 'playing') return null;
-    return this.state.round!.turnStep === 'discard'
-      ? { type: 'DISCARD', playerId, cardIds: defaultDiscard(this.state, playerId) }
-      : { type: 'DRAW', playerId, from: defaultDraw(this.state) };
   }
 
   /* ---------------------------------------------------------------- */
@@ -815,7 +794,7 @@ export class Room {
   }
 
   /**
-   * Le coup le plus bête qui soit légal, quand le robot a échoué.
+   * Joue le coup de secours, quand le robot a échoué.
    *
    * Sans lui, une table dont le robot lève une exception reste figée pour
    * toujours : le minuteur de tour n'est pas réarmé, personne d'autre ne peut
@@ -825,21 +804,8 @@ export class Room {
     const pending = this.pendingPlayer();
     if (!pending) return;
     try {
-      if (this.state.phase === 'dealing') {
-        this.apply({ type: 'DEAL', playerId: pending.id, handSize: defaultDealChoice() });
-        return;
-      }
-      const round = this.state.round;
-      if (!round) return;
-      if (round.turnStep === 'discard') {
-        // Une main vide au moment de défausser n'existe pas dans les règles —
-        // mais si l'état y arrive quand même, mieux vaut ne rien poser que
-        // planter une seconde fois sur le chemin de secours.
-        if ((round.hands[pending.id] ?? []).length === 0) return;
-        this.apply({ type: 'DISCARD', playerId: pending.id, cardIds: defaultDiscard(this.state, pending.id) });
-      } else {
-        this.apply({ type: 'DRAW', playerId: pending.id, from: defaultDraw(this.state) });
-      }
+      const action = rescueAction(this.state, pending.id);
+      if (action) this.apply(action);
     } catch (error) {
       this.complain('autoplay.default_failed', error);
     }
@@ -849,24 +815,8 @@ export class Room {
     const pending = this.pendingPlayer();
     if (!pending || !this.playsItself(pending)) return;
 
-    const move = botMove(this.state, pending.id, { announce: isBotId(pending.id) });
-    if (!move) return;
-
-    const playerId = pending.id;
-    switch (move.kind) {
-      case 'deal':
-        this.apply({ type: 'DEAL', playerId, handSize: move.handSize });
-        break;
-      case 'zap':
-        this.apply({ type: 'CALL_ZAP', playerId });
-        break;
-      case 'discard':
-        this.apply({ type: 'DISCARD', playerId, cardIds: move.cardIds });
-        break;
-      case 'draw':
-        this.apply({ type: 'DRAW', playerId, from: move.from });
-        break;
-    }
+    const action = botAction(this.state, pending.id);
+    if (action) this.apply(action);
   }
 
   /**
