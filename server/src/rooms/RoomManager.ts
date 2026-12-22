@@ -53,6 +53,11 @@ export const EXPULSION_KEPT_MS = 3 * 24 * 60 * 60_000;
  */
 export const WARNINGS_PER_SWEEP = 100;
 
+/** Ce qu'une coupure brutale peut coûter : tout changement est sur le disque dans ce délai. */
+const SAVE_WITHIN_MS = 2_000;
+/** D'une tranche d'écriture à la suivante. */
+const SAVE_STEP_MS = 50;
+
 /** Plus une table de libre. Les gestionnaires en font un refus lisible, pas une panne. */
 export class ServerFullError extends Error {}
 
@@ -118,9 +123,14 @@ export class RoomManager {
    */
   private writeStmt: { run: (...args: [string, string, number]) => unknown } | null = null;
 
-  /** Tables dont l'état a changé et attend d'être écrit. */
-  private dirty = new Map<string, Room>();
-  private flushTimer: ReturnType<typeof setTimeout> | null = null;
+  /**
+   * Tables dont l'état a changé et attend d'être écrit, depuis le premier
+   * changement non écrit. La plus ancienne est toujours en tête : une table qui
+   * change encore garde son rang. L'heure est celle de `performance`, qu'aucune
+   * remise à l'heure de la machine ne fait reculer.
+   */
+  private dirty = new Map<string, { room: Room; since: number }>();
+  private saveTimer: ReturnType<typeof setTimeout> | null = null;
   /** Tables que la base refuse d'écrire : dit une fois au journal, pas toutes les deux secondes. */
   private unsaved = new Set<string>();
 
@@ -133,34 +143,64 @@ export class RoomManager {
    * partie et par table, sur le fil qui doit diffuser les vues de tout le monde.
    *
    * On regroupe donc : au plus une écriture toutes les deux secondes par table.
+   * Et on étale : à mille deux cents tables, les écrire d'un trait tenait le fil
+   * quarante millisecondes, toutes les deux secondes. Voir `due`.
+   *
    * Ce qu'on risque en cas de coupure brutale, c'est deux secondes de jeu —
    * alors que les moments qui comptent vraiment (changement de phase, fin de
    * partie, table vide, arrêt du serveur) forcent l'écriture immédiate.
    */
   private persist(room: Room, immediate = false): void {
     if (!this.db) return;
-    this.dirty.set(room.code, room);
+    const waiting = this.dirty.get(room.code);
+    if (waiting) waiting.room = room;
+    else this.dirty.set(room.code, { room, since: performance.now() });
     if (immediate) this.save([room]);
-    this.scheduleFlush();
+    this.scheduleSave();
   }
 
-  private scheduleFlush(): void {
-    if (this.flushTimer || this.dirty.size === 0) return;
-    this.flushTimer = setTimeout(() => {
-      this.flushTimer = null;
-      this.flush();
-      this.scheduleFlush();
-    }, 2_000);
-    this.flushTimer.unref?.();
-  }
-
-  /** Écrit tout ce qui attend. Appelé par le minuteur et à l'arrêt. */
-  private flush(): void {
-    this.save(this.dirty.values());
+  private scheduleSave(): void {
+    if (this.saveTimer || this.dirty.size === 0) return;
+    this.saveTimer = setTimeout(() => {
+      this.saveTimer = null;
+      this.save(this.due());
+      this.scheduleSave();
+    }, SAVE_STEP_MS);
+    this.saveTimer.unref?.();
   }
 
   /**
-   * Écrit ces tables. Celles que le disque refuse restent en attente.
+   * Les tables à écrire maintenant : le moins possible, sans jamais être en retard.
+   *
+   * Chacune peut attendre deux secondes, et c'est ce qui regroupe ses coups.
+   * Mais si trop d'échéances approchent ensemble, on prend de l'avance : la
+   * n-ième table en attente, à k pas de la sienne, demande n/k écritures par pas.
+   */
+  private due(): Room[] {
+    const now = performance.now();
+    let rank = 0;
+    let quota = 0;
+    for (const { since } of this.dirty.values()) {
+      rank += 1;
+      const stepsLeft = Math.max(1, Math.floor((since + SAVE_WITHIN_MS - now) / SAVE_STEP_MS));
+      quota = Math.max(quota, Math.floor(rank / stepsLeft));
+    }
+    const rooms: Room[] = [];
+    for (const { room } of this.dirty.values()) {
+      if (rooms.length >= quota) break;
+      rooms.push(room);
+    }
+    return rooms;
+  }
+
+  /** Écrit tout ce qui attend, sans étaler : à l'arrêt, il n'y a plus de fil à ménager. */
+  private flush(): void {
+    this.save([...this.dirty.values()].map(({ room }) => room));
+  }
+
+  /**
+   * Écrit ces tables. Celles que le disque refuse reprennent leur attente du
+   * début : les redemander à chaque tranche occuperait le fil pour rien.
    *
    * Un disque plein ne doit rien arrêter d'autre que la sauvegarde : l'exception
    * remontait jusqu'au coup qui venait d'être joué, privait la fin de partie de
@@ -168,7 +208,7 @@ export class RoomManager {
    * qu'une ligne par lot, et ne redit pas une table déjà signalée : ce n'est pas
    * le moment de remplir le disque.
    */
-  private save(rooms: Iterable<Room>): void {
+  private save(rooms: Room[]): void {
     const refused: string[] = [];
     let reason: unknown;
     for (const room of rooms) {
@@ -177,6 +217,8 @@ export class RoomManager {
         this.dirty.delete(room.code);
         if (this.unsaved.delete(room.code)) console.log(`[room ${room.code}] enregistrée de nouveau.`);
       } catch (error) {
+        this.dirty.delete(room.code);
+        this.dirty.set(room.code, { room, since: performance.now() });
         if (!this.unsaved.has(room.code)) refused.push(room.code);
         this.unsaved.add(room.code);
         reason = error;
