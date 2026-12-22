@@ -1,4 +1,15 @@
 import type { Messages } from '../types';
+import { plurals } from '../plural';
+
+const plural = plurals('es');
+
+const count = {
+  point: plural({ one: '# punto', other: '# puntos' }),
+  card: plural({ one: '# carta', other: '# cartas' }),
+  player: plural({ one: '# jugador', other: '# jugadores' }),
+  round: plural({ one: '# ronda', other: '# rondas' }),
+  game: plural({ one: '# partida', other: '# partidas' }),
+};
 
 export const es: Messages = {
   language: 'Idioma',
@@ -7,16 +18,16 @@ export const es: Messages = {
     tagline: 'Descarta, canta, gana la mano más baja.',
     myProfile: (pseudo) => `Mi perfil — ${pseudo}`,
     ongoing: 'Mis partidas en curso',
-    yourTurn: '⚡ Te toca',
+    yourTurn: 'Te toca',
     waitingFor: (pseudo) => `Esperando a ${pseudo}`,
     inLobby: 'En la sala',
     roundOver: 'Ronda terminada',
     paused: 'En pausa — juega un bot',
     expelled: (code) => `Mesa ${code}: te han expulsado, más de 24 horas sin jugar.`,
     endedByExpulsion: (code, pseudo) => `Mesa ${code}: partida terminada, ${pseudo} ha sido expulsado por ausencia.`,
-    gameLine: (round, players, score) => `Ronda ${round} · ${players} jugadores · ${score}/100 pts`,
+    gameLine: (round, players, score) => `Ronda ${round} · ${count.player(players)} · ${score}/100 pts`,
     playNow: 'Jugar ahora',
-    playNowDetail: 'Te sentamos en una mesa abierta. Si no hay ninguna, abrimos una y los demás se unen.',
+    playNowDetail: 'Te sentamos en una mesa abierta. Si no hay ninguna, abrimos la tuya: espera a que llegue gente o empieza con bots.',
     withFriends: 'Entre amigos',
     createTable: 'Crear una mesa',
     createTableDetail: 'Recibes un código para enviar por WhatsApp o SMS — y tú eliges las reglas.',
@@ -87,7 +98,7 @@ export const es: Messages = {
     share: 'Compartir…',
     copy: 'Copiar enlace',
     copied: 'Copiado ✓',
-    text: (code, url) => `Únete a mi partida de ZapZap ⚡ Código ${code} — ${url}`,
+    text: (code) => `Únete a mi partida de ZapZap ⚡ Código ${code}`,
   },
   install: {
     title: 'Pon ZapZap en tu pantalla de inicio',
@@ -108,10 +119,10 @@ export const es: Messages = {
     discard: 'Descarte',
     turnedUp: 'Carta vuelta',
     youPlayed: 'Has bajado',
-    cardsLeft: (n) => `${n} carta${n > 1 ? 's' : ''}`,
+    cardsLeft: count.card,
     headOrTail: 'Punta o cola',
     takeable: 'Para llevarte',
-    drawBlind: (n) => `Robar a ciegas, quedan ${n} cartas`,
+    drawBlind: (n) => `Robar a ciegas, ${plural({ one: 'queda # carta', other: 'quedan # cartas' })(n)}`,
     yourDeal: 'Te toca repartir',
     theirDeal: (pseudo) => `${pseudo} elige el reparto`,
     roundOver: 'Ronda terminada',
@@ -125,7 +136,7 @@ export const es: Messages = {
     resume: 'reanudar',
     discardAction: 'Descartar',
     chooseCards: 'Elige una carta, un grupo o una escalera.',
-    handWorth: (n) => `Tu mano vale ${n} puntos.`,
+    handWorth: (n) => `Tu mano vale ${count.point(n)}.`,
     zap: (n) => `¡ZapZap! (${n} pts)`,
     zapConfirm: (n) => `¿Confirmar? (${n} pts — fallo = +30)`,
     seenCards: 'Ver las cartas que ya han pasado',
@@ -144,14 +155,13 @@ export const es: Messages = {
     expelled: 'expulsado',
     deletedPlayer: 'Cuenta borrada',
     pt: (n) => `${n} pts`,
-    seatSummary: (pseudo, cards, score) =>
-      `${pseudo}, ${cards} carta${cards > 1 ? 's' : ''} en la mano, ${score} puntos`,
+    seatSummary: (pseudo, cards, score) => `${pseudo}, ${count.card(cards)} en la mano, ${count.point(score)}`,
     myScore: (n, max) => `${n}/${max}`,
-    myScoreSpoken: (n, left) => `Tu puntuación: ${n} puntos, ${left} antes de quedar eliminado`,
-    nearOut: (n) => `, a ${n} puntos de quedar eliminado`,
+    myScoreSpoken: (n, left) => `Tu puntuación: ${count.point(n)}, ${left} antes de quedar eliminado`,
+    nearOut: (n) => `, a ${count.point(n)} de quedar eliminado`,
     canZap: ' — puede cantar',
     itsTheirTurn: ', es su turno',
-    isPaused: ', en pausa, un bot juega por él',
+    isPaused: ', en pausa, juega un bot',
     hasLeft: ', ha dejado la partida',
     wasExpelled: ', expulsado por ausencia',
     isEliminated: ', fuera',
@@ -171,9 +181,9 @@ export const es: Messages = {
     single: 'Carta suelta',
     set: 'Grupo',
     run: 'Escalera',
-    dropped: (kind, value) => `${kind} — ${value} punto${value > 1 ? 's' : ''} fuera`,
+    dropped: (kind, value) => `${kind} — ${count.point(value)} fuera`,
     choose: 'Elige una carta, un grupo o una escalera.',
-    worth: (n) => `Tu mano vale ${n} puntos.`,
+    worth: (n) => `Tu mano vale ${count.point(n)}.`,
     whyJoker: 'Un comodín se baja solo, o en pareja de comodines.',
     whyFour: 'Cuatro cartas como mucho para un póquer.',
     whyPair: 'Dos cartas solo hacen pareja si comparten valor.',
@@ -206,11 +216,13 @@ export const es: Messages = {
     goal: 'El objetivo: la mano más baja',
     goalBody: 'Cada carta vale sus puntos — el as 1, las figuras 10. No buscas ganar cartas, buscas soltarlas.',
     turn: 'Tu turno: baja y luego roba',
-    turnBody: 'Baja una carta suelta, un grupo del mismo valor, o una escalera de al menos tres cartas del mismo palo. Una combinación por turno.',
+    turnBody: (min, same) =>
+      `Baja una carta suelta, un grupo del mismo valor, o una escalera de al menos ${min} cartas ${same ? 'del mismo palo' : 'de cualquier palo'}. Una combinación por turno.`,
     draw: 'Siempre robas una carta',
     drawBody: 'A ciegas del mazo, o del descarte del turno anterior — la punta o la cola de una escalera. Nunca tu propio descarte.',
     call: 'ZapZap: la apuesta',
-    callBody: 'Mano de 5 puntos o menos, al empezar tu turno: cantas. Nadie por debajo, marcas 0. Alguien igual o menor, te llevas 30.',
+    callBody: (n) =>
+      `Mano de ${n} puntos o menos, al empezar tu turno: cantas. Nadie por debajo, marcas 0. Alguien igual o menor, te llevas 30.`,
   },
 
   push: {
@@ -225,8 +237,8 @@ export const es: Messages = {
     title: 'Vuestra clasificación',
     detail: 'Las personas con las que has terminado partidas. La media más baja es la mejor.',
     you: 'tú',
-    wins: 'victorias',
-    line: (g, s) => `${g} partidas · ${s} pts de media`,
+    wins: plural({ one: 'victoria', other: 'victorias' }),
+    line: (g, s) => `${count.game(g)} · ${s} pts de media`,
   },
 
   menu: {
@@ -256,7 +268,6 @@ export const es: Messages = {
     yourChoice: 'Te toca repartir',
     explain: 'Corto es una carrera. Largo da margen para construir.',
     waiting: (pseudo) => `${pseudo} elige cuántas cartas repartir…`,
-    cardsUnit: 'cartas',
   },
 
   recap: {
@@ -266,11 +277,11 @@ export const es: Messages = {
     youSucceeded: '¡Cante logrado!',
     youFailed: 'Cante fallado',
     beatenBy: (n, pseudo) =>
-      `${n === 1 ? 'Un jugador va' : `${n} jugadores van`} igual o por debajo. ${pseudo} se lleva 30.`,
+      `${plural({ one: 'Un jugador va', other: '# jugadores van' })(n)} igual o por debajo. ${pseudo} se lleva 30.`,
     stuck: 'Ronda atascada',
     stuckDetail: 'Nadie cantó: cada cual cuenta su mano.',
     success: (pseudo) => `${pseudo} se sale con la suya`,
-    successDetail: (n) => `${n} punto${n > 1 ? 's' : ''} en la mano, nadie por debajo.`,
+    successDetail: (n) => `${count.point(n)} en la mano, nadie por debajo.`,
     failed: (pseudo) => `${pseudo} queda contracantado`,
     announces: 'canta',
     counters: 'contracanta',
@@ -293,9 +304,9 @@ export const es: Messages = {
     home: 'Volver al inicio',
     share: 'Compartir el resultado',
     shared: 'Compartido',
-    cardTitle: (rounds) => `Partida terminada — ${rounds} ronda${rounds > 1 ? 's' : ''}`,
+    cardTitle: (rounds) => `Partida terminada — ${count.round(rounds)}`,
     cardText: (url) => `Acabamos de terminar una partida de ZapZap ⚡ ${url}`,
-    roundsPlayed: (n) => `${n} ronda${n > 1 ? 's' : ''} jugada${n > 1 ? 's' : ''}`,
+    roundsPlayed: plural({ one: '# ronda jugada', other: '# rondas jugadas' }),
     you: 'tú',
     points: (n) => `${n} pt`,
     outSuffix: ' · eliminado',
@@ -317,21 +328,21 @@ export const es: Messages = {
     known: 'Lo que sabemos de las manos',
     knownDetail:
       'Cartas cogidas del descarte, a la vista de todos, y aún no bajadas.',
-    buried: (n) => `Enterrado — ${n} carta${n > 1 ? 's' : ''}`,
+    buried: (n) => `Enterrado — ${count.card(n)}`,
   },
 
   feed: {
     joined: (pseudo) => `${pseudo} se sienta a la mesa`,
     leftTable: (pseudo) => `${pseudo} deja la mesa`,
     expelled: (pseudo) => `${pseudo} queda expulsado por ausencia`,
-    youDeal: (n) => `Reparte ${n} cartas`,
+    youDeal: (n) => `Repartes ${n} cartas`,
     deals: (pseudo, n) => `${pseudo} reparte ${n} cartas`,
     plays: (pseudo, cards) => `${pseudo} baja ${cards}`,
     drawsBlind: (pseudo) => `${pseudo} roba a ciegas`,
     youTake: (card) => `Recoges el ${card}`,
     takes: (pseudo, card) => `${pseudo} recoge el ${card}`,
-    zapWon: (pseudo) => `⚡ ${pseudo} canta ZapZap — ¡y se sale con la suya!`,
-    zapLost: (pseudo) => `⚡ ${pseudo} canta ZapZap — ¡y le contracantan!`,
+    zapWon: (pseudo) => `${pseudo} canta ZapZap — ¡y se sale con la suya!`,
+    zapLost: (pseudo) => `${pseudo} canta ZapZap — ¡y le contracantan!`,
     eliminated: (pseudo) => `${pseudo} queda eliminado`,
     disconnected: (pseudo) => `${pseudo} ha perdido la conexión`,
     reconnected: (pseudo) => `${pseudo} ha vuelto`,
@@ -397,12 +408,12 @@ export const es: Messages = {
     youRanked: (rank) => (rank === 1 ? 'Victoria' : `${rank}.º puesto`),
     backShort: '← Volver',
     yourGames: 'Tus partidas',
-    tileGames: 'partidas',
-    tileWins: 'victorias',
+    tileGames: plural({ one: 'partida', other: 'partidas' }),
+    tileWins: plural({ one: 'victoria', other: 'victorias' }),
     tileZaps: (won, called) => `cantes ganados (${won}/${called})`,
     loading: 'Cargando…',
     none: 'Aún no hay ninguna partida terminada. Tu primera victoria te está esperando.',
-    won: '🏆 Victoria',
+    won: 'Victoria',
     ranked: (rank, total) => `${rank}.º de ${total}`,
     home: 'Volver al inicio',
   },
@@ -440,7 +451,7 @@ export const es: Messages = {
     back: '← Volver',
     title: 'Cómo se juega',
     subtitle: 'De 2 a 6 jugadores, de 20 a 40 minutos.',
-    sections: [
+    sections: (v) => [
       {
         title: 'El objetivo',
         body: [
@@ -465,7 +476,7 @@ export const es: Messages = {
       {
         title: 'Tu turno: dos acciones',
         body: [
-          '**1. Descarta.** Una carta suelta, un grupo (pareja, trío, póker) o una escalera de al menos 3 cartas del mismo palo. El As es bajo: A-2-3 es escalera, Q-K-A no. Una sola combinación por turno.',
+          `**1. Descarta.** Una carta suelta, un grupo (pareja, trío, póker) o una escalera de al menos ${v.minRun} cartas ${v.sameSuitRuns ? 'del mismo palo' : 'de cualquier palo'}. El As es bajo: A-2-3 es escalera, Q-K-A no. Una sola combinación por turno.`,
           '**2. Roba exactamente una carta.** Del mazo, a ciegas, o del descarte del turno anterior. En una escalera, solo la carta de cabeza o de cola. En un grupo, cualquiera.',
           '~Siempre robas, aunque acabes de vaciar la mano. Es imposible terminar un turno sin cartas — y una mano sin combinación nunca se acorta.',
         ],
@@ -473,25 +484,29 @@ export const es: Messages = {
       {
         title: 'El canto',
         body: [
-          'Al empezar tu turno, antes de descartar, si tu mano vale 5 puntos o menos: puedes cantar. Todo el mundo enseña.',
+          `Al empezar tu turno, antes de descartar, si tu mano vale ${v.zapThreshold} puntos o menos: puedes cantar. Todo el mundo enseña.`,
           '**¿Nadie por debajo?** Tú marcas 0, cada cual marca el total de su mano.',
           '**¿Alguien iguala o mejora?** Tú te llevas 30 puntos. Quienes te ganan marcan 0, el resto su mano.',
-          '!El empate siempre favorece a quien contraataca, nunca a quien canta. Cantar con 5 justos es una apuesta de verdad.',
+          `!El empate siempre favorece a quien contraataca, nunca a quien canta. Cantar con ${v.zapThreshold} justos es una apuesta de verdad.`,
         ],
       },
-      {
-        title: 'El rebote',
-        body: [
-          'Si tu marcador cae **exactamente** en 50, baja a 25. Si cae exactamente en 100, baja a 50 y no quedas eliminado.',
-          '~Es lo que reanima las partidas que se atascan — y a veces alguien busca justo los puntos que le salvan.',
-        ],
-      },
+      ...(v.rebound
+        ? [
+          {
+            title: 'El rebote',
+            body: [
+              'Si tu marcador cae **exactamente** en 50, baja a 25. Si cae exactamente en 100, baja a 50 y no quedas eliminado.',
+              '~Es lo que reanima las partidas que se atascan — y a veces alguien busca justo los puntos que le salvan.',
+            ],
+          },
+          ]
+        : []),
       {
         title: 'Algunos hábitos',
         body: [
           '-Suelta las figuras primero. Tres figuras son 30 puntos si alguien canta.',
           '-Roba a ciegas por defecto. Coger del descarte le cuenta a toda la mesa lo que estás construyendo.',
-          '-Cuenta las cartas de los demás. Quien baja tres cartas por turno y solo roba una, baja rápido: no cantes con 5 contra él.',
+          `-Cuenta las cartas de los demás. Quien baja tres cartas por turno y solo roba una, baja rápido: no cantes con ${v.zapThreshold} contra él.`,
           '-Nunca guardes una combinación para después. Una pareja de Reyes son 20 puntos durmiendo.',
           '-Cuando repartas, reparte corto si vas por delante.',
         ],
@@ -569,6 +584,36 @@ export const es: Messages = {
     TOO_MANY_ACCOUNTS: 'Se acaban de crear muchas cuentas desde tu conexión. Inténtalo dentro de un minuto.',
     ACCOUNT_FAILED: 'No se ha podido crear la cuenta.',
     MAIL_FAILED: 'El envío ha fallado. Inténtalo más tarde.',
+  },
+
+  parcours: {
+    searching: 'Buscando jugadores…',
+    searchingDetail: 'Tu mesa está abierta a todos. Espera a que llegue gente o empieza con bots.',
+    startWithBots: 'Empezar con dos bots',
+    orInvite: 'O invita a alguien con este código',
+    ruleZap: (n) => `Se canta con ${n} puntos`,
+    ruleRuns: (min, same) => `Escaleras desde ${min}, ${same ? 'mismo palo' : 'cualquier palo'}`,
+    ruleJokers: 'Con comodines',
+    ruleNoRebound: 'Sin rebote',
+    editRules: 'Cambiar',
+    closeRules: 'Cerrar',
+    jokerRule: 'Hay dos comodines en la baraja. Valen 0, se bajan solos o los dos juntos, y nunca sustituyen a otra carta.',
+    tableRules: 'En esta mesa',
+    defaultRules: 'Estas son las reglas de referencia. El anfitrión puede cambiar el límite para cantar, las escaleras, el rebote y los comodines.',
+    newHere: '¿Primera partida?',
+    gotIt: 'Entendido',
+    recapRound: 'Ronda',
+    recapTotal: 'Total',
+    recapLeft: plural({ one: 'queda #', other: 'quedan #' }),
+    backToTable: '← Volver a la mesa',
+    backToLobby: '← Volver a la sala',
+    inviteUnknown: (code) => `La mesa ${code} ya no existe`,
+    inviteUnknownDetail: 'La partida ha terminado o el código tiene un error. Pide otro, o juega ahora mismo.',
+    inviteFull: (code) => `La mesa ${code} está completa`,
+    inviteFullDetail: 'Todavía puede quedar un sitio libre. Vuelve a intentarlo en un momento, o juega en otra mesa.',
+    inviteStarted: (code) => `En la mesa ${code} la partida ya ha empezado`,
+    inviteStartedDetail: 'No se entra con la partida en marcha. Pide el código de la siguiente, o juega en otra mesa.',
+    retry: 'Reintentar',
   },
 };
 

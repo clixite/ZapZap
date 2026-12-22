@@ -1,4 +1,15 @@
 import type { Messages } from '../types';
+import { plurals } from '../plural';
+
+const plural = plurals('en');
+
+const count = {
+  point: plural({ one: '# point', other: '# points' }),
+  card: plural({ one: '# card', other: '# cards' }),
+  player: plural({ one: '# player', other: '# players' }),
+  round: plural({ one: '# round', other: '# rounds' }),
+  game: plural({ one: '# game', other: '# games' }),
+};
 
 export const en: Messages = {
   language: 'Language',
@@ -7,16 +18,16 @@ export const en: Messages = {
     tagline: 'Discard, call it, lowest hand wins.',
     myProfile: (pseudo) => `My profile — ${pseudo}`,
     ongoing: 'My games in progress',
-    yourTurn: '⚡ Your turn',
+    yourTurn: 'Your turn',
     waitingFor: (pseudo) => `Waiting for ${pseudo}`,
     inLobby: 'In the lobby',
     roundOver: 'Round over',
     paused: 'Paused — a bot is playing',
     expelled: (code) => `Table ${code}: you were removed, more than 24 hours without playing.`,
     endedByExpulsion: (code, pseudo) => `Table ${code}: game over, ${pseudo} was removed for not playing.`,
-    gameLine: (round, players, score) => `Round ${round} · ${players} players · ${score}/100 pts`,
+    gameLine: (round, players, score) => `Round ${round} · ${count.player(players)} · ${score}/100 pts`,
     playNow: 'Play now',
-    playNowDetail: 'We seat you at an open table. If there is none, we open one and others join you.',
+    playNowDetail: 'We seat you at an open table. If there is none, we open yours: wait for players, or start with bots.',
     withFriends: 'With friends',
     createTable: 'Create a table',
     createTableDetail: 'You get a code to send by WhatsApp or SMS — and you choose the rules.',
@@ -87,7 +98,7 @@ export const en: Messages = {
     share: 'Share…',
     copy: 'Copy link',
     copied: 'Copied ✓',
-    text: (code, url) => `Join my ZapZap game ⚡ Code ${code} — ${url}`,
+    text: (code) => `Join my ZapZap game ⚡ Code ${code}`,
   },
   install: {
     title: 'Put ZapZap on your home screen',
@@ -108,10 +119,10 @@ export const en: Messages = {
     discard: 'Discard',
     turnedUp: 'Turned up',
     youPlayed: 'You played',
-    cardsLeft: (n) => `${n} card${n > 1 ? 's' : ''}`,
+    cardsLeft: count.card,
     headOrTail: 'Head or tail',
     takeable: 'Yours to take',
-    drawBlind: (n) => `Draw blind, ${n} cards left`,
+    drawBlind: (n) => `Draw blind, ${count.card(n)} left`,
     yourDeal: 'Your deal',
     theirDeal: (pseudo) => `${pseudo} is choosing the deal`,
     roundOver: 'Round over',
@@ -125,7 +136,7 @@ export const en: Messages = {
     resume: 'resume',
     discardAction: 'Discard',
     chooseCards: 'Pick a card, a set or a run.',
-    handWorth: (n) => `Your hand is worth ${n} points.`,
+    handWorth: (n) => `Your hand is worth ${count.point(n)}.`,
     zap: (n) => `ZapZap! (${n} pts)`,
     zapConfirm: (n) => `Confirm? (${n} pts — missed = +30)`,
     seenCards: 'See the cards already played',
@@ -144,11 +155,10 @@ export const en: Messages = {
     expelled: 'removed',
     deletedPlayer: 'Deleted account',
     pt: (n) => `${n} pts`,
-    seatSummary: (pseudo, cards, score) =>
-      `${pseudo}, ${cards} card${cards > 1 ? 's' : ''} in hand, ${score} points`,
+    seatSummary: (pseudo, cards, score) => `${pseudo}, ${count.card(cards)} in hand, ${count.point(score)}`,
     myScore: (n, max) => `${n}/${max}`,
-    myScoreSpoken: (n, left) => `Your score: ${n} points, ${left} before being knocked out`,
-    nearOut: (n) => `, ${n} points from being knocked out`,
+    myScoreSpoken: (n, left) => `Your score: ${count.point(n)}, ${left} before being knocked out`,
+    nearOut: (n) => `, ${count.point(n)} from being knocked out`,
     canZap: ' — can call',
     itsTheirTurn: ', it is their turn',
     isPaused: ', paused, a bot is playing for them',
@@ -171,9 +181,9 @@ export const en: Messages = {
     single: 'Single card',
     set: 'Set',
     run: 'Run',
-    dropped: (kind, value) => `${kind} — ${value} point${value > 1 ? 's' : ''} shed`,
+    dropped: (kind, value) => `${kind} — ${count.point(value)} shed`,
     choose: 'Pick a card, a set or a run.',
-    worth: (n) => `Your hand is worth ${n} points.`,
+    worth: (n) => `Your hand is worth ${count.point(n)}.`,
     whyJoker: 'A joker goes down alone, or as a pair of jokers.',
     whyFour: 'Four cards at most for a four of a kind.',
     whyPair: 'Two cards only make a pair if they share a rank.',
@@ -206,11 +216,13 @@ export const en: Messages = {
     goal: 'The goal: the weakest hand',
     goalBody: 'Every card is worth its points — ace 1, court cards 10. You are not trying to win cards, you are trying to get rid of them.',
     turn: 'Your turn: lay down, then draw',
-    turnBody: 'Lay a single card, a set of the same rank, or a run of at least three cards in one suit. One combination per turn.',
+    turnBody: (min, same) =>
+      `Lay a single card, a set of the same rank, or a run of at least ${min} cards ${same ? 'in the same suit' : 'in any suit'}. One combination per turn.`,
     draw: 'You always draw one card back',
     drawBody: 'Blind from the stock, or from the previous turn\'s discard — the head or the tail of a run. Never your own discard.',
     call: 'ZapZap: the bet',
-    callBody: 'Hand at 5 points or less, at the start of your turn: you call. Nobody below, you score 0. Anyone level or lower, you take 30.',
+    callBody: (n) =>
+      `Hand at ${n} points or less, at the start of your turn: you call. Nobody below, you score 0. Anyone level or lower, you take 30.`,
   },
 
   push: {
@@ -225,8 +237,8 @@ export const en: Messages = {
     title: 'Your circle',
     detail: 'The people you have finished games with. The lowest average score is the best.',
     you: 'you',
-    wins: 'wins',
-    line: (g, s) => `${g} games · ${s} pts on average`,
+    wins: plural({ one: 'win', other: 'wins' }),
+    line: (g, s) => `${count.game(g)} · ${s} pts on average`,
   },
 
   menu: {
@@ -256,7 +268,6 @@ export const en: Messages = {
     yourChoice: 'Your deal',
     explain: 'Short is a sprint. Long gives you room to build.',
     waiting: (pseudo) => `${pseudo} is choosing how many cards to deal…`,
-    cardsUnit: 'cards',
   },
 
   recap: {
@@ -266,11 +277,11 @@ export const en: Messages = {
     youSucceeded: 'Call stands!',
     youFailed: 'Call beaten',
     beatenBy: (n, pseudo) =>
-      `${n === 1 ? 'One player is' : `${n} players are`} level or lower. ${pseudo} takes 30.`,
+      `${plural({ one: 'One player is', other: '# players are' })(n)} level or lower. ${pseudo} takes 30.`,
     stuck: 'Round stuck',
     stuckDetail: 'Nobody called: everyone counts their hand.',
     success: (pseudo) => `${pseudo} gets away with it`,
-    successDetail: (n) => `${n} point${n > 1 ? 's' : ''} in hand, nobody below.`,
+    successDetail: (n) => `${count.point(n)} in hand, nobody below.`,
     failed: (pseudo) => `${pseudo} is beaten`,
     announces: 'calls',
     counters: 'beats it',
@@ -293,9 +304,9 @@ export const en: Messages = {
     home: 'Back to home',
     share: 'Share the result',
     shared: 'Shared',
-    cardTitle: (rounds) => `Game over — ${rounds} round${rounds > 1 ? 's' : ''}`,
+    cardTitle: (rounds) => `Game over — ${count.round(rounds)}`,
     cardText: (url) => `We just finished a game of ZapZap ⚡ ${url}`,
-    roundsPlayed: (n) => `${n} round${n > 1 ? 's' : ''} played`,
+    roundsPlayed: (n) => `${count.round(n)} played`,
     you: 'you',
     points: (n) => `${n} pt`,
     outSuffix: ' · out',
@@ -317,7 +328,7 @@ export const en: Messages = {
     known: 'What we know of the hands',
     knownDetail:
       'Cards taken from the discard, in full view, and not yet laid down again.',
-    buried: (n) => `Buried — ${n} card${n > 1 ? 's' : ''}`,
+    buried: (n) => `Buried — ${count.card(n)}`,
   },
 
   feed: {
@@ -330,8 +341,8 @@ export const en: Messages = {
     drawsBlind: (pseudo) => `${pseudo} draws blind`,
     youTake: (card) => `You pick up the ${card}`,
     takes: (pseudo, card) => `${pseudo} picks up the ${card}`,
-    zapWon: (pseudo) => `⚡ ${pseudo} calls ZapZap — and gets away with it!`,
-    zapLost: (pseudo) => `⚡ ${pseudo} calls ZapZap — and is beaten!`,
+    zapWon: (pseudo) => `${pseudo} calls ZapZap — and gets away with it!`,
+    zapLost: (pseudo) => `${pseudo} calls ZapZap — and is beaten!`,
     eliminated: (pseudo) => `${pseudo} is out`,
     disconnected: (pseudo) => `${pseudo} lost connection`,
     reconnected: (pseudo) => `${pseudo} is back`,
@@ -397,12 +408,12 @@ export const en: Messages = {
     youRanked: (rank) => (rank === 1 ? 'Win' : `${rank}th place`),
     backShort: '← Back',
     yourGames: 'Your games',
-    tileGames: 'games',
-    tileWins: 'wins',
+    tileGames: plural({ one: 'game', other: 'games' }),
+    tileWins: plural({ one: 'win', other: 'wins' }),
     tileZaps: (won, called) => `calls won (${won}/${called})`,
     loading: 'Loading…',
     none: 'No finished games yet. Your first win is waiting.',
-    won: '🏆 Win',
+    won: 'Win',
     ranked: (rank, total) => `${rank} of ${total}`,
     home: 'Back to home',
   },
@@ -440,7 +451,7 @@ export const en: Messages = {
     back: '← Back',
     title: 'How to play',
     subtitle: '2 to 6 players, 20 to 40 minutes.',
-    sections: [
+    sections: (v) => [
       {
         title: 'The goal',
         body: [
@@ -465,7 +476,7 @@ export const en: Messages = {
       {
         title: 'Your turn: two actions',
         body: [
-          '**1. Discard.** A single card, a set (pair, three or four of a kind), or a run of at least 3 cards in the same suit. The Ace is low: A-2-3 is a run, Q-K-A is not. One combination per turn.',
+          `**1. Discard.** A single card, a set (pair, three or four of a kind), or a run of at least ${v.minRun} cards ${v.sameSuitRuns ? 'in the same suit' : 'in any suit'}. The Ace is low: A-2-3 is a run, Q-K-A is not. One combination per turn.`,
           '**2. Draw exactly one card.** From the stock, blind, or from the previous turn\u2019s discard. On a run, only the head or the tail card. On a set, any of them.',
           '~You always draw, even if you have just emptied your hand. So you can never finish a turn with no cards — and a hand with no combination never gets shorter.',
         ],
@@ -473,25 +484,29 @@ export const en: Messages = {
       {
         title: 'The call',
         body: [
-          'At the start of your turn, before discarding, if your hand is worth 5 points or less: you may call. Everyone reveals.',
+          `At the start of your turn, before discarding, if your hand is worth ${v.zapThreshold} points or less: you may call. Everyone reveals.`,
           '**Nobody lower?** You score 0, everyone else scores their hand.',
           '**Someone matches or beats you?** You take 30 points. Those who beat you score 0, the rest score their hand.',
-          '!A tie always favours the counter-caller, never the caller. Calling at exactly 5 is a real gamble.',
+          `!A tie always favours the counter-caller, never the caller. Calling at exactly ${v.zapThreshold} is a real gamble.`,
         ],
       },
-      {
-        title: 'The bounce',
-        body: [
-          'If your score lands on **exactly** 50, it drops back to 25. If it lands on exactly 100, it drops back to 50 and you are not eliminated.',
-          '~That is what revives games that stall — and players do sometimes aim for the precise number of points that saves them.',
-        ],
-      },
+      ...(v.rebound
+        ? [
+          {
+            title: 'The bounce',
+            body: [
+              'If your score lands on **exactly** 50, it drops back to 25. If it lands on exactly 100, it drops back to 50 and you are not eliminated.',
+              '~That is what revives games that stall — and players do sometimes aim for the precise number of points that saves them.',
+            ],
+          },
+          ]
+        : []),
       {
         title: 'A few habits',
         body: [
           '-Dump the face cards first. Three of them is 30 points if someone calls.',
           '-Draw blind by default. Taking from the discard tells the whole table what you are building.',
-          '-Count the others\u2019 cards. A player laying three cards a turn and drawing one back is going down fast: do not call at 5 against them.',
+          `-Count the others\u2019 cards. A player laying three cards a turn and drawing one back is going down fast: do not call at ${v.zapThreshold} against them.`,
           '-Never save a combination for later. A pair of Kings is 20 points asleep in your hand.',
           '-When you deal, deal short if you are ahead on score.',
         ],
@@ -569,6 +584,36 @@ export const en: Messages = {
     TOO_MANY_ACCOUNTS: 'A lot of accounts have just been created from your connection. Try again in a minute.',
     ACCOUNT_FAILED: 'Could not create the account.',
     MAIL_FAILED: 'Sending failed. Try again later.',
+  },
+
+  parcours: {
+    searching: 'Looking for players…',
+    searchingDetail: 'Your table is open to everyone. Wait for players, or start with bots.',
+    startWithBots: 'Start with two bots',
+    orInvite: 'Or invite someone with this code',
+    ruleZap: (n) => `Call at ${n} points`,
+    ruleRuns: (min, same) => `Runs of ${min} or more, ${same ? 'same suit' : 'any suit'}`,
+    ruleJokers: 'With jokers',
+    ruleNoRebound: 'No bounce',
+    editRules: 'Change',
+    closeRules: 'Close',
+    jokerRule: 'Two jokers are in the deck. They are worth 0, are played alone or both together, and never stand in for another card.',
+    tableRules: 'At this table',
+    defaultRules: 'These are the standard rules. A table’s host can change the call limit, the runs, the bounce and the jokers.',
+    newHere: 'First game?',
+    gotIt: 'Got it',
+    recapRound: 'Round',
+    recapTotal: 'Total',
+    recapLeft: (n) => `${n} left`,
+    backToTable: '← Back to the table',
+    backToLobby: '← Back to the lobby',
+    inviteUnknown: (code) => `Table ${code} no longer exists`,
+    inviteUnknownDetail: 'The game is over, or the code has a typo. Ask for a new one, or play right away.',
+    inviteFull: (code) => `Table ${code} is full`,
+    inviteFullDetail: 'A seat may still open up. Try again in a moment, or play at another table.',
+    inviteStarted: (code) => `The game at table ${code} has started`,
+    inviteStartedDetail: 'Nobody sits down mid-game. Ask for the code of the next one, or play at another table.',
+    retry: 'Try again',
   },
 };
 

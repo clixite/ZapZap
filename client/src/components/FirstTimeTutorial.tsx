@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import type { ZapVariants } from '@zapzap/shared';
 import { useModal } from '../hooks/useModal';
 import { useT } from '../i18n';
 import { CardFace } from './CardFace';
@@ -19,6 +20,9 @@ import { CardFace } from './CardFace';
  *
  * Il s'ouvre tout seul à la première partie, une seule fois, et se referme d'un
  * geste : quelqu'un qui connaît déjà le jeu ne doit pas avoir à le subir.
+ *
+ * Il dit les règles de **cette** table (seuil, suites, jokers) : apprendre une
+ * règle que la table ne joue pas, c'est pire que ne rien apprendre.
  */
 
 const SEEN_KEY = 'zapzap.tutorial.seen';
@@ -41,7 +45,16 @@ export function markTutorialSeen(): void {
   }
 }
 
-export function FirstTimeTutorial({ onClose }: { onClose: () => void }) {
+export function FirstTimeTutorial({
+  variants,
+  onClose,
+  lastLabel,
+}: {
+  variants: ZapVariants;
+  onClose: () => void;
+  /** Le dernier bouton dit « Jouer » à la table ; au salon, la partie n'a pas commencé. */
+  lastLabel?: string;
+}) {
   const t = useT();
   const [step, setStep] = useState(0);
   // Échap passe le tutoriel — et le marque vu : le rouvrir de force à chaque
@@ -51,7 +64,7 @@ export function FirstTimeTutorial({ onClose }: { onClose: () => void }) {
     onClose();
   });
 
-  const steps = [
+  const steps: { title: string; body: string; cards: { suit: string; rank: number; dimmed?: boolean }[] }[] = [
     {
       title: t.tutorial.goal,
       body: t.tutorial.goalBody,
@@ -63,7 +76,10 @@ export function FirstTimeTutorial({ onClose }: { onClose: () => void }) {
     },
     {
       title: t.tutorial.turn,
-      body: t.tutorial.turnBody,
+      body: [
+        t.tutorial.turnBody(variants.minRun, variants.sameSuitRuns),
+        ...(variants.jokers ? [t.parcours.jokerRule] : []),
+      ].join(' '),
       cards: [
         { suit: 'D', rank: 7 },
         { suit: 'D', rank: 8 },
@@ -73,21 +89,24 @@ export function FirstTimeTutorial({ onClose }: { onClose: () => void }) {
     {
       title: t.tutorial.draw,
       body: t.tutorial.drawBody,
+      // Une vraie suite, milieu éteint comme sur le tapis : « la tête ou la
+      // queue » se voit au lieu de se deviner.
       cards: [
-        { suit: 'H', rank: 12 },
-        { suit: 'S', rank: 13 },
+        { suit: 'H', rank: 4 },
+        { suit: 'H', rank: 5, dimmed: true },
+        { suit: 'H', rank: 6 },
       ],
     },
     {
       title: t.tutorial.call,
-      body: t.tutorial.callBody,
+      body: t.tutorial.callBody(variants.zapThreshold),
       cards: [
         { suit: 'C', rank: 1 },
         { suit: 'D', rank: 2 },
         { suit: 'H', rank: 2 },
       ],
     },
-  ] as const;
+  ];
 
   const last = step === steps.length - 1;
   const current = steps[step];
@@ -121,9 +140,9 @@ export function FirstTimeTutorial({ onClose }: { onClose: () => void }) {
         </div>
 
         <div className="mt-3 flex justify-center gap-1.5" aria-hidden="true">
-          {current.cards.map((c, i) => (
-            <span key={i} className="zz-card-in" style={{ animationDelay: `${i * 70}ms` }}>
-              <CardFace card={c as never} width={52} />
+          {current.cards.map(({ dimmed, ...card }, i) => (
+            <span key={`${step}-${i}`} className="zz-card-in" style={{ animationDelay: `${i * 70}ms` }}>
+              <CardFace card={card as never} width={52} dimmed={dimmed} />
             </span>
           ))}
         </div>
@@ -145,7 +164,7 @@ export function FirstTimeTutorial({ onClose }: { onClose: () => void }) {
             onClick={() => (last ? finish() : setStep((s) => s + 1))}
             className="min-h-11 shrink-0 rounded-xl bg-volt-500 px-5 font-display font-bold text-storm-950"
           >
-            {last ? t.tutorial.play : t.tutorial.next}
+            {last ? (lastLabel ?? t.tutorial.play) : t.tutorial.next}
           </button>
         </div>
       </div>

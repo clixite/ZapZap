@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { DEFAULT_VARIANTS, type ZapVariants } from '@zapzap/shared';
 import { LOCALES, detectLocale, initialLocale, locale, setLocale, t, type Locale } from '../src/i18n';
 import { fr } from '../src/i18n/locales/fr';
 
@@ -19,6 +20,8 @@ const catalogueOf = (code: Locale): unknown => modules[fileOf(code)].default ?? 
 
 /** Chaque texte du catalogue, par chemin : `table.menu`, `rules.sections.0.body.1`… */
 function leaves(node: unknown, path = '', found = new Map<string, Leaf>()): Map<string, Leaf> {
+  // Les règles dépendent de celles de la table : on les déplie sur la table de référence.
+  if (path === 'rules.sections') node = (node as (v: ZapVariants) => unknown)(DEFAULT_VARIANTS);
   if (typeof node === 'object' && node !== null) {
     for (const [key, value] of Object.entries(node)) leaves(value, path ? `${path}.${key}` : key, found);
   } else found.set(path, node as Leaf);

@@ -1,4 +1,15 @@
 import type { Messages } from '../types';
+import { plurals } from '../plural';
+
+const plural = plurals('fi');
+
+const count = {
+  point: plural({ one: '# piste', other: '# pistettä' }),
+  card: plural({ one: '# kortti', other: '# korttia' }),
+  player: plural({ one: '# pelaaja', other: '# pelaajaa' }),
+  round: plural({ one: '# kierros', other: '# kierrosta' }),
+  game: plural({ one: '# peli', other: '# peliä' }),
+};
 
 export const fi: Messages = {
   language: 'Kieli',
@@ -7,16 +18,16 @@ export const fi: Messages = {
     tagline: 'Pudota, huuda, matalin käsi voittaa.',
     myProfile: (pseudo) => `Oma profiili — ${pseudo}`,
     ongoing: 'Käynnissä olevat pelini',
-    yourTurn: '⚡ Sinun vuorosi',
+    yourTurn: 'Sinun vuorosi',
     waitingFor: (pseudo) => `Odotetaan pelaajaa ${pseudo}`,
     inLobby: 'Aulassa',
     roundOver: 'Kierros päättyi',
     paused: 'Tauolla — botti pelaa',
     expelled: (code) => `Pöytä ${code}: sinut poistettiin, yli 24 tuntia pelaamatta.`,
     endedByExpulsion: (code, pseudo) => `Pöytä ${code}: peli päättyi, ${pseudo} poistettiin poissaolon vuoksi.`,
-    gameLine: (round, players, score) => `Kierros ${round} · ${players} pelaajaa · ${score}/100 p`,
+    gameLine: (round, players, score) => `Kierros ${round} · ${count.player(players)} · ${score}/100 p`,
     playNow: 'Pelaa heti',
-    playNowDetail: 'Istutamme sinut avoimeen pöytään. Jos sellaista ei ole, avaamme uuden ja muut liittyvät.',
+    playNowDetail: 'Istutamme sinut avoimeen pöytään. Jos sellaista ei ole, avaamme sinulle oman: odota pelaajia tai aloita bottien kanssa.',
     withFriends: 'Kavereiden kesken',
     createTable: 'Luo pöytä',
     createTableDetail: 'Saat koodin lähetettäväksi WhatsAppilla tai tekstiviestillä — ja valitset säännöt.',
@@ -87,7 +98,7 @@ export const fi: Messages = {
     share: 'Jaa…',
     copy: 'Kopioi linkki',
     copied: 'Kopioitu ✓',
-    text: (code, url) => `Tule mukaan ZapZap-peliini ⚡ Koodi ${code} — ${url}`,
+    text: (code) => `Tule mukaan ZapZap-peliini ⚡ Koodi ${code}`,
   },
   install: {
     title: 'Lisää ZapZap aloitusnäytölle',
@@ -108,10 +119,10 @@ export const fi: Messages = {
     discard: 'Poistopino',
     turnedUp: 'Käännetty kortti',
     youPlayed: 'Laskit',
-    cardsLeft: (n) => `${n} korttia`,
+    cardsLeft: count.card,
     headOrTail: 'Alku tai loppu',
     takeable: 'Otettavissa',
-    drawBlind: (n) => `Nosta sokkona, ${n} korttia jäljellä`,
+    drawBlind: (n) => `Nosta sokkona, ${count.card(n)} jäljellä`,
     yourDeal: 'Sinä jaat',
     theirDeal: (pseudo) => `${pseudo} valitsee jaon`,
     roundOver: 'Kierros päättyi',
@@ -144,7 +155,7 @@ export const fi: Messages = {
     expelled: 'poistettu',
     deletedPlayer: 'Poistettu tili',
     pt: (n) => `${n} p`,
-    seatSummary: (pseudo, cards, score) => `${pseudo}, ${cards} korttia kädessä, ${score} pistettä`,
+    seatSummary: (pseudo, cards, score) => `${pseudo}, ${count.card(cards)} kädessä, ${count.point(score)}`,
     myScore: (n, max) => `${n}/${max}`,
     myScoreSpoken: (n, left) => `Pisteesi: ${n}, ${left} ennen putoamista`,
     nearOut: (n) => `, ${n} pisteen päässä putoamisesta`,
@@ -170,7 +181,7 @@ export const fi: Messages = {
     single: 'Yksittäinen kortti',
     set: 'Sarja',
     run: 'Suora',
-    dropped: (kind, value) => `${kind} — ${value} pistettä pois`,
+    dropped: (kind, value) => `${kind} — ${count.point(value)} pois`,
     choose: 'Valitse kortti, sarja tai suora.',
     worth: (n) => `Kätesi on ${n} pisteen arvoinen.`,
     whyJoker: 'Jokeri lasketaan yksin tai jokeriparina.',
@@ -205,11 +216,13 @@ export const fi: Messages = {
     goal: 'Tavoite: heikoin käsi',
     goalBody: 'Jokainen kortti on pisteidensä arvoinen — ässä 1, kuvakortit 10. Et kerää kortteja, vaan pääset niistä eroon.',
     turn: 'Vuorosi: laske, sitten nosta',
-    turnBody: 'Laske yksi kortti, samanarvoinen sarja tai vähintään kolmen kortin suora yhdessä maassa. Yksi yhdistelmä per vuoro.',
+    turnBody: (min, same) =>
+      `Laske yksi kortti, samanarvoinen sarja tai vähintään ${min} kortin suora ${same ? 'samaa maata' : 'mistä tahansa maista'}. Yksi yhdistelmä per vuoro.`,
     draw: 'Nostat aina yhden kortin takaisin',
     drawBody: 'Sokkona pakasta tai edellisen vuoron poistopinosta — suoran alku tai loppu. Ei koskaan omaa pudotustasi.',
     call: 'ZapZap: veto',
-    callBody: 'Käsi 5 pisteessä tai alle, vuorosi alussa: huudat. Kukaan ei alempana — saat 0. Joku tasoissa tai alempana — otat 30.',
+    callBody: (n) =>
+      `Käsi ${n} pisteessä tai alle, vuorosi alussa: huudat. Kukaan ei alempana — saat 0. Joku tasoissa tai alempana — otat 30.`,
   },
 
   push: {
@@ -224,8 +237,8 @@ export const fi: Messages = {
     title: 'Teidän sijoituksenne',
     detail: 'Ne, joiden kanssa olet pelannut pelit loppuun. Matalin keskiarvo on paras.',
     you: 'sinä',
-    wins: 'voittoa',
-    line: (g, s) => `${g} peliä · keskiarvo ${s} p`,
+    wins: plural({ one: 'voitto', other: 'voittoa' }),
+    line: (g, s) => `${count.game(g)} · keskiarvo ${s} p`,
   },
 
   menu: {
@@ -255,7 +268,6 @@ export const fi: Messages = {
     yourChoice: 'Sinä jaat',
     explain: 'Lyhyt on kirinä. Pitkä antaa tilaa rakentaa.',
     waiting: (pseudo) => `${pseudo} valitsee, montako korttia jaetaan…`,
-    cardsUnit: 'korttia',
   },
 
   recap: {
@@ -264,11 +276,12 @@ export const fi: Messages = {
     callLost: 'Torjuttu!',
     youSucceeded: 'Huuto piti!',
     youFailed: 'Huuto kaatui',
-    beatenBy: (n, pseudo) => `${n} pelaajaa on tasoissa tai alempana. ${pseudo} ottaa 30.`,
+    beatenBy: (n, pseudo) =>
+      `${plural({ one: 'Yksi pelaaja on', other: '# pelaajaa on' })(n)} tasoissa tai alempana. ${pseudo} ottaa 30.`,
     stuck: 'Kierros jumissa',
     stuckDetail: 'Kukaan ei huutanut: jokainen laskee kätensä.',
     success: (pseudo) => `${pseudo} selviää`,
-    successDetail: (n) => `${n} pistettä kädessä, kukaan ei alempana.`,
+    successDetail: (n) => `${count.point(n)} kädessä, kukaan ei alempana.`,
     failed: (pseudo) => `${pseudo} kaadetaan`,
     announces: 'huutaa',
     counters: 'kaataa',
@@ -291,9 +304,9 @@ export const fi: Messages = {
     home: 'Takaisin alkuun',
     share: 'Jaa tulos',
     shared: 'Jaettu',
-    cardTitle: (rounds) => `Peli päättyi — ${rounds} kierros${rounds > 1 ? 'ta' : ''}`,
+    cardTitle: (rounds) => `Peli päättyi — ${count.round(rounds)}`,
     cardText: (url) => `Pelasimme juuri ZapZap-pelin ⚡ ${url}`,
-    roundsPlayed: (n) => `${n} pelattu${n > 1 ? 'a' : ''} kierros${n > 1 ? 'ta' : ''}`,
+    roundsPlayed: plural({ one: '# pelattu kierros', other: '# pelattua kierrosta' }),
     you: 'sinä',
     points: (n) => `${n} p`,
     outSuffix: ' · pudonnut',
@@ -315,7 +328,7 @@ export const fi: Messages = {
     known: 'Mitä tiedämme käsistä',
     knownDetail:
       'Poistopinosta kaikkien nähden otetut kortit, joita ei ole vielä laskettu.',
-    buried: (n) => `Haudattu — ${n} korttia`,
+    buried: (n) => `Haudattu — ${count.card(n)}`,
   },
 
   feed: {
@@ -328,8 +341,8 @@ export const fi: Messages = {
     drawsBlind: (pseudo) => `${pseudo} nostaa sokkona`,
     youTake: (card) => `Poimit kortin ${card}`,
     takes: (pseudo, card) => `${pseudo} poimii kortin ${card}`,
-    zapWon: (pseudo) => `⚡ ${pseudo} huutaa ZapZap — ja selviää!`,
-    zapLost: (pseudo) => `⚡ ${pseudo} huutaa ZapZap — ja kaatuu!`,
+    zapWon: (pseudo) => `${pseudo} huutaa ZapZap — ja selviää!`,
+    zapLost: (pseudo) => `${pseudo} huutaa ZapZap — ja kaatuu!`,
     eliminated: (pseudo) => `${pseudo} putosi`,
     disconnected: (pseudo) => `${pseudo} menetti yhteyden`,
     reconnected: (pseudo) => `${pseudo} on takaisin`,
@@ -395,12 +408,12 @@ export const fi: Messages = {
     youRanked: (rank) => (rank === 1 ? 'Voitto' : `${rank}. sija`),
     backShort: '← Takaisin',
     yourGames: 'Pelisi',
-    tileGames: 'peliä',
-    tileWins: 'voittoa',
+    tileGames: plural({ one: 'peli', other: 'peliä' }),
+    tileWins: plural({ one: 'voitto', other: 'voittoa' }),
     tileZaps: (won, called) => `onnistuneet ilmoitukset (${won}/${called})`,
     loading: 'Ladataan…',
     none: 'Ei vielä päättyneitä pelejä. Ensimmäinen voittosi odottaa.',
-    won: '🏆 Voitto',
+    won: 'Voitto',
     ranked: (rank, total) => `${rank}. / ${total}`,
     home: 'Takaisin alkuun',
   },
@@ -438,7 +451,7 @@ export const fi: Messages = {
     back: '← Takaisin',
     title: 'Näin pelataan',
     subtitle: '2–6 pelaajaa, 20–40 minuuttia.',
-    sections: [
+    sections: (v) => [
       {
         title: 'Tavoite',
         body: [
@@ -463,7 +476,7 @@ export const fi: Messages = {
       {
         title: 'Vuorosi: kaksi tekoa',
         body: [
-          '**1. Poista kortti.** Yksittäinen kortti, sarja (pari, kolmoset, neloset) tai vähintään 3 kortin suora samaa maata. Ässä on matala: A-2-3 on suora, R-K-A ei. Yksi yhdistelmä vuorossa.',
+          `**1. Poista kortti.** Yksittäinen kortti, sarja (pari, kolmoset, neloset) tai vähintään ${v.minRun} kortin suora ${v.sameSuitRuns ? 'samaa maata' : 'mistä tahansa maista'}. Ässä on matala: A-2-3 on suora, R-K-A ei. Yksi yhdistelmä vuorossa.`,
           '**2. Nosta täsmälleen yksi kortti.** Pakasta sokkona tai edellisen vuoron poistopinosta. Suorasta vain pään tai hännän kortti. Sarjasta mikä tahansa.',
           '~Nostat aina, vaikka olisit juuri tyhjentänyt kätesi. Vuoroa ei siis voi lopettaa ilman kortteja — eikä käsi ilman yhdistelmää lyhene koskaan.',
         ],
@@ -471,25 +484,29 @@ export const fi: Messages = {
       {
         title: 'Ilmoitus',
         body: [
-          'Vuorosi alussa, ennen poistoa, jos kätesi arvo on 5 pistettä tai vähemmän: voit ilmoittaa. Kaikki näyttävät korttinsa.',
+          `Vuorosi alussa, ennen poistoa, jos kätesi arvo on ${v.zapThreshold} pistettä tai vähemmän: voit ilmoittaa. Kaikki näyttävät korttinsa.`,
           '**Kukaan ei ole alle?** Saat 0, muut saavat kätensä summan.',
           '**Joku yhtä hyvä tai parempi?** Otat 30 pistettä. Sinut voittaneet saavat 0, loput kätensä.',
-          '!Tasapeli suosii aina vastaanilmoittajaa, ei koskaan ilmoittajaa. Tasan 5:llä ilmoittaminen on todellinen uhkapeli.',
+          `!Tasapeli suosii aina vastaanilmoittajaa, ei koskaan ilmoittajaa. Tasan ${v.zapThreshold}:llä ilmoittaminen on todellinen uhkapeli.`,
         ],
       },
-      {
-        title: 'Kimmahdus',
-        body: [
-          'Jos pistemääräsi osuu **täsmälleen** 50:een, se putoaa takaisin 25:een. Jos se osuu täsmälleen 100:aan, se putoaa 50:een etkä putoa pelistä.',
-          '~Se herättää jumiin jääneet pelit henkiin — ja joskus joku tähtää juuri siihen pelastavaan pistemäärään.',
-        ],
-      },
+      ...(v.rebound
+        ? [
+          {
+            title: 'Kimmahdus',
+            body: [
+              'Jos pistemääräsi osuu **täsmälleen** 50:een, se putoaa takaisin 25:een. Jos se osuu täsmälleen 100:aan, se putoaa 50:een etkä putoa pelistä.',
+              '~Se herättää jumiin jääneet pelit henkiin — ja joskus joku tähtää juuri siihen pelastavaan pistemäärään.',
+            ],
+          },
+          ]
+        : []),
       {
         title: 'Muutama tapa',
         body: [
           '-Pudota kuvakortit ensin. Kolme kuvakorttia on 30 pistettä, jos joku ilmoittaa.',
           '-Nosta oletuksena sokkona. Poistopinosta ottaminen kertoo koko pöydälle, mitä rakennat.',
-          '-Laske muiden kortit. Se joka laskee kolme korttia vuorossa ja nostaa yhden, laskeutuu nopeasti: älä ilmoita 5:llä häntä vastaan.',
+          `-Laske muiden kortit. Se joka laskee kolme korttia vuorossa ja nostaa yhden, laskeutuu nopeasti: älä ilmoita ${v.zapThreshold}:llä häntä vastaan.`,
           '-Älä koskaan säästä yhdistelmää myöhemmäksi. Kuningaspari on 20 nukkuvaa pistettä.',
           '-Kun jaat, jaa lyhyt käsi jos johdat.',
         ],
@@ -567,6 +584,36 @@ export const fi: Messages = {
     TOO_MANY_ACCOUNTS: 'Yhteydestäsi luotiin juuri monta tiliä. Yritä minuutin päästä.',
     ACCOUNT_FAILED: 'Tilin luonti ei onnistunut.',
     MAIL_FAILED: 'Lähetys epäonnistui. Yritä myöhemmin uudelleen.',
+  },
+
+  parcours: {
+    searching: 'Etsitään pelaajia…',
+    searchingDetail: 'Pöytäsi on avoin kaikille. Odota pelaajia tai aloita bottien kanssa.',
+    startWithBots: 'Aloita kahden botin kanssa',
+    orInvite: 'Tai kutsu joku tällä koodilla',
+    ruleZap: (n) => `Huuto ${n} pisteessä`,
+    ruleRuns: (min, same) => `Suorat vähintään ${min}, ${same ? 'sama maa' : 'kaikki maat'}`,
+    ruleJokers: 'Jokerit mukana',
+    ruleNoRebound: 'Ei kimmotusta',
+    editRules: 'Muuta',
+    closeRules: 'Sulje',
+    jokerRule: 'Pakassa on kaksi jokeria. Ne ovat 0 pisteen arvoisia, ne lasketaan yksin tai molemmat yhdessä, eivätkä ne koskaan korvaa toista korttia.',
+    tableRules: 'Tässä pöydässä',
+    defaultRules: 'Nämä ovat perussäännöt. Pöydän isäntä voi muuttaa huutorajaa, suoria, kimmotusta ja jokereita.',
+    newHere: 'Ensimmäinen peli?',
+    gotIt: 'Selvä',
+    recapRound: 'Kierros',
+    recapTotal: 'Yhteensä',
+    recapLeft: (n) => `${n} jäljellä`,
+    backToTable: '← Takaisin pöytään',
+    backToLobby: '← Takaisin aulaan',
+    inviteUnknown: (code) => `Pöytää ${code} ei enää ole`,
+    inviteUnknownDetail: 'Peli on päättynyt tai koodissa on virhe. Pyydä uusi koodi tai pelaa heti.',
+    inviteFull: (code) => `Pöytä ${code} on täynnä`,
+    inviteFullDetail: 'Paikka voi vielä vapautua. Yritä hetken päästä uudelleen tai pelaa toisessa pöydässä.',
+    inviteStarted: (code) => `Pöydässä ${code} peli on jo alkanut`,
+    inviteStartedDetail: 'Kesken pelin ei voi liittyä. Pyydä seuraavan pelin koodi tai pelaa toisessa pöydässä.',
+    retry: 'Yritä uudelleen',
   },
 };
 
