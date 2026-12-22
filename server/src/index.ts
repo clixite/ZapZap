@@ -16,6 +16,7 @@ import { createMailer } from './mail/mailer';
 import { metrics, observeSockets } from './metrics';
 import { stillAwaited, waitingTables } from './push/awaited';
 import { PushService } from './push/push';
+import { startReportNotice } from './push/reportNotice';
 import { warnExpulsion } from './rooms/expulsionNotice';
 import { notifyGameOver } from './rooms/gameOverNotice';
 import { Room } from './rooms/Room';
@@ -105,10 +106,11 @@ io.on('connection', (socket) => push.cancelReminder(socket.data.userId));
 const guestPurge = new GuestPurge(db, (userId) => rooms?.findRoomOf(userId) !== undefined, config.guestRetentionDays);
 guestPurge.start();
 const stopHousekeeping = startHousekeeping(db);
+const stopReportNotice = startReportNotice(push, users.moderation);
 const { dbPath, publicUrl } = config;
 const manager = rooms;
 const closeAdminDoor =
-  dbPath === ':memory:' ? null : openAdminDoor(dbPath, (args) => runAdminCommand(args, { users, rooms: manager, publicUrl }));
+  dbPath === ':memory:' ? null : openAdminDoor(dbPath, (args) => runAdminCommand(args, { users, rooms: manager, push, publicUrl }));
 
 const backups =
   config.backupDaily && config.dbPath !== ':memory:' ? startDailyBackups(config.dbPath, config.backupMaxBytes) : null;
@@ -146,6 +148,7 @@ function shutdown(signal: string): void {
   push.stop();
   guestPurge.stop();
   stopHousekeeping();
+  stopReportNotice();
   closeAdminDoor?.();
   try {
     rooms?.stop();

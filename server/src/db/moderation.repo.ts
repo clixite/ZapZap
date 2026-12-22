@@ -129,4 +129,49 @@ export class ModerationRepo {
       )
       .run({ now, reportedId, reason }).changes;
   }
+
+  /* ---------------------------------------------------------------- */
+  /* Prévenir l'éditeur                                                */
+  /* ---------------------------------------------------------------- */
+
+  /** Le compte prévenu quand un signalement arrive. */
+  editor(): string | null {
+    return (this.db.prepare('SELECT user_id FROM report_editor').pluck().get() as string | undefined) ?? null;
+  }
+
+  /** Il vient de lire la liste : seuls les prochains l'intéressent. Le redésigner ne le fait pas sonner plus souvent. */
+  setEditor(userId: string | null, now = Date.now()): void {
+    if (userId === null) {
+      this.db.prepare('DELETE FROM report_editor').run();
+      return;
+    }
+    this.db
+      .prepare(
+        `INSERT INTO report_editor (only_row, user_id, knows_until) VALUES (1, ?, ?)
+         ON CONFLICT (only_row) DO UPDATE SET
+           told_at = CASE WHEN user_id = excluded.user_id THEN told_at ELSE 0 END,
+           user_id = excluded.user_id,
+           knows_until = excluded.knows_until`,
+      )
+      .run(userId, now);
+  }
+
+  /** L'éditeur, si un signalement qu'il ignore attend et qu'on ne l'a pas prévenu depuis `quietMs`. */
+  editorToTell(now: number, quietMs: number): string | null {
+    const userId = this.db
+      .prepare(
+        `SELECT user_id FROM report_editor
+         WHERE told_at <= @now - @quietMs
+           AND EXISTS (SELECT 1 FROM reports
+                       WHERE handled_at IS NULL AND created_at >= knows_until AND created_at < @now)`,
+      )
+      .pluck()
+      .get({ now, quietMs }) as string | undefined;
+    return userId ?? null;
+  }
+
+  /** `now` est l'heure donnée à `editorToTell` : ce qui est arrivé pendant l'envoi reste à dire. */
+  editorTold(userId: string, now: number): void {
+    this.db.prepare('UPDATE report_editor SET told_at = @now, knows_until = @now WHERE user_id = @userId').run({ now, userId });
+  }
 }

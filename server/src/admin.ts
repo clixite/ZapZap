@@ -1,12 +1,13 @@
 import { lstatSync, rmSync } from 'node:fs';
 import { connect, createServer, type Socket } from 'node:net';
 import { dirname, join } from 'node:path';
-import type { ReportReason } from '@zapzap/shared';
+import type { PublicUser, ReportReason } from '@zapzap/shared';
 import type { FiledReport } from './db/moderation.repo';
 import { photoAddress } from './db/photos';
 import type { UsersRepo } from './db/users.repo';
 import { describeError, log } from './log';
 import { profileSchema } from './profile';
+import type { PushService } from './push/push';
 import type { RoomManager } from './rooms/RoomManager';
 
 /**
@@ -23,6 +24,7 @@ import type { RoomManager } from './rooms/RoomManager';
 export interface AdminDeps {
   users: UsersRepo;
   rooms: Pick<RoomManager, 'profileChanged'>;
+  push: Pick<PushService, 'hasSubscription'>;
   publicUrl: string;
 }
 
@@ -34,9 +36,12 @@ const HELP = `Commandes :
   photo <joueur>               retire sa photo, et la même image chez tout autre compte
   pseudo <joueur> <nouveau>    remplace son pseudo, parties passées comprises
   classer <joueur>             marque ses signalements comme traités, sans rien changer
+  prevenir <compte>            lui envoie une notification quand un signalement arrive
+  prevenir --personne          ne prévient plus personne
   aide                         ce rappel
 
-<joueur> est l'identifiant que donne « signalements », par exemple u_5d0e….`;
+<joueur> est l'identifiant que donne « signalements », par exemple u_5d0e….
+<compte> est un identifiant, une adresse e-mail ou un pseudo.`;
 
 const REASONS: Record<ReportReason, string> = { name: 'nom', photo: 'photo', behaviour: 'comportement' };
 /** Au-delà, personne ne lit : on traite les premiers, puis on relance. */
@@ -59,6 +64,18 @@ function groupBy<T>(items: T[], key: (item: T) => string): T[][] {
 /** Un compte supprimé ne se distingue plus d'un autre : chacun compte pour un. */
 const complainants = (reports: FiledReport[]) =>
   new Set(reports.map((report, i) => report.reporterId ?? i)).size;
+
+const NO_DEVICE = 'aucun de ses appareils n’est abonné aux notifications : il ne recevra rien';
+
+/** Qui est prévenu, et le sera-t-il vraiment ? */
+function noticeState({ users, push }: AdminDeps): string {
+  const editor = users.moderation.editor();
+  if (!editor) return 'Personne n’est prévenu quand un signalement arrive : « prevenir <compte> ».';
+  const who = `${quoted(users.get(editor)!.pseudo)} (${editor})`;
+  return push.hasSubscription(editor)
+    ? `Prévenu quand un signalement arrive : ${who}.`
+    : `Désigné pour être prévenu : ${who}, mais ${NO_DEVICE}.`;
+}
 
 function listReports({ users, publicUrl }: AdminDeps): string {
   const reports = users.moderation.listOpen();
@@ -89,12 +106,25 @@ function listReports({ users, publicUrl }: AdminDeps): string {
   return lines.join('\n');
 }
 
+/** Le compte de l'éditeur : le jeu ne lui montre pas son identifiant, il donne ce qu'il connaît. */
+function findAccount(users: UsersRepo, asked: string): PublicUser {
+  const exact = users.get(asked) ?? users.getByEmail(asked.toLowerCase());
+  if (exact) return exact;
+  const namesakes = users.named(asked);
+  if (namesakes.length === 0) throw new Refusal(`Aucun compte ${quoted(asked)}, ni identifiant, ni adresse, ni pseudo.`);
+  if (namesakes.length > 1) {
+    const listed = namesakes.slice(0, LISTED).map(({ id, seenAt }) => `  ${id}, vu le ${minute(seenAt)}`);
+    throw new Refusal(`${namesakes.length} comptes s’appellent ${quoted(asked)}. Désignez le vôtre par son identifiant :\n${listed.join('\n')}`);
+  }
+  return users.get(namesakes[0]!.id)!;
+}
+
 /**
  * Exécute une commande et rend ce qu'il faut afficher. Lève un `Refusal` si elle
  * ne peut pas aboutir, et rien n'a alors changé.
  */
 export function runAdminCommand([command, id, ...rest]: string[], deps: AdminDeps): string {
-  const { users, rooms } = deps;
+  const { users, rooms, push } = deps;
   const player = (usage: string): string => {
     if (!id) throw new Refusal(`Il manque quelque chose : ${usage}`);
     if (!users.get(id)) throw new Refusal(`Aucun joueur ${quoted(id)}. Son identifiant est donné par « signalements ».`);
@@ -112,7 +142,7 @@ export function runAdminCommand([command, id, ...rest]: string[], deps: AdminDep
       return HELP;
 
     case 'signalements':
-      return listReports(deps);
+      return `${listReports(deps)}\n\n${noticeState(deps)}`;
 
     case 'photo': {
       const accounts = users.removePhotoOf(player('photo <joueur>'));
@@ -135,6 +165,28 @@ export function runAdminCommand([command, id, ...rest]: string[], deps: AdminDep
 
     case 'classer':
       return done('classer', settled(users.moderation.close(player('classer <joueur>'))));
+
+    case 'prevenir': {
+      const asked = [id, ...rest].join(' ').trim();
+      if (!asked) throw new Refusal('Il manque quelque chose : prevenir <compte>, ou prevenir --personne');
+      if (asked === '--personne') {
+        users.moderation.setEditor(null);
+        return done('prevenir', 'Plus personne n’est prévenu quand un signalement arrive.');
+      }
+      const account = findAccount(users, asked);
+      users.moderation.setEditor(account.id);
+      const waiting = users.moderation.openReports();
+      return done(
+        'prevenir',
+        [
+          `${quoted(account.pseudo)} (${account.id}) sera prévenu quand un signalement arrive, au plus une fois par heure.`,
+          ...(push.hasSubscription(account.id)
+            ? []
+            : [`Attention, ${NO_DEVICE}. Il les active dans le jeu, depuis son profil ; rien à refaire ici ensuite.`]),
+          ...(waiting > 0 ? [`${plural(waiting, 'signalement attend', 'signalements attendent')} déjà : « signalements ».`] : []),
+        ].join('\n'),
+      );
+    }
 
     default:
       throw new Refusal(`Commande inconnue : ${quoted(command)}\n\n${HELP}`);

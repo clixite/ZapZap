@@ -116,6 +116,13 @@ export class UsersRepo {
     return row ? this.toPublic(row) : null;
   }
 
+  /** Ceux qui portent exactement ce pseudo, le dernier venu d'abord. Parcourt tous les comptes : pour l'éditeur. */
+  named(pseudo: string): { id: string; seenAt: number }[] {
+    return this.db
+      .prepare('SELECT id, seen_at AS seenAt FROM users WHERE pseudo = ? ORDER BY seen_at DESC, rowid DESC')
+      .all(pseudo) as { id: string; seenAt: number }[];
+  }
+
   /**
    * Promotion d'un invité : le compte gagne un e-mail, garde tout le reste.
    *

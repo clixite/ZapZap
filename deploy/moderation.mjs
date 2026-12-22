@@ -6,6 +6,7 @@
  *   docker exec zapzap node deploy/moderation.mjs photo  <joueur>
  *   docker exec zapzap node deploy/moderation.mjs pseudo <joueur> <nouveau pseudo>
  *   docker exec zapzap node deploy/moderation.mjs classer <joueur>
+ *   docker exec zapzap node deploy/moderation.mjs prevenir <compte>      (ou --personne)
  *
  * Ce script ne touche pas à la base : il passe la commande au serveur en marche,
  * qui prévient les tables ouvertes. L'autre bout est server/src/admin.ts.

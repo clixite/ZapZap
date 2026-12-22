@@ -238,10 +238,25 @@ pseudo, ni adresse, ni jeton.
 ## Les signalements des joueurs
 
 Un joueur peut en signaler un autre depuis la table ou le salon, pour l'un de
-trois motifs : nom, photo, comportement. Rien ne vous est envoyé : `openReports`,
-dans les mesures, dit combien attendent, et chaque signalement écrit une ligne
-`report.received` au journal, sans nom ni motif. C'est là qu'une alerte se
-branche.
+trois motifs : nom, photo, comportement.
+
+**Être prévenu.** Désignez votre propre compte de joueur, une fois :
+
+```bash
+docker exec zapzap node deploy/moderation.mjs prevenir vous@exemple.fr      # ou son identifiant, ou son pseudo
+docker exec zapzap node deploy/moderation.mjs prevenir --personne           # plus personne
+```
+
+Ses appareils reçoivent « Un signalement à traiter », sans nom ni détail, dans la
+minute qui suit et au plus une fois par heure ; aucun autre joueur ne reçoit rien.
+Il faut que les notifications soient activées dans le jeu, depuis le profil de ce
+compte : la commande dit sur-le-champ si aucun appareil n'est abonné, et
+`signalements` rappelle à chaque fois qui est prévenu. Si ce compte est supprimé,
+le réglage tombe avec lui. `openReports`, dans les mesures, dit toujours combien
+attendent, et chaque signalement écrit une ligne `report.received` au journal,
+sans nom ni motif.
+
+**Les traiter.**
 
 ```bash
 docker exec zapzap node deploy/moderation.mjs signalements
