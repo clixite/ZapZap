@@ -228,7 +228,7 @@ export const ro: Messages = {
 
   push: {
     title: 'Notificări',
-    detail: 'Un semn când e rândul tău sau se termină partida, doar în partidele „fiecare când poate”. Niciodată într-o partidă în direct.',
+    detail: 'Un semn când e rândul tău, când ești pe cale să fii exclus sau se termină partida, doar în partidele „fiecare când poate”. Niciodată într-o partidă în direct.',
     on: 'Activează notificările',
     off: 'Dezactivează',
     blocked: 'Browserul le-a blocat pentru acest site. Reactivează-le din setările lui.',
@@ -360,9 +360,6 @@ export const ro: Messages = {
     photo: 'Alege o fotografie',
     save: 'Salvează',
     saved: 'Salvat ✓',
-    keepAccount: 'Păstrează-mi contul',
-    keepDetail:
-      'Contul tău trăiește pe acest aparat. Lasă o adresă de e-mail ca să-l regăsești în altă parte, sau după o reinstalare.',
     email: 'E-mailul tău',
     sendLink: 'Trimite-mi un link',
     sending: 'Se trimite…',
@@ -386,7 +383,7 @@ export const ro: Messages = {
     linkedTo: 'Cont legat de',
     linkedDetail: 'Partidele tale te urmează pe toate dispozitivele.',
     noEmail:
-      'Fără e-mail, contul acesta trăiește doar în browserul acesta. Un link magic — fără parolă — îl face recuperabil oriunde.',
+      'Fără e-mail, contul acesta se deschide doar de pe un dispozitiv unde este deja deschis. Un link magic — fără parolă — îl face recuperabil oriunde.',
     emailPlaceholder: 'tu@exemplu.ro',
     emailLabel: 'Adresa ta de e-mail',
     send: 'Trimite',
@@ -523,7 +520,7 @@ export const ro: Messages = {
   session: {
     recovering: 'Îți regăsim contul',
     recoveringDetail:
-      'Serverul nu răspunde momentan sau nu ai conexiune. Contul tău e păstrat pe acest dispozitiv, iar noi încercăm singuri în continuare.',
+      'Serverul nu răspunde momentan sau nu ai conexiune. Contul tău nu e pierdut, iar noi încercăm singuri în continuare.',
     notKept:
       'Acest browser nu salvează nimic. Poți juca, dar îți pierzi contul imediat ce închizi sau reîncarci pagina.',
     leftInSafari:

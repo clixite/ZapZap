@@ -231,7 +231,7 @@ export const pl: Messages = {
 
   push: {
     title: 'Powiadomienia',
-    detail: 'Sygnał, gdy Twoja kolej lub gdy partia się skończy — tylko w grach „każdy w swoim czasie”. Nigdy podczas gry na żywo.',
+    detail: 'Sygnał, gdy Twoja kolej, gdy grozi Ci wykluczenie lub gdy partia się skończy — tylko w grach „każdy w swoim czasie”. Nigdy podczas gry na żywo.',
     on: 'Włącz powiadomienia',
     off: 'Wyłącz',
     blocked: 'Przeglądarka zablokowała je dla tej strony. Włącz je ponownie w jej ustawieniach.',
@@ -362,9 +362,6 @@ export const pl: Messages = {
     photo: 'Wybierz zdjęcie',
     save: 'Zapisz',
     saved: 'Zapisano ✓',
-    keepAccount: 'Zachowaj moje konto',
-    keepDetail:
-      'Twoje konto żyje na tym urządzeniu. Zostaw adres e-mail, żeby odzyskać je gdzie indziej albo po ponownej instalacji.',
     email: 'Twój e-mail',
     sendLink: 'Wyślij mi link',
     sending: 'Wysyłanie…',
@@ -388,7 +385,7 @@ export const pl: Messages = {
     linkedTo: 'Konto powiązane z',
     linkedDetail: 'Twoje partie są z tobą na każdym urządzeniu.',
     noEmail:
-      'Bez adresu e-mail to konto żyje tylko w tej przeglądarce. Magiczny link — bez hasła — pozwala odzyskać je wszędzie.',
+      'Bez adresu e-mail to konto otworzysz tylko z urządzenia, na którym jest już otwarte. Magiczny link — bez hasła — pozwala odzyskać je wszędzie.',
     emailPlaceholder: 'ty@przyklad.pl',
     emailLabel: 'Twój adres e-mail',
     send: 'Wyślij',
@@ -525,7 +522,7 @@ export const pl: Messages = {
   session: {
     recovering: 'Odzyskujemy Twoje konto',
     recoveringDetail:
-      'Serwer na razie nie odpowiada albo jesteś offline. Twoje konto jest zapisane na tym urządzeniu, a my sami próbujemy dalej.',
+      'Serwer na razie nie odpowiada albo jesteś offline. Twoje konto nie przepadło, a my sami próbujemy dalej.',
     notKept:
       'Ta przeglądarka niczego nie zapisuje. Możesz grać, ale stracisz konto, gdy tylko zamkniesz lub odświeżysz tę stronę.',
     leftInSafari:

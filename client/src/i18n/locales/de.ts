@@ -231,7 +231,7 @@ export const de: Messages = {
 
   push: {
     title: 'Benachrichtigungen',
-    detail: 'Ein Hinweis, wenn du dran bist oder die Partie zu Ende ist — nur in Partien „jeder wann er will“. Nie während einer Live-Partie.',
+    detail: 'Ein Hinweis, wenn du dran bist, wenn dir der Ausschluss droht oder die Partie zu Ende ist — nur in Partien „jeder wann er will“. Nie während einer Live-Partie.',
     on: 'Benachrichtigungen einschalten',
     off: 'Ausschalten',
     blocked: 'Dein Browser hat sie für diese Seite blockiert. Schalte sie in seinen Einstellungen wieder ein.',
@@ -363,9 +363,6 @@ export const de: Messages = {
     photo: 'Ein Foto wählen',
     save: 'Speichern',
     saved: 'Gespeichert ✓',
-    keepAccount: 'Mein Konto behalten',
-    keepDetail:
-      'Dein Konto lebt auf diesem Gerät. Hinterlass eine E-Mail-Adresse, um es woanders oder nach einer Neuinstallation wiederzufinden.',
     email: 'Deine E-Mail',
     sendLink: 'Schick mir einen Link',
     sending: 'Wird gesendet…',
@@ -389,7 +386,7 @@ export const de: Messages = {
     linkedTo: 'Konto verknüpft mit',
     linkedDetail: 'Deine Partien folgen dir auf allen Geräten.',
     noEmail:
-      'Ohne E-Mail lebt dieses Konto nur in diesem Browser. Ein magischer Link — kein Passwort — macht es überall wiederherstellbar.',
+      'Ohne E-Mail lässt sich dieses Konto nur von einem Gerät aus öffnen, auf dem es schon offen ist. Ein magischer Link — kein Passwort — macht es überall wiederherstellbar.',
     emailPlaceholder: 'du@beispiel.de',
     emailLabel: 'Deine E-Mail-Adresse',
     send: 'Senden',
@@ -526,7 +523,7 @@ export const de: Messages = {
   session: {
     recovering: 'Dein Konto wird wiedergefunden',
     recoveringDetail:
-      'Der Server antwortet gerade nicht, oder du bist offline. Dein Konto ist auf diesem Gerät gespeichert, und wir versuchen es von selbst weiter.',
+      'Der Server antwortet gerade nicht, oder du bist offline. Dein Konto ist nicht verloren, und wir versuchen es von selbst weiter.',
     notKept:
       'Dieser Browser speichert nichts. Du kannst spielen, aber dein Konto ist weg, sobald du diese Seite schließt oder neu lädst.',
     leftInSafari:

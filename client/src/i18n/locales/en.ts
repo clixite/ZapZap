@@ -232,7 +232,7 @@ export const en: Messages = {
 
   push: {
     title: 'Notifications',
-    detail: 'A nudge when it is your turn or the game ends, only in “everyone in their own time” games. Never during a live game.',
+    detail: 'A nudge when it is your turn, when you are about to be removed or when the game ends, only in “everyone in their own time” games. Never during a live game.',
     on: 'Turn notifications on',
     off: 'Turn off',
     blocked: 'Your browser has blocked them for this site. Re-enable them in its settings.',
@@ -364,9 +364,6 @@ export const en: Messages = {
     photo: 'Choose a photo',
     save: 'Save',
     saved: 'Saved ✓',
-    keepAccount: 'Keep my account',
-    keepDetail:
-      'Your account lives on this device. Leave an email address to find it again elsewhere, or after a reinstall.',
     email: 'Your email',
     sendLink: 'Send me a link',
     sending: 'Sending…',
@@ -390,7 +387,7 @@ export const en: Messages = {
     linkedTo: 'Account linked to',
     linkedDetail: 'Your games follow you on every device.',
     noEmail:
-      'Without an email, this account lives in this browser only. A magic link — no password — makes it recoverable anywhere.',
+      'Without an email, this account can only be opened from a device where it is already open. A magic link — no password — makes it recoverable anywhere.',
     emailPlaceholder: 'you@example.com',
     emailLabel: 'Your email address',
     send: 'Send',
@@ -527,7 +524,7 @@ export const en: Messages = {
   session: {
     recovering: 'Finding your account',
     recoveringDetail:
-      'The server is not responding right now, or you are offline. Your account is safe on this device, and we keep trying on our own.',
+      'The server is not responding right now, or you are offline. Your account is not lost, and we keep trying on our own.',
     notKept:
       'This browser isn’t saving anything. You can play, but your account will be lost as soon as you close or reload this page.',
     leftInSafari:

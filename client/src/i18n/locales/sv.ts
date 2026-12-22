@@ -229,7 +229,7 @@ export const sv: Messages = {
 
   push: {
     title: 'Aviseringar',
-    detail: 'En knuff när det är din tur eller partiet är slut, bara i partier där var och en spelar när det passar. Aldrig i direktspel.',
+    detail: 'En knuff när det är din tur, när du är på väg att uteslutas eller när partiet är slut, bara i partier där var och en spelar när det passar. Aldrig i direktspel.',
     on: 'Slå på aviseringar',
     off: 'Slå av',
     blocked: 'Din webbläsare har blockerat dem för den här sidan. Slå på dem igen i inställningarna.',
@@ -360,9 +360,6 @@ export const sv: Messages = {
     photo: 'Välj ett foto',
     save: 'Spara',
     saved: 'Sparat ✓',
-    keepAccount: 'Behåll mitt konto',
-    keepDetail:
-      'Ditt konto lever på den här enheten. Lämna en e-postadress för att hitta det någon annanstans, eller efter en ominstallation.',
     email: 'Din e-post',
     sendLink: 'Skicka mig en länk',
     sending: 'Skickar…',
@@ -386,7 +383,7 @@ export const sv: Messages = {
     linkedTo: 'Kontot är kopplat till',
     linkedDetail: 'Dina partier följer med dig på alla enheter.',
     noEmail:
-      'Utan e-post lever det här kontot bara i den här webbläsaren. En magisk länk — inget lösenord — gör det åtkomligt överallt.',
+      'Utan e-post kan det här kontot bara öppnas från en enhet där det redan är öppet. En magisk länk — inget lösenord — gör det åtkomligt överallt.',
     emailPlaceholder: 'du@exempel.se',
     emailLabel: 'Din e-postadress',
     send: 'Skicka',
@@ -523,7 +520,7 @@ export const sv: Messages = {
   session: {
     recovering: 'Vi hittar ditt konto igen',
     recoveringDetail:
-      'Servern svarar inte just nu, eller så är du offline. Ditt konto finns kvar på den här enheten, och vi försöker själva igen.',
+      'Servern svarar inte just nu, eller så är du offline. Ditt konto är inte förlorat, och vi försöker själva igen.',
     notKept:
       'Den här webbläsaren sparar ingenting. Du kan spela, men ditt konto försvinner så fort du stänger eller laddar om sidan.',
     leftInSafari:

@@ -266,7 +266,7 @@ export const fr = {
 
   push: {
     title: 'Notifications',
-    detail: 'Un mot quand c’est à vous ou que la partie se termine, uniquement dans les parties «\u00a0chacun son heure\u00a0». Jamais pendant une partie en direct.',
+    detail: 'Un mot quand c’est à vous, quand vous allez être exclu ou que la partie se termine, uniquement dans les parties «\u00a0chacun son heure\u00a0». Jamais pendant une partie en direct.',
     on: 'Activer les notifications',
     off: 'Désactiver',
     blocked: 'Votre navigateur les a bloquées pour ce site. Réactivez-les dans ses réglages.',
@@ -408,9 +408,6 @@ export const fr = {
     photo: 'Choisir une photo',
     save: 'Enregistrer',
     saved: 'Enregistré ✓',
-    keepAccount: 'Garder mon compte',
-    keepDetail:
-      'Votre compte vit sur cet appareil. Laissez une adresse e-mail pour le retrouver ailleurs, ou après une réinstallation.',
     email: 'Votre e-mail',
     sendLink: 'M’envoyer un lien',
     sending: 'Envoi…',
@@ -434,7 +431,7 @@ export const fr = {
     linkedTo: 'Compte rattaché à',
     linkedDetail: 'Vos parties vous suivent sur tous vos appareils.',
     noEmail:
-      'Sans e-mail, ce compte vit dans ce navigateur. Un lien magique — pas de mot de passe — le rend récupérable partout.',
+      'Sans e-mail, ce compte ne s’ouvre que depuis un appareil où il est déjà ouvert. Un lien magique — pas de mot de passe — le rend récupérable partout.',
     emailPlaceholder: 'vous@exemple.be',
     emailLabel: 'Votre adresse e-mail',
     send: 'Envoyer',
@@ -600,7 +597,7 @@ export const fr = {
   session: {
     recovering: 'On retrouve votre compte',
     recoveringDetail:
-      'Le serveur ne répond pas pour l’instant, ou vous êtes hors connexion. Votre compte est bien gardé sur cet appareil, et on réessaie tout seul.',
+      'Le serveur ne répond pas pour l’instant, ou vous êtes hors connexion. Votre compte n’est pas perdu, et on réessaie tout seul.',
     notKept:
       'Ce navigateur n’enregistre rien. Vous pouvez jouer, mais votre compte sera perdu dès que vous fermerez ou rechargerez cette page.',
     leftInSafari:

@@ -2247,7 +2247,7 @@ story('Safari a vidé le stockage', async () => {
   await context.route('**/api/auth/handoff/claim', (route) => route.abort('connectionrefused'));
   await page.reload();
   check(await eventuallyVisible(page.getByText(/Gardez cette page ouverte/), 15_000), 'serveur muet : on le dit');
-  check(!(await page.getByText(/bien gardé sur cet appareil/).isVisible()), 'sans prétendre qu’un compte est gardé ici');
+  check(!(await page.getByText(/Votre compte n’est pas perdu/).isVisible()), 'sans prétendre qu’il y a un compte');
   await checkNoHorizontalOverflow(page, 'Serveur muet, sans compte');
   await context.unroute('**/api/auth/handoff/claim');
   await page.getByRole('button', { name: 'Réessayer maintenant' }).click();

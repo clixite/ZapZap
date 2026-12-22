@@ -230,7 +230,7 @@ export const da: Messages = {
 
   push: {
     title: 'Notifikationer',
-    detail: 'Et vink når det er din tur, eller når spillet slutter — kun i spil hvor hver spiller når det passer. Aldrig under et direkte spil.',
+    detail: 'Et vink når det er din tur, når du er ved at blive udelukket, eller når spillet slutter — kun i spil hvor hver spiller når det passer. Aldrig under et direkte spil.',
     on: 'Slå notifikationer til',
     off: 'Slå fra',
     blocked: 'Din browser har blokeret dem for dette websted. Slå dem til igen i indstillingerne.',
@@ -361,9 +361,6 @@ export const da: Messages = {
     photo: 'Vælg et billede',
     save: 'Gem',
     saved: 'Gemt ✓',
-    keepAccount: 'Behold min konto',
-    keepDetail:
-      'Din konto lever på denne enhed. Læg en e-mailadresse, så du kan finde den igen andetsteds, eller efter en geninstallation.',
     email: 'Din e-mail',
     sendLink: 'Send mig et link',
     sending: 'Sender…',
@@ -387,7 +384,7 @@ export const da: Messages = {
     linkedTo: 'Kontoen er knyttet til',
     linkedDetail: 'Dine spil følger med dig på alle dine enheder.',
     noEmail:
-      'Uden e-mail lever denne konto kun i denne browser. Et magisk link — ingen adgangskode — gør den mulig at hente overalt.',
+      'Uden e-mail kan denne konto kun åbnes fra en enhed, hvor den allerede er åben. Et magisk link — ingen adgangskode — gør den mulig at hente overalt.',
     emailPlaceholder: 'dig@eksempel.dk',
     emailLabel: 'Din e-mailadresse',
     send: 'Send',
@@ -524,7 +521,7 @@ export const da: Messages = {
   session: {
     recovering: 'Vi finder din konto igen',
     recoveringDetail:
-      'Serveren svarer ikke lige nu, eller også er du offline. Din konto er gemt på denne enhed, og vi prøver selv igen.',
+      'Serveren svarer ikke lige nu, eller også er du offline. Din konto er ikke gået tabt, og vi prøver selv igen.',
     notKept:
       'Denne browser gemmer ikke noget. Du kan spille, men din konto er væk, så snart du lukker eller genindlæser siden.',
     leftInSafari:

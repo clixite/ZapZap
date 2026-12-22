@@ -232,7 +232,7 @@ export const fi: Messages = {
 
   push: {
     title: 'Ilmoitukset',
-    detail: 'Viesti kun on sinun vuorosi tai peli päättyy, vain peleissä joissa kukin pelaa omaan tahtiinsa. Ei koskaan suorassa pelissä.',
+    detail: 'Viesti kun on sinun vuorosi, kun sinut ollaan poistamassa tai kun peli päättyy, vain peleissä joissa kukin pelaa omaan tahtiinsa. Ei koskaan suorassa pelissä.',
     on: 'Ota ilmoitukset käyttöön',
     off: 'Poista käytöstä',
     blocked: 'Selaimesi on estänyt ne tältä sivustolta. Salli ne uudelleen sen asetuksista.',
@@ -364,9 +364,6 @@ export const fi: Messages = {
     photo: 'Valitse kuva',
     save: 'Tallenna',
     saved: 'Tallennettu ✓',
-    keepAccount: 'Säilytä tilini',
-    keepDetail:
-      'Tilisi elää tässä laitteessa. Jätä sähköpostiosoite, niin löydät sen muualta tai uudelleenasennuksen jälkeen.',
     email: 'Sähköpostisi',
     sendLink: 'Lähetä minulle linkki',
     sending: 'Lähetetään…',
@@ -390,7 +387,7 @@ export const fi: Messages = {
     linkedTo: 'Tili on liitetty osoitteeseen',
     linkedDetail: 'Pelisi seuraavat sinua kaikilla laitteilla.',
     noEmail:
-      'Ilman sähköpostia tämä tili elää vain tässä selaimessa. Taikalinkki — ei salasanaa — tekee siitä palautettavan missä tahansa.',
+      'Ilman sähköpostia tämän tilin voi avata vain laitteelta, jolla se on jo auki. Taikalinkki — ei salasanaa — tekee siitä palautettavan missä tahansa.',
     emailPlaceholder: 'sina@esimerkki.fi',
     emailLabel: 'Sähköpostiosoitteesi',
     send: 'Lähetä',
@@ -527,7 +524,7 @@ export const fi: Messages = {
   session: {
     recovering: 'Etsitään tiliäsi',
     recoveringDetail:
-      'Palvelin ei juuri nyt vastaa, tai olet offline-tilassa. Tilisi on tallessa tällä laitteella, ja yritämme itse uudelleen.',
+      'Palvelin ei juuri nyt vastaa, tai olet offline-tilassa. Tilisi ei ole kadonnut, ja yritämme itse uudelleen.',
     notKept:
       'Tämä selain ei tallenna mitään. Voit pelata, mutta menetät tilisi heti, kun suljet tämän sivun tai lataat sen uudelleen.',
     leftInSafari:

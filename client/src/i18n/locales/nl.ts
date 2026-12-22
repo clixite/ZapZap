@@ -232,7 +232,7 @@ export const nl: Messages = {
 
   push: {
     title: 'Meldingen',
-    detail: 'Een seintje als jij aan zet bent of het spel is afgelopen, alleen in spellen op eigen tempo. Nooit tijdens een live spel.',
+    detail: 'Een seintje als jij aan zet bent, als je er bijna uit gezet wordt of als het spel is afgelopen, alleen in spellen op eigen tempo. Nooit tijdens een live spel.',
     on: 'Meldingen aanzetten',
     off: 'Uitzetten',
     blocked: 'Je browser heeft ze voor deze site geblokkeerd. Zet ze weer aan in de instellingen.',
@@ -364,9 +364,6 @@ export const nl: Messages = {
     photo: 'Een foto kiezen',
     save: 'Bewaren',
     saved: 'Bewaard ✓',
-    keepAccount: 'Mijn account bewaren',
-    keepDetail:
-      'Je account staat op dit toestel. Laat een e-mailadres achter om het elders terug te vinden, of na een herinstallatie.',
     email: 'Je e-mail',
     sendLink: 'Stuur me een link',
     sending: 'Versturen…',
@@ -390,7 +387,7 @@ export const nl: Messages = {
     linkedTo: 'Account gekoppeld aan',
     linkedDetail: 'Je partijen volgen je op al je toestellen.',
     noEmail:
-      'Zonder e-mail leeft dit account alleen in deze browser. Een magische link — geen wachtwoord — maakt het overal terugvindbaar.',
+      'Zonder e-mail kun je dit account alleen openen vanaf een toestel waar het al open is. Een magische link — geen wachtwoord — maakt het overal terugvindbaar.',
     emailPlaceholder: 'jij@voorbeeld.be',
     emailLabel: 'Je e-mailadres',
     send: 'Versturen',
@@ -527,7 +524,7 @@ export const nl: Messages = {
   session: {
     recovering: 'We zoeken je account terug',
     recoveringDetail:
-      'De server antwoordt even niet, of je bent offline. Je account staat veilig op dit toestel en we blijven het zelf proberen.',
+      'De server antwoordt even niet, of je bent offline. Je account is niet kwijt en we blijven het zelf proberen.',
     notKept:
       'Deze browser bewaart niets. Je kunt spelen, maar je account is weg zodra je deze pagina sluit of opnieuw laadt.',
     leftInSafari:

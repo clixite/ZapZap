@@ -232,7 +232,7 @@ export const es: Messages = {
 
   push: {
     title: 'Notificaciones',
-    detail: 'Un aviso cuando te toca o termina la partida, solo en partidas «cada uno a su ritmo». Nunca durante una partida en directo.',
+    detail: 'Un aviso cuando te toca, cuando estás a punto de quedar expulsado o termina la partida, solo en partidas «cada uno a su ritmo». Nunca durante una partida en directo.',
     on: 'Activar las notificaciones',
     off: 'Desactivar',
     blocked: 'Tu navegador las ha bloqueado para este sitio. Vuelve a activarlas en sus ajustes.',
@@ -364,9 +364,6 @@ export const es: Messages = {
     photo: 'Elegir una foto',
     save: 'Guardar',
     saved: 'Guardado ✓',
-    keepAccount: 'Conservar mi cuenta',
-    keepDetail:
-      'Tu cuenta vive en este aparato. Deja un correo para recuperarla en otro sitio, o tras una reinstalación.',
     email: 'Tu correo',
     sendLink: 'Enviarme un enlace',
     sending: 'Enviando…',
@@ -390,7 +387,7 @@ export const es: Messages = {
     linkedTo: 'Cuenta vinculada a',
     linkedDetail: 'Tus partidas te siguen en todos tus dispositivos.',
     noEmail:
-      'Sin correo, esta cuenta solo vive en este navegador. Un enlace mágico — sin contraseña — la hace recuperable en cualquier sitio.',
+      'Sin correo, esta cuenta solo se abre desde un dispositivo donde ya esté abierta. Un enlace mágico — sin contraseña — la hace recuperable en cualquier sitio.',
     emailPlaceholder: 'tu@ejemplo.es',
     emailLabel: 'Tu dirección de correo',
     send: 'Enviar',
@@ -527,7 +524,7 @@ export const es: Messages = {
   session: {
     recovering: 'Recuperando tu cuenta',
     recoveringDetail:
-      'El servidor no responde por ahora, o no tienes conexión. Tu cuenta está guardada en este dispositivo y seguimos intentándolo solos.',
+      'El servidor no responde por ahora, o no tienes conexión. Tu cuenta no se ha perdido y seguimos intentándolo solos.',
     notKept:
       'Este navegador no guarda nada. Puedes jugar, pero perderás tu cuenta en cuanto cierres o recargues esta página.',
     leftInSafari:

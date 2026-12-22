@@ -231,7 +231,7 @@ export const cs: Messages = {
 
   push: {
     title: 'Oznámení',
-    detail: 'Upozornění, když jsi na řadě nebo když partie skončí — jen v partiích „každý po svém“. Nikdy během živé partie.',
+    detail: 'Upozornění, když jsi na řadě, když ti hrozí vyloučení nebo když partie skončí — jen v partiích „každý po svém“. Nikdy během živé partie.',
     on: 'Zapnout oznámení',
     off: 'Vypnout',
     blocked: 'Prohlížeč je pro tento web zablokoval. Povol je znovu v jeho nastavení.',
@@ -362,9 +362,6 @@ export const cs: Messages = {
     photo: 'Vybrat fotku',
     save: 'Uložit',
     saved: 'Uloženo ✓',
-    keepAccount: 'Zachovat můj účet',
-    keepDetail:
-      'Tvůj účet žije na tomhle zařízení. Nech e-mail, ať ho najdeš i jinde nebo po přeinstalaci.',
     email: 'Tvůj e-mail',
     sendLink: 'Poslat mi odkaz',
     sending: 'Odesílání…',
@@ -388,7 +385,7 @@ export const cs: Messages = {
     linkedTo: 'Účet je propojen s',
     linkedDetail: 'Tvoje hry tě provázejí na všech zařízeních.',
     noEmail:
-      'Bez e-mailu žije tenhle účet jen v tomhle prohlížeči. Kouzelný odkaz — žádné heslo — ho udělá obnovitelným kdekoli.',
+      'Bez e-mailu tenhle účet otevřeš jen ze zařízení, kde už otevřený je. Kouzelný odkaz — žádné heslo — ho udělá obnovitelným kdekoli.',
     emailPlaceholder: 'ty@priklad.cz',
     emailLabel: 'Tvoje e-mailová adresa',
     send: 'Odeslat',
@@ -525,7 +522,7 @@ export const cs: Messages = {
   session: {
     recovering: 'Hledáme tvůj účet',
     recoveringDetail:
-      'Server zatím neodpovídá, nebo jsi offline. Tvůj účet je uložený v tomto zařízení a zkoušíme to dál sami.',
+      'Server zatím neodpovídá, nebo jsi offline. Tvůj účet není ztracený a zkoušíme to dál sami.',
     notKept:
       'Tenhle prohlížeč nic neukládá. Hrát můžeš, ale o účet přijdeš, jakmile tuhle stránku zavřeš nebo načteš znovu.',
     leftInSafari:

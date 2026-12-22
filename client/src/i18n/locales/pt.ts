@@ -232,7 +232,7 @@ export const pt: Messages = {
 
   push: {
     title: 'Notificações',
-    detail: 'Um aviso quando é a sua vez ou o jogo acaba, só nos jogos «cada um a seu tempo». Nunca durante um jogo ao vivo.',
+    detail: 'Um aviso quando é a sua vez, quando está prestes a ser excluído ou o jogo acaba, só nos jogos «cada um a seu tempo». Nunca durante um jogo ao vivo.',
     on: 'Ativar as notificações',
     off: 'Desativar',
     blocked: 'O seu navegador bloqueou-as para este site. Reative-as nas definições.',
@@ -364,9 +364,6 @@ export const pt: Messages = {
     photo: 'Escolher uma fotografia',
     save: 'Guardar',
     saved: 'Guardado ✓',
-    keepAccount: 'Guardar a minha conta',
-    keepDetail:
-      'A sua conta vive neste aparelho. Deixe um e-mail para a reencontrar noutro lado, ou depois de reinstalar.',
     email: 'O seu e-mail',
     sendLink: 'Enviar-me uma ligação',
     sending: 'A enviar…',
@@ -390,7 +387,7 @@ export const pt: Messages = {
     linkedTo: 'Conta associada a',
     linkedDetail: 'Os seus jogos acompanham-no em todos os dispositivos.',
     noEmail:
-      'Sem e-mail, esta conta vive apenas neste navegador. Uma ligação mágica — sem palavra-passe — torna-a recuperável em qualquer lado.',
+      'Sem e-mail, esta conta só se abre a partir de um dispositivo onde já esteja aberta. Uma ligação mágica — sem palavra-passe — torna-a recuperável em qualquer lado.',
     emailPlaceholder: 'nome@exemplo.pt',
     emailLabel: 'O seu endereço de e-mail',
     send: 'Enviar',
@@ -527,7 +524,7 @@ export const pt: Messages = {
   session: {
     recovering: 'A recuperar a sua conta',
     recoveringDetail:
-      'O servidor não responde de momento, ou está sem ligação. A sua conta está guardada neste dispositivo e continuamos a tentar sozinhos.',
+      'O servidor não responde de momento, ou está sem ligação. A sua conta não está perdida e continuamos a tentar sozinhos.',
     notKept:
       'Este navegador não guarda nada. Pode jogar, mas a sua conta perde-se assim que fechar ou recarregar esta página.',
     leftInSafari:
