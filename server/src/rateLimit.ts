@@ -43,6 +43,12 @@ export class RateLimiter {
     return true;
   }
 
+  /** Cet appel-là ne devait pas compter : on le rend. */
+  giveBack(key: string): void {
+    const bucket = this.buckets.get(key);
+    if (bucket) bucket.tokens = Math.min(this.capacity, bucket.tokens + 1);
+  }
+
   /**
    * Oublie les seaux redevenus pleins, au plus une fois par minute.
    *

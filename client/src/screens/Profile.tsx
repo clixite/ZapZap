@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { deleteAccount, mailEnabled, requestMagicLink, updateProfile, uploadPhoto } from '../api';
+import { AccountCode } from '../components/AccountCode';
 import { AvatarPicker } from '../components/AvatarPicker';
 import { CardBackPicker } from '../components/CardBackPicker';
 import { LocalePicker } from '../components/LocalePicker';
@@ -208,6 +209,8 @@ export function Profile({ back }: { back?: React.ReactNode }) {
         </button>
         {failed === 'save' && <Failed />}
       </section>
+
+      <AccountCode user={user} canMail={canMail !== false} />
 
       {(canMail !== false || user.email) && (
       <section className="flex flex-col gap-2 rounded-2xl bg-storm-800/70 p-4">

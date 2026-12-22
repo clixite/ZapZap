@@ -132,6 +132,12 @@ export function openScreen(screen: Component | (() => unknown), props: Props = {
       onClick();
       await settle();
     },
+    /** Valide le formulaire affiché, comme la touche Entrée. */
+    submit: async () => {
+      const [form] = all('form');
+      (form.props.onSubmit as (event: object) => void)({ preventDefault: () => {} });
+      await settle();
+    },
     /** Les réponses proposées à une question. */
     group: (label: string) => {
       const [group] = mini.find(drawn, ({ props }) => props.role === 'radiogroup' && props['aria-label'] === label);

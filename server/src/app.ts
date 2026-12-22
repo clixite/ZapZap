@@ -5,6 +5,7 @@ import compression from 'compression';
 import express, { type Express, type Request } from 'express';
 import { z } from 'zod';
 import type { ActiveGame, ExpulsionNotice, PublicUser } from '@zapzap/shared';
+import { accountCodeRoutes } from './auth/accountCode';
 import { clearHandoff, handoffRoutes } from './auth/handoff';
 import { newUserId, renewedToken, signToken, verifyToken } from './auth/tokens';
 import type { Db } from './db/db';
@@ -104,6 +105,7 @@ export function createApp(
 
   app.use('/api', healthRoutes(db));
   app.use('/api', handoffRoutes(db, users));
+  app.use('/api', accountCodeRoutes(db, users, (userId) => getRooms()?.gamesOf(userId) ?? []));
 
   /**
    * Un compte en cinq secondes.
