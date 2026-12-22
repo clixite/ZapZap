@@ -483,6 +483,45 @@ story('changer de langue', async () => {
 });
 
 /**
+ * Le tout premier écran est dans la langue du téléphone.
+ *
+ * Il s'affichait en français, puis se traduisait : un quart de seconde, mais
+ * c'est la première impression de douze langues sur treize.
+ */
+story('première visite d’un téléphone en néerlandais', async () => {
+  const visit = async (delay) => {
+    const context = await browser.newContext({ ...phone, baseURL: BASE_URL, locale: 'nl-BE', serviceWorkers: 'block' });
+    openContexts.add(context);
+    context.once('close', () => openContexts.delete(context));
+    await context.route('**/assets/nl-*.js', async (route) => {
+      await new Promise((done) => setTimeout(done, delay));
+      await route.continue().catch(() => {});
+    });
+    await context.addInitScript(() => {
+      window.__vus = [];
+      const look = () => {
+        const text = document.getElementById('root')?.innerText.trim();
+        if (text) window.__vus.push(text);
+        requestAnimationFrame(look);
+      };
+      requestAnimationFrame(look);
+    });
+    const page = await context.newPage();
+    await page.goto('/');
+    const translated = await eventuallyVisible(page.getByText('Kies een naam'));
+    const french = await page.evaluate(() => window.__vus.some((text) => text.includes('Choisissez un nom')));
+    await context.close();
+    return { translated, french };
+  };
+
+  const usual = await visit(200);
+  check(usual.translated && !usual.french, 'aucun texte français avant le néerlandais');
+  const slow = await visit(2_500);
+  check(slow.french, 'traduction qui tarde : on montre le français plutôt que rien');
+  check(slow.translated, 'traduction qui tarde : elle s’applique en arrivant');
+});
+
+/**
  * Les marges des écrans, mesurées et non supposées.
  *
  * `zz-safe` protège le contenu de l'encoche. Sa première version posait
