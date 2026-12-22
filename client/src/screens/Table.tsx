@@ -1,17 +1,18 @@
 import { useEffect, useRef, useState, type MouseEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { ELIMINATION_SCORE, EMOTES, handValue, type EmoteId, type GameView, type Player } from '@zapzap/shared';
-import { isMuted, play, setMuted } from '../audio';
+import { ELIMINATION_SCORE, handValue, type EmoteId, type GameView, type Player } from '@zapzap/shared';
+import { play } from '../audio';
 import { Avatar } from '../components/Avatar';
 import { MiniCards } from '../components/CardFace';
 import { DealPicker, DealWaiting } from '../components/DealPicker';
 import { FirstTimeTutorial, tutorialSeen } from '../components/FirstTimeTutorial';
 import { HandFan, HINT_ID } from '../components/HandFan';
 import { useT } from '../i18n';
-import { EMOTE_GLYPHS, EventTicker, TurnCountdown, useEmoteBubbles } from '../components/LiveFeedback';
-import { IconBack, IconHistory, IconMuted, IconSmile, IconSound } from '../components/icons';
+import { EventTicker, TurnCountdown, useEmoteBubbles } from '../components/LiveFeedback';
+import { IconBack, IconHistory, IconSmile } from '../components/icons';
 import { PassedCards } from '../components/PassedCards';
 import { PlayerSeats, orderedOpponents } from '../components/PlayerSeats';
+import { Reactions } from '../components/Reactions';
 import { RoundRecap } from '../components/RoundRecap';
 import { TableCentre } from '../components/TableCentre';
 import { TableMenu } from '../components/TableMenu';
@@ -73,6 +74,7 @@ export function Table() {
   const [zapArmed, setZapArmed] = useState(0);
   const [showLog, setShowLog] = useState(false);
   const [showEmotes, setShowEmotes] = useState(false);
+  const react = useRef<HTMLButtonElement>(null);
   const [showMenu, setShowMenu] = useState(false);
   /*
    * Le tutoriel s'ouvre tout seul à la toute première partie.
@@ -83,7 +85,6 @@ export function Table() {
    * jeu ne doit pas avoir à le subir — et il se ferme d'un geste.
    */
   const [showTutorial, setShowTutorial] = useState(() => !tutorialSeen());
-  const [muted, setMutedState] = useState(isMuted);
   const bubbles = useEmoteBubbles(lastEvent);
   /** Vrai pendant la seconde qui suit la donne : la main entre carte par carte. */
   const [dealing, setDealing] = useState(false);
@@ -243,8 +244,14 @@ export function Table() {
     await playMove('game:zap', undefined, { kind: 'zap' });
   };
 
-  const emote = async (id: EmoteId) => {
+  // Les réactions disparaissent avec le bouton touché : le focus retourne à celui
+  // qui les a ouvertes, pas en haut de page.
+  const closeEmotes = () => {
+    react.current?.focus();
     setShowEmotes(false);
+  };
+  const emote = async (id: EmoteId) => {
+    closeEmotes();
     await send('game:emote', { emote: id });
   };
 
@@ -456,6 +463,7 @@ export function Table() {
 
             {round && view.phase !== 'round-scoring' && (
               <button
+                ref={react}
                 type="button"
                 onClick={() => setShowEmotes((s) => !s)}
                 aria-label={t.table.react}
@@ -468,40 +476,8 @@ export function Table() {
           </div>
 
           {/* La rangée d'émotes, au-dessus de la ligne d'état */}
-          {showEmotes && (
-            <div
-              className="zz-fade-up absolute inset-x-2 z-20 mx-auto flex max-w-lg flex-wrap justify-center gap-1 rounded-2xl bg-storm-950/95 p-2"
-              style={{ bottom: STATUS_H + 4 }}
-              role="menu"
-              aria-label={t.table.reactions}
-            >
-              {EMOTES.map((id) => (
-                <button
-                  key={id}
-                  type="button"
-                  role="menuitem"
-                  onClick={() => void emote(id)}
-                  aria-label={t.table.reactionNamed(EMOTE_GLYPHS[id])}
-                  className="flex h-11 w-11 items-center justify-center rounded-xl text-2xl transition-transform active:scale-90"
-                >
-                  {EMOTE_GLYPHS[id]}
-                </button>
-              ))}
-              {/* Le silence se décide d'un geste, sans quitter la table. */}
-              <button
-                type="button"
-                onClick={() => {
-                  const next = !muted;
-                  setMuted(next);
-                  setMutedState(next);
-                }}
-                aria-label={muted ? t.table.unmute : t.table.mute}
-                aria-pressed={muted}
-                className="flex h-11 w-11 items-center justify-center rounded-xl bg-storm-800 text-paper-300"
-              >
-                {muted ? <IconMuted /> : <IconSound />}
-              </button>
-            </div>
+          {showEmotes && view.phase !== 'round-scoring' && (
+            <Reactions onSend={(id) => void emote(id)} onClose={closeEmotes} />
           )}
         </div>
 

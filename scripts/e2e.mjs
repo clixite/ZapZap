@@ -1223,7 +1223,7 @@ story('la défausse dit qui a posé', async () => {
   await capture(first.page, 'defausse-attribuee');
 
   await host.page.getByLabel('Envoyer une réaction').click();
-  await host.page.getByRole('menuitem').first().click();
+  await host.page.getByRole('group', { name: 'Réactions' }).getByRole('button').first().click();
   const bubble = guest.page.getByRole('img', { name: 'Alice réagit' });
   check(await eventuallyVisible(bubble), 'une réaction s’affiche chez l’autre, à la place de son auteur');
   check(await eventuallyHidden(bubble), 'puis s’envole d’elle-même');
@@ -1284,7 +1284,7 @@ story('cartes passées et réactions', async () => {
   check(await eventuallyHidden(memoire), 'Échap referme le panneau, comme le promet aria-modal');
 
   await page.getByLabel('Envoyer une réaction').click();
-  check(await eventuallyVisible(page.getByRole('menu', { name: 'Réactions' })), 'la rangée de réactions s’ouvre');
+  check(await eventuallyVisible(page.getByRole('group', { name: 'Réactions' })), 'la rangée de réactions s’ouvre');
   await closePlayer(player);
 });
 

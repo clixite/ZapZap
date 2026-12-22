@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { deleteAccount, mailEnabled, requestMagicLink, updateProfile, uploadPhoto } from '../api';
+import { AvatarPicker } from '../components/AvatarPicker';
 import { CardBackPicker } from '../components/CardBackPicker';
 import { LocalePicker } from '../components/LocalePicker';
 import { PushToggle } from '../components/PushToggle';
 import { useT } from '../i18n';
 import { toAvatarPhoto } from '../photo';
-import { AVATAR_CHOICES, useSession } from '../store/session';
+import { useSession } from '../store/session';
 
 /**
  * Le profil.
@@ -174,23 +175,12 @@ export function Profile({ back }: { back?: React.ReactNode }) {
           </button>
         )}
 
-        <div className="flex flex-wrap gap-2" role="radiogroup" aria-label={t.profile.avatarGroup}>
-          {AVATAR_CHOICES.map((choice) => (
-            <button
-              key={choice}
-              type="button"
-              role="radio"
-              aria-checked={avatar === choice}
-              aria-label={t.profile.avatarNamed(choice)}
-              onClick={() => setAvatar(choice)}
-              className={`flex h-11 w-11 items-center justify-center rounded-full text-xl transition-transform ${
-                avatar === choice ? 'bg-volt-500 scale-110' : 'bg-storm-800'
-              }`}
-            >
-              {choice}
-            </button>
-          ))}
-        </div>
+        <AvatarPicker
+          avatar={avatar}
+          label={t.profile.avatarGroup}
+          nameOf={t.profile.avatarNamed}
+          onChange={setAvatar}
+        />
 
         <button
           type="button"

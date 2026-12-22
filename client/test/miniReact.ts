@@ -116,7 +116,7 @@ export function mount<P>(component: (props: P) => unknown, props: P) {
   };
 }
 
-export type Node = { type: unknown; props: Record<string, unknown> };
+export type Node = { type: unknown; key: string | null; props: Record<string, unknown> };
 
 /** Les éléments rendus qui répondent à `match`, dans l'ordre du document. */
 export function find(node: unknown, match: (node: Node) => boolean): Node[] {

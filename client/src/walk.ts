@@ -29,3 +29,8 @@ export function walk(event: KeyboardEvent<HTMLElement>, selector: string, wrap =
   target.focus();
   return target;
 }
+
+/** Les boutons radio : se déplacer, c'est choisir — comme ceux du navigateur. */
+export function walkRadios(event: KeyboardEvent<HTMLElement>): void {
+  walk(event, '[role="radio"]', true)?.click();
+}

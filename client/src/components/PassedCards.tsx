@@ -107,7 +107,14 @@ export function PassedCards({ view, onClose }: { view: GameView; onClose: () => 
         </button>
       </header>
 
-      <div className="zz-scroll flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto px-4 pb-6">
+      <div
+        className="zz-scroll flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto px-4 pb-6"
+        // Rien à toucher dans ce tableau : sans arrêt de tabulation, les flèches
+        // ne le faisaient pas défiler.
+        role="region"
+        aria-label={t.passed.title}
+        tabIndex={0}
+      >
         {log === null ? (
           <p className="py-6 text-center text-sm text-paper-300">{t.passed.loading}</p>
         ) : (
@@ -136,10 +143,10 @@ export function PassedCards({ view, onClose }: { view: GameView; onClose: () => 
                     <li
                       key={rank}
                       className={`flex flex-col items-center rounded-lg py-1.5 ${
-                        left === 0 ? 'bg-storm-800/40 text-paper-300/40' : 'bg-storm-800'
+                        left === 0 ? 'bg-storm-800/40 text-paper-muted' : 'bg-storm-800'
                       }`}
                     >
-                      <span className="font-display text-sm font-bold">
+                      <span className="font-display text-sm font-bold" aria-hidden="true">
                         {rankLabel({ suit: 'S', rank } as Card)}
                       </span>
                       {/*
@@ -157,7 +164,9 @@ export function PassedCards({ view, onClose }: { view: GameView; onClose: () => 
                           />
                         ))}
                       </span>
-                      <span className="sr-only">{t.passed.rankLeft(left, COPIES_PER_RANK)}</span>
+                      <span className="sr-only">
+                        {t.card.ranks[rank] ?? rank}, {t.passed.rankLeft(left, COPIES_PER_RANK)}
+                      </span>
                     </li>
                   );
                 })}

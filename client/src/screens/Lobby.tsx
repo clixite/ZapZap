@@ -13,6 +13,7 @@ import { request } from '../socket';
 import { useGame, useGameChannel, useView } from '../store/game';
 import { useSession } from '../store/session';
 import { rulesSummary } from '../tableRules';
+import { walkRadios } from '../walk';
 
 /**
  * Le salon.
@@ -462,13 +463,14 @@ function Choice<T extends string>({
   return (
     <div className="flex flex-wrap items-center justify-between gap-x-3 rounded-xl bg-storm-800 px-3 py-2">
       <span className="min-w-0 flex-1 truncate text-sm">{label}</span>
-      <div className="flex shrink-0 gap-1" role="radiogroup" aria-label={label}>
+      <div className="flex shrink-0 gap-1" role="radiogroup" aria-label={label} onKeyDown={walkRadios}>
         {options.map(([key, text]) => (
           <button
             key={key}
             type="button"
             role="radio"
             aria-checked={value === key}
+            tabIndex={value === key ? 0 : -1}
             onClick={() => onChange(key)}
             className={`min-h-11 min-w-11 rounded-lg px-3 py-2 text-xs font-medium transition-colors ${
               value === key ? 'bg-volt-500 text-storm-950' : 'bg-storm-700 text-paper-300'
