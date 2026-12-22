@@ -83,7 +83,9 @@ export default defineConfig({
          */
         display: 'standalone',
         display_override: ['fullscreen', 'standalone', 'minimal-ui'],
-        orientation: 'portrait',
+        // La table se joue couchée comme debout : un téléphone posé sur un support
+        // de fauteuil ne se tourne pas pour nous.
+        orientation: 'any',
         start_url: '/',
         /*
          * Une fois installée, l'application capte ses propres liens.
