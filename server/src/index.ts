@@ -20,6 +20,7 @@ import { notifyGameOver } from './rooms/gameOverNotice';
 import { Room } from './rooms/Room';
 import { RoomManager } from './rooms/RoomManager';
 import { recordGameOver } from './rooms/recordGameOver';
+import type { GameServer } from './sockets/contract';
 import { registerHandlers } from './sockets/handlers';
 import { refuseMissingDatabase, secureBeforeUpgrade, warnIfSecretChanged } from './startup';
 import { buildId } from './version';
@@ -52,7 +53,7 @@ const http = createServer(app);
  */
 const LISTEN_BACKLOG = 4_096;
 
-const io = new Server(http, {
+const io: GameServer = new Server(http, {
   // Le client est servi par le même processus : aucune origine tierce à
   // autoriser. En développement, Vite fait proxy, donc même origine également.
   cors: { origin: false },
@@ -105,7 +106,7 @@ metrics.gauge('rooms', () => rooms?.size ?? 0);
 metrics.gauge('stalledTables', () => Room.stalledTables);
 metrics.gauge('connections', () => io.engine.clientsCount);
 // Ouvrir l'application, c'est voir la liste de ses parties : plus rien à rappeler.
-io.on('connection', (socket) => push.cancelReminder(socket.data.userId as string));
+io.on('connection', (socket) => push.cancelReminder(socket.data.userId));
 
 const guestPurge = new GuestPurge(db, (userId) => rooms?.findRoomOf(userId) !== undefined, config.guestRetentionDays);
 guestPurge.start();

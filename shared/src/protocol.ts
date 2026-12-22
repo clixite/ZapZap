@@ -2,6 +2,18 @@ import type { EngineErrorCode } from './engine';
 import type { ZapVariants } from './rules';
 import type { Card, CardId, Combo, GamePace, GameView, OpenTable, RoundEvent, RoundView, Visibility } from './types';
 
+/**
+ * La version du protocole, à augmenter quand une application déjà installée
+ * serait mal servie par la nouvelle forme d'un message.
+ *
+ * L'application la dit en se connectant. Plus ancienne que le serveur, elle est
+ * invitée à se mettre à jour (`app:outdated`), et rien de plus : elle joue
+ * jusqu'à ce que ce soit fait. Le serveur continue donc de comprendre la version
+ * d'avant, et ce numéro n'autorise pas à la casser. Les applications installées
+ * avant lui n'en disent aucune : elles comptent pour zéro.
+ */
+export const PROTOCOL_VERSION = 1;
+
 export type ErrorCode =
   | EngineErrorCode
   | 'ROOM_NOT_FOUND'
@@ -38,7 +50,7 @@ export interface ProtocolError {
 /** Pourquoi l'on n'est plus à cette table : retiré, exclu pour absence, ou table fermée pour tous. */
 export type RoomClosedCode = 'REMOVED' | 'EXPELLED' | 'CLOSED';
 
-export type Ack<T = Record<string, never>> = ({ ok: true } & T) | { ok: false; error: ProtocolError };
+export type Ack<T = unknown> = ({ ok: true } & T) | { ok: false; error: ProtocolError };
 
 /** Événements transitoires, pour les animations et les annonces vocales. */
 export type TransientEvent =
@@ -135,7 +147,6 @@ export interface ClientToServerEvents {
   'room:setVariants': (payload: { variants: ZapVariants }, ack: (res: Ack) => void) => void;
   'room:setPace': (payload: { pace: GamePace }, ack: (res: Ack) => void) => void;
   'room:setVisibility': (payload: { visibility: Visibility }, ack: (res: Ack) => void) => void;
-  'room:setGroup': (payload: { groupId: string | null }, ack: (res: Ack) => void) => void;
   'room:rematch': (ack: (res: Ack<{ code: string }>) => void) => void;
   'game:start': (ack: (res: Ack) => void) => void;
   /** Le donneur fixe la taille des mains, la même pour toute la table. */
@@ -168,4 +179,6 @@ export interface ServerToClientEvents {
    * d'aujourd'hui traduisent ; absent, il vaut `REMOVED`, seul cas émis jusqu'ici.
    */
   'room:closed': (payload: { reason: string; code?: RoomClosedCode }) => void;
+  /** Ce serveur parle un protocole plus récent que cette application, qui peut continuer en attendant. */
+  'app:outdated': (payload: { version: number }) => void;
 }
