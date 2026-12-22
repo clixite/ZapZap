@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import { create } from 'zustand';
-import type { CardId, ErrorCode, GameView, RoomClosedCode, TransientEvent } from '@zapzap/shared';
+import { turnOf, type CardId, type ErrorCode, type GameView, type RoomClosedCode, type TransientEvent } from '@zapzap/shared';
 import { vibrate } from '../haptics';
 import { markExpulsionSeen } from '../expulsions';
 import { errorText, roomClosedText } from '../i18n/errors';
@@ -76,6 +76,19 @@ interface Failure {
   gone: boolean;
 }
 
+const MOVES: ReadonlySet<string> = new Set(['game:deal', 'game:discard', 'game:draw', 'game:zap']);
+
+/**
+ * Un coup dit à quelle table et à quel moment il s'adresse.
+ *
+ * Ce qu'on annonce perdu peut encore arriver, et le joueur l'aura refait : le
+ * serveur écarte alors le retardataire au lieu de jouer le tour suivant avec.
+ */
+function addressed(event: string, payload: unknown, view: GameView | null): unknown {
+  if (!view || !MOVES.has(event)) return payload;
+  return { ...(payload as object | undefined), code: view.code, turn: turnOf(view) ?? undefined };
+}
+
 /**
  * Demander, et savoir.
  *
@@ -95,7 +108,7 @@ async function ask(
   payload: unknown,
 ): Promise<Failure | null> {
   const before = view();
-  const ack = await request(event, payload);
+  const ack = await request(event, addressed(event, payload, before));
   if (ack.ok) return null;
   const { code } = ack.error;
   const refused = { code, gone: event === 'room:join' && GONE.has(code) };
