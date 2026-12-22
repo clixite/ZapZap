@@ -18,6 +18,9 @@ interface TurnText {
   table: string;
   /** « 3 adversaires vous attendent », selon la catégorie de pluriel. */
   waiting: { one: string; few?: string; other: string };
+  /** « Plus que 4 heures pour jouer » : la durée arrive déjà accordée. */
+  timeLeft: (time: string) => string;
+  orExpelled: string;
 }
 
 const TEXTS = {
@@ -25,46 +28,64 @@ const TEXTS = {
     yourTurn: 'jsi na řadě',
     table: 'Stůl',
     waiting: { one: 'soupeř čeká', few: 'soupeři čekají', other: 'soupeřů čeká' },
+    timeLeft: (time) => `máš ještě ${time} na tah`,
+    orExpelled: 'zahraj, jinak budeš z partie vyloučen',
   },
   da: {
     yourTurn: 'det er din tur',
     table: 'Bord',
     waiting: { one: 'modstander venter på dig', other: 'modstandere venter på dig' },
+    timeLeft: (time) => `du har ${time} tilbage til at spille`,
+    orExpelled: 'spil, ellers bliver du udelukket fra spillet',
   },
   de: {
     yourTurn: 'du bist dran',
     table: 'Tisch',
     waiting: { one: 'Gegner wartet auf dich', other: 'Gegner warten auf dich' },
+    timeLeft: (time) => `noch ${time} zum Spielen`,
+    orExpelled: 'spiel, sonst wirst du aus der Partie ausgeschlossen',
   },
   en: {
     yourTurn: 'it’s your turn',
     table: 'Table',
     waiting: { one: 'opponent is waiting for you', other: 'opponents are waiting for you' },
+    timeLeft: (time) => `${time} left to play`,
+    orExpelled: 'play, or you will be removed from the game',
   },
   es: {
     yourTurn: 'te toca',
     table: 'Mesa',
     waiting: { one: 'rival te espera', other: 'rivales te esperan' },
+    timeLeft: (time) => `te quedan ${time} para jugar`,
+    orExpelled: 'juega o quedarás expulsado de la partida',
   },
   fi: {
     yourTurn: 'sinun vuorosi',
     table: 'Pöytä',
     waiting: { one: 'vastustaja odottaa sinua', other: 'vastustajaa odottaa sinua' },
+    timeLeft: (time) => `sinulla on ${time} aikaa pelata`,
+    orExpelled: 'pelaa, muuten sinut poistetaan pelistä',
   },
   fr: {
     yourTurn: 'c’est à vous',
     table: 'Table',
     waiting: { one: 'adversaire vous attend', other: 'adversaires vous attendent' },
+    timeLeft: (time) => `plus que ${time} pour jouer`,
+    orExpelled: 'jouez, sinon vous serez exclu de la partie',
   },
   it: {
     yourTurn: 'tocca a te',
     table: 'Tavolo',
     waiting: { one: 'avversario ti aspetta', other: 'avversari ti aspettano' },
+    timeLeft: (time) => `hai ancora ${time} per giocare`,
+    orExpelled: 'gioca, o sarai escluso dalla partita',
   },
   nl: {
     yourTurn: 'jij bent aan zet',
     table: 'Tafel',
     waiting: { one: 'tegenstander wacht op je', other: 'tegenstanders wachten op je' },
+    timeLeft: (time) => `nog ${time} om te spelen`,
+    orExpelled: 'speel, anders word je uit het spel gezet',
   },
   pl: {
     yourTurn: 'twoja kolej',
@@ -74,21 +95,29 @@ const TEXTS = {
       few: 'przeciwnicy czekają na ciebie',
       other: 'przeciwników czeka na ciebie',
     },
+    timeLeft: (time) => `masz jeszcze ${time} na ruch`,
+    orExpelled: 'zagraj, inaczej grozi ci wykluczenie z gry',
   },
   pt: {
     yourTurn: 'é a sua vez',
     table: 'Mesa',
     waiting: { one: 'adversário está à sua espera', other: 'adversários estão à sua espera' },
+    timeLeft: (time) => `ainda tem ${time} para jogar`,
+    orExpelled: 'jogue ou será excluído do jogo',
   },
   ro: {
     yourTurn: 'e rândul tău',
     table: 'Masa',
     waiting: { one: 'adversar te așteaptă', other: 'adversari te așteaptă' },
+    timeLeft: (time) => `mai ai ${time} ca să joci`,
+    orExpelled: 'joacă, altfel vei fi exclus din partidă',
   },
   sv: {
     yourTurn: 'det är din tur',
     table: 'Bord',
     waiting: { one: 'motståndare väntar på dig', other: 'motståndare väntar på dig' },
+    timeLeft: (time) => `du har ${time} kvar att spela`,
+    orExpelled: 'spela, annars utesluts du ur partiet',
   },
 } satisfies Record<string, TurnText>;
 
@@ -119,6 +148,28 @@ export function turnMessage(rawLocale: string, code: string, opponents: number):
   return {
     title: `ZapZap — ${text.yourTurn}`,
     body: `${text.table} ${code} — ${opponents} ${waiting}.`,
+    url: `/table/${code}`,
+  };
+}
+
+/**
+ * « Il vous reste tant de temps », avant l'exclusion.
+ *
+ * Une durée, pas une heure : l'appareil donne sa langue, pas son fuseau. Elle
+ * s'arrondit vers le bas, à la minute du balayage près — promettre plus que ce
+ * qu'il reste ferait exclure quelqu'un qui revient à temps. Sous deux heures on
+ * compte en minutes, ce qui évite aussi d'accorder « une heure » dans une phrase
+ * qui, en polonais ou en tchèque, la voudrait à un autre cas.
+ */
+export function deadlineMessage(rawLocale: string, code: string, leftMs: number): PushPayload {
+  const locale = pushLocale(rawLocale);
+  const text: TurnText = TEXTS[locale];
+  const minutes = Math.floor(leftMs / 60_000) + 1;
+  const [count, unit] = minutes >= 120 ? [Math.floor(minutes / 60), 'hour'] : [Math.floor(minutes / 5) * 5, 'minute'];
+  const time = new Intl.NumberFormat(locale, { style: 'unit', unit, unitDisplay: 'long' }).format(count);
+  return {
+    title: `ZapZap — ${text.timeLeft(time)}`,
+    body: `${text.table} ${code} — ${text.orExpelled}.`,
     url: `/table/${code}`,
   };
 }

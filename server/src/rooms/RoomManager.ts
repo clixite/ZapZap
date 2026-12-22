@@ -34,6 +34,13 @@ type HostInfo = Pick<Player, 'id' | 'pseudo' | 'avatar'> & { photo?: string | nu
  */
 export const OPEN_TABLES_SHOWN = 10;
 
+/**
+ * Avertissements demandés par balayage : chacun est un chiffrement et une
+ * connexion sur le fil qui sert les tables. Il n'y en a autant à la fois
+ * qu'après une panne ; les suivants partent une minute plus tard.
+ */
+export const WARNINGS_PER_SWEEP = 100;
+
 /** Plus une table de libre. Les gestionnaires en font un refus lisible, pas une panne. */
 export class ServerFullError extends Error {}
 
@@ -68,6 +75,8 @@ export class RoomManager {
     private onGameOver?: (room: Room) => void,
     /** Appelé quand la table attend quelqu'un qui n'a pas d'onglet ouvert. */
     private onTurnAwaited?: (room: Room, playerId: string) => void,
+    /** Appelé quand quelqu'un va être exclu ; rend vrai s'il n'y a plus à le redire. */
+    private onExpulsionNear?: (room: Room, playerId: string, leftMs: number) => Promise<boolean>,
   ) {
     this.restore();
     this.sweepTimer = setInterval(() => this.sweep(), 60_000);
@@ -265,6 +274,14 @@ export class RoomManager {
           // Une notification qui échoue ne doit jamais bloquer la partie : le
           // joueur rouvrira l'application de lui-même, c'est le pire des cas.
           console.error('onTurnAwaited a échoué :', error);
+        }
+      },
+      onExpulsionNear: async (room: Room, playerId: string, leftMs: number) => {
+        try {
+          return (await this.onExpulsionNear?.(room, playerId, leftMs)) ?? true;
+        } catch (error) {
+          console.error('onExpulsionNear a échoué :', error);
+          return false;
         }
       },
     };
@@ -471,6 +488,7 @@ export class RoomManager {
   /* ---------------------------------------------------------------- */
 
   sweep(now = Date.now()): void {
+    let warnings = WARNINGS_PER_SWEEP;
     for (const room of this.rooms.values()) {
       if (isDeserted(room.state)) {
         this.remove(room.code, 'Partie fermée.');
@@ -478,6 +496,7 @@ export class RoomManager {
       }
       room.checkStalled(now);
       room.checkOverdue(now);
+      if (warnings > 0 && room.warnOverdue(now)) warnings -= 1;
       if (room.connectedCount() > 0) continue;
       // Une partie asynchrone est vide par nature : la fermer parce que
       // personne n'est en ligne serait exactement l'inverse du mode.
