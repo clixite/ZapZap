@@ -1,5 +1,8 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { useParams } from 'react-router-dom';
 import { useT } from '../i18n';
+import { useInviteStatus } from '../invite';
+import { DeadInvite } from './DeadInvite';
 import { LocalePicker } from './LocalePicker';
 import { AVATAR_CHOICES, randomAvatar } from '../store/session';
 
@@ -13,6 +16,9 @@ import { AVATAR_CHOICES, randomAvatar } from '../store/session';
  * `intro`, qui remplace la phrase d'accroche par le contexte : quelqu'un qui
  * ouvre un lien reçu par WhatsApp doit lire « vous êtes invité à la table
  * ABCD », pas une présentation du jeu.
+ *
+ * Et si cette table n'a plus de chaise à offrir, il l'apprend **ici**, avant de
+ * s'être choisi un nom pour rien.
  */
 export function SignIn({
   onSubmit,
@@ -26,6 +32,23 @@ export function SignIn({
   const [avatar, setAvatar] = useState(randomAvatar);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const { code } = useParams<{ code: string }>();
+  const { status, recheck } = useInviteStatus(code);
+  const field = useRef<HTMLInputElement>(null);
+  // Refusé : la main revient dans le champ, là où l'on corrige.
+  useEffect(() => {
+    if (error) field.current?.focus();
+  }, [error]);
+
+  if (code && status !== null && status !== 'open') {
+    return (
+      <div className="zz-safe mx-auto flex min-h-full w-full max-w-sm flex-col justify-center gap-6 pb-10">
+        <Wordmark />
+        <DeadInvite code={code.toUpperCase()} status={status} onRetry={recheck} />
+        <LocalePicker />
+      </div>
+    );
+  }
 
   return (
     <form
@@ -47,14 +70,15 @@ export function SignIn({
         }
       }}
     >
-      <h1 className="text-center font-display text-4xl font-bold">
-        Zap<span className="text-volt-400">Zap</span>
-      </h1>
+      <Wordmark />
       {intro ?? (
         <p className="text-center text-sm text-paper-300">{t.signIn.intro}</p>
       )}
 
       <input
+        ref={field}
+        aria-invalid={error !== null}
+        aria-describedby={error ? 'signin-error' : undefined}
         value={pseudo}
         onChange={(e) => setPseudo(e.target.value)}
         placeholder={t.signIn.pseudo}
@@ -82,7 +106,11 @@ export function SignIn({
         ))}
       </div>
 
-      {error && <p className="text-center text-sm text-danger">{error}</p>}
+      {error && (
+        <p id="signin-error" role="alert" className="text-center text-sm text-danger">
+          {error}
+        </p>
+      )}
 
       <button
         type="submit"
@@ -102,5 +130,13 @@ export function SignIn({
       */}
       <LocalePicker />
     </form>
+  );
+}
+
+function Wordmark() {
+  return (
+    <h1 className="text-center font-display text-4xl font-bold">
+      Zap<span className="text-volt-400">Zap</span>
+    </h1>
   );
 }

@@ -1,4 +1,15 @@
 import type { Messages } from '../types';
+import { plurals } from '../plural';
+
+const plural = plurals('fi');
+
+const count = {
+  point: plural({ one: '# piste', other: '# pistettä' }),
+  card: plural({ one: '# kortti', other: '# korttia' }),
+  player: plural({ one: '# pelaaja', other: '# pelaajaa' }),
+  round: plural({ one: '# kierros', other: '# kierrosta' }),
+  game: plural({ one: '# peli', other: '# peliä' }),
+};
 
 export const fi: Messages = {
   language: 'Kieli',
@@ -7,14 +18,14 @@ export const fi: Messages = {
     tagline: 'Pudota, huuda, matalin käsi voittaa.',
     myProfile: (pseudo) => `Oma profiili — ${pseudo}`,
     ongoing: 'Käynnissä olevat pelini',
-    yourTurn: '⚡ Sinun vuorosi',
+    yourTurn: 'Sinun vuorosi',
     waitingFor: (pseudo) => `Odotetaan pelaajaa ${pseudo}`,
     inLobby: 'Aulassa',
     roundOver: 'Kierros päättyi',
     paused: 'Tauolla — botti pelaa',
-    gameLine: (round, players, score) => `Kierros ${round} · ${players} pelaajaa · ${score}/100 p`,
+    gameLine: (round, players, score) => `Kierros ${round} · ${count.player(players)} · ${score}/100 p`,
     playNow: 'Pelaa heti',
-    playNowDetail: 'Istutamme sinut avoimeen pöytään. Jos sellaista ei ole, avaamme uuden ja muut liittyvät.',
+    playNowDetail: 'Istutamme sinut avoimeen pöytään. Jos sellaista ei ole, avaamme sinulle oman: odota pelaajia tai aloita bottien kanssa.',
     withFriends: 'Kavereiden kesken',
     createTable: 'Luo pöytä',
     createTableDetail: 'Saat koodin lähetettäväksi WhatsAppilla tai tekstiviestillä — ja valitset säännöt.',
@@ -84,7 +95,7 @@ export const fi: Messages = {
     share: 'Jaa…',
     copy: 'Kopioi linkki',
     copied: 'Kopioitu ✓',
-    text: (code, url) => `Tule mukaan ZapZap-peliini ⚡ Koodi ${code} — ${url}`,
+    text: (code) => `Tule mukaan ZapZap-peliini ⚡ Koodi ${code}`,
   },
   install: {
     title: 'Lisää ZapZap aloitusnäytölle',
@@ -105,10 +116,10 @@ export const fi: Messages = {
     discard: 'Poistopino',
     turnedUp: 'Käännetty kortti',
     youPlayed: 'Laskit',
-    cardsLeft: (n) => `${n} korttia`,
+    cardsLeft: count.card,
     headOrTail: 'Alku tai loppu',
     takeable: 'Otettavissa',
-    drawBlind: (n) => `Nosta sokkona, ${n} korttia jäljellä`,
+    drawBlind: (n) => `Nosta sokkona, ${count.card(n)} jäljellä`,
     yourDeal: 'Sinä jaat',
     theirDeal: (pseudo) => `${pseudo} valitsee jaon`,
     roundOver: 'Kierros päättyi',
@@ -137,7 +148,7 @@ export const fi: Messages = {
     eliminated: 'ulkona',
     left: 'lähti',
     pt: (n) => `${n} p`,
-    seatSummary: (pseudo, cards, score) => `${pseudo}, ${cards} korttia kädessä, ${score} pistettä`,
+    seatSummary: (pseudo, cards, score) => `${pseudo}, ${count.card(cards)} kädessä, ${count.point(score)}`,
     myScore: (n, max) => `${n}/${max}`,
     myScoreSpoken: (n, left) => `Pisteesi: ${n}, ${left} ennen putoamista`,
     nearOut: (n) => `, ${n} pisteen päässä putoamisesta`,
@@ -158,7 +169,7 @@ export const fi: Messages = {
     single: 'Yksittäinen kortti',
     set: 'Sarja',
     run: 'Suora',
-    dropped: (kind, value) => `${kind} — ${value} pistettä pois`,
+    dropped: (kind, value) => `${kind} — ${count.point(value)} pois`,
     choose: 'Valitse kortti, sarja tai suora.',
     worth: (n) => `Kätesi on ${n} pisteen arvoinen.`,
     whyJoker: 'Jokeri lasketaan yksin tai jokeriparina.',
@@ -214,8 +225,8 @@ export const fi: Messages = {
     title: 'Teidän sijoituksenne',
     detail: 'Ne, joiden kanssa olet pelannut pelit loppuun. Matalin keskiarvo on paras.',
     you: 'sinä',
-    wins: 'voittoa',
-    line: (g, s) => `${g} peliä · keskiarvo ${s} p`,
+    wins: plural({ one: 'voitto', other: 'voittoa' }),
+    line: (g, s) => `${count.game(g)} · keskiarvo ${s} p`,
   },
 
   menu: {
@@ -245,7 +256,6 @@ export const fi: Messages = {
     yourChoice: 'Sinä jaat',
     explain: 'Lyhyt on kirinä. Pitkä antaa tilaa rakentaa.',
     waiting: (pseudo) => `${pseudo} valitsee, montako korttia jaetaan…`,
-    cardsUnit: 'korttia',
   },
 
   recap: {
@@ -254,11 +264,12 @@ export const fi: Messages = {
     callLost: 'Torjuttu!',
     youSucceeded: 'Huuto piti!',
     youFailed: 'Huuto kaatui',
-    beatenBy: (n, pseudo) => `${n} pelaajaa on tasoissa tai alempana. ${pseudo} ottaa 30.`,
+    beatenBy: (n, pseudo) =>
+      `${plural({ one: 'Yksi pelaaja on', other: '# pelaajaa on' })(n)} tasoissa tai alempana. ${pseudo} ottaa 30.`,
     stuck: 'Kierros jumissa',
     stuckDetail: 'Kukaan ei huutanut: jokainen laskee kätensä.',
     success: (pseudo) => `${pseudo} selviää`,
-    successDetail: (n) => `${n} pistettä kädessä, kukaan ei alempana.`,
+    successDetail: (n) => `${count.point(n)} kädessä, kukaan ei alempana.`,
     failed: (pseudo) => `${pseudo} kaadetaan`,
     announces: 'huutaa',
     counters: 'kaataa',
@@ -278,9 +289,9 @@ export const fi: Messages = {
     home: 'Takaisin alkuun',
     share: 'Jaa tulos',
     shared: 'Jaettu',
-    cardTitle: (rounds) => `Peli päättyi — ${rounds} kierros${rounds > 1 ? 'ta' : ''}`,
+    cardTitle: (rounds) => `Peli päättyi — ${count.round(rounds)}`,
     cardText: (url) => `Pelasimme juuri ZapZap-pelin ⚡ ${url}`,
-    roundsPlayed: (n) => `${n} pelattu${n > 1 ? 'a' : ''} kierros${n > 1 ? 'ta' : ''}`,
+    roundsPlayed: plural({ one: '# pelattu kierros', other: '# pelattua kierrosta' }),
     you: 'sinä',
     points: (n) => `${n} p`,
     outSuffix: ' · pudonnut',
@@ -301,7 +312,7 @@ export const fi: Messages = {
     known: 'Mitä tiedämme käsistä',
     knownDetail:
       'Poistopinosta kaikkien nähden otetut kortit, joita ei ole vielä laskettu.',
-    buried: (n) => `Haudattu — ${n} korttia`,
+    buried: (n) => `Haudattu — ${count.card(n)}`,
   },
 
   feed: {
@@ -313,8 +324,8 @@ export const fi: Messages = {
     drawsBlind: (pseudo) => `${pseudo} nostaa sokkona`,
     youTake: (card) => `Poimit kortin ${card}`,
     takes: (pseudo, card) => `${pseudo} poimii kortin ${card}`,
-    zapWon: (pseudo) => `⚡ ${pseudo} huutaa ZapZap — ja selviää!`,
-    zapLost: (pseudo) => `⚡ ${pseudo} huutaa ZapZap — ja kaatuu!`,
+    zapWon: (pseudo) => `${pseudo} huutaa ZapZap — ja selviää!`,
+    zapLost: (pseudo) => `${pseudo} huutaa ZapZap — ja kaatuu!`,
     eliminated: (pseudo) => `${pseudo} putosi`,
     disconnected: (pseudo) => `${pseudo} menetti yhteyden`,
     reconnected: (pseudo) => `${pseudo} on takaisin`,
@@ -379,12 +390,12 @@ export const fi: Messages = {
     youRanked: (rank) => (rank === 1 ? 'Voitto' : `${rank}. sija`),
     backShort: '← Takaisin',
     yourGames: 'Pelisi',
-    tileGames: 'peliä',
-    tileWins: 'voittoa',
+    tileGames: plural({ one: 'peli', other: 'peliä' }),
+    tileWins: plural({ one: 'voitto', other: 'voittoa' }),
     tileZaps: (won, called) => `onnistuneet ilmoitukset (${won}/${called})`,
     loading: 'Ladataan…',
     none: 'Ei vielä päättyneitä pelejä. Ensimmäinen voittosi odottaa.',
-    won: '🏆 Voitto',
+    won: 'Voitto',
     ranked: (rank, total) => `${rank}. / ${total}`,
     home: 'Takaisin alkuun',
   },
@@ -533,6 +544,13 @@ export const fi: Messages = {
     recapLeft: (n) => `${n} jäljellä`,
     backToTable: '← Takaisin pöytään',
     backToLobby: '← Takaisin aulaan',
+    inviteUnknown: (code) => `Pöytää ${code} ei enää ole`,
+    inviteUnknownDetail: 'Peli on päättynyt tai koodissa on virhe. Pyydä uusi koodi tai pelaa heti.',
+    inviteFull: (code) => `Pöytä ${code} on täynnä`,
+    inviteFullDetail: 'Paikka voi vielä vapautua. Yritä hetken päästä uudelleen tai pelaa toisessa pöydässä.',
+    inviteStarted: (code) => `Pöydässä ${code} peli on jo alkanut`,
+    inviteStartedDetail: 'Kesken pelin ei voi liittyä. Pyydä seuraavan pelin koodi tai pelaa toisessa pöydässä.',
+    retry: 'Yritä uudelleen',
   },
 };
 

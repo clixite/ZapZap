@@ -706,6 +706,50 @@ story('invité sans compte', async () => {
   await closePlayer(host);
 });
 
+story('une invitation qui ne mène plus à une chaise', async () => {
+  // Sans compte : la mauvaise nouvelle passe avant le formulaire, pas après.
+  const context = await newContext();
+  const guest = await context.newPage();
+  await guest.goto('/j/ZZZZ');
+  check(await eventuallyVisible(guest.getByText('La table ZZZZ n’existe plus')), 'un code éteint s’annonce avant toute inscription');
+  check(!(await guest.getByLabel('Votre pseudo').isVisible()), 'on ne demande pas de nom pour rien');
+  await capture(guest, 'invitation-eteinte');
+
+  // L'issue proposée aboutit, inscription comprise.
+  await guest.getByRole('link', { name: 'Créer une table' }).click();
+  await guest.getByLabel('Votre pseudo').fill('Rebond');
+  await guest.getByRole('button', { name: 'C’est parti' }).click();
+  await guest.waitForURL(/\/salon\//, { timeout: SETUP_TIMEOUT });
+  check(await eventuallyVisible(guest.getByText('Invitez vos amis')), '« Créer une table » mène à sa propre table');
+  await context.close();
+
+  // Partie commencée.
+  const { player, code } = await tableWithBots('Pressé');
+  const late = await newContext();
+  const latecomer = await late.newPage();
+  await latecomer.goto(`/j/${code}`);
+  check(
+    await eventuallyVisible(latecomer.getByText(`À la table ${code}, la partie a commencé`)),
+    'une partie commencée se dit aussi avant l’inscription',
+  );
+  await late.close();
+  await closePlayer(player);
+
+  // Le code tapé à l'accueil : quatre lettres, et le lien entier se colle.
+  const typist = await newPlayer('Copiste');
+  const field = typist.page.getByLabel(/On vous a envoyé un code/);
+  await field.fill('https://exemple.test/j/zzzz');
+  check((await field.inputValue()) === 'ZZZZ', 'coller le lien reçu suffit : le code en est extrait');
+  await typist.page.getByRole('button', { name: 'Entrer', exact: true }).click();
+  const refusal = typist.page.getByRole('alert');
+  check(
+    (await eventuallyVisible(refusal)) && (await fullyOnScreen(typist.page, refusal)),
+    'le refus se lit et s’entend, sans faire défiler',
+  );
+  check(await field.evaluate((el) => el === document.activeElement), 'la main revient dans le champ à corriger');
+  await closePlayer(typist);
+});
+
 story('deux tables à la fois', async () => {
   // Le bug qui a motivé cette histoire : après avoir créé une deuxième table,
   // les robots et le coup d'envoi partaient encore sur la première.
@@ -1248,7 +1292,7 @@ story('partie complète jusqu’à la revanche', async () => {
     const next = page.getByRole('button', { name: /Manche suivante|Voir le résultat/ });
     if (await shown(next)) {
       recapSeen = true;
-      if (await shown(page.getByText(/annonce (réussie|ratée)|est contré|passe/))) zapShown = true;
+      if (await shown(page.getByText(/annonce (réussie|ratée)|est contré|réussit son annonce/))) zapShown = true;
       await capture(page, 'decompte');
       await tap(next);
       await page.waitForTimeout(900);

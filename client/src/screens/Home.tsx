@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import type { ActiveGame, OpenTable } from '@zapzap/shared';
 import { fetchActiveGames } from '../api';
@@ -6,6 +6,7 @@ import { IconBolt } from '../components/icons';
 import { InstallPrompt } from '../components/InstallPrompt';
 import { SignIn } from '../components/SignIn';
 import { useT } from '../i18n';
+import { CODE_LENGTH, readCode } from '../invite';
 import { request } from '../socket';
 import { useGame } from '../store/game';
 import { useSession } from '../store/session';
@@ -43,6 +44,15 @@ export function Home() {
   const [busy, setBusy] = useState(false);
   const [code, setCode] = useState('');
   const [error, setError] = useState<string | null>(null);
+  /** Le refus porte sur le code tapé : il se dit sous le champ, et le désigne. */
+  const [codeRefused, setCodeRefused] = useState(false);
+  const codeField = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (!error || !codeRefused) return;
+    codeField.current?.focus();
+    // Le champ seul reviendrait à l'écran, pas la raison écrite dessous.
+    codeField.current?.form?.scrollIntoView({ block: 'nearest' });
+  }, [error, codeRefused]);
   const [tables, setTables] = useState<OpenTable[]>([]);
   const [myGames, setMyGames] = useState<ActiveGame[] | null>(null);
 
@@ -206,6 +216,12 @@ export function Home() {
     navigate(`/salon/${ack.code}`);
   };
 
+  /** Toute action qui n'est pas « entrer un code » : son erreur n'accuse pas le champ. */
+  const otherwise = (action: () => Promise<void>) => () => {
+    setCodeRefused(false);
+    void action();
+  };
+
   return (
     <div className="zz-safe mx-auto flex min-h-full w-full max-w-md flex-col gap-5 pb-8">
       {/*
@@ -239,6 +255,13 @@ export function Home() {
         </Link>
       </header>
 
+      {/* En haut, où se trouvent les boutons qui la provoquent : en bas de page, elle passait sous la ligne de flottaison. */}
+      {error && !codeRefused && (
+        <p role="alert" className="rounded-xl bg-danger/20 px-4 py-2 text-sm text-danger">
+          {error}
+        </p>
+      )}
+
       {myGames !== null && myGames.length > 0 && (
         <section className="flex flex-col gap-2">
           <h2 className="text-xs font-medium tracking-wide text-paper-300 uppercase">{t.home.ongoing}</h2>
@@ -254,7 +277,10 @@ export function Home() {
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-sm font-medium">
                   {game.myTurn ? (
-                    <span className="text-volt-300">{t.home.yourTurn}</span>
+                    <span className="text-volt-300">
+                      <IconBolt size={16} className="mr-1 -mt-0.5 inline-block" />
+                      {t.home.yourTurn}
+                    </span>
                   ) : game.waitingFor ? (
                     t.home.waitingFor(game.waitingFor)
                   ) : game.phase === 'lobby' ? (
@@ -278,7 +304,7 @@ export function Home() {
       {/* 2. Jouer maintenant — l'action par défaut, sans réglage à comprendre. */}
       <button
         type="button"
-        onClick={() => void go('room:quickMatch')}
+        onClick={otherwise(() => go('room:quickMatch'))}
         disabled={busy}
         className="rounded-2xl bg-volt-500 px-4 py-4 text-left transition-transform active:scale-[0.98] disabled:opacity-50"
       >
@@ -318,7 +344,7 @@ export function Home() {
 
         <button
           type="button"
-          onClick={() => void go('room:create')}
+          onClick={otherwise(() => go('room:create'))}
           disabled={busy}
           className="rounded-xl bg-storm-800 px-4 py-3.5 text-left transition-transform active:scale-[0.99] disabled:opacity-50"
         >
@@ -332,7 +358,9 @@ export function Home() {
           className="flex flex-col gap-2 rounded-xl bg-storm-800 px-4 py-3.5"
           onSubmit={(e) => {
             e.preventDefault();
-            if (code.trim()) void joinCode(code);
+            if (busy || code.length < CODE_LENGTH) return;
+            setCodeRefused(true);
+            void joinCode(code);
           }}
         >
           <label htmlFor="join-code" className="font-display text-base font-bold">
@@ -341,10 +369,13 @@ export function Home() {
           <div className="flex gap-2">
             <input
               id="join-code"
+              ref={codeField}
               value={code}
-              onChange={(e) => setCode(e.target.value.toUpperCase())}
-              placeholder="ABC123"
-              maxLength={6}
+              // Sans `maxLength` : il couperait le lien collé avant qu'on n'y cherche le code.
+              onChange={(e) => setCode(readCode(e.target.value))}
+              placeholder="KRTL"
+              aria-invalid={codeRefused && error !== null}
+              aria-describedby={codeRefused && error ? 'join-code-error' : undefined}
               inputMode="text"
               autoCapitalize="characters"
               autoComplete="off"
@@ -353,26 +384,29 @@ export function Home() {
             />
             <button
               type="submit"
-              disabled={busy || code.trim().length < 4}
+              disabled={busy || code.length < CODE_LENGTH}
               className="shrink-0 rounded-lg bg-volt-500 px-5 font-display font-bold text-storm-950 disabled:opacity-30"
             >
               {t.home.enter}
             </button>
           </div>
+          {codeRefused && error && (
+            <p id="join-code-error" role="alert" className="text-sm text-danger">
+              {error}
+            </p>
+          )}
         </form>
       </section>
 
       {/* Le solo, discret mais direct : un premier essai sans personne. */}
       <button
         type="button"
-        onClick={() => void playBots()}
+        onClick={otherwise(playBots)}
         disabled={busy}
         className="min-h-11 rounded-xl border border-storm-600 py-3 text-sm font-medium text-paper-100 transition-transform active:scale-[0.99] disabled:opacity-50"
       >
         {t.home.againstBots}
       </button>
-
-      {error && <p className="rounded-xl bg-danger/20 px-4 py-2 text-sm text-danger">{error}</p>}
 
       {tables.length > 0 && (
         <section className="flex flex-col gap-2">
@@ -383,7 +417,7 @@ export function Home() {
             <button
               key={table.code}
               type="button"
-              onClick={() => void joinCode(table.code)}
+              onClick={otherwise(() => joinCode(table.code))}
               disabled={busy}
               className="flex items-center justify-between gap-2 rounded-xl bg-storm-800 px-4 py-3 text-left transition-transform active:scale-[0.99] disabled:opacity-50"
             >

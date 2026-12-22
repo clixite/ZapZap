@@ -8,11 +8,12 @@ import type { ActiveGame } from '@zapzap/shared';
 import { newUserId, signToken, verifyToken } from './auth/tokens';
 import type { Db } from './db/db';
 import { UsersRepo } from './db/users.repo';
+import { inviteRoutes, type InvitePort } from './invitePreview';
 import type { PushService } from './push/push';
 import { RateLimiter } from './rateLimit';
 
 /** Ce que l'API attend du gestionnaire de tables — juste la liste par joueur. */
-export interface RoomsPort {
+export interface RoomsPort extends InvitePort {
   gamesOf(userId: string): ActiveGame[];
 }
 
@@ -259,6 +260,8 @@ export function createApp(
     users.deleteAccount(userId);
     res.json({ ok: true });
   });
+
+  app.use(inviteRoutes(getRooms));
 
   /*
    * Le client compilé, s'il est là.

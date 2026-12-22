@@ -1,4 +1,16 @@
 import type { ZapVariants } from '@zapzap/shared';
+import { plurals } from '../plural';
+
+const plural = plurals('fr');
+
+/** Ce qui se compte dans le jeu, avec son nombre. */
+const count = {
+  point: plural({ one: '# point', other: '# points' }),
+  card: plural({ one: '# carte', other: '# cartes' }),
+  player: plural({ one: '# joueur', other: '# joueurs' }),
+  round: plural({ one: '# manche', other: '# manches' }),
+  game: plural({ one: '# partie', other: '# parties' }),
+};
 
 /**
  * Le français : la langue de référence.
@@ -23,16 +35,15 @@ export const fr = {
     tagline: 'Défaussez, annoncez, le plus bas gagne.',
     myProfile: (pseudo: string) => `Mon profil — ${pseudo}`,
     ongoing: 'Mes parties en cours',
-    yourTurn: '⚡ À vous de jouer',
+    yourTurn: 'À vous de jouer',
     waitingFor: (pseudo: string) => `En attente de ${pseudo}`,
     inLobby: 'Au salon',
     roundOver: 'Manche terminée',
     paused: 'En pause — un robot joue',
     gameLine: (round: number, players: number, score: number) =>
-      `Manche ${round} · ${players} joueurs · ${score}/100 pt`,
+      `Manche ${round} · ${count.player(players)} · ${score}/100 pt`,
     playNow: 'Jouer maintenant',
-    playNowDetail:
-      'On vous place à une table ouverte. S’il n’y en a pas, on en ouvre une et les autres vous rejoignent.',
+    playNowDetail: 'On vous place à une table ouverte. S’il n’y en a pas, on ouvre la vôtre : attendez du monde, ou commencez avec des robots.',
     withFriends: 'Entre amis',
     createTable: 'Créer une table',
     createTableDetail: 'Vous recevez un code à envoyer par WhatsApp ou SMS — et vous choisissez les règles.',
@@ -106,7 +117,7 @@ export const fr = {
     copied: 'Copié ✓',
     // Le message part chez l'invité : il est dans la langue de celui qui
     // invite, la seule qu'on connaisse — et celle qu'ils parlent entre eux.
-    text: (code: string, url: string) => `Rejoins ma partie de ZapZap ⚡ Code ${code} — ${url}`,
+    text: (code: string) => `Rejoins ma partie de ZapZap ⚡ Code ${code}`,
   },
 
   /* Ajouter à l'écran d'accueil ------------------------------------ */
@@ -130,24 +141,25 @@ export const fr = {
     discard: 'Défausse',
     turnedUp: 'Carte retournée',
     youPlayed: 'Vous avez posé',
-    cardsLeft: (n: number) => `${n} carte${n > 1 ? 's' : ''}`,
+    cardsLeft: count.card,
     headOrTail: 'Tête ou queue',
     takeable: 'À prendre',
-    drawBlind: (n: number) => `Piocher à l’aveugle, ${n} cartes restantes`,
+    drawBlind: (n: number) =>
+      `Piocher à l’aveugle, ${plural({ one: '# carte restante', other: '# cartes restantes' })(n)}`,
     yourDeal: 'À vous de donner',
     theirDeal: (pseudo: string) => `${pseudo} choisit la donne`,
     roundOver: 'Manche terminée',
     yourTurnDiscard: 'À vous',
     yourTurnDraw: 'À vous — piochez une carte',
     theirTurn: (pseudo: string) => `Au tour de ${pseudo}`,
-    heDiscards: 'il défausse',
-    heDraws: 'il pioche',
+    heDiscards: 'défausse',
+    heDraws: 'pioche',
     youPlayedShort: 'vous avez posé',
     pausedBanner: 'En pause — un robot joue pour vous',
     resume: 'reprendre',
     discardAction: 'Défausser',
     chooseCards: 'Choisissez une carte, un ensemble ou une suite.',
-    handWorth: (n: number) => `Votre main vaut ${n} points.`,
+    handWorth: (n: number) => `Votre main vaut ${count.point(n)}.`,
     zap: (n: number) => `ZapZap ! (${n} pt)`,
     zapConfirm: (n: number) => `Confirmer ? (${n} pt — raté = +30)`,
     seenCards: 'Voir les cartes déjà passées',
@@ -163,13 +175,13 @@ export const fr = {
     left: 'parti',
     pt: (n: number) => `${n} pt`,
     seatSummary: (pseudo: string, cards: number, score: number) =>
-      `${pseudo}, ${cards} carte${cards > 1 ? 's' : ''} en main, ${score} points`,
+      `${pseudo}, ${count.card(cards)} en main, ${count.point(score)}`,
     myScore: (n: number, max: number) => `${n}/${max}`,
-    myScoreSpoken: (n: number, left: number) => `Votre score : ${n} points, ${left} avant l’élimination`,
-    nearOut: (n: number) => `, à ${n} points de l’élimination`,
+    myScoreSpoken: (n: number, left: number) => `Votre score : ${count.point(n)}, ${left} avant l’élimination`,
+    nearOut: (n: number) => `, à ${count.point(n)} de l’élimination`,
     canZap: ' — peut annoncer',
-    itsTheirTurn: ', c’est à lui de jouer',
-    isPaused: ', en pause, un robot joue pour lui',
+    itsTheirTurn: ', c’est son tour',
+    isPaused: ', en pause, un robot joue à sa place',
     hasLeft: ', a quitté la partie',
     isEliminated: ', éliminé',
   },
@@ -186,9 +198,9 @@ export const fr = {
     set: 'Ensemble',
     run: 'Suite',
     dropped: (kind: string, value: number) =>
-      `${kind} — ${value} point${value > 1 ? 's' : ''} lâché${value > 1 ? 's' : ''}`,
+      `${kind} — ${plural({ one: '# point lâché', other: '# points lâchés' })(value)}`,
     choose: 'Choisissez une carte, un ensemble ou une suite.',
-    worth: (n: number) => `Votre main vaut ${n} points.`,
+    worth: (n: number) => `Votre main vaut ${count.point(n)}.`,
     whyJoker: 'Un joker se pose seul, ou par paire de jokers.',
     whyFour: 'Quatre cartes au maximum pour un carré.',
     whyPair: 'Deux cartes ne font une paire que si elles ont le même rang.',
@@ -242,8 +254,8 @@ export const fr = {
     title: 'Classement entre vous',
     detail: 'Les gens avec qui vous avez fini des parties. Le score moyen le plus bas est le meilleur.',
     you: 'vous',
-    wins: 'victoires',
-    line: (g: number, s: number) => `${g} parties · ${s} pt en moyenne`,
+    wins: plural({ one: 'victoire', other: 'victoires' }),
+    line: (g: number, s: number) => `${count.game(g)} · ${s} pt en moyenne`,
   },
 
   /* Menu de la table ---------------------------------------------- */
@@ -275,7 +287,6 @@ export const fr = {
     yourChoice: 'À vous de donner',
     explain: 'Court, c’est une course. Long, c’est de quoi construire.',
     waiting: (pseudo: string) => `${pseudo} choisit combien de cartes distribuer…`,
-    cardsUnit: 'cartes',
   },
 
   /* Décompte de manche -------------------------------------------- */
@@ -286,11 +297,11 @@ export const fr = {
     youSucceeded: 'Annonce réussie !',
     youFailed: 'Annonce ratée',
     beatenBy: (n: number, pseudo: string) =>
-      `${n === 1 ? 'Un joueur fait' : `${n} joueurs font`} aussi bien ou mieux. ${pseudo} prend 30.`,
+      `${plural({ one: 'Un joueur fait', other: '# joueurs font' })(n)} aussi bien ou mieux. ${pseudo} prend 30.`,
     stuck: 'Manche bloquée',
     stuckDetail: 'Personne n’a annoncé : chacun compte sa main.',
-    success: (pseudo: string) => `${pseudo} passe`,
-    successDetail: (n: number) => `${n} point${n > 1 ? 's' : ''} en main, personne en dessous.`,
+    success: (pseudo: string) => `${pseudo} réussit son annonce`,
+    successDetail: (n: number) => `${count.point(n)} en main, personne en dessous.`,
     failed: (pseudo: string) => `${pseudo} est contré`,
     announces: 'annonce',
     counters: 'contre',
@@ -313,9 +324,9 @@ export const fr = {
     shared: 'Partagé',
     // La carte partagée part sur WhatsApp : elle est dans la langue de celui
     // qui partage, la seule que l'on connaisse au moment de la dessiner.
-    cardTitle: (rounds: number) => `Partie terminée — ${rounds} manche${rounds > 1 ? 's' : ''}`,
+    cardTitle: (rounds: number) => `Partie terminée — ${count.round(rounds)}`,
     cardText: (url: string) => `On vient de finir une partie de ZapZap ⚡ ${url}`,
-    roundsPlayed: (n: number) => `${n} manche${n > 1 ? 's' : ''} jouée${n > 1 ? 's' : ''}`,
+    roundsPlayed: plural({ one: '# manche jouée', other: '# manches jouées' }),
     you: 'vous',
     points: (n: number) => `${n} pt`,
     outSuffix: ' · éliminé',
@@ -337,7 +348,7 @@ export const fr = {
     known: 'Ce qu’on sait des mains',
     knownDetail:
       'Cartes ramassées dans la défausse, sous les yeux de tous, et pas encore reposées.',
-    buried: (n: number) => `Enterré — ${n} carte${n > 1 ? 's' : ''}`,
+    buried: (n: number) => `Enterré — ${count.card(n)}`,
   },
 
   /* Journal en direct ---------------------------------------------- */
@@ -350,12 +361,12 @@ export const fr = {
     drawsBlind: (pseudo: string) => `${pseudo} pioche à l’aveugle`,
     youTake: (card: string) => `Vous ramassez le ${card}`,
     takes: (pseudo: string, card: string) => `${pseudo} ramasse le ${card}`,
-    zapWon: (pseudo: string) => `⚡ ${pseudo} annonce ZapZap — réussi !`,
-    zapLost: (pseudo: string) => `⚡ ${pseudo} annonce ZapZap — contré !`,
+    zapWon: (pseudo: string) => `${pseudo} annonce ZapZap — réussi !`,
+    zapLost: (pseudo: string) => `${pseudo} annonce ZapZap — contré !`,
     eliminated: (pseudo: string) => `${pseudo} est éliminé`,
     disconnected: (pseudo: string) => `${pseudo} a perdu la connexion`,
     reconnected: (pseudo: string) => `${pseudo} est de retour`,
-    away: (pseudo: string) => `${pseudo} fait une pause — un robot joue pour lui`,
+    away: (pseudo: string) => `${pseudo} fait une pause — un robot joue à sa place`,
     back: (pseudo: string) => `${pseudo} reprend sa place`,
     newHost: (pseudo: string) => `${pseudo} devient l’hôte`,
     reacts: (pseudo: string) => `${pseudo} réagit`,
@@ -517,12 +528,12 @@ export const fr = {
     youRanked: (rank: number) => (rank === 1 ? 'Victoire' : `${rank}e place`),
     backShort: '← Retour',
     yourGames: 'Vos parties',
-    tileGames: 'parties',
-    tileWins: 'victoires',
+    tileGames: plural({ one: 'partie', other: 'parties' }),
+    tileWins: plural({ one: 'victoire', other: 'victoires' }),
     tileZaps: (won: number, called: number) => `annonces réussies (${won}/${called})`,
     loading: 'Chargement…',
     none: 'Aucune partie terminée pour l’instant. La première victoire n’attend que vous.',
-    won: '🏆 Victoire',
+    won: 'Victoire',
     ranked: (rank: number, total: number) => `${rank}ᵉ sur ${total}`,
     home: 'Retour à l’accueil',
   },
@@ -603,6 +614,14 @@ export const fr = {
     // Règles et profil s’ouvrent par-dessus la table ou le salon : le retour dit où l’on va.
     backToTable: '← Retour à la table',
     backToLobby: '← Retour au salon',
+    // Un lien ou un code qui ne mène pas à une chaise : la raison, puis de quoi jouer quand même.
+    inviteUnknown: (code: string) => `La table ${code} n’existe plus`,
+    inviteUnknownDetail: 'La partie est finie, ou le code comporte une erreur. Demandez-en un nouveau, ou jouez tout de suite.',
+    inviteFull: (code: string) => `La table ${code} est complète`,
+    inviteFullDetail: 'Une place peut encore se libérer. Réessayez dans un instant, ou jouez à une autre table.',
+    inviteStarted: (code: string) => `À la table ${code}, la partie a commencé`,
+    inviteStartedDetail: 'On ne s’assoit pas en cours de partie. Demandez le code de la prochaine, ou jouez à une autre table.',
+    retry: 'Réessayer',
   },
 };
 

@@ -1,4 +1,12 @@
 import type { Messages } from '../types';
+import { plurals } from '../plural';
+
+const plural = plurals('sv');
+
+const count = {
+  round: plural({ one: '# omgång', other: '# omgångar' }),
+  game: plural({ one: '# parti', other: '# partier' }),
+};
 
 export const sv: Messages = {
   language: 'Språk',
@@ -7,14 +15,14 @@ export const sv: Messages = {
     tagline: 'Kasta, ropa, lägsta handen vinner.',
     myProfile: (pseudo) => `Min profil — ${pseudo}`,
     ongoing: 'Mina pågående partier',
-    yourTurn: '⚡ Din tur',
+    yourTurn: 'Din tur',
     waitingFor: (pseudo) => `Väntar på ${pseudo}`,
     inLobby: 'I lobbyn',
     roundOver: 'Omgången slut',
     paused: 'Pausad — en bot spelar',
     gameLine: (round, players, score) => `Omgång ${round} · ${players} spelare · ${score}/100 p`,
     playNow: 'Spela nu',
-    playNowDetail: 'Vi sätter dig vid ett öppet bord. Finns inget öppnar vi ett, och andra ansluter.',
+    playNowDetail: 'Vi sätter dig vid ett öppet bord. Finns inget öppnar vi ditt: vänta på spelare eller börja med bottar.',
     withFriends: 'Med vänner',
     createTable: 'Skapa ett bord',
     createTableDetail: 'Du får en kod att skicka via WhatsApp eller SMS — och du väljer reglerna.',
@@ -84,7 +92,7 @@ export const sv: Messages = {
     share: 'Dela…',
     copy: 'Kopiera länk',
     copied: 'Kopierad ✓',
-    text: (code, url) => `Häng med i min ZapZap-omgång ⚡ Kod ${code} — ${url}`,
+    text: (code) => `Häng med i min ZapZap-omgång ⚡ Kod ${code}`,
   },
   install: {
     title: 'Lägg ZapZap på hemskärmen',
@@ -214,8 +222,8 @@ export const sv: Messages = {
     title: 'Er rangordning',
     detail: 'De du har spelat färdiga partier med. Lägst snitt är bäst.',
     you: 'du',
-    wins: 'vinster',
-    line: (g, s) => `${g} partier · ${s} p i snitt`,
+    wins: plural({ one: 'vinst', other: 'vinster' }),
+    line: (g, s) => `${count.game(g)} · ${s} p i snitt`,
   },
 
   menu: {
@@ -245,7 +253,6 @@ export const sv: Messages = {
     yourChoice: 'Du ger',
     explain: 'Kort är en spurt. Långt ger utrymme att bygga.',
     waiting: (pseudo) => `${pseudo} väljer hur många kort som ska ges…`,
-    cardsUnit: 'kort',
   },
 
   recap: {
@@ -278,9 +285,9 @@ export const sv: Messages = {
     home: 'Tillbaka till start',
     share: 'Dela resultatet',
     shared: 'Delad',
-    cardTitle: (rounds) => `Partiet är slut — ${rounds} omgång${rounds > 1 ? 'ar' : ''}`,
+    cardTitle: (rounds) => `Partiet är slut — ${count.round(rounds)}`,
     cardText: (url) => `Vi har just spelat klart en omgång ZapZap ⚡ ${url}`,
-    roundsPlayed: (n) => `${n} spelad${n > 1 ? 'e' : ''} omgång${n > 1 ? 'ar' : ''}`,
+    roundsPlayed: plural({ one: '# spelad omgång', other: '# spelade omgångar' }),
     you: 'du',
     points: (n) => `${n} p`,
     outSuffix: ' · utslagen',
@@ -313,8 +320,8 @@ export const sv: Messages = {
     drawsBlind: (pseudo) => `${pseudo} drar blint`,
     youTake: (card) => `Du plockar upp ${card}`,
     takes: (pseudo, card) => `${pseudo} plockar upp ${card}`,
-    zapWon: (pseudo) => `⚡ ${pseudo} ropar ZapZap — och klarar sig!`,
-    zapLost: (pseudo) => `⚡ ${pseudo} ropar ZapZap — och blir slagen!`,
+    zapWon: (pseudo) => `${pseudo} ropar ZapZap — och klarar sig!`,
+    zapLost: (pseudo) => `${pseudo} ropar ZapZap — och blir slagen!`,
     eliminated: (pseudo) => `${pseudo} är ute`,
     disconnected: (pseudo) => `${pseudo} tappade uppkopplingen`,
     reconnected: (pseudo) => `${pseudo} är tillbaka`,
@@ -379,12 +386,12 @@ export const sv: Messages = {
     youRanked: (rank) => (rank === 1 ? 'Vinst' : `${rank}:a plats`),
     backShort: '← Tillbaka',
     yourGames: 'Dina partier',
-    tileGames: 'partier',
-    tileWins: 'vinster',
+    tileGames: plural({ one: 'parti', other: 'partier' }),
+    tileWins: plural({ one: 'vinst', other: 'vinster' }),
     tileZaps: (won, called) => `lyckade utrop (${won}/${called})`,
     loading: 'Laddar…',
     none: 'Inget avslutat parti ännu. Din första vinst väntar på dig.',
-    won: '🏆 Vinst',
+    won: 'Vinst',
     ranked: (rank, total) => `${rank}:a av ${total}`,
     home: 'Tillbaka till start',
   },
@@ -533,6 +540,13 @@ export const sv: Messages = {
     recapLeft: (n) => `${n} kvar`,
     backToTable: '← Tillbaka till bordet',
     backToLobby: '← Tillbaka till lobbyn',
+    inviteUnknown: (code) => `Bord ${code} finns inte längre`,
+    inviteUnknownDetail: 'Spelet är slut, eller så är koden fel. Be om en ny, eller spela direkt.',
+    inviteFull: (code) => `Bord ${code} är fullt`,
+    inviteFullDetail: 'En plats kan fortfarande bli ledig. Försök igen om en stund, eller spela vid ett annat bord.',
+    inviteStarted: (code) => `Vid bord ${code} har spelet redan börjat`,
+    inviteStartedDetail: 'Man kan inte sätta sig mitt i ett spel. Be om koden till nästa, eller spela vid ett annat bord.',
+    retry: 'Försök igen',
   },
 };
 

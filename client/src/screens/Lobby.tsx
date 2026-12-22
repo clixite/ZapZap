@@ -3,10 +3,12 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { MAX_PLAYERS, MIN_PLAYERS, isBotId, type ZapVariants } from '@zapzap/shared';
 import { Avatar } from '../components/Avatar';
 import { FirstTimeTutorial, tutorialSeen } from '../components/FirstTimeTutorial';
+import { DeadInvite } from '../components/DeadInvite';
 import { InviteButtons } from '../components/InviteButtons';
 import { PageSheet, usePageSheet } from '../components/PageSheet';
 import { IconBolt } from '../components/icons';
 import { useT } from '../i18n';
+import { useInviteStatus } from '../invite';
 import { request } from '../socket';
 import { useGame, useGameChannel, useView } from '../store/game';
 import { useSession } from '../store/session';
@@ -88,7 +90,8 @@ export function Lobby() {
     // `?rapide=1` : l'accueil sait déjà que personne n'attendait. On l'annonce
     // sans attendre la vue du salon, qui le confirmera.
     const waiting = params.has('rapide') ? t.parcours.searching : t.lobby.connecting;
-    return <Centered error={error}>{error ?? waiting}</Centered>;
+    if (error && code) return <Refused code={code} message={error} onRetry={() => void join(code)} />;
+    return <div className="flex h-full items-center justify-center px-6 text-center text-paper-300">{waiting}</div>;
   }
 
   const isHost = view.hostId === view.you;
@@ -478,16 +481,21 @@ function Choice<T extends string>({
  * barre de navigation dans une application plein écran — sans ce lien, le seul
  * recours était de fermer l'application.
  */
-function Centered({ children, error }: { children: React.ReactNode; error?: string | null }) {
-  const t = useT();
+/** Le salon n'a pas voulu de moi : pourquoi, et où jouer à la place. */
+function Refused({ code, message, onRetry }: { code: string; message: string; onRetry: () => void }) {
+  const { status, recheck } = useInviteStatus(code);
   return (
-    <div className="flex h-full flex-col items-center justify-center gap-4 px-6 text-center text-paper-300">
-      <p>{children}</p>
-      {error && (
-        <Link to="/" className="min-h-11 rounded-xl bg-storm-700 px-5 py-3 text-sm font-medium text-paper-100">
-          {t.table.backHome}
-        </Link>
-      )}
+    <div className="zz-safe mx-auto flex min-h-full w-full max-w-sm flex-col justify-center">
+      <DeadInvite
+        code={code}
+        // Une place vient de se libérer : ce n'est plus « complète », et réessayer suffit.
+        status={status === 'open' ? null : status}
+        message={message}
+        onRetry={() => {
+          recheck();
+          onRetry();
+        }}
+      />
     </div>
   );
 }

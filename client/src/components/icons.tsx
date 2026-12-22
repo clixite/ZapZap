@@ -34,6 +34,28 @@ function Svg({ size = 22, className, children }: IconProps & { children: React.R
   );
 }
 
+/** La langue de l'interface. */
+export function IconGlobe(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M3 12h18" />
+      <path d="M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3Z" />
+    </Svg>
+  );
+}
+
+/** Une partie gagnée. */
+export function IconTrophy(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <path d="M8 4h8v6a4 4 0 0 1-8 0V4Z" />
+      <path d="M8 6H4.5a3.5 3.5 0 0 0 3.7 3.9M16 6h3.5a3.5 3.5 0 0 1-3.7 3.9" />
+      <path d="M12 14v4M8.5 20h7" />
+    </Svg>
+  );
+}
+
 /** Retour / sortie de table. */
 export function IconBack(props: IconProps) {
   return (

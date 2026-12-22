@@ -1,4 +1,12 @@
 import type { Messages } from '../types';
+import { plurals } from '../plural';
+
+const plural = plurals('da');
+
+const count = {
+  player: plural({ one: '# spiller', other: '# spillere' }),
+  round: plural({ one: '# runde', other: '# runder' }),
+};
 
 export const da: Messages = {
   language: 'Sprog',
@@ -7,14 +15,14 @@ export const da: Messages = {
     tagline: 'Smid af, meld, laveste hånd vinder.',
     myProfile: (pseudo) => `Min profil — ${pseudo}`,
     ongoing: 'Mine igangværende spil',
-    yourTurn: '⚡ Din tur',
+    yourTurn: 'Din tur',
     waitingFor: (pseudo) => `Venter på ${pseudo}`,
     inLobby: 'I lobbyen',
     roundOver: 'Runden er slut',
     paused: 'På pause — en bot spiller',
-    gameLine: (round, players, score) => `Runde ${round} · ${players} spillere · ${score}/100 p`,
+    gameLine: (round, players, score) => `Runde ${round} · ${count.player(players)} · ${score}/100 p`,
     playNow: 'Spil nu',
-    playNowDetail: 'Vi sætter dig ved et åbent bord. Er der ingen, åbner vi et, og andre kommer til.',
+    playNowDetail: 'Vi sætter dig ved et åbent bord. Er der ingen, åbner vi dit: vent på spillere, eller start med bots.',
     withFriends: 'Med venner',
     createTable: 'Opret et bord',
     createTableDetail: 'Du får en kode at sende via WhatsApp eller sms — og du vælger reglerne.',
@@ -84,7 +92,7 @@ export const da: Messages = {
     share: 'Del…',
     copy: 'Kopiér link',
     copied: 'Kopieret ✓',
-    text: (code, url) => `Kom med i mit ZapZap-spil ⚡ Kode ${code} — ${url}`,
+    text: (code) => `Kom med i mit ZapZap-spil ⚡ Kode ${code}`,
   },
   install: {
     title: 'Læg ZapZap på din hjemmeskærm',
@@ -214,7 +222,7 @@ export const da: Messages = {
     title: 'Jeres rangliste',
     detail: 'Dem du har spillet spil færdige med. Det laveste gennemsnit er bedst.',
     you: 'dig',
-    wins: 'sejre',
+    wins: plural({ one: 'sejr', other: 'sejre' }),
     line: (g, s) => `${g} spil · ${s} p i snit`,
   },
 
@@ -245,7 +253,6 @@ export const da: Messages = {
     yourChoice: 'Du giver',
     explain: 'Kort er et kapløb. Langt giver plads til at bygge.',
     waiting: (pseudo) => `${pseudo} vælger, hvor mange kort der skal gives…`,
-    cardsUnit: 'kort',
   },
 
   recap: {
@@ -278,9 +285,9 @@ export const da: Messages = {
     home: 'Tilbage til start',
     share: 'Del resultatet',
     shared: 'Delt',
-    cardTitle: (rounds) => `Spillet er slut — ${rounds} runde${rounds > 1 ? 'r' : ''}`,
+    cardTitle: (rounds) => `Spillet er slut — ${count.round(rounds)}`,
     cardText: (url) => `Vi har lige spillet et parti ZapZap ⚡ ${url}`,
-    roundsPlayed: (n) => `${n} spillet runde${n > 1 ? 'r' : ''}`,
+    roundsPlayed: plural({ one: '# spillet runde', other: '# spillede runder' }),
     you: 'dig',
     points: (n) => `${n} p`,
     outSuffix: ' · ude',
@@ -313,8 +320,8 @@ export const da: Messages = {
     drawsBlind: (pseudo) => `${pseudo} trækker blindt`,
     youTake: (card) => `Du samler ${card} op`,
     takes: (pseudo, card) => `${pseudo} samler ${card} op`,
-    zapWon: (pseudo) => `⚡ ${pseudo} melder ZapZap — og slipper afsted med det!`,
-    zapLost: (pseudo) => `⚡ ${pseudo} melder ZapZap — og bliver slået!`,
+    zapWon: (pseudo) => `${pseudo} melder ZapZap — og slipper afsted med det!`,
+    zapLost: (pseudo) => `${pseudo} melder ZapZap — og bliver slået!`,
     eliminated: (pseudo) => `${pseudo} er ude`,
     disconnected: (pseudo) => `${pseudo} mistede forbindelsen`,
     reconnected: (pseudo) => `${pseudo} er tilbage`,
@@ -379,12 +386,12 @@ export const da: Messages = {
     youRanked: (rank) => (rank === 1 ? 'Sejr' : `${rank}. plads`),
     backShort: '← Tilbage',
     yourGames: 'Dine spil',
-    tileGames: 'spil',
-    tileWins: 'sejre',
+    tileGames: plural({ one: 'spil', other: 'spil' }),
+    tileWins: plural({ one: 'sejr', other: 'sejre' }),
     tileZaps: (won, called) => `vundne meldinger (${won}/${called})`,
     loading: 'Indlæser…',
     none: 'Ingen afsluttede spil endnu. Din første sejr venter på dig.',
-    won: '🏆 Sejr',
+    won: 'Sejr',
     ranked: (rank, total) => `${rank}. af ${total}`,
     home: 'Tilbage til start',
   },
@@ -533,6 +540,13 @@ export const da: Messages = {
     recapLeft: (n) => `${n} tilbage`,
     backToTable: '← Tilbage til bordet',
     backToLobby: '← Tilbage til lobbyen',
+    inviteUnknown: (code) => `Bord ${code} findes ikke længere`,
+    inviteUnknownDetail: 'Spillet er slut, eller der er en fejl i koden. Bed om en ny, eller spil med det samme.',
+    inviteFull: (code) => `Bord ${code} er fuldt`,
+    inviteFullDetail: 'Der kan stadig blive en plads ledig. Prøv igen om lidt, eller spil ved et andet bord.',
+    inviteStarted: (code) => `Ved bord ${code} er spillet allerede i gang`,
+    inviteStartedDetail: 'Man kan ikke sætte sig midt i et spil. Bed om koden til det næste, eller spil ved et andet bord.',
+    retry: 'Prøv igen',
   },
 };
 

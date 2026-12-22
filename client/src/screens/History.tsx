@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import type { GameHistoryEntry, UserStats } from '@zapzap/shared';
 import { fetchHistory, fetchMe, readCachedHistory, storedToken } from '../api';
+import { IconTrophy } from '../components/icons';
 import { Leaderboard } from '../components/Leaderboard';
 import { useLocale, useT } from '../i18n';
 import { useSession } from '../store/session';
@@ -57,7 +58,7 @@ export function History() {
   return (
     <div className="zz-safe mx-auto flex w-full max-w-md flex-col gap-5 pb-8">
       <header>
-        <Link to="/" className="text-sm text-paper-300 underline underline-offset-4">
+        <Link to="/" className="inline-flex min-h-11 items-center text-sm text-paper-300 underline underline-offset-4">
           {t.history.backShort}
         </Link>
         <h1 className="mt-3 font-display text-3xl font-bold">{t.history.yourGames}</h1>
@@ -67,8 +68,8 @@ export function History() {
 
       {stats && (
         <div className="grid grid-cols-3 gap-2">
-          <Tile value={stats.gamesPlayed} label={t.history.tileGames} />
-          <Tile value={stats.gamesWon} label={t.history.tileWins} />
+          <Tile value={stats.gamesPlayed} label={t.history.tileGames(stats.gamesPlayed)} />
+          <Tile value={stats.gamesWon} label={t.history.tileWins(stats.gamesWon)} />
           <Tile
             value={zapRate === null ? '—' : `${zapRate}%`}
             label={t.history.tileZaps(stats.zapsWon, stats.zapsCalled)}
@@ -88,7 +89,14 @@ export function History() {
             <li key={`${game.code}-${game.playedAt}`} className="rounded-xl bg-storm-800 px-4 py-3">
               <div className="flex items-center justify-between gap-2">
                 <span className={`text-sm font-bold ${game.won ? 'text-flash-300' : 'text-paper-100'}`}>
-                  {game.won ? t.history.won : t.history.ranked(game.myRank, game.playersCount)}
+                  {game.won ? (
+                    <>
+                      <IconTrophy size={16} className="mr-1 -mt-0.5 inline-block" />
+                      {t.history.won}
+                    </>
+                  ) : (
+                    t.history.ranked(game.myRank, game.playersCount)
+                  )}
                 </span>
                 <span className="text-xs text-paper-300">
                   {new Date(game.playedAt).toLocaleDateString(loc, { day: 'numeric', month: 'short' })}
