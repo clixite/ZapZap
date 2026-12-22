@@ -21,7 +21,8 @@ df -h / ; docker stats --no-stream zapzap
 | `database.missing` au journal, redémarre en boucle | pas de base sur ce volume : le serveur refuse de démarrer | 2 |
 | `new-database` | une base vide vient d'être créée | **2, immédiatement** |
 | `secret-changed` | le `JWT_SECRET` a changé | **3** |
-| `503`, `database.unavailable` | disque plein, ou base abîmée | `df -h`, puis 5 |
+| `503`, `database.unavailable` | disque plein (`df -h`) | libérer : `docker builder prune` n'efface que du cache. Le jeu se rétablit seul |
+| le même, avec de la place | base abîmée, ou volume en lecture seule | 5 |
 | Cassé depuis un déploiement | la nouvelle version | 4 |
 | `event-loop-busy`, `event-loop-lag`, `many-connections` | un seuil de capacité est franchi | 6 |
 | `stalledTables` monte | des tables figées, relancées par le chien de garde : un défaut du jeu | journal : `grep figée`, puis un ticket |
@@ -64,8 +65,8 @@ bash deploy/rollback.sh <image>         # quelques secondes, sans construction
 
 Les données ne bougent pas. L'ancienne version ignore ce que la nouvelle a pu
 ajouter à la base : une photo de profil changée entre-temps peut manquer, un
-compte non. **Ensuite, annulez le commit fautif sur la
-branche** (`git revert`, puis push) : le prochain déploiement la reconstruirait.
+compte non. **Ensuite, annulez le commit fautif sur la branche** (`git revert`,
+puis push) : le prochain déploiement la reconstruirait.
 
 Si aucune image n'est restée, c'est la seule voie : `git revert`, push, et
 `npm run deploy -- --ignore-ci`. Comptez plusieurs minutes.
