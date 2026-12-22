@@ -1,20 +1,20 @@
-import { randomBytes } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 import { createServer, type Server as HttpServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createApp } from '../src/app';
 import { HANDOFF_TTL_MS } from '../src/auth/handoff';
-import { LINK_RETRY_MS } from '../src/auth/magicLink';
 import { signToken, verifyToken } from '../src/auth/tokens';
 import { openDatabase, type Db } from '../src/db/db';
 import { sweepStale } from '../src/db/housekeeping';
 import { UsersRepo } from '../src/db/users.repo';
 
 /**
- * Le compte suit quand Safari pose ZapZap sur l'écran d'accueil.
+ * Retrouver son compte quand le stockage est vide.
  *
- * L'application installée a son propre stockage, vide. iOS n'y copie qu'une
- * chose, une fois, à l'installation : les cookies.
+ * Safari efface le stockage d'un site après sept jours d'usage sans visite, et
+ * l'application posée sur l'écran d'accueil commence avec le sien, vide. Un
+ * cookie posé par le serveur survit au premier et suit dans la seconde.
  */
 
 let db: Db;
@@ -39,26 +39,34 @@ afterEach(async () => {
   db.close();
 });
 
+const DAY = 24 * 60 * 60_000;
 const later = (ms: number) => vi.setSystemTime(Date.now() + ms);
-const device = () => randomBytes(32).toString('base64url');
+const bearer = (userId: string) => ({ authorization: `Bearer ${signToken(userId)}` });
+const rows = () => db.prepare('SELECT COUNT(*) FROM handoffs').pluck().get() as number;
 
-/** Les cookies d'un navigateur : ce que le serveur pose, il le représente. */
+/** Les cookies d'un navigateur : ce que le serveur pose, il le représente tant que cela vaut. */
 class Jar {
+  private until = Infinity;
   constructor(public cookie = '') {}
   /** L'installation : une copie, puis chacun sa vie. */
   copy = () => new Jar(this.cookie);
 
   async call(path: string, headers: Record<string, string> = {}, method = 'POST'): Promise<Response> {
+    if (Date.now() > this.until) this.cookie = '';
     const res = await fetch(url + path, { method, headers: { ...headers, ...(this.cookie ? { cookie: this.cookie } : {}) } });
     const set = res.headers.get('set-cookie');
-    if (set) this.cookie = /Max-Age=0|1970/.test(set) ? '' : set.split(';')[0]!;
+    if (set) {
+      const age = /Max-Age=(\d+)/.exec(set);
+      this.cookie = age ? set.split(';')[0]! : '';
+      this.until = age ? Date.now() + Number(age[1]) * 1_000 : Infinity;
+    }
     return res;
   }
-  /** La page ouverte dans Safari prépare la suite. */
-  offer = (userId: string) => this.call('/api/auth/handoff', { authorization: `Bearer ${signToken(userId)}` });
-  /** L'application installée demande qui elle est. */
-  async claim(proof = device()): Promise<string> {
-    const res = await this.call('/api/auth/handoff/claim', { 'x-zapzap-device': proof });
+  /** Une visite, compte en main. */
+  visit = (userId: string) => this.call('/api/auth/handoff', bearer(userId));
+  /** Une ouverture, stockage vide. */
+  async claim(device: 'app' | 'browser' = 'browser'): Promise<string> {
+    const res = await this.call('/api/auth/handoff/claim', { 'x-zapzap-device': device });
     const body = (await res.json()) as { token?: string; user?: { id: string }; error?: string };
     if (body.token) expect(verifyToken(body.token)).toBe(body.user!.id);
     return body.user?.id ?? `${res.status} ${body.error}`;
@@ -66,152 +74,205 @@ class Jar {
 }
 const NOTHING = '404 NO_HANDOFF';
 
-describe('le passage vers l’application installée', () => {
-  it('ouvre le même compte, sans rien demander', async () => {
-    const safari = new Jar();
-    expect((await safari.offer('u_alice')).status).toBe(204);
-    const app = safari.copy();
-    expect(await app.claim()).toBe('u_alice');
+async function visited(userId = 'u_alice'): Promise<Jar> {
+  const jar = new Jar();
+  expect((await jar.visit(userId)).status).toBe(204);
+  expect(jar.cookie).not.toBe('');
+  return jar;
+}
+
+describe('dans Safari, le stockage effacé', () => {
+  it('rend le même compte des mois plus tard, autant de fois qu’il le faut', async () => {
+    const safari = await visited();
+    for (let i = 0; i < 4; i++) {
+      later(100 * DAY);
+      expect(await safari.claim()).toBe('u_alice');
+    }
+    // Rendre le compte prolonge, sans rien accumuler.
+    expect(rows()).toBe(1);
   });
 
-  it('ne sert qu’une fois', async () => {
-    const safari = new Jar();
-    await safari.offer('u_alice');
-    await safari.copy().claim();
-    expect(await safari.copy().claim()).toBe(NOTHING);
+  it('se prolonge au fil des visites, sans écrire en base à chacune', async () => {
+    const safari = await visited();
+    const first = safari.cookie;
+    const expiry = () => db.prepare('SELECT expires_at FROM handoffs').pluck().get();
+    const before = expiry();
+    later(DAY);
+    // Reposé quand même : Safari a pu l'écourter la fois d'avant.
+    expect((await safari.visit('u_alice')).headers.get('set-cookie')).toContain(`Max-Age=${HANDOFF_TTL_MS / 1_000}`);
+    expect(expiry()).toBe(before);
+    for (let month = 0; month < 20; month++) {
+      later(30 * DAY);
+      await safari.visit('u_alice');
+    }
+    expect(safari.cookie).toBe(first);
+    expect(await safari.claim()).toBe('u_alice');
   });
 
-  it('se rejoue sur le même appareil si la réponse s’est perdue, quelques minutes', async () => {
-    const safari = new Jar();
-    await safari.offer('u_alice');
-    const proof = device();
-    const app = safari.copy();
-    // Coupée après ses en-têtes : ce qu'ils disaient du cookie est déjà appliqué.
-    await app.claim(proof);
-    later(30_000);
-    expect(await app.claim(proof)).toBe('u_alice');
-    later(LINK_RETRY_MS);
-    expect(await app.claim(proof)).toBe(NOTHING);
-    // Éteint, il ne traîne pas dans l'application.
-    expect(app.cookie).toBe('');
-  });
-
-  it('se rejoue même si le joueur est repassé par Safari entre-temps', async () => {
-    const safari = new Jar();
-    await safari.offer('u_alice');
-    const app = safari.copy();
-    const proof = device();
-    await safari.copy().claim(proof);
-    await safari.offer('u_alice');
-    expect(await app.claim(proof)).toBe('u_alice');
-  });
-
-  it('expire, même jamais servi', async () => {
-    const safari = new Jar();
-    await safari.offer('u_alice');
+  it('finit par s’éteindre, et le ménage l’emporte', async () => {
+    const safari = await visited();
+    const kept = safari.copy();
     later(HANDOFF_TTL_MS + 1_000);
-    expect(await safari.copy().claim()).toBe(NOTHING);
+    expect(await kept.claim()).toBe(NOTHING);
+    // Refusé, il ne traîne pas dans le navigateur.
+    expect(kept.cookie).toBe('');
     sweepStale(db, Date.now());
-    expect(db.prepare('SELECT COUNT(*) FROM handoffs').pluck().get()).toBe(0);
+    expect(rows()).toBe(0);
   });
 
-  it('ne recrée pas un compte supprimé', async () => {
-    const safari = new Jar();
-    await safari.offer('u_alice');
-    users.deleteAccount('u_alice');
-    expect(await safari.copy().claim()).toBe(NOTHING);
-    expect(users.get('u_alice')).toBeNull();
+  it('se redemande si la réponse s’est perdue, avant comme après ses en-têtes', async () => {
+    const safari = await visited();
+    await safari.copy().claim();
+    expect(await safari.claim()).toBe('u_alice');
+    const app = safari.copy();
+    await app.claim('app');
+    expect(await app.claim('app')).toBe('u_alice');
   });
 });
 
-describe('ce que Safari garde prêt', () => {
-  it('ne change pas à chaque visite, mais se renouvelle à mi-vie', async () => {
-    const safari = new Jar();
-    await safari.offer('u_alice');
-    const first = safari.cookie;
-    later(HANDOFF_TTL_MS / 2 - 60_000);
-    await safari.offer('u_alice');
-    expect(safari.cookie).toBe(first);
-    later(120_000);
-    await safari.offer('u_alice');
-    expect(safari.cookie).not.toBe(first);
-    expect(await safari.copy().claim()).toBe('u_alice');
+describe('dans l’application installée', () => {
+  it('ouvre le compte de Safari, puis tient le sien à part', async () => {
+    const safari = await visited();
+    const app = safari.copy();
+    expect(await app.claim('app')).toBe('u_alice');
+    expect(app.cookie).not.toBe(safari.cookie);
+
+    // L'application passe à un autre compte : Safari n'y perd pas le sien.
+    await app.visit('u_bob');
+    expect(await safari.claim()).toBe('u_alice');
+    expect(await app.claim('app')).toBe('u_bob');
   });
 
-  it('se renouvelle aussitôt servi : retirer l’icône et la reposer marche', async () => {
-    const safari = new Jar();
-    await safari.offer('u_alice');
-    await safari.copy().claim();
-    await safari.offer('u_alice');
-    expect(await safari.copy().claim()).toBe('u_alice');
+  it('n’attend pas que l’application en cache se soit mise à jour', async () => {
+    const safari = await visited();
+    const app = safari.copy();
+    // La version d'avant présente une preuve tirée au hasard, et ne demande qu'installée.
+    const res = await app.call('/api/auth/handoff/claim', { 'x-zapzap-device': randomBytes(32).toString('base64url') });
+    expect(res.status).toBe(200);
+    expect(app.cookie).not.toBe(safari.cookie);
   });
 
-  it('suit le compte quand on en change, et n’ouvre plus l’ancien', async () => {
-    const safari = new Jar();
-    await safari.offer('u_alice');
+  it('accepte ce que la version d’avant avait préparé pour un jour, et le garde', async () => {
+    const ticket = randomBytes(32).toString('base64url');
+    const hash = createHash('sha256').update(ticket).digest('hex');
+    db.prepare('INSERT INTO handoffs (ticket_hash, user_id, expires_at) VALUES (?, ?, ?)').run(hash, 'u_alice', Date.now() + DAY);
+    const safari = new Jar(`zapzap-handoff=${ticket}`);
+    expect(await safari.copy().claim('app')).toBe('u_alice');
+    await safari.visit('u_alice');
+    later(300 * DAY);
+    expect(await safari.claim()).toBe('u_alice');
+  });
+});
+
+describe('ce qui le révoque', () => {
+  it('la suppression du compte, sur cet appareil et partout', async () => {
+    const safari = await visited();
+    const app = safari.copy();
+    await app.claim('app');
+    expect((await safari.call('/api/me', bearer('u_alice'), 'DELETE')).status).toBe(200);
+    expect(safari.cookie).toBe('');
+    expect(rows()).toBe(0);
+    expect(await app.claim('app')).toBe(NOTHING);
+    expect(users.get('u_alice')).toBeNull();
+  });
+
+  it('un changement de compte : il suit le nouveau, et l’ancien cookie n’ouvre plus rien', async () => {
+    const safari = await visited();
     const before = safari.copy();
-    await safari.offer('u_bob');
-    expect(await safari.copy().claim()).toBe('u_bob');
+    await safari.visit('u_bob');
     expect(await before.claim()).toBe(NOTHING);
+    expect(await safari.claim()).toBe('u_bob');
   });
 
-  it('laisse à chaque appareil le sien, sans s’accumuler', async () => {
-    const jars = Array.from({ length: 9 }, () => new Jar());
-    for (const jar of jars) {
-      await jar.offer('u_alice');
-      later(1_000);
+  it('un compte n’en garde que dix : le moins récemment vu s’en va', async () => {
+    const jars: Jar[] = [];
+    for (let i = 0; i < 12; i++) {
+      jars.push(await visited());
+      later(DAY);
     }
-    expect(db.prepare('SELECT COUNT(*) FROM handoffs').pluck().get()).toBeLessThanOrEqual(5);
+    expect(rows()).toBe(10);
+    expect(await jars[0]!.claim()).toBe(NOTHING);
     expect(await jars.at(-1)!.claim()).toBe('u_alice');
-    expect(await jars.at(-2)!.claim()).toBe('u_alice');
   });
 });
 
 describe('ce que personne ne peut en faire', () => {
-  it('la page ne peut pas lire le cookie, et il ne part qu’en HTTPS vers ce seul nom', async () => {
-    const bearer = { authorization: `Bearer ${signToken('u_alice')}` };
-    const res = await fetch(`${url}/api/auth/handoff`, { method: 'POST', headers: { ...bearer, 'x-forwarded-proto': 'https' } });
+  it('la page ne peut pas le lire, et il ne part qu’en HTTPS vers ce seul nom', async () => {
+    const res = await fetch(`${url}/api/auth/handoff`, { method: 'POST', headers: { ...bearer('u_alice'), 'x-forwarded-proto': 'https' } });
     const cookie = res.headers.get('set-cookie')!;
     // `__Host-` : un autre site du même domaine ne peut pas en poser un à sa place.
     expect(cookie).toMatch(/^__Host-zapzap-handoff=[\w-]{43};/);
-    for (const attribute of ['HttpOnly', 'Secure', 'SameSite=Lax', 'Path=/', `Max-Age=${HANDOFF_TTL_MS / 1_000}`]) {
+    // Quatre cents jours : Chrome n'accorde pas davantage.
+    for (const attribute of ['HttpOnly', 'Secure', 'SameSite=Lax', 'Path=/', `Max-Age=${400 * 24 * 3_600}`]) {
       expect(cookie).toContain(attribute);
     }
     expect(cookie).not.toContain('Domain');
   });
 
-  it('il faut tenir le compte pour préparer son passage', async () => {
+  it('il n’est une identité pour aucune autre route', async () => {
+    const safari = await visited();
+    const routes = [
+      ['GET', '/api/me'],
+      ['GET', '/api/me/games'],
+      ['GET', '/api/me/history'],
+      ['GET', '/api/me/leaderboard'],
+      ['PATCH', '/api/me'],
+      ['PUT', '/api/me/photo'],
+      ['DELETE', '/api/me'],
+      ['POST', '/api/push/subscribe'],
+      ['POST', '/api/push/unsubscribe'],
+      ['POST', '/api/auth/handoff'],
+    ] as const;
+    const ticket = safari.cookie.split('=')[1]!;
+    for (const [method, path] of routes) {
+      expect(`${path} ${(await safari.copy().call(path, {}, method)).status}`).toBe(`${path} 401`);
+      const asBearer = { authorization: `Bearer ${ticket}` };
+      expect(`${path} ${(await safari.copy().call(path, asBearer, method)).status}`).toBe(`${path} 401`);
+    }
+    expect(users.get('u_alice')).not.toBeNull();
+  });
+
+  it('un autre site ne déclenche rien : ni lien, ni formulaire', async () => {
+    const safari = await visited();
+    const ticket = safari.cookie.split('=')[1]!;
+    expect((await safari.copy().call('/api/auth/handoff/claim', {}, 'GET')).status).not.toBe(200);
+    // Un formulaire ne sait pas poser d'en-tête, et un script d'ailleurs doit le
+    // demander d'abord : personne ne le lui accorde.
+    const forged = await safari.copy().call('/api/auth/handoff/claim', { 'content-type': 'application/x-www-form-urlencoded' });
+    expect(forged.status).toBe(400);
+    expect(forged.headers.get('set-cookie')).toBeNull();
+    const asked = await fetch(`${url}/api/auth/handoff/claim`, {
+      method: 'OPTIONS',
+      headers: { origin: 'https://ailleurs.example', 'access-control-request-method': 'POST', 'access-control-request-headers': 'x-zapzap-device' },
+    });
+    expect(asked.headers.get('access-control-allow-origin')).toBeNull();
+    // Et le billet dans l'adresse ne vaut rien.
+    expect((await new Jar().call(`/api/auth/handoff/claim?zapzap-handoff=${ticket}`, { 'x-zapzap-device': 'browser' })).status).toBe(404);
+  });
+
+  it('il faut tenir un compte pour en poser un', async () => {
     const res = await new Jar().call('/api/auth/handoff');
     expect(res.status).toBe(401);
     expect(res.headers.get('set-cookie')).toBeNull();
-    expect((await new Jar().offer('u_inconnu')).status).toBe(401);
-  });
-
-  it('une adresse n’y suffit pas : ni lien, ni paramètre', async () => {
-    const safari = new Jar();
-    await safari.offer('u_alice');
-    const ticket = safari.cookie.split('=')[1]!;
-    expect((await safari.copy().call('/api/auth/handoff/claim', {}, 'GET')).status).not.toBe(200);
-    for (const path of [`/api/auth/handoff/claim?t=${ticket}`, `/api/auth/handoff/claim?zapzap-handoff=${ticket}`]) {
-      expect((await new Jar().call(path)).status).toBe(404);
-    }
-    // Et ces essais n'ont rien consommé.
-    expect(await safari.claim()).toBe('u_alice');
+    expect((await new Jar().visit('u_inconnu')).status).toBe(401);
   });
 
   it('la base n’en garde que l’empreinte', async () => {
-    const safari = new Jar();
-    await safari.offer('u_alice');
+    const safari = await visited();
     expect(JSON.stringify(db.prepare('SELECT * FROM handoffs').all())).not.toContain(safari.cookie.split('=')[1]);
   });
 
-  it('deviner est freiné par adresse, sans gêner le voisin', async () => {
-    const guess = (address: string) =>
-      new Jar(`zapzap-handoff=${device()}`).call('/api/auth/handoff/claim', { 'x-forwarded-for': address });
+  it('deviner est freiné par adresse ; arriver sans cookie ne coûte rien à personne', async () => {
+    const claim = (jar: Jar, address: string) =>
+      jar.call('/api/auth/handoff/claim', { 'x-zapzap-device': 'browser', 'x-forwarded-for': address });
+    const guess = () => new Jar(`zapzap-handoff=${randomBytes(32).toString('base64url')}`);
+    // Une école entière découvre le jeu : tous ont leur réponse aussitôt.
+    for (let i = 0; i < 300; i++) expect((await claim(new Jar(), '203.0.113.7')).status).toBe(404);
+    expect((await claim(guess(), '203.0.113.7')).status).toBe(404);
     let refused = 0;
-    for (let i = 0; i < 80; i++) if ((await guess('203.0.113.7')).status === 429) refused++;
+    for (let i = 0; i < 200; i++) if ((await claim(guess(), '203.0.113.7')).status === 429) refused++;
     expect(refused).toBeGreaterThan(0);
-    expect((await guess('198.51.100.9')).status).toBe(404);
+    expect((await claim(guess(), '198.51.100.9')).status).toBe(404);
   });
 
   it('un cookie illisible n’est pas une panne', async () => {

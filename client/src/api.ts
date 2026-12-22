@@ -1,6 +1,7 @@
 import type { ActiveGame, ExpulsionNotice, GameHistoryEntry, LeaderboardRow, PublicUser, UserStats } from '@zapzap/shared';
 import { t } from './i18n';
 import type { ErrorKey } from './i18n/errors';
+import { isInstalled } from './install';
 
 const TOKEN_KEY = 'zapzap.token';
 const PROFILE_KEY = 'zapzap.profile';
@@ -330,7 +331,7 @@ export type FoundReply =
 
 const PROOF_KEY = 'zapzap.link-proof';
 let volatileProof: LinkProof | null = null;
-/** `link` n'est que la fin du lien (ou `HANDOFF`) : de quoi le reconnaître, pas de quoi l'ouvrir. */
+/** `link` n'est que la fin du lien : de quoi le reconnaître, pas de quoi l'ouvrir. */
 interface LinkProof {
   link: string;
   proof: string;
@@ -382,10 +383,7 @@ function found(reply: { status: number; body: unknown } | null): FoundReply {
   return { kind: 'unreachable' };
 }
 
-/** Le cookie n'est pas lisible d'ici : un seul nom suffit à sa preuve. */
-const HANDOFF = 'handoff';
-
-/** Depuis Safari : tenir prêt le passage vers l'application installée. Rend le statut, `null` sans réponse. */
+/** Compte en main : que ce navigateur sache le retrouver. Rend le statut, `null` sans réponse. */
 export async function postHandoff(): Promise<number | null> {
   return fetch('/api/auth/handoff', { method: 'POST', headers: authHeaders() }).then(
     (res) => res.status,
@@ -393,9 +391,9 @@ export async function postHandoff(): Promise<number | null> {
   );
 }
 
-/** Depuis l'application installée : le compte que Safari lui a laissé, s'il y en a un. */
+/** Stockage vide : le compte que ce navigateur tenait, ou celui de Safari pour l'application installée. */
 export async function claimHandoff(): Promise<FoundReply> {
-  const reply = await ask('/api/auth/handoff/claim', { 'x-zapzap-device': linkProof(HANDOFF) }, 'POST');
+  const reply = await ask('/api/auth/handoff/claim', { 'x-zapzap-device': isInstalled() ? 'app' : 'browser' }, 'POST');
   const body = reply?.body as { error?: string } | null | undefined;
   if (reply?.status === 404 && body?.error === 'NO_HANDOFF') return { kind: 'refused' };
   return found(reply);

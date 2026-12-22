@@ -512,8 +512,23 @@ story('panne du serveur à l’ouverture', async () => {
   check(await page.evaluate(() => window.__sansRecharger === true), 'service revenu : sans recharger la page');
   check((await owner()) === mine, 'service revenu : c’est le même compte');
 
-  /* 4. Le contrepoids : quand notre API refuse le jeton, on le croit. */
+  /*
+   * 4. Le contrepoids : quand notre API refuse le jeton, on le croit.
+   *
+   * Tant que le cookie sait encore de qui il s'agit, le compte revient avec un
+   * jeton neuf. Sans lui, il n'y a plus rien à retrouver.
+   */
+  const dead = await page.evaluate(() => localStorage.getItem('zapzap.token'));
   reply = { status: 401, contentType: 'application/json', body: '{"error":"INVALID_TOKEN"}' };
+  // Un jeton porte l'heure de sa signature : dans la même seconde, le neuf serait identique.
+  await page.waitForTimeout(1_100);
+  await page.reload();
+  await page
+    .waitForFunction((old) => ![null, old].includes(localStorage.getItem('zapzap.token')), dead, { timeout: 15_000 })
+    .catch(() => {});
+  check((await page.evaluate(() => localStorage.getItem('zapzap.token'))) !== dead, 'refus de notre API : le jeton mort est remplacé');
+  check((await owner()) === mine && (await eventuallyVisible(home)), 'et le compte revient, le même');
+  await context.clearCookies();
   await page.reload();
   check(await eventuallyVisible(signUp), 'refus de notre API : on repart de l’inscription');
   check((await owner()) === null, 'refus de notre API : le jeton mort est retiré');
@@ -2110,8 +2125,8 @@ story('ajouter à l’écran d’accueil', async () => {
  * l'on vérifie est tout le reste : ce que Safari tient prêt, et ce que
  * l'application en fait.
  */
-async function installFrom(player) {
-  const cookies = await player.context.cookies();
+async function installFrom(player, cookies) {
+  cookies ??= await player.context.cookies();
   const context = await newContext({ storageState: { cookies, origins: [] } });
   await context.addInitScript(() => Object.defineProperty(navigator, 'standalone', { get: () => true }));
   const page = await context.newPage();
@@ -2120,9 +2135,68 @@ async function installFrom(player) {
   return { context, page, errors, pseudo: `${player.pseudo} installé` };
 }
 
+const idOf = (page) => page.evaluate(() => JSON.parse(localStorage.getItem('zapzap.profile')).user.id);
+
+/** Le formulaire, même un instant, inviterait à repartir de zéro : c'est la page qui surveille. */
+const watchSignUp = (page) =>
+  page.addInitScript(() => {
+    new MutationObserver(() => {
+      if (document.querySelector('form input[maxlength="20"]')) window.askedForName = true;
+    }).observe(document, { childList: true, subtree: true });
+  });
+
+story('Safari a vidé le stockage', async () => {
+  const player = await newPlayer('Reinette');
+  const { page, context } = player;
+  const account = await idOf(page);
+  const home = page.getByRole('button', { name: /Jouer maintenant/ });
+  const form = page.getByLabel('Votre pseudo');
+  const emptyStorage = () => page.evaluate(() => localStorage.clear());
+  await watchSignUp(page);
+
+  // Deux fois : ce qui rend le compte doit rester bon pour la suivante.
+  for (const time of ['une première fois', 'et une seconde']) {
+    await emptyStorage();
+    await page.reload();
+    check(await eventuallyVisible(home, 15_000), `le compte revient, ${time}`);
+    check((await idOf(page)) === account && !(await page.evaluate(() => window.askedForName)), 'le même, sans formulaire');
+  }
+
+  // Le joueur efface lui-même les données du site : cookies compris, il repart de zéro.
+  const kept = await context.cookies();
+  await emptyStorage();
+  await context.clearCookies();
+  await page.reload();
+  check(await eventuallyVisible(form, 15_000), 'qui efface les données du site repart de zéro');
+
+  // Un compte supprimé ne revient ni ici, ni par une copie de ce cookie.
+  await context.addCookies(kept);
+  await page.reload();
+  check(await eventuallyVisible(home, 15_000), 'le cookie seul suffit à le rendre');
+  await page.goto('/profil');
+  await page.getByRole('button', { name: 'Supprimer mon compte' }).click();
+  await page.getByRole('button', { name: 'Confirmer la suppression définitive' }).click();
+  await page.waitForURL((url) => url.pathname === '/', { timeout: SETUP_TIMEOUT });
+  check(await eventuallyVisible(form, 15_000), 'le compte supprimé ne revient pas');
+  check((await context.cookies()).length === 0, 'et son cookie est parti avec lui');
+  await context.addCookies(kept);
+  await page.reload();
+  check(await eventuallyVisible(form, 15_000), 'même en remettant l’ancien cookie');
+
+  // Serveur muet : on attend, sans promettre un compte à qui n'en a peut-être pas.
+  await context.route('**/api/auth/handoff/claim', (route) => route.abort('connectionrefused'));
+  await page.reload();
+  check(await eventuallyVisible(page.getByText(/Gardez cette page ouverte/), 15_000), 'serveur muet : on le dit');
+  check(!(await page.getByText(/bien gardé sur cet appareil/).isVisible()), 'sans prétendre qu’un compte est gardé ici');
+  await checkNoHorizontalOverflow(page, 'Serveur muet, sans compte');
+  await context.unroute('**/api/auth/handoff/claim');
+  await page.getByRole('button', { name: 'Réessayer maintenant' }).click();
+  check(await eventuallyVisible(form, 15_000), 'puis le formulaire vient');
+  await closePlayer(player);
+});
+
 story('l’application installée reprend le compte de Safari', async () => {
   const player = await newPlayer('Pomme');
-  const idOf = (page) => page.evaluate(() => JSON.parse(localStorage.getItem('zapzap.profile')).user.id);
   const account = await idOf(player.page);
   check((await player.page.evaluate(() => document.cookie)) === '', 'la page de Safari ne voit aucun cookie');
   const [cookie, ...others] = await player.context.cookies();
@@ -2136,12 +2210,7 @@ story('l’application installée reprend le compte de Safari', async () => {
     await route.fetch();
     return route.abort('connectionreset');
   });
-  // Le formulaire, même un instant, inviterait à repartir de zéro : c'est la page qui surveille.
-  await app.page.addInitScript(() => {
-    new MutationObserver(() => {
-      if (document.querySelector('form input[maxlength="20"]')) window.askedForName = true;
-    }).observe(document, { childList: true, subtree: true });
-  });
+  await watchSignUp(app.page);
   await app.page.goto('/');
   check(await eventuallyVisible(app.page.getByRole('button', { name: /Jouer maintenant/ }), 15_000), 'l’accueil s’ouvre');
   check(!(await app.page.evaluate(() => window.askedForName)), 'sans avoir demandé de nom, même un instant');
@@ -2151,26 +2220,27 @@ story('l’application installée reprend le compte de Safari', async () => {
   await app.page.getByRole('button', { name: /Jouer maintenant/ }).waitFor({ timeout: 15_000 });
   check((await idOf(app.page)) === account, 'il y est encore à l’ouverture suivante');
 
-  // Le même cookie, une seconde fois : rien, et le formulaire le dit.
-  const again = await installFrom(player);
-  await again.page.goto('/');
-  check(
-    await eventuallyVisible(again.page.getByText(/Votre compte y est resté/), 15_000),
-    'un passage déjà servi n’ouvre rien : on dit où est resté le compte avant d’en créer un autre',
-  );
-  await checkNoHorizontalOverflow(again.page, 'Compte resté dans Safari');
-  await capture(again.page, 'compte-reste-dans-safari');
+  // Chacun le sien : l'application change de compte, Safari garde l'ancien.
+  const [hers] = await app.context.cookies();
+  check(hers.value !== cookie.value, 'l’application tient son propre cookie');
 
-  // Suivre ce conseil marche : un retour dans Safari, et l'on repose l'icône.
-  const ready = player.page.waitForResponse((res) => new URL(res.url()).pathname === '/api/auth/handoff');
-  await player.page.reload();
-  await ready;
+  // Avant iOS 17.2, aucun cookie ne suit : le formulaire dit où est resté le compte.
+  const bare = await installFrom(player, []);
+  await bare.page.goto('/');
+  check(
+    await eventuallyVisible(bare.page.getByText(/Votre compte y est resté/), 15_000),
+    'rien n’a suivi : on dit où est resté le compte avant d’en créer un autre',
+  );
+  await checkNoHorizontalOverflow(bare.page, 'Compte resté dans Safari');
+  await capture(bare.page, 'compte-reste-dans-safari');
+
+  // Suivre ce conseil marche : reposer l'icône depuis Safari.
   const retry = await installFrom(player);
   await retry.page.goto('/');
   check(await eventuallyVisible(retry.page.getByRole('button', { name: /Jouer maintenant/ }), 15_000), 'reposer l’icône depuis Safari ramène le compte');
   check((await idOf(retry.page)) === account, 'toujours le même');
 
-  for (const one of [app, again, retry, player]) await closePlayer(one);
+  for (const one of [app, bare, retry, player]) await closePlayer(one);
 });
 
 /* -- La fin de partie, sur un serveur pressé --------------------------- */

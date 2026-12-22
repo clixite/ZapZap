@@ -7,7 +7,7 @@ import type { Db } from './db';
  *
  *  - les liens de connexion, qui portent une adresse e-mail. Passé leur quart
  *    d'heure ils n'ouvrent plus rien, qu'ils aient servi ou non ;
- *  - les passages vers l'application installée, périmés au bout d'un jour ;
+ *  - les billets de reprise d'un compte, passé quatre cents jours sans visite ;
  *  - les parties mises de côté faute de savoir les relire, avec les pseudos de
  *    toute la tablée. On les garde le temps de comprendre pourquoi, pas plus.
  *
