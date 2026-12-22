@@ -290,27 +290,76 @@ pas le cas. Pour revenir : retirer la ligne et relancer `install.sh`.
 
 ## Essayer avant les joueurs
 
-Une seconde instance sur la même machine, avec sa propre base :
+Une préproduction : la même image, sur la même machine, avec sa base, son secret
+et ses clés de notification à elle. Fermée par un mot de passe, inconnue des
+moteurs de recherche. **Elle n'est pas installée** ; voici comment l'ouvrir.
+
+**Une fois, sur le VPS :**
 
 ```bash
-cat > .env.preprod <<FIN
-JWT_SECRET=$(openssl rand -hex 32)
-CONTAINER_NAME=zapzap-preprod
-IMAGE=zapzap:preprod
-PORT_BINDING=127.0.0.1:3211:3000
-PUBLIC_URL=http://localhost:3211
-FIN
-# NEW_DATABASE=1 : la première fois seulement
-NEW_DATABASE=1 docker compose -p zapzap-preprod --env-file .env.preprod -f deploy/docker-compose.yml up -d --build
-ssh -L 3211:127.0.0.1:3211 <le VPS>       # depuis votre poste, puis http://localhost:3211
+cd /opt/zapzap && git pull
+docker inspect traefik                          # « Args » : websecure et le, comme traefik-zapzap.yml ?
+INSTANCE=preprod bash deploy/install.sh         # construit, démarre, publie
+grep PREPROD_PASSWORD .env.preprod              # le mot de passe ; n'importe quel nom d'utilisateur
 ```
 
-**N'y ajoutez pas `docker-compose.traefik.yml`.** Les deux conteneurs
-répondraient au même nom sur le réseau `proxy`, et Traefik enverrait un joueur
-sur deux vers la préproduction. Une adresse publique demande un second routeur
-et un second nom de service. `CONTAINER_NAME=zapzap-preprod bash
-deploy/backup.sh` et `restore.sh` s'y appliquent aussi : c'est l'endroit où
-s'entraîner à restaurer.
+L'adresse est `https://zapzap-preprod.clixite-prod.cloud` ; une autre se donne par
+`DOMAIN=…` à cette première installation, puis par `PREPROD_URL=https://…` à
+`npm run deploy`. Elle doit mener au VPS **avant**, sinon
+le certificat échoue. Sans adresse publique : `ssh -L 3211:127.0.0.1:3211 <le VPS>`,
+puis `http://localhost:3211`.
+
+**Une fois, chez Hostinger :** deux projets Docker, avec le contenu de
+[`deployer.yml`](deployer.yml), où seule change la ligne `ACTION:`.
+
+| Projet | `ACTION:` |
+| --- | --- |
+| `zapzap-preprod-deployer` | `preprod` |
+| `zapzap-promotion` | `promouvoir` |
+
+Hostinger démarre un projet en le créant. Le premier met donc aussitôt la
+préproduction à jour, et le second **promeut aussitôt** ce qui y tourne : ne le
+créez que lorsqu'il y a quelque chose à promouvoir.
+
+**À chaque version :**
+
+```bash
+git push                                                    # 1. publier, attendre les contrôles
+HOSTINGER_API_TOKEN=… npm run deploy -- --preprod           # 2. construire et servir en préproduction
+BASE_URL=https://zapzap-preprod.clixite-prod.cloud \
+  ACCESS_PASSWORD=… node scripts/smoke-prod.mjs             # 3. essayer
+HOSTINGER_API_TOKEN=… npm run deploy -- --promote           # 4. la même image, chez les joueurs
+```
+
+`--promote` ne reconstruit rien : il prend l'image qui tourne en préproduction,
+même si la branche a avancé depuis, exige des contrôles verts sur *son* commit, et
+vérifie que la production sert la même. Sauvegarde, contrôles et retour
+automatique sont ceux d'un déploiement ordinaire. `npm run deploy` seul vise
+toujours la production.
+
+Les autres scripts visent la préproduction avec `INSTANCE=preprod` devant :
+`backup.sh`, `restore.sh`, `rollback.sh`. C'est l'endroit où s'entraîner à
+restaurer. Depuis un projet Hostinger : `ACTION: preprod-retour`, ou
+`preprod-restaurer`.
+
+**Ce qui la sépare des joueurs.** Les scripts refusent, avant de rien modifier, le
+volume, le secret ou le conteneur de la production. Le serveur refuse de son côté
+une base qui n'est pas marquée à son instance, même lancé à la main. Une
+sauvegarde des joueurs ne s'y restaure donc pas, et c'est voulu : elle leur
+enverrait de vraies notifications.
+
+**Ce qu'elle coûte.** Mesuré sur une machine de développement : 30 à 60 Mo de
+mémoire, 512 Mo au plus ; un demi-cœur au plus ; environ 400 Mo de disque si rien
+n'est partagé, puis 3 Mo par version, ou une cinquantaine quand les dépendances
+changent. Une construction pèse ce qu'elle pesait, hors de ces limites, mais il n'y
+en a toujours qu'une par version.
+
+**Pour la fermer :**
+
+```bash
+docker rm -f zapzap-preprod && docker volume rm zapzap-preprod-data
+rm <dossier de Traefik>/zapzap-preprod.yml .env.preprod
+```
 
 ## Le déployeur
 

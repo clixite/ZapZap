@@ -13,19 +13,24 @@
 # Usage, en root sur le VPS :
 #   bash deploy/backup.sh                 écrit dans /var/backups/zapzap
 #   BACKUP_DIR=/ailleurs bash deploy/backup.sh
+#   INSTANCE=preprod bash deploy/backup.sh  la préproduction, dans un sous-dossier
 #
 # Le chemin du fichier produit est la seule chose écrite sur la sortie standard.
 
 set -euo pipefail
 
-CONTAINER="${CONTAINER_NAME:-zapzap}"
-BACKUP_DIR="${BACKUP_DIR:-/var/backups/zapzap}"
+# shellcheck source=deploy/instance.sh
+source "$(dirname "${BASH_SOURCE[0]}")/instance.sh"
 KEEP="${KEEP:-14}"
 
 info() { printf '  %s\n' "$1" >&2; }
 die() { printf '\033[1;31m  ✗ %s\033[0m\n' "$1" >&2; exit 1; }
 
 docker container inspect "$CONTAINER" >/dev/null 2>&1 || die "Pas de conteneur « ${CONTAINER} » sur cette machine."
+
+# Une sauvegarde de la préproduction rangée avec les vraies finirait par les chasser.
+owner="$(docker container inspect "$CONTAINER" --format '{{range .Config.Env}}{{println .}}{{end}}' | sed -n 's/^INSTANCE=//p')"
+[[ "$owner" == "$INSTANCE" ]] || die "« ${CONTAINER} » est à l'instance « ${owner:-production} ». Relancez avec INSTANCE=${owner}."
 
 # L'emplacement exact de la base, tel que le conteneur le connaît.
 DB_PATH="$(docker container inspect "$CONTAINER" --format '{{range .Config.Env}}{{println .}}{{end}}' | sed -n 's/^DB_PATH=//p')"

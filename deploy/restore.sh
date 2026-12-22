@@ -11,11 +11,12 @@
 #   bash deploy/restore.sh /var/backups/zapzap/zapzap-….db
 #   bash deploy/restore.sh zapzap-2026-01-05.db   une sauvegarde faite par le serveur
 #   YES=1 bash deploy/restore.sh …                sans demander confirmation
+#   INSTANCE=preprod bash deploy/restore.sh …     sur la préproduction
 
 set -euo pipefail
 
-CONTAINER="${CONTAINER_NAME:-zapzap}"
-BACKUP_DIR="${BACKUP_DIR:-/var/backups/zapzap}"
+# shellcheck source=deploy/instance.sh
+source "$(dirname "${BASH_SOURCE[0]}")/instance.sh"
 
 info() { printf '  %s\n' "$1"; }
 step() { printf '\n\033[1;36m▸ %s\033[0m\n' "$1"; }
@@ -26,6 +27,8 @@ docker container inspect "$CONTAINER" >/dev/null 2>&1 \
 IMAGE="$(docker container inspect "$CONTAINER" --format '{{.Image}}')"
 DB_PATH="$(docker container inspect "$CONTAINER" --format '{{range .Config.Env}}{{println .}}{{end}}' | sed -n 's/^DB_PATH=//p')"
 [[ -n "$DB_PATH" ]] || die "Le conteneur ne déclare pas DB_PATH."
+# À qui est ce conteneur, d'après lui-même : vide pour la production.
+OWNER="$(docker container inspect "$CONTAINER" --format '{{range .Config.Env}}{{println .}}{{end}}' | sed -n 's/^INSTANCE=//p')"
 DATA="$(dirname "$DB_PATH")"
 
 # Un conteneur jetable qui partage le volume du vrai, quel que soit son nom. Il
@@ -61,14 +64,21 @@ const Database = require('better-sqlite3');
 const db = new Database(process.argv[1], { readonly: true, fileMustExist: true });
 const verdict = db.pragma('integrity_check', { simple: true });
 if (verdict !== 'ok') throw new Error(`base corrompue : ${verdict}`);
+// La base des joueurs, remise sur la préproduction, leur enverrait de vraies
+// notifications. Le serveur la refuserait ; mieux vaut ne pas l'arrêter pour rien.
+let owner = '';
+try {
+  owner = db.prepare("SELECT value FROM settings WHERE key = 'instance'").pluck().get() ?? '';
+} catch {} // Base antérieure à cette table : une base de joueurs.
+if (owner !== (process.argv[2] ?? '')) throw new Error(`cette base est à une autre instance : ${owner || 'production'}`);
 const one = (sql) => Object.values(db.prepare(sql).get())[0];
 const last = one('SELECT MAX(seen_at) FROM users');
 console.log(`comptes : ${one('SELECT COUNT(*) FROM users')}, tables en cours : ${one('SELECT COUNT(*) FROM live_rooms')}, `
   + `dernière visite : ${last ? new Date(last).toISOString().slice(0, 16).replace('T', ' ') + ' UTC' : 'aucune'}`);
 JS
-incoming="$(in_volume node -e "$DESCRIBE" "$CANDIDATE")" || die "Cette sauvegarde n'est pas utilisable. Rien n'a été modifié."
+incoming="$(in_volume node -e "$DESCRIBE" "$CANDIDATE" "$OWNER")" || die "Cette sauvegarde n'est pas utilisable. Rien n'a été modifié."
 info "À restaurer : ${incoming}"
-info "En place    : $(in_volume node -e "$DESCRIBE" "$DB_PATH" 2>/dev/null || echo 'illisible')"
+info "En place    : $(in_volume node -e "$DESCRIBE" "$DB_PATH" "$OWNER" 2>/dev/null || echo 'illisible')"
 
 if [[ "${YES:-0}" != 1 ]]; then
   printf '\n  Tout ce qui a été joué depuis cette sauvegarde sera perdu.\n  Tapez « restaurer » pour continuer : '
@@ -125,7 +135,7 @@ if ! state="$(healthy)"; then
 fi
 
 step "Terminé"
-info "En service  : $(in_volume node -e "$DESCRIBE" "$DB_PATH")"
+info "En service  : $(in_volume node -e "$DESCRIBE" "$DB_PATH" "$OWNER")"
 info "L'ancienne base reste dans le volume : ${ASIDE}"
 info "Une fois rassuré : docker exec ${CONTAINER} rm -r '${ASIDE}'"
 if [[ "$state" == *secret-changed* ]]; then

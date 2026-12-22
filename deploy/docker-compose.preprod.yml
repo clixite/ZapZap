@@ -1,0 +1,42 @@
+# La préproduction : la même image que les joueurs, sur la même machine, à part.
+#
+# Toujours par les scripts, qui contrôlent l'isolement avant de démarrer :
+#   INSTANCE=preprod bash deploy/install.sh
+#
+# Le service et le volume ne portent pas les noms de la production, et ce n'est
+# pas un détail. Sous un même nom de service, Traefik enverrait un joueur sur deux
+# ici ; sous un même nom de volume, une erreur de projet monterait leur base.
+
+name: zapzap-preprod
+
+services:
+  preprod:
+    extends:
+      file: docker-compose.yml
+      service: zapzap
+    image: zapzap-preprod:latest
+    container_name: ${CONTAINER_NAME:-zapzap-preprod}
+    environment:
+      # Le serveur refuse toute base qui n'est pas marquée à ce nom, et refuse de
+      # démarrer sans mot de passe. Voir server/src/instance.ts.
+      INSTANCE: preprod
+      ACCESS_PASSWORD: ${PREPROD_PASSWORD:?PREPROD_PASSWORD est obligatoire}
+      JWT_SECRET: ${PREPROD_JWT_SECRET:?PREPROD_JWT_SECRET est obligatoire}
+      PUBLIC_URL: https://${PREPROD_DOMAIN:-zapzap-preprod.clixite-prod.cloud}
+      BACKUP_MAX_MB: 256
+    volumes:
+      - preprod-data:/data
+    ports: !override
+      - '127.0.0.1:${PREPROD_PORT:-3211}:3000'
+
+    # Les joueurs passent avant. Un demi-cœur au plus, et le dernier servi quand la
+    # machine est pleine ; à court de mémoire, c'est d'abord ici que Linux coupe.
+    cpus: ${PREPROD_CPUS:-0.5}
+    cpu_shares: 128
+    mem_limit: ${PREPROD_MEM_LIMIT:-512m}
+    memswap_limit: ${PREPROD_MEM_LIMIT:-512m}
+    oom_score_adj: 500
+
+volumes:
+  preprod-data:
+    name: ${PREPROD_VOLUME:-zapzap-preprod-data}

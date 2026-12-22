@@ -32,6 +32,9 @@ let world: {
   overlapped: boolean;
   /** Ce que Hostinger a reçu comme autorisation. */
   tokens: Set<string | undefined>;
+  /** Projets relancés, et commits demandés à GitHub. */
+  projects: string[];
+  commits: string[];
 };
 
 beforeEach(async () => {
@@ -46,20 +49,28 @@ beforeEach(async () => {
     servedFrom: 0,
     overlapped: false,
     tokens: new Set(),
+    projects: [],
+    commits: [],
   };
   let pending = 0;
   server = createServer((req, res) => {
     const path = decodeURIComponent(req.url ?? '');
     const json = (body: unknown) => res.setHeader('content-type', 'application/json').end(JSON.stringify(body));
     if (path.includes('/check-runs')) return json({ check_runs: world.runs });
-    if (path.includes('/commits/')) return json({ sha: SHA });
+    if (path.includes('/commits/')) {
+      world.commits.push(path.split('/commits/')[1]);
+      return json({ sha: SHA });
+    }
     if (path.startsWith('/api/vps/')) {
       world.tokens.add(req.headers.authorization);
       world.calls += 1;
       if (pending > 0) world.overlapped = true;
       pending += 1;
       // Un 500 ne dit pas que la relance n'a pas eu lieu : la requête a pu aboutir.
-      if (path.endsWith('/restart')) world.restarts += 1;
+      if (path.endsWith('/restart')) {
+        world.restarts += 1;
+        world.projects.push(path.split('/docker/')[1].split('/')[0]);
+      }
       const failed = world.outages.includes(world.calls);
       const lines = world.log[Math.min(world.restarts, 1)].map((line) => ({ line }));
       return setTimeout(() => {
@@ -211,6 +222,77 @@ describe('npm run deploy', () => {
       const { code, output } = await run([], { DEPLOY_POLL_MS: '600' });
       expect(output).toContain('Le déployeur a échoué');
       expect(code).toBe(1);
+    });
+  });
+
+  it('vise la production quand on ne dit rien', async () => {
+    await deploy();
+    expect(world.projects).toEqual(['zapzap-deployer']);
+  });
+
+  it.each([
+    ['une faute de frappe', ['--preprd']],
+    ['deux cibles à la fois', ['--preprod', '--promote']],
+  ])('refuse %s, plutôt que de déployer chez les joueurs', async (_nom, args) => {
+    const { code, output } = await deploy(...args);
+    expect(output).toContain('Rien n’a été fait');
+    expect(code).toBe(1);
+    expect(world.calls).toBe(0);
+  });
+
+  describe('avec une préproduction', () => {
+    const TRIED = '0.8.0 · 02/01 10:00 · abcdef1';
+    let preprod: Server;
+    let preprodUrl: string;
+    let state: Record<string, unknown>;
+
+    beforeEach(async () => {
+      state = { ok: true, commit: 'abcdef1', version: TRIED, uptimeS: 9_999, concerns: [] };
+      // Fermée par un mot de passe : seule la sonde répond.
+      preprod = createServer((req, res) => {
+        if (req.url !== '/api/health') return res.writeHead(401).end();
+        const version = world.projects.includes('zapzap-preprod-deployer') ? '0.8.0 · 03/01 10:00 · abcdef1' : state.version;
+        return res.setHeader('content-type', 'application/json').end(JSON.stringify({ ...state, version }));
+      });
+      await new Promise<void>((resolve) => preprod.listen(0, '127.0.0.1', resolve));
+      preprodUrl = `http://127.0.0.1:${(preprod.address() as AddressInfo).port}`;
+    });
+    afterEach(() => new Promise((resolve) => preprod.close(resolve)));
+
+    it('y déploie sans mot de passe, et sans toucher à la production', async () => {
+      // Même un réglage oublié de la production ne détourne pas la cible.
+      const { code, output } = await run(['--preprod'], { PREPROD_URL: preprodUrl, DEPLOYER_PROJECT: 'zapzap-deployer' });
+      expect(output).toContain(`✓ En ligne — ${preprodUrl}`);
+      expect(code).toBe(0);
+      expect(world.projects).toEqual(['zapzap-preprod-deployer']);
+    });
+
+    it('promeut le commit essayé, pas celui de la branche, et vérifie que c’est la même image', async () => {
+      world.health = { ...world.health, version: TRIED };
+      const { code, output } = await run(['--promote'], { PREPROD_URL: preprodUrl });
+      expect(output).toContain('✓ En ligne');
+      expect(code).toBe(0);
+      expect(world.commits[0]).toBe('abcdef1');
+      expect(world.projects).toEqual(['zapzap-promotion']);
+    });
+
+    it('signale une production qui sert une autre image, même du bon commit', async () => {
+      world.health = { ...world.health, version: '0.8.0 · 02/01 11:30 · abcdef1' };
+      const { code, output } = await run(['--promote'], { PREPROD_URL: preprodUrl });
+      expect(output).toContain('pas l’image essayée');
+      expect(code).toBe(1);
+    });
+
+    it.each([
+      ['en panne', () => (state = { ok: false }), 'ne répond pas'],
+      ['sans commit connu', () => (state = { ...state, commit: null }), 'ne connaît pas son commit'],
+      ['au commit rouge', () => (world.runs = [{ name: 'Tests', status: 'completed', conclusion: 'failure' }]), 'Tests : failure'],
+    ])('refuse de promouvoir une préproduction %s', async (_nom, arrange, reason) => {
+      arrange();
+      const { code, output } = await run(['--promote'], { PREPROD_URL: preprodUrl });
+      expect(output).toContain(reason);
+      expect(code).toBe(1);
+      expect(world.restarts).toBe(0);
     });
   });
 
