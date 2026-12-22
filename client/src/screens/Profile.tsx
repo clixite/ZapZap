@@ -268,7 +268,8 @@ export function Profile({ back }: { back?: React.ReactNode }) {
       )}
 
       <section className="flex flex-col gap-2 rounded-2xl border border-danger/40 p-4">
-        <h2 className="font-display text-lg font-bold text-danger">{t.profile.redZone}</h2>
+        {/* Un cran plus grand : écran couché, ce rouge passe dans le halo du fond, trop peu contrasté pour un petit titre. */}
+        <h2 className="font-display text-xl font-bold text-danger">{t.profile.redZone}</h2>
         <p className="text-sm text-paper-300">
           {t.profile.deleteWarning}
         </p>
