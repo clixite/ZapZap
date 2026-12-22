@@ -76,7 +76,7 @@ export const fi: Messages = {
     live: 'Suorana',
     async: 'Kukin omaan tahtiin',
     asyncRule: 'Jokaisella on 24 tuntia aikaa pelata. Sen jälkeen hänet poistetaan pelistä; tauon aikana botti pelaa hänen puolestaan.',
-    zapAt: 'Huudetaan pisteissä',
+    zapAt: 'Huuto: enintään',
     points: (n) => `${n} pistettä`,
     runs: 'Suorat',
     sameSuit: 'Sama maa',
@@ -582,7 +582,17 @@ export const fi: Messages = {
       'Tilisi kirjattiin ulos tältä laitteelta toisella laitteella. Saat sen takaisin, kun näytät koodin siellä, missä tili on yhä auki, ja napautat sitten ”Minulla on jo tili”.',
     awayMail: 'Tai valitse nimi ja pyydä sitten profiilissasi linkki sähköpostiosoitteeseesi.',
     notYet: (date) =>
-      `Tämä tili avattiin täällä koodilla. Turvallisuussyistä voit tehdä tämän heti siellä, missä se koodi näytettiin, mutta täällä vasta ${date} alkaen.`,
+      `Tämä tili avattiin täällä koodilla. Turvallisuussyistä jotkin asiat onnistuvat täällä vasta ${date} alkaen. Siellä, missä se koodi näytettiin, voit tehdä ne heti.`,
+    from: (date) => `Mahdollista täällä ${date} alkaen.`,
+  },
+
+  myData: {
+    download: 'Lataa omat tietoni',
+    what:
+      'Mitä palvelin säilyttää sinusta. Tiedosto ei nimeä ketään muuta pelaajaa eikä kerro, onko joku ilmoittanut sinusta.',
+    save: 'Tallenna tiedosto',
+    look: (name) =>
+      `Etsi ${name} latauksistasi. Jos sitä ei ole siellä, tämä selain ei osaa tallentaa sitä: yritä toisella laitteella.`,
   },
 
   verify: {
@@ -641,7 +651,7 @@ export const fi: Messages = {
     searchingDetail: 'Pöytäsi on avoin kaikille. Odota pelaajia tai aloita bottien kanssa.',
     startWithBots: 'Aloita kahden botin kanssa',
     orInvite: 'Tai kutsu joku tällä koodilla',
-    ruleZap: (n) => `Huuto ${n} pisteessä`,
+    ruleZap: (n) => `Huuto: enintään ${n} pistettä`,
     ruleRuns: (min, same) => `Suorat vähintään ${min}, ${same ? 'sama maa' : 'kaikki maat'}`,
     ruleAnyCard: 'Suorasta saa ottaa minkä tahansa kortin',
     ruleJokers: 'Jokerit mukana',

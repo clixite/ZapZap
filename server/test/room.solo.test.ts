@@ -2,10 +2,10 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
   describeState,
   FAST,
-  giveTurnTo,
   ok,
   pending,
   startBench,
+  startWith,
   until,
   wait,
   type Bench,
@@ -45,9 +45,8 @@ describe('minuteur de tour en direct', () => {
     beforeEach(async () => {
       ok(await alice.emit('room:addBot'));
       ok(await alice.emit('room:addBot'));
-      ok(await alice.emit('game:start'));
-      giveTurnTo(bench.room(code), 'bot:1');
-      bench.room(code).apply({ type: 'DEAL', playerId: 'bot:1', handSize: 5 });
+      startWith(bench.room(code), 'bot:1');
+      expect(bench.room(code).apply({ type: 'DEAL', playerId: 'bot:1', handSize: 5 }).ok).toBe(true);
       expect(pending(state())!.id).toBe(alice.id);
     });
 
@@ -89,16 +88,15 @@ describe('minuteur de tour en direct', () => {
     beforeEach(async () => {
       bob = await comeBack('bob');
       ok(await alice.emit('room:addBot'));
-      ok(await alice.emit('game:start'));
-      giveTurnTo(bench.room(code), 'bot:0');
-      bench.room(code).apply({ type: 'DEAL', playerId: 'bot:0', handSize: 5 });
+      startWith(bench.room(code), 'bot:0');
+      expect(bench.room(code).apply({ type: 'DEAL', playerId: 'bot:0', handSize: 5 }).ok).toBe(true);
       expect(pending(state())!.id).toBe(alice.id);
       await alice.nextView((v) => v.phase === 'playing');
     });
 
     it('un tour qui traîne se joue tout seul', async () => {
       expect(deadlineSeenBy(alice)).not.toBeNull();
-      await bob.nextView((v) => v.round?.turnStep === 'draw' || v.round!.turnsPlayed > 0);
+      await bob.nextView((v) => v.round?.turnStep === 'draw' || (v.round?.turnsPlayed ?? 0) > 0);
     });
 
     it('l’autre coupé pour de bon, plus rien ne presse ; revenu, le tour repart d’un délai entier', async () => {

@@ -76,7 +76,7 @@ export const en: Messages = {
     live: 'Live',
     async: 'Everyone in their own time',
     asyncRule: 'Everyone has 24 hours to play. After that they are removed from the game; on pause, a bot plays for them.',
-    zapAt: 'Call at',
+    zapAt: 'Call with at most',
     points: (n) => `${n} points`,
     runs: 'Runs',
     sameSuit: 'Same suit',
@@ -583,7 +583,17 @@ export const en: Messages = {
       'Your account was signed out of this device from another one. To get it back, show a code where it is still open, then tap “I already have an account”.',
     awayMail: 'Or choose a name, then ask for a link to your email address in your profile.',
     notYet: (date) =>
-      `This account was opened here with a code. For safety, you can do this right now where that code was shown, but here only from ${date}.`,
+      `This account was opened here with a code. For safety, some things will only be possible here from ${date}. Where that code was shown, you can do them right now.`,
+    from: (date) => `Possible here from ${date}.`,
+  },
+
+  myData: {
+    download: 'Download my data',
+    what:
+      'What the server keeps about you. This file names no other player and does not say whether anyone has reported you.',
+    save: 'Save the file',
+    look: (name) =>
+      `Look for ${name} in your downloads. If it isn’t there, this browser can’t save it: try on another device.`,
   },
 
   verify: {
@@ -642,7 +652,7 @@ export const en: Messages = {
     searchingDetail: 'Your table is open to everyone. Wait for players, or start with bots.',
     startWithBots: 'Start with two bots',
     orInvite: 'Or invite someone with this code',
-    ruleZap: (n) => `Call at ${n} points`,
+    ruleZap: (n) => `Call at ${n} points or less`,
     ruleRuns: (min, same) => `Runs of ${min} or more, ${same ? 'same suit' : 'any suit'}`,
     ruleAnyCard: 'Any card of a run can be taken',
     ruleJokers: 'With jokers',

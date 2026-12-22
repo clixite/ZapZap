@@ -76,7 +76,7 @@ export const nl: Messages = {
     live: 'Live',
     async: 'Ieder op zijn moment',
     asyncRule: 'Iedereen heeft 24 uur om te spelen. Daarna word je uit het spel gezet; op pauze speelt een bot voor je.',
-    zapAt: 'Roepen bij',
+    zapAt: 'Roepen met hoogstens',
     points: (n) => `${n} punten`,
     runs: 'Reeksen',
     sameSuit: 'Zelfde kleur',
@@ -477,7 +477,7 @@ export const nl: Messages = {
       {
         title: 'Jouw beurt: twee handelingen',
         body: [
-          `**1. Leg af.** Eén kaart, een set (paar, drie- of vierkaart) of een reeks van minstens ${v.minRun} kaarten ${v.sameSuitRuns ? 'in dezelfde kleur' : 'in willekeurige kleuren'}. De aas is laag: A-2-3 is een reeks, V-H-A niet. Eén combinatie per beurt.`,
+          `**1. Leg af.** Eén kaart, een set (paar, drie gelijke of vier gelijke) of een reeks van minstens ${v.minRun} kaarten ${v.sameSuitRuns ? 'in dezelfde kleur' : 'in willekeurige kleuren'}. De aas is laag: A-2-3 is een reeks, V-H-A niet. Eén combinatie per beurt.`,
           `**2. Pak precies één kaart.** Blind van de stapel, of uit de aflegstapel van de vorige beurt. ${v.pickMiddle ? 'Bij een reeks of een set om het even welke.' : 'Bij een reeks alleen de kop- of staartkaart. Bij een set om het even welke.'}`,
           '~Je pakt altijd, ook als je je hand net leeg hebt gespeeld. Je kunt dus nooit zonder kaarten eindigen — en een hand zonder combinatie wordt nooit korter.',
         ],
@@ -583,7 +583,17 @@ export const nl: Messages = {
       'Je account is op dit toestel afgemeld vanaf een ander toestel. Om het terug te krijgen, toon je een code waar het nog open staat en tik je daarna op “Ik heb al een account”.',
     awayMail: 'Of kies een naam en vraag daarna in je profiel een link naar je e-mailadres aan.',
     notYet: (date) =>
-      `Dit account is hier met een code geopend. Voor de veiligheid kan dit nu al waar die code is getoond, maar hier pas vanaf ${date}.`,
+      `Dit account is hier met een code geopend. Voor de veiligheid kunnen sommige dingen hier pas vanaf ${date}. Waar die code is getoond, kan het nu al.`,
+    from: (date) => `Hier mogelijk vanaf ${date}.`,
+  },
+
+  myData: {
+    download: 'Mijn gegevens downloaden',
+    what:
+      'Wat de server over jou bewaart. Dit bestand noemt geen enkele andere speler en zegt niet of iemand je heeft gemeld.',
+    save: 'Bestand opslaan',
+    look: (name) =>
+      `Zoek ${name} in je downloads. Staat het er niet, dan kan deze browser het niet opslaan: probeer het op een ander toestel.`,
   },
 
   verify: {
@@ -642,7 +652,7 @@ export const nl: Messages = {
     searchingDetail: 'Je tafel staat open voor iedereen. Wacht op spelers, of begin met bots.',
     startWithBots: 'Beginnen met twee bots',
     orInvite: 'Of nodig iemand uit met deze code',
-    ruleZap: (n) => `Roepen bij ${n} punten`,
+    ruleZap: (n) => `Roepen bij ${n} punten of minder`,
     ruleRuns: (min, same) => `Reeksen vanaf ${min}, ${same ? 'zelfde kleur' : 'alle kleuren'}`,
     ruleAnyCard: 'Elke kaart van een reeks mag je nemen',
     ruleJokers: 'Met jokers',

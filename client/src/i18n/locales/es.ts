@@ -76,7 +76,7 @@ export const es: Messages = {
     live: 'En directo',
     async: 'Cada uno a su ritmo',
     asyncRule: 'Cada uno tiene 24 horas para jugar. Pasado ese plazo, queda expulsado de la partida; en pausa, un bot juega por él.',
-    zapAt: 'Se canta con',
+    zapAt: 'Se canta con un máximo de',
     points: (n) => `${n} puntos`,
     runs: 'Escaleras',
     sameSuit: 'Mismo palo',
@@ -438,7 +438,7 @@ export const es: Messages = {
     took: (card) => `Te llevas ${card}.`,
     playsTakes: (pseudo, cards, card) => `${pseudo} baja ${cards} y se lleva ${card}.`,
     takes: (pseudo, card) => `${pseudo} se lleva ${card}.`,
-    playedForYou: (cards) => `Descartado por ti: ${cards}.`,
+    playedForYou: (cards) => `Descartado en tu lugar: ${cards}.`,
     announces: (pseudo) => `${pseudo} canta ZapZap.`,
     youAnnounce: 'Cantas ZapZap.',
     confirmZap: 'Pulsa otra vez para cantar ZapZap. Si fallas, son 30 puntos más.',
@@ -583,7 +583,17 @@ export const es: Messages = {
       'Tu cuenta se ha desconectado de este dispositivo desde otro. Para recuperarla, muestra un código donde siga abierta y luego toca «Ya tengo una cuenta».',
     awayMail: 'O elige un nombre y luego pide en tu perfil un enlace a tu dirección de correo.',
     notYet: (date) =>
-      `Esta cuenta se ha abierto aquí con un código. Por seguridad, puedes hacerlo ya donde se mostró ese código, pero aquí solo a partir del ${date}.`,
+      `Esta cuenta se ha abierto aquí con un código. Por seguridad, algunas cosas solo podrás hacerlas aquí a partir del ${date}. Donde se mostró ese código, puedes hacerlas ya.`,
+    from: (date) => `Posible aquí a partir del ${date}.`,
+  },
+
+  myData: {
+    download: 'Descargar mis datos',
+    what:
+      'Lo que el servidor guarda sobre ti. Este archivo no nombra a ningún otro jugador y no dice si alguien te ha denunciado.',
+    save: 'Guardar el archivo',
+    look: (name) =>
+      `Busca ${name} en tus descargas. Si no está, este navegador no puede guardarlo: prueba en otro dispositivo.`,
   },
 
   verify: {
@@ -642,7 +652,7 @@ export const es: Messages = {
     searchingDetail: 'Tu mesa está abierta a todos. Espera a que llegue gente o empieza con bots.',
     startWithBots: 'Empezar con dos bots',
     orInvite: 'O invita a alguien con este código',
-    ruleZap: (n) => `Se canta con ${n} puntos`,
+    ruleZap: (n) => `Se canta con ${n} puntos o menos`,
     ruleRuns: (min, same) => `Escaleras desde ${min}, ${same ? 'mismo palo' : 'cualquier palo'}`,
     ruleAnyCard: 'Se toma cualquier carta de una escalera',
     ruleJokers: 'Con comodines',

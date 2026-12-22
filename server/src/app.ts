@@ -51,8 +51,8 @@ const subscriptionSchema = z.object({
  */
 const profileLimiter = new RateLimiter(20, 1 / 3);
 
-/** Ses données : trois fois de suite, puis une toutes les dix minutes. Les réunir relit toutes les parties en cours. */
-const dataLimiter = new RateLimiter(3, 1 / 600);
+/** Ses données : trois fois de suite, puis une par minute. Les réunir relit toutes les parties en cours. */
+const dataLimiter = new RateLimiter(3, 1 / 60);
 
 /**
  * Ce qu'aucune route n'a rattrapé, à poser après la dernière.
@@ -269,9 +269,14 @@ export function createApp(
     res.json({ leaderboard: users.getLeaderboard(userId) });
   });
 
-  /** Tout ce qu'on garde de lui, à emporter. En lignes : c'est quelqu'un qui le lira. */
+  /**
+   * Tout ce qu'on garde de lui, à emporter. En lignes : c'est quelqu'un qui le lira.
+   *
+   * Un appareil entré par un code attend trois jours, voir hold.ts : une copie
+   * emportée ne se reprend pas.
+   */
   app.get('/api/me/data', (req, res) => {
-    const userId = requireUser(req, res, users)?.id;
+    const userId = requireSettledUser(req, res, users)?.id;
     if (!userId) return;
     if (!dataLimiter.allow(userId)) {
       res.status(429).json({ error: 'RATE_LIMITED' });

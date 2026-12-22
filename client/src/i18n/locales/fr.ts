@@ -96,7 +96,7 @@ export const fr = {
     live: 'En direct',
     async: 'Chacun son heure',
     asyncRule: 'Chacun a 24 heures pour jouer. Passé ce délai, il est exclu de la partie\u00a0; en pause, un robot joue à sa place.',
-    zapAt: 'On annonce à',
+    zapAt: 'On annonce avec au plus',
     points: (n: number) => `${n} points`,
     runs: 'Suites',
     sameSuit: 'Même couleur',
@@ -660,7 +660,17 @@ export const fr = {
       'Votre compte a été déconnecté de cet appareil, à partir d’un autre. Pour le retrouver, affichez un code là où il est resté ouvert, puis touchez «\u00a0J’ai déjà un compte\u00a0».',
     awayMail: 'Ou choisissez un nom, puis demandez dans votre profil un lien à votre adresse e-mail.',
     notYet: (date: string) =>
-      `Ce compte a été ouvert ici avec un code. Par sécurité, c’est possible dès maintenant là où ce code a été affiché, mais ici seulement à partir du ${date}.`,
+      `Ce compte a été ouvert ici avec un code. Par sécurité, certains gestes ne seront possibles ici qu’à partir du ${date}. Là où ce code a été affiché, ils le sont dès maintenant.`,
+    from: (date: string) => `Possible ici à partir du ${date}.`,
+  },
+
+  myData: {
+    download: 'Télécharger mes données',
+    what:
+      'Ce que le serveur garde sur vous. Ce fichier ne nomme aucun autre joueur et ne dit pas si l’on vous a signalé.',
+    save: 'Enregistrer le fichier',
+    look: (name: string) =>
+      `Cherchez ${name} dans vos téléchargements. S’il n’y est pas, ce navigateur ne sait pas l’enregistrer\u00a0: essayez sur un autre appareil.`,
   },
 
   /* Vérification du lien magique ------------------------------------ */
@@ -726,7 +736,7 @@ export const fr = {
     startWithBots: 'Commencer avec deux robots',
     orInvite: 'Ou invitez quelqu’un avec ce code',
     // Les règles de la table en une ligne, au salon.
-    ruleZap: (n: number) => `Annonce à ${n} points`,
+    ruleZap: (n: number) => `Annonce à ${n} points ou moins`,
     ruleRuns: (min: number, same: boolean) => `Suites dès ${min} cartes, ${same ? 'même couleur' : 'toutes couleurs'}`,
     ruleAnyCard: 'Toute carte d’une suite se prend',
     ruleJokers: 'Avec jokers',

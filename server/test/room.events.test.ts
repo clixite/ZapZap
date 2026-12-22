@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { TransientEvent } from '@zapzap/shared';
-import { bringToScoring, FAST, giveTurnTo, ok, pending, startBench, until, type Bench, type BenchPlayer } from './helpers/bench';
+import { bringToScoring, FAST, ok, pending, startBench, startWith, until, type Bench, type BenchPlayer } from './helpers/bench';
 
 /**
  * Tout coup s'annonce, d'où qu'il vienne.
@@ -25,7 +25,9 @@ describe('annonce des coups', () => {
     ({ code } = ok(await alice.emit<{ code: string }>('room:create')));
     ok(await bob.emit('room:join', { code }));
     for (let i = 0; i < bots; i++) ok(await alice.emit('room:addBot'));
-    ok(await alice.emit('game:start'));
+  };
+  const start = async (dealer: BenchPlayer) => {
+    startWith(bench.room(code), dealer.id);
     await bob.nextView((v) => v.phase === 'dealing');
   };
   /** Ce que Bob reçoit, dans l'ordre : les vues et les événements mêlés. */
@@ -39,8 +41,9 @@ describe('annonce des coups', () => {
 
   it('un tour expiré s’annonce comme un tour joué', async () => {
     await setup({ turnTimeoutMs: 80 });
-    giveTurnTo(bench.room(code), alice.id);
-    ok(await alice.emit('game:deal', { handSize: 5 }));
+    startWith(bench.room(code), alice.id);
+    // Du même élan : sa propre donne ne doit pas avoir le temps d'expirer.
+    expect(bench.room(code).apply({ type: 'DEAL', playerId: alice.id, handSize: 5 }).ok).toBe(true);
     // Personne ne touche à rien : la défausse puis la pioche de Bob se jouent d'office.
     expect(await until(() => moves(alice).length >= 3)).toBe(true);
     const [deal, discard, draw] = moves(alice);
@@ -51,6 +54,7 @@ describe('annonce des coups', () => {
 
   it('une donne expirée s’annonce aussi', async () => {
     await setup({ turnTimeoutMs: 80 });
+    await start(alice);
     expect(await until(() => moves(alice).length >= 1)).toBe(true);
     expect(moves(alice)[0].type).toBe('dealt');
   });
@@ -60,8 +64,9 @@ describe('annonce des coups', () => {
     const room = bench.room(code);
     // Le robot ne trouve rien : la table joue le coup par défaut à sa place.
     vi.spyOn(room as unknown as { playBotTurn: () => void }, 'playBotTurn').mockImplementation(() => {});
-    giveTurnTo(room, bob.id);
-    ok(await bob.emit('game:deal', { handSize: 5 }));
+    await start(bob);
+    // Sans attendre de réponse : le robot aurait déjà joué quand elle arrive.
+    expect(room.apply({ type: 'DEAL', playerId: bob.id, handSize: 5 }).ok).toBe(true);
     expect(pending(room.state)!.id).toBe('bot:0');
     expect(await until(() => moves(alice).length >= 3)).toBe(true);
     expect(moves(alice).slice(1).map((e) => [e.type, 'playerId' in e && e.playerId])).toEqual([
@@ -73,7 +78,7 @@ describe('annonce des coups', () => {
   it('un coup humain s’annonce une seule fois, après la vue qui le montre', async () => {
     await setup({});
     const room = bench.room(code);
-    giveTurnTo(room, bob.id);
+    await start(bob);
     const seen = watch();
     const step = async (player: BenchPlayer, event: string, payload?: unknown) => {
       seen.length = 0;
@@ -97,7 +102,7 @@ describe('annonce des coups', () => {
 
   it('un robot s’annonce une seule fois, après la vue', async () => {
     await setup({ botDelayMs: 5 }, 1);
-    giveTurnTo(bench.room(code), bob.id);
+    await start(bob);
     const seen = watch();
     ok(await bob.emit('game:deal', { handSize: 7 }));
     await bob.nextView((v) => v.round?.turnsPlayed === 1);
@@ -108,6 +113,7 @@ describe('annonce des coups', () => {
 
   it('une annonce ZapZap dit si elle est réussie', async () => {
     await setup({});
+    await start(alice);
     bringToScoring(bench.room(code));
     await until(() => moves(bob).some((e) => e.type === 'zap-called'));
     expect(moves(bob).filter((e) => e.type === 'zap-called')).toEqual([

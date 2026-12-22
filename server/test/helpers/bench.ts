@@ -2,7 +2,7 @@ import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { Server } from 'socket.io';
 import { io as connect, type Socket as ClientSocket } from 'socket.io-client';
-import type { Ack, GameState, GameView, Player, TransientEvent } from '@zapzap/shared';
+import { applyAction, type Ack, type GameState, type GameView, type Player, type TransientEvent } from '@zapzap/shared';
 import { createApp } from '../../src/app';
 import { signToken } from '../../src/auth/tokens';
 import { openDatabase, type Db } from '../../src/db/db';
@@ -184,11 +184,34 @@ export function describeState(state: Playable): string {
   return `${state.phase} manche=${state.roundIndex} tours=${r?.turnsPlayed ?? '-'} pas=${r?.turnStep ?? '-'} attendu=${pending(state)?.id ?? '-'}`;
 }
 
-/** Place le tour (ou la donne) sur le siège voulu, avant que les minuteurs n'aient tourné. */
+/**
+ * Place le tour (ou la donne) sur le siège voulu, avant que les minuteurs n'aient
+ * tourné. Au départ d'une partie avec des robots, voir plutôt `startWith`.
+ */
 export function giveTurnTo(room: Room, playerId: string): void {
   const seat = room.state.players.find((p) => p.id === playerId)!.seat;
   if (room.state.phase === 'dealing') room.state.round!.dealerSeat = seat;
   room.state.round!.currentSeat = seat;
+}
+
+/**
+ * Lance la partie, avec le donneur voulu.
+ *
+ * D'un seul tenant, sans passer par le réseau. Le donneur est tiré au sort : si c'est
+ * un robot, il a parfois déjà distribué quand la réponse à `game:start` revient, et
+ * il n'y a plus de donne à placer.
+ */
+export function startWith(room: Room, dealerId: string): void {
+  const start = { type: 'START_GAME', playerId: room.state.hostId } as const;
+  const { seed } = room.state;
+  // Le tirage suit la graine : on en cherche une qui tombe sur lui, plutôt que de
+  // déplacer la donne sous des minuteurs déjà armés pour un autre.
+  for (let i = 0; i < 1_000; i++) {
+    room.state.seed = `${seed}:${i}`;
+    const drawn = applyAction(room.state, start);
+    if (drawn.ok && pending(drawn.state)?.id === dealerId) return ok2(room.apply(start));
+  }
+  throw new Error(`${dealerId} ne peut pas donner`);
 }
 
 /** Amène la table au décompte : le joueur attendu annonce avec un as en main. */

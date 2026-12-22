@@ -1,6 +1,4 @@
 import { spawn, type ChildProcess } from 'node:child_process';
-import { createServer } from 'node:http';
-import type { AddressInfo } from 'node:net';
 
 /**
  * Le vrai serveur, dans son propre processus.
@@ -20,12 +18,8 @@ export interface ServerProcess {
 }
 
 export async function startServer(env: Record<string, string>): Promise<ServerProcess> {
-  const probe = createServer().listen(0);
-  const { port } = probe.address() as AddressInfo;
-  await new Promise((resolve) => probe.close(resolve));
-
   const child = spawn(process.execPath, ['--import', 'tsx', 'server/src/index.ts'], {
-    env: { ...process.env, PORT: String(port), JWT_SECRET: 'secret-de-test', MAIL_PROVIDER: 'none', ...env },
+    env: { ...process.env, PORT: '0', JWT_SECRET: 'secret-de-test', MAIL_PROVIDER: 'none', ...env },
     stdio: ['ignore', 'pipe', 'pipe'],
   });
   running.add(child);
@@ -39,12 +33,15 @@ export async function startServer(env: Record<string, string>): Promise<ServerPr
   child.stdout.on('data', (chunk) => (output += chunk));
   child.stderr.on('data', (chunk) => (output += chunk));
 
-  const url = `http://127.0.0.1:${port}`;
-  for (let i = 0; ; i++) {
-    if (await fetch(`${url}/api/health`).then((r) => r.ok, () => false)) break;
-    if (i > 300 || child.exitCode !== null) throw new Error(`le serveur ne démarre pas :\n${output}`);
-    await new Promise((resolve) => setTimeout(resolve, 100));
+  // Le port, c'est lui qui le dit. En réserver un d'avance laissait à un test voisin
+  // le temps de le prendre : on parlait alors à son serveur en croyant parler au nôtre.
+  const announced = () => /"event":"server\.started","port":(\d+)/.exec(output)?.[1];
+  for (let i = 0; !announced(); i++) {
+    if (i > 600 || child.exitCode !== null) throw new Error(`le serveur ne démarre pas :\n${output}`);
+    await new Promise((resolve) => setTimeout(resolve, 50));
   }
+  const url = `http://127.0.0.1:${announced()}`;
+  await fetch(`${url}/api/health`);
   return {
     url,
     child,

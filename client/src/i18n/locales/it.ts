@@ -57,9 +57,9 @@ export const it: Messages = {
     inviteTitle: 'Invita i tuoi amici',
     inviteDetail: 'Mandagli questo codice: lo inseriscono nella schermata iniziale e arrivano qui.',
     hostRuns: (pseudo) => `${pseudo} decide le regole e dà il via.`,
-    theHost: 'L’ospite',
+    theHost: 'Chi ospita',
     players: (count, max) => `Giocatori ${count}/${max}`,
-    host: 'ospite',
+    host: 'ospita',
     you: 'tu',
     remove: 'togliere',
     removeNamed: (pseudo) => `Togliere ${pseudo}`,
@@ -67,16 +67,16 @@ export const it: Messages = {
     settings: 'Impostazioni',
     start: 'Comincia',
     needPlayers: (min) => `Servono ${min} giocatori`,
-    waitingHost: 'In attesa dell’ospite…',
+    waitingHost: 'In attesa di chi ospita…',
     leave: 'Lasciare la partita',
     whoCanEnter: 'Chi può entrare',
     onCode: 'Con il codice',
     everyone: 'Tutti',
     pace: 'Ritmo',
-    live: 'Dal vivo',
+    live: 'In diretta',
     async: 'Ognuno quando vuole',
     asyncRule: 'Ognuno ha 24 ore per giocare. Passato questo tempo viene escluso dalla partita; in pausa, un bot gioca al suo posto.',
-    zapAt: 'Si dichiara a',
+    zapAt: 'Si dichiara con al massimo',
     points: (n) => `${n} punti`,
     runs: 'Scale',
     sameSuit: 'Stesso seme',
@@ -136,7 +136,7 @@ export const it: Messages = {
     pausedBanner: 'In pausa — un bot gioca per te',
     resume: 'riprendere',
     discardAction: 'Scartare',
-    chooseCards: 'Scegli una carta, un tris o una scala.',
+    chooseCards: 'Scegli una carta, un gruppo o una scala.',
     handWorth: (n) => `La tua mano vale ${count.point(n)}.`,
     zap: (n) => `ZapZap! (${n} pt)`,
     seenCards: 'Vedi le carte già passate',
@@ -183,10 +183,10 @@ export const it: Messages = {
     dealing: 'Si sta distribuendo…',
     yourHand: 'La tua mano',
     single: 'Carta singola',
-    set: 'Tris',
+    set: 'Gruppo',
     run: 'Scala',
     dropped: (kind, value) => `${kind} — ${count.point(value)} in meno`,
-    choose: 'Scegli una carta, un tris o una scala.',
+    choose: 'Scegli una carta, un gruppo o una scala.',
     worth: (n) => `La tua mano vale ${count.point(n)}.`,
     whyJoker: 'Un jolly si cala da solo, o in coppia di jolly.',
     whyFour: 'Al massimo quattro carte per un poker.',
@@ -221,7 +221,7 @@ export const it: Messages = {
     goalBody: 'Ogni carta vale i suoi punti — asso 1, figure 10. Non cerchi di vincere carte, cerchi di liberartene.',
     turn: 'Il tuo turno: cala, poi pesca',
     turnBody: (min, same) =>
-      `Cala una carta singola, un tris dello stesso valore, o una scala di almeno ${min} carte ${same ? 'dello stesso seme' : 'di semi qualsiasi'}. Una combinazione per turno.`,
+      `Cala una carta singola, un gruppo dello stesso valore, o una scala di almeno ${min} carte ${same ? 'dello stesso seme' : 'di semi qualsiasi'}. Una combinazione per turno.`,
     draw: 'Peschi sempre una carta',
     drawBody: (open) =>
       `Alla cieca dal mazzo, o dagli scarti del turno precedente — ${open ? 'una carta qualsiasi di una scala' : 'testa o coda di una scala'}. Mai il tuo stesso scarto.`,
@@ -232,7 +232,7 @@ export const it: Messages = {
 
   push: {
     title: 'Notifiche',
-    detail: 'Un avviso quando tocca a te, quando stai per essere escluso o la partita finisce, solo nelle partite «ognuno quando vuole». Mai durante una partita dal vivo.',
+    detail: 'Un avviso quando tocca a te, quando stai per essere escluso o la partita finisce, solo nelle partite «ognuno quando vuole». Mai durante una partita in diretta.',
     on: 'Attivare le notifiche',
     off: 'Disattivare',
     blocked: 'Il tuo browser le ha bloccate per questo sito. Riattivale nelle sue impostazioni.',
@@ -291,7 +291,7 @@ export const it: Messages = {
     inHand: (n) => `${n} in mano →`,
     emptyHand: 'Mano vuota',
     next: 'Mano successiva',
-    waitingHost: 'In attesa dell’ospite…',
+    waitingHost: 'In attesa di chi ospita…',
   },
 
   gameOver: {
@@ -351,7 +351,7 @@ export const it: Messages = {
     reconnected: (pseudo) => `${pseudo} è tornato`,
     away: (pseudo) => `${pseudo} fa una pausa — gioca un bot`,
     back: (pseudo) => `${pseudo} riprende il suo posto`,
-    newHost: (pseudo) => `${pseudo} diventa l’ospite`,
+    newHost: (pseudo) => `Ora ospita ${pseudo}`,
     reacts: (pseudo) => `${pseudo} reagisce`,
   },
 
@@ -583,7 +583,17 @@ export const it: Messages = {
       'Da un altro dispositivo, il tuo account è stato disconnesso qui. Per ritrovarlo, mostra un codice dove è ancora aperto, poi tocca “Ho già un account”.',
     awayMail: 'Oppure scegli un nome, poi chiedi nel tuo profilo un link al tuo indirizzo e-mail.',
     notYet: (date) =>
-      `Questo account è stato aperto qui con un codice. Per sicurezza, puoi farlo subito dove è stato mostrato quel codice, ma qui solo a partire dal giorno ${date}.`,
+      `Questo account è stato aperto qui con un codice. Per sicurezza, alcune cose si potranno fare qui solo a partire dal giorno ${date}. Dove è stato mostrato quel codice, puoi farle subito.`,
+    from: (date) => `Possibile qui a partire dal giorno ${date}.`,
+  },
+
+  myData: {
+    download: 'Scarica i miei dati',
+    what:
+      'Quello che il server conserva su di te. Questo file non nomina nessun altro giocatore e non dice se qualcuno ti ha segnalato.',
+    save: 'Salva il file',
+    look: (name) =>
+      `Cerca ${name} nei tuoi download. Se non c’è, questo browser non riesce a salvarlo: prova su un altro dispositivo.`,
   },
 
   verify: {
@@ -604,7 +614,7 @@ export const it: Messages = {
   errors: {
     BAD_PHASE: 'Non è il momento di farlo.',
     BAD_STEP: 'Bisogna scartare prima di pescare.',
-    NOT_HOST: 'Solo l’ospite può farlo.',
+    NOT_HOST: 'Solo chi ospita può farlo.',
     NOT_DEALER: 'Tocca al mazziere scegliere.',
     NOT_YOUR_TURN: 'Non è il tuo turno.',
     NOT_ENOUGH_PLAYERS: 'Servono almeno due giocatori.',
@@ -642,7 +652,7 @@ export const it: Messages = {
     searchingDetail: 'Il tuo tavolo è aperto a tutti. Aspetta altri giocatori, o comincia con dei bot.',
     startWithBots: 'Comincia con due bot',
     orInvite: 'Oppure invita qualcuno con questo codice',
-    ruleZap: (n) => `Si dichiara a ${n} punti`,
+    ruleZap: (n) => `Si dichiara a ${n} punti o meno`,
     ruleRuns: (min, same) => `Scale da ${min}, ${same ? 'stesso seme' : 'semi misti'}`,
     ruleAnyCard: 'Di una scala si prende qualsiasi carta',
     ruleJokers: 'Con jolly',

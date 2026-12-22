@@ -75,7 +75,7 @@ export const cs: Messages = {
     live: 'Živě',
     async: 'Každý po svém',
     asyncRule: 'Každý má 24 hodin na tah. Potom je z partie vyloučen; při pauze za něj hraje bot.',
-    zapAt: 'Hlásí se při',
+    zapAt: 'Hlásí se při nejvýš',
     points: (n) => `${n} bodech`,
     runs: 'Postupky',
     sameSuit: 'Stejná barva',
@@ -462,7 +462,7 @@ export const cs: Messages = {
         title: 'Kolik karty platí',
         body: [
           'Eso: 1 bod. 2 až 10: svou hodnotu. Kluk, Dáma, Král: 10 bodů. Žolík: 0.',
-          '~Tahle hodnota se počítá jen při sčítání. Nemá vliv na to, co smíš vyložit — tam rozhoduje hodnota karty. Král a Dáma platí oba 10, ale pár netvoří.',
+          '~Tyhle body se počítají jen při sčítání. Nemají vliv na to, co smíš vyložit — tam rozhoduje hodnota karty. Král a Dáma platí oba 10, ale pár netvoří.',
         ],
       },
       {
@@ -579,7 +579,17 @@ export const cs: Messages = {
       'Tvůj účet byl na tomhle zařízení odhlášen z jiného zařízení. Vrátíš se k němu tak, že ukážeš kód tam, kde je pořád otevřený, a pak klepneš na „Už mám účet“.',
     awayMail: 'Nebo si vyber jméno a potom si v profilu nech poslat odkaz na svou e-mailovou adresu.',
     notYet: (date) =>
-      `Tenhle účet se tu otevřel kódem. Kvůli bezpečnosti to jde hned tam, kde se ten kód ukázal, ale tady až od ${date}.`,
+      `Tenhle účet se tu otevřel kódem. Kvůli bezpečnosti tu některé věci půjdou až od ${date}. Tam, kde se ten kód ukázal, jdou hned.`,
+    from: (date) => `Tady to půjde od ${date}.`,
+  },
+
+  myData: {
+    download: 'Stáhnout moje data',
+    what:
+      'Co o tobě server uchovává. Tenhle soubor nejmenuje žádného jiného hráče a neříká, jestli tě někdo nahlásil.',
+    save: 'Uložit soubor',
+    look: (name) =>
+      `Hledej ${name} ve stažených souborech. Jestli tam není, tenhle prohlížeč ho uložit neumí: zkus to na jiném zařízení.`,
   },
 
   verify: {
@@ -638,7 +648,7 @@ export const cs: Messages = {
     searchingDetail: 'Tvůj stůl je otevřený všem. Počkej na hráče, nebo začni s boty.',
     startWithBots: 'Začít se dvěma boty',
     orInvite: 'Nebo někoho pozvi tímto kódem',
-    ruleZap: (n) => `Hlásí se při ${n} bodech`,
+    ruleZap: (n) => `Hlásí se při nejvýš ${n} bodech`,
     ruleRuns: (min, same) => `Postupky od ${min}, ${same ? 'stejná barva' : 'libovolné barvy'}`,
     ruleAnyCard: 'Z postupky lze vzít kteroukoli kartu',
     ruleJokers: 'Se žolíky',

@@ -1,13 +1,8 @@
 import { randomBytes } from 'node:crypto';
 import {
   applyAction,
-  botMove,
   botProfile,
-  cardId,
   createGame,
-  defaultDealChoice,
-  defaultDiscard,
-  defaultDraw,
   isBotId,
   type EngineErrorCode,
   type EngineResult,
@@ -21,7 +16,25 @@ import {
 import { config } from '../config';
 import { describeError, log } from '../log';
 import type { Broadcaster, Tab } from '../sockets/contract';
-import { dealChoicesFor, viewFor } from '../sockets/views';
+import { viewFor } from '../sockets/views';
+import { trackWait, waitDeadline, type Awaiting } from './asyncWait';
+import { botAction, neutralAction, rescueAction } from './autoMoves';
+import { moveEvent } from './moveEvent';
+import { addRoundStats, type SessionStats } from './roundStats';
+import { Tabs } from './tabs';
+import { KeyedTimer, PlayerTimers } from './timers';
+import {
+  awaitsServer,
+  isAround,
+  isAwake,
+  isDormant,
+  isTurnTimed,
+  isWatched,
+  pendingPlayer,
+  playsItself,
+  scoringAdvancer,
+  turnKey,
+} from './whoseTurn';
 
 export interface RoomCallbacks {
   onChanged?: (room: Room) => void;
@@ -103,44 +116,11 @@ type RoomState = GameState & {
   awaiting?: Awaiting;
 };
 
-/** Une attente sans minuteur : la clé dit laquelle, pour que son début ne bouge pas. */
-interface Awaiting {
-  key: string;
-  since: number;
-  /** Le dernier délai déjà accordé à un joueur présent. Voir `LAST_CALL_MS`. */
-  lastCall?: number;
-  /** On l'a prévenu qu'il allait être exclu. Voir `warnOverdue`. */
-  warned?: boolean;
-}
-
 /** Un coup que la table doit jouer d'elle-même : lequel, quand, et comment. */
 interface Autoplay {
   key: string;
   delayMs: number;
   play: () => void;
-}
-
-/** Ce que la table annonce d'un coup, ou rien si l'action n'en est pas un. */
-function moveEvent(before: GameState, action: GameAction, after: GameState): TransientEvent | null {
-  switch (action.type) {
-    case 'DEAL':
-      return { type: 'dealt', dealerId: action.playerId, handSize: action.handSize };
-    case 'DISCARD': {
-      const combo = after.round?.pendingDiscard?.combo;
-      return combo ? { type: 'discarded', playerId: action.playerId, combo } : null;
-    }
-    case 'DRAW': {
-      const { from, playerId } = action;
-      if (from.source === 'stock') return { type: 'drew-stock', playerId };
-      // La carte se lit dans l'état d'avant : ramassée, elle a quitté la défausse.
-      const card = before.round?.lastDiscard?.combo.cards.find((c) => cardId(c) === from.cardId);
-      return card ? { type: 'drew-discard', playerId, card } : { type: 'drew-stock', playerId };
-    }
-    case 'CALL_ZAP':
-      return { type: 'zap-called', playerId: action.playerId, success: after.round?.zapCall?.success ?? false };
-    default:
-      return null;
-  }
 }
 
 /**
@@ -160,37 +140,26 @@ export class Room {
 
   state: RoomState;
 
-  private sockets = new Map<string, Set<Tab>>();
+  private tabs = new Tabs();
   /** Coupures récentes : le joueur est encore considéré comme là. */
-  private graceTimers = new Map<string, ReturnType<typeof setTimeout>>();
+  private graces = new PlayerTimers();
   /** Au salon, sièges gardés au-delà de la grâce ordinaire. */
-  private seatTimers = new Map<string, ReturnType<typeof setTimeout>>();
-  private autoplayTimer: ReturnType<typeof setTimeout> | null = null;
-  /** Le coup pour lequel ce minuteur est armé. */
-  private autoplayKey: string | null = null;
+  private seatHolds = new PlayerTimers();
+  /** Le prochain coup que la table joue d'elle-même. */
+  private autoplay = new KeyedTimer();
   /** Essais infructueux d'affilée du même coup : ils espacent les suivants. */
   private autoplayFailures = 0;
-  private turnTimer: ReturnType<typeof setTimeout> | null = null;
-  private turnDeadline: number | null = null;
-  /** Clé du tour courant : sert à ne pas réarmer le minuteur pour rien. */
-  private lastTurnKey: string | null = null;
+  /** Le compte à rebours du joueur attendu, en direct. */
+  private turnClock = new KeyedTimer();
   private disposed = false;
   /** Décalage du premier coup automatique, le temps du constructeur d'une table relue. */
   private restoreDelayMs = 0;
   /** Table relue au démarrage : personne n'en est exclu avant cette heure. */
   private noExpulsionBefore = 0;
 
-  /**
-   * Statistiques de session, accumulées manche après manche.
-   *
-   * Le journal d'une manche est remis à zéro à la suivante : ce qui doit
-   * survivre à la partie — qui a annoncé, qui a réussi, la meilleure manche de
-   * chacun — s'accumule donc ici, au fil des passages en décompte. Jamais
-   * persisté : après un redémarrage serveur, une partie reprise repart avec des
-   * compteurs vides, ce qui ampute au pire une ligne de statistiques annexes.
-   */
-  readonly zapStats: Record<string, { called: number; won: number }> = {};
-  readonly bestRounds: Record<string, number> = {};
+  /** Voir `SessionStats`. */
+  readonly zapStats: SessionStats['zapStats'] = {};
+  readonly bestRounds: SessionStats['bestRounds'] = {};
 
   updatedAt: number;
 
@@ -249,6 +218,11 @@ export class Room {
     return this.state.code;
   }
 
+  /** Le coup automatique en attente, ou `null`. Le test des minuteurs le lit : une table qui attend le serveur en a un. */
+  private get autoplayTimer(): KeyedTimer['timer'] {
+    return this.autoplay.timer;
+  }
+
   /* ---------------------------------------------------------------- */
   /* Le point de passage unique                                        */
   /* ---------------------------------------------------------------- */
@@ -261,8 +235,8 @@ export class Room {
     this.state = result.state;
     this.updatedAt = Date.now();
     this.autoplayFailures = 0;
-    if (before.phase !== 'round-scoring' && this.state.phase === 'round-scoring') {
-      this.accumulateRoundStats();
+    if (before.phase !== 'round-scoring' && this.state.phase === 'round-scoring' && this.state.round) {
+      addRoundStats(this, this.state.round);
     }
     this.afterChange();
     // Ici et pas dans les gestionnaires : une élimination peut sortir d'une
@@ -276,28 +250,6 @@ export class Room {
     const move = moveEvent(before, action, this.state);
     if (move) this.emitEvent(move);
     return result;
-  }
-
-  /** Au passage en décompte — le seul moment où la manche est à la fois finie et lisible. */
-  private accumulateRoundStats(): void {
-    const round = this.state.round;
-    if (!round) return;
-    if (round.zapCall) {
-      const stat = (this.zapStats[round.zapCall.playerId] ??= { called: 0, won: 0 });
-      stat.called += 1;
-      if (round.zapCall.success) stat.won += 1;
-    }
-    // La « meilleure manche » d'un jeu où l'on fuit les points est celle où
-    // l'on en prend le moins... mais 0 est banal. On retient la plus grosse
-    // annonce réussie n'aurait de sens que pour l'annonceur ; on garde donc le
-    // plus haut score infligé aux autres par une annonce réussie.
-    if (round.zapCall?.success && round.roundScores) {
-      const inflicted = Object.entries(round.roundScores)
-        .filter(([id]) => id !== round.zapCall!.playerId)
-        .reduce((sum, [, score]) => sum + score, 0);
-      const caller = round.zapCall.playerId;
-      this.bestRounds[caller] = Math.max(this.bestRounds[caller] ?? 0, inflicted);
-    }
   }
 
   /**
@@ -333,12 +285,12 @@ export class Room {
     if (phase === 'round-scoring') {
       // Au décompte, n'importe qui peut relancer : tant qu'un joueur est devant
       // les scores, on le laisse faire. Le dernier parti, c'est à tous.
-      const awake = this.state.players.filter((p) => this.isAwake(p));
-      const someoneThere = awake.some((p) => this.sockets.has(p.id));
+      const awake = this.state.players.filter((p) => isAwake(p));
+      const someoneThere = awake.some((p) => this.tabs.has(p.id));
       return { key: `${roundIndex}:scoring`, players: someoneThere ? [] : awake };
     }
-    const pending = this.pendingPlayer();
-    const reachable = pending && this.isAwake(pending) && !this.sockets.has(pending.id);
+    const pending = pendingPlayer(this.state);
+    const reachable = pending && isAwake(pending) && !this.tabs.has(pending.id);
     return {
       key: `${roundIndex}:${round?.turnsPlayed}:${pending?.id}:${phase}:${round?.turnStep}`,
       players: reachable ? [pending] : [],
@@ -348,7 +300,7 @@ export class Room {
   /** Diffusion, minuteur, robots, sauvegarde : dans cet ordre, après chaque coup. */
   private afterChange(): void {
     if (this.disposed) return;
-    this.trackWait();
+    trackWait(this.state);
     this.rearm();
     this.notifyAwaited();
     this.callbacks.onChanged?.(this);
@@ -381,18 +333,18 @@ export class Room {
   broadcastViews(): void {
     // Personne à qui diffuser : on ne sérialise rien. Une table asynchrone est
     // vide par nature, et `viewFor` n'est pas gratuit.
-    if (this.sockets.size === 0) return;
-    for (const [userId, sockets] of this.sockets) {
+    if (this.tabs.size === 0) return;
+    for (const [userId, tabs] of this.tabs) {
       const view = this.viewOf(userId);
-      for (const socket of sockets) socket.emit('game:view', view);
+      for (const socket of tabs) socket.emit('game:view', view);
     }
   }
 
   /** Un robot n'a pas de compte à rebours, même quand il tient le siège d'un humain. */
   private viewOf(userId: string): GameView {
-    const pending = this.pendingPlayer();
-    const turnDeadline = pending && this.playsItself(pending) ? null : this.turnDeadline;
-    return viewFor(this.state, userId, turnDeadline, pending && this.waitDeadline());
+    const pending = pendingPlayer(this.state);
+    const turnDeadline = pending && playsItself(this.state, pending, this.graces) ? null : this.turnClock.dueAt;
+    return viewFor(this.state, userId, turnDeadline, pending && waitDeadline(this.state, this.noExpulsionBefore));
   }
 
   emitEvent(event: TransientEvent): void {
@@ -400,37 +352,13 @@ export class Room {
   }
 
   /* ---------------------------------------------------------------- */
-  /* Qui doit jouer                                                    */
+  /* Pour le journal                                                   */
   /* ---------------------------------------------------------------- */
-
-  /**
-   * Le joueur attendu, et à quel titre.
-   *
-   * En phase de donne c'est le donneur, sinon c'est celui dont c'est le tour.
-   * `null` quand la table n'attend personne — salon, décompte, fin de partie.
-   */
-  private pendingPlayer(): Player | null {
-    const round = this.state.round;
-    if (!round) return null;
-    if (this.state.phase === 'dealing') {
-      return this.state.players.find((p) => p.seat === round.dealerSeat) ?? null;
-    }
-    if (this.state.phase !== 'playing') return null;
-    return this.state.players.find((p) => p.seat === round.currentSeat) ?? null;
-  }
-
-  /** Identifie le tour en cours : change dès que la main passe ou que l'étape avance. */
-  private turnKey(): string | null {
-    const pending = this.pendingPlayer();
-    if (!pending) return null;
-    const round = this.state.round!;
-    return `${this.state.phase}:${round.roundIndex}:${pending.id}:${round.turnStep}:${round.turnsPlayed}`;
-  }
 
   /** Où en est la table, pour le journal : l'étape, et si l'on attend un robot. Pas qui. */
   private whereabouts() {
     const { code, phase, roundIndex, round } = this.state;
-    const pending = this.pendingPlayer();
+    const pending = pendingPlayer(this.state);
     return { table: code, phase, round: roundIndex, step: round?.turnStep, turn: round?.turnsPlayed, bot: pending && isBotId(pending.id) };
   }
 
@@ -450,57 +378,23 @@ export class Room {
    * personne ne l'attend, et le délai repart alors entier au retour de l'autre.
    */
   private armTurnTimer(): void {
-    const key = this.isTurnTimed() ? this.turnKey() : null;
-    if (key === this.lastTurnKey) return;
-    this.lastTurnKey = key;
-
-    if (this.turnTimer) clearTimeout(this.turnTimer);
-    this.turnTimer = null;
-    this.turnDeadline = null;
-
-    const pending = this.pendingPlayer();
-    if (!key || !pending) return;
-
+    const pending = isTurnTimed(this.state, this.graces) ? pendingPlayer(this.state) : null;
+    if (!pending) return this.turnClock.disarm();
     const delay = this.options.turnTimeoutMs ?? config.turnTimeoutMs;
-    this.turnDeadline = Date.now() + delay;
-    this.turnTimer = setTimeout(() => this.onTurnTimeout(pending.id), delay);
+    this.turnClock.arm(turnKey(this.state)!, delay, () => this.onTurnTimeout(pending.id));
   }
 
-  /**
-   * Le tour en cours a-t-il une limite de temps ?
-   *
-   * Uniquement en temps réel, et jamais pour un robot : en asynchrone personne
-   * n'est joué à sa place, c'est tout l'intérêt du mode, et un robot a son
-   * propre délai.
-   *
-   * Et seulement si un **autre** humain attend. Le minuteur protège la table,
-   * pas l'horloge : seul face à des robots, on peut répondre à la porte et
-   * retrouver son tour. Un joueur en pause ou absent n'attend pas — un robot
-   * tient son siège — et il fait repartir le minuteur en revenant.
-   */
-  private isTurnTimed(): boolean {
-    const pending = this.pendingPlayer();
-    if (!pending || this.state.pace === 'async' || isBotId(pending.id)) return false;
-    return this.state.players.some((p) => p.id !== pending.id && this.isAwake(p) && this.isAround(p));
-  }
-
-  /**
-   * Le temps est écoulé : on joue à sa place, le plus neutre possible.
-   *
-   * Jamais le meilleur coup — un joueur absent ne doit ni être avantagé, ni
-   * voir sa partie sabotée. Surtout, on n'annonce jamais à sa place : une
-   * annonce est un pari, elle appartient au joueur.
-   */
+  /** Le temps est écoulé : on joue à sa place, voir `neutralAction`. */
   private onTurnTimeout(playerId: string): void {
     if (this.disposed) return;
-    const pending = this.pendingPlayer();
+    const pending = pendingPlayer(this.state);
     if (!pending || pending.id !== playerId) return;
 
     const before = this.state;
     // Comme l'autoplay : on est dans un rappel de minuteur, une exception qui
     // remonte d'ici n'a personne pour l'attraper et arrête tout le serveur.
     try {
-      const action = this.neutralAction(playerId);
+      const action = neutralAction(this.state, playerId);
       if (action) this.apply(action);
     } catch (error) {
       this.complain('turn.timeout_failed', error);
@@ -508,60 +402,15 @@ export class Room {
     // Rien n'a bougé : le minuteur a servi pour rien, et personne d'autre ne
     // peut jouer ce tour. On le réarme plutôt que de laisser la table en plan.
     if (this.state === before) {
-      this.lastTurnKey = null;
+      this.turnClock.forget();
       this.armTurnTimer();
       this.broadcastViews();
     }
   }
 
-  private neutralAction(playerId: string): GameAction | null {
-    if (this.state.phase === 'dealing') {
-      const choices = dealChoicesFor(this.state);
-      const handSize = choices.includes(defaultDealChoice()) ? defaultDealChoice() : choices[0];
-      return { type: 'DEAL', playerId, handSize };
-    }
-    if (this.state.phase !== 'playing') return null;
-    return this.state.round!.turnStep === 'discard'
-      ? { type: 'DISCARD', playerId, cardIds: defaultDiscard(this.state, playerId) }
-      : { type: 'DRAW', playerId, from: defaultDraw(this.state) };
-  }
-
   /* ---------------------------------------------------------------- */
   /* « Chacun son heure »                                              */
   /* ---------------------------------------------------------------- */
-
-  /**
-   * Note depuis quand la table attend quelqu'un.
-   *
-   * La date est enregistrée avec la partie : un déploiement ne la remet pas à
-   * zéro. Une partie d'avant n'en a pas, son attente commence quand on la
-   * relit. Chaque coup change la clé, donc la date ; une connexion, non. Une
-   * pause l'efface — un robot tient le siège, on n'attend plus personne — et le
-   * retour rend un délai entier.
-   */
-  private trackWait(): void {
-    const key = this.waitKey();
-    if (key === (this.state.awaiting?.key ?? null)) return;
-    if (key) this.state.awaiting = { key, since: Date.now() };
-    else delete this.state.awaiting;
-  }
-
-  /** L'attente en cours, ou `null` si la table n'attend pas un humain à son heure. */
-  private waitKey(): string | null {
-    if (this.state.pace !== 'async') return null;
-    if (this.state.phase === 'round-scoring') {
-      // On n'y attend personne en particulier : chacun peut relancer.
-      return this.state.players.some((p) => this.isAwake(p)) ? `scoring:${this.state.roundIndex}` : null;
-    }
-    const pending = this.pendingPlayer();
-    return pending && this.isAwake(pending) ? this.turnKey() : null;
-  }
-
-  private waitDeadline(): number | null {
-    const { awaiting } = this.state;
-    if (!awaiting) return null;
-    return Math.max(awaiting.since + config.asyncTurnLimitMs, awaiting.lastCall ?? 0, this.noExpulsionBefore);
-  }
 
   /**
    * L'échéance d'une attente, appliquée à chaque balayage.
@@ -577,15 +426,15 @@ export class Room {
    * semaine une manche que son robot était prêt à jouer.
    */
   checkOverdue(now = Date.now()): void {
-    const deadline = this.waitDeadline();
+    const deadline = waitDeadline(this.state, this.noExpulsionBefore);
     if (this.disposed || deadline === null || now < deadline) return;
     try {
-      const pending = this.pendingPlayer();
+      const pending = pendingPlayer(this.state);
       const awaiting = this.state.awaiting!;
       if (!pending) {
         const anyone = this.state.players.find((p) => !p.eliminated);
         if (anyone) this.apply({ type: 'NEXT_ROUND', playerId: anyone.id });
-      } else if (this.sockets.has(pending.id) && !awaiting.lastCall) {
+      } else if (this.tabs.has(pending.id) && !awaiting.lastCall) {
         awaiting.lastCall = now + LAST_CALL_MS;
         this.broadcastViews();
         this.callbacks.onChanged?.(this);
@@ -610,11 +459,11 @@ export class Room {
    */
   warnOverdue(now = Date.now()): boolean {
     const { awaiting } = this.state;
-    const deadline = this.waitDeadline();
-    const pending = this.pendingPlayer();
+    const deadline = waitDeadline(this.state, this.noExpulsionBefore);
+    const pending = pendingPlayer(this.state);
     if (this.disposed || !awaiting || awaiting.warned || deadline === null || !pending) return false;
     const leftMs = deadline - now;
-    if (leftMs > WARN_BEFORE_MS || leftMs < WARN_AT_LEAST_MS || this.sockets.has(pending.id)) return false;
+    if (leftMs > WARN_BEFORE_MS || leftMs < WARN_AT_LEAST_MS || this.tabs.has(pending.id)) return false;
 
     void this.callbacks.onExpulsionNear?.(this, pending.id, leftMs).then((settled) => {
       // Il a pu jouer pendant l'envoi : ce n'est alors plus cette attente-là.
@@ -651,102 +500,6 @@ export class Room {
   /* ---------------------------------------------------------------- */
 
   /**
-   * Qui laisse la machine jouer : les robots, les joueurs en pause, les absents.
-   *
-   * Le remplaçant d'un joueur en pause est le même robot que les adversaires
-   * artificiels — il compte les cartes des autres, il ne les voit pas. Ce n'est
-   * donc pas un avantage : c'est exactement ce que la table sait déjà.
-   */
-  private playsItself(player: Player): boolean {
-    return isBotId(player.id) || player.away || this.isAbsent(player);
-  }
-
-  /**
-   * En direct, coupé et pas revenu dans les temps : un robot tient le siège.
-   *
-   * L'absence se **déduit** de la connexion, elle ne s'enregistre pas à côté de
-   * la pause. L'une est subie, l'autre choisie : se reconnecter met fin à la
-   * première d'elle-même et ne peut pas annuler la seconde par accident.
-   *
-   * En asynchrone il n'y a pas d'absent — n'avoir l'application ouverte que de
-   * temps en temps est le principe du mode, et personne n'y est remplacé.
-   */
-  private isAbsent(player: Player): boolean {
-    return this.state.pace !== 'async' && !isBotId(player.id) && !this.isAround(player);
-  }
-
-  /**
-   * Qui doit relancer la manche suivante, quand personne ne le fait.
-   *
-   * Le décompte de manche n'attend **personne** au sens du tour : ni donneur ni
-   * joueur actif. `pendingPlayer` y rend donc `null`, et ni le robot ni le
-   * minuteur ne s'armaient. Or en temps réel, seul l'hôte peut relancer : dès
-   * qu'il se met en pause, la table restait figée sur l'écran des scores, sans
-   * aucune issue, jusqu'à ce qu'elle expire. Se mettre en pause revenait à
-   * arrêter la partie de tout le monde — l'exact contraire de ce que la pause
-   * promet, puisqu'un robot est censé jouer à votre place.
-   *
-   * Rend le joueur au nom duquel le serveur doit relancer, ou `null` quand un
-   * humain est en mesure de le faire lui-même — c'est alors à lui de donner le
-   * rythme, et la table lit ses scores tant qu'elle veut.
-   */
-  private scoringAdvancer(): Player | null {
-    if (this.state.phase !== 'round-scoring') return null;
-
-    if (this.state.pace === 'async') {
-      // Chacun peut relancer : la table n'est bloquée que si plus personne
-      // n'est en mesure de le faire.
-      if (this.state.players.some((p) => this.isAwake(p))) return null;
-      return this.state.players.find((p) => !p.eliminated) ?? null;
-    }
-
-    // En direct, la barre est à l'hôte, et à lui seul.
-    const host = this.state.players.find((p) => p.id === this.state.hostId);
-    if (!host) return null;
-    if (this.playsItself(host) || host.eliminated) return host;
-    // Un hôte coupé est aussi absent qu'un hôte en pause, tant qu'il reste
-    // quelqu'un devant les scores. S'il est seul, rien ne presse : la table
-    // l'attend, et il retrouve son décompte au lieu d'une manche entamée.
-    return !host.connected && this.isWatched() ? host : null;
-  }
-
-  /** Un humain a la table sous les yeux. Celui qui a abandonné est parti pour de bon. */
-  private isWatched(): boolean {
-    return this.state.players.some((p) => !isBotId(p.id) && !p.forfeited && p.connected);
-  }
-
-  /** Un humain encore en jeu et qui tient sa place : la partie peut l'attendre. */
-  private isAwake(player: Player): boolean {
-    return !isBotId(player.id) && !player.eliminated && !player.away;
-  }
-
-  /**
-   * Plus personne pour qui jouer.
-   *
-   * Au redémarrage du serveur, chaque table asynchrone dont le joueur attendu
-   * est en pause reprenait sa partie toute seule, à un coup par 800 ms, vers
-   * zéro socket — et comme chaque coup rafraîchit `updatedAt`, le balayage ne
-   * la fermait jamais. Trente tables restaurées, c'était plusieurs minutes de
-   * processeur et de disque après chaque bascule de conteneur.
-   *
-   * L'absence de spectateur ne suffit pourtant pas à s'arrêter : une table
-   * asynchrone est vide par nature. Tant qu'un humain tient sa place, les robots
-   * finissent leurs tours — quelques coups, pas davantage, puisque la chaîne
-   * s'arrête sur lui et le fait prévenir. S'arrêter avant, c'était laisser la
-   * partie en suspens sur un robot que personne n'attendait plus.
-   *
-   * En temps réel on continue le temps de la grâce : la table est vide parce que
-   * quelqu'un a perdu sa connexion trente secondes, et elle doit tourner pour
-   * lui. Au-delà, tout le monde est parti. Continuer reviendrait à finir la
-   * partie entre robots et à inscrire une défaite à des joueurs absents ; elle
-   * attend plutôt le premier qui revient, ou le balayage.
-   */
-  private isDormant(): boolean {
-    if (this.state.pace !== 'async') return !this.state.players.some((p) => this.isAround(p));
-    return !this.isWatched() && !this.state.players.some((p) => this.isAwake(p));
-  }
-
-  /**
    * Ce que la table doit jouer d'elle-même maintenant, ou `null`.
    *
    * Une seule fonction répond, pour le décompte comme pour le tour de jeu, et
@@ -754,14 +507,14 @@ export class Room {
    * armé est encore le bon.
    */
   private nextAutoplay(): Autoplay | null {
-    if (this.isDormant()) return null;
+    if (isDormant(this.state, this.graces)) return null;
 
     /*
      * Le décompte s'enchaîne tout seul quand celui qui devrait le faire n'est
      * pas là. Traité avant le tour de jeu parce que c'est une autre phase, avec
      * un autre rythme : on laisse le temps de lire les scores.
      */
-    const advancer = this.scoringAdvancer();
+    const advancer = scoringAdvancer(this.state, this.graces);
     if (advancer) {
       return {
         key: `scoring:${this.state.roundIndex}:${advancer.id}`,
@@ -770,10 +523,10 @@ export class Room {
       };
     }
 
-    const pending = this.pendingPlayer();
-    if (!pending || !this.playsItself(pending)) return null;
+    const pending = pendingPlayer(this.state);
+    if (!pending || !playsItself(this.state, pending, this.graces)) return null;
     return {
-      key: this.turnKey()!,
+      key: turnKey(this.state)!,
       delayMs: this.options.botDelayMs ?? config.botDelayMs,
       play: () => this.playBotTurn(),
     };
@@ -782,28 +535,19 @@ export class Room {
   /**
    * Arme le minuteur du prochain coup automatique.
    *
-   * Il appartient au tour qui l'a armé, comme le minuteur des joueurs. Tant que
-   * la clé ne change pas on n'y touche pas — un voisin qui se déconnecte ne
-   * repousse pas le robot — et dès qu'elle change, l'ancien est annulé. Sans
-   * cette clé, un minuteur armé pour un tour révolu occupait la place : l'hôte
-   * qui sortait de pause et lançait la manche dans les six secondes laissait le
-   * robot donneur sans minuteur, et la table figée.
+   * Il appartient au tour qui l'a armé, voir `KeyedTimer` : l'hôte qui sortait de
+   * pause et lançait la manche dans les six secondes laissait sinon le robot
+   * donneur sans minuteur, et la table figée.
    */
   private scheduleAutoplay(): void {
     const next = this.disposed ? null : this.nextAutoplay();
-    const key = next?.key ?? null;
-    if (key === this.autoplayKey) return;
-
-    if (this.autoplayTimer) clearTimeout(this.autoplayTimer);
-    this.autoplayTimer = null;
-    this.autoplayKey = key;
-    if (!next) return;
+    if (!next) return this.autoplay.disarm();
 
     // Un coup qui ne passe pas se retente de moins en moins souvent : assez pour
     // que la table reparte dès que la cause est levée, pas assez pour qu'elle
     // occupe le serveur et le journal en attendant.
     const delay = Math.min(next.delayMs * 2 ** this.autoplayFailures, AUTOPLAY_RETRY_MAX_MS);
-    this.autoplayTimer = setTimeout(() => this.runAutoplay(next.key), delay + this.restoreDelayMs);
+    this.autoplay.arm(next.key, delay + this.restoreDelayMs, () => this.runAutoplay(next.key));
   }
 
   /**
@@ -814,8 +558,7 @@ export class Room {
    * défaut — à condition que rien n'ait bougé, sinon on jouerait deux fois.
    */
   private runAutoplay(key: string): void {
-    this.autoplayTimer = null;
-    this.autoplayKey = null;
+    this.autoplay.forget();
     if (this.disposed) return;
 
     // On redemande au dernier moment plutôt que de croire la photo prise à
@@ -850,19 +593,19 @@ export class Room {
    * deux de ces gels sur trois, le programmateur croyait n'avoir rien à faire.
    */
   checkStalled(now = Date.now()): void {
-    if (this.disposed || this.state.pace === 'async' || !this.isWatched()) return;
+    if (this.disposed || this.state.pace === 'async' || !isWatched(this.state)) return;
     // Un tour minuté a le droit de durer jusqu'à son échéance, et pas au-delà.
-    const deadline = this.isTurnTimed() ? this.turnDeadline : null;
+    const deadline = isTurnTimed(this.state, this.graces) ? this.turnClock.dueAt : null;
     if (now - Math.max(this.updatedAt, deadline ?? 0) <= STALLED_AFTER_MS) return;
-    if (!this.awaitsServer()) return;
+    if (!awaitsServer(this.state, this.graces)) return;
 
     Room.stalledTables += 1;
     const seconds = Math.round((now - this.updatedAt) / 1000);
     log('error', 'table.stalled', { ...this.whereabouts(), seconds, sinceStart: Room.stalledTables });
     const before = this.state;
     this.autoplayFailures = 0;
-    this.autoplayKey = null;
-    this.lastTurnKey = null;
+    this.autoplay.forget();
+    this.turnClock.forget();
     try {
       if (this.state.phase === 'round-scoring') this.apply({ type: 'NEXT_ROUND', playerId: this.state.hostId });
       else this.forceDefaultMove();
@@ -873,68 +616,30 @@ export class Room {
     }
   }
 
-  /** Est-ce au serveur de faire avancer la table, et non à un humain qui est là ? */
-  private awaitsServer(): boolean {
-    const { phase, players, hostId } = this.state;
-    if (phase === 'lobby' || phase === 'game-over') return false;
-    if (this.isTurnTimed()) return true; // son temps est écoulé depuis longtemps
-    const expected = phase === 'round-scoring' ? players.find((p) => p.id === hostId) : this.pendingPlayer();
-    return !expected || !this.isAwake(expected) || !expected.connected;
-  }
-
   /**
-   * Le coup le plus bête qui soit légal, quand le robot a échoué.
+   * Joue le coup de secours, quand le robot a échoué.
    *
    * Sans lui, une table dont le robot lève une exception reste figée pour
    * toujours : le minuteur de tour n'est pas réarmé, personne d'autre ne peut
    * jouer, et les humains n'ont plus que « quitter » comme issue.
    */
   private forceDefaultMove(): void {
-    const pending = this.pendingPlayer();
+    const pending = pendingPlayer(this.state);
     if (!pending) return;
     try {
-      if (this.state.phase === 'dealing') {
-        this.apply({ type: 'DEAL', playerId: pending.id, handSize: defaultDealChoice() });
-        return;
-      }
-      const round = this.state.round;
-      if (!round) return;
-      if (round.turnStep === 'discard') {
-        // Une main vide au moment de défausser n'existe pas dans les règles —
-        // mais si l'état y arrive quand même, mieux vaut ne rien poser que
-        // planter une seconde fois sur le chemin de secours.
-        if ((round.hands[pending.id] ?? []).length === 0) return;
-        this.apply({ type: 'DISCARD', playerId: pending.id, cardIds: defaultDiscard(this.state, pending.id) });
-      } else {
-        this.apply({ type: 'DRAW', playerId: pending.id, from: defaultDraw(this.state) });
-      }
+      const action = rescueAction(this.state, pending.id);
+      if (action) this.apply(action);
     } catch (error) {
       this.complain('autoplay.default_failed', error);
     }
   }
 
   private playBotTurn(): void {
-    const pending = this.pendingPlayer();
-    if (!pending || !this.playsItself(pending)) return;
+    const pending = pendingPlayer(this.state);
+    if (!pending || !playsItself(this.state, pending, this.graces)) return;
 
-    const move = botMove(this.state, pending.id, { announce: isBotId(pending.id) });
-    if (!move) return;
-
-    const playerId = pending.id;
-    switch (move.kind) {
-      case 'deal':
-        this.apply({ type: 'DEAL', playerId, handSize: move.handSize });
-        break;
-      case 'zap':
-        this.apply({ type: 'CALL_ZAP', playerId });
-        break;
-      case 'discard':
-        this.apply({ type: 'DISCARD', playerId, cardIds: move.cardIds });
-        break;
-      case 'draw':
-        this.apply({ type: 'DRAW', playerId, from: move.from });
-        break;
-    }
+    const action = botAction(this.state, pending.id);
+    if (action) this.apply(action);
   }
 
   /**
@@ -978,9 +683,7 @@ export class Room {
     // Le socket d'abord, l'état ensuite : c'est le changement d'état qui
     // relance la table, et elle ne repart que si quelqu'un la regarde.
     // Dans l'autre ordre, elle se croyait encore vide et ne repartait jamais.
-    let set = this.sockets.get(userId);
-    if (!set) this.sockets.set(userId, (set = new Set()));
-    set.add(socket);
+    this.tabs.add(userId, socket);
 
     // On se fie à l'état, pas au minuteur de grâce : après un redémarrage du
     // serveur, les joueurs sont marqués déconnectés sans qu'aucun minuteur
@@ -1011,12 +714,7 @@ export class Room {
    */
   detach(userId: string, socket: Tab): void {
     void socket.leave(this.code);
-    const set = this.sockets.get(userId);
-    if (!set) return;
-    set.delete(socket);
-    if (set.size > 0) return;
-    this.sockets.delete(userId);
-    if (!this.isMember(userId)) return;
+    if (!this.tabs.remove(userId, socket) || !this.isMember(userId)) return;
 
     // La grâce s'ouvre avant que la table n'apprenne la coupure : c'est elle
     // qui dit si le joueur est encore attendu ou déjà remplacé.
@@ -1032,19 +730,13 @@ export class Room {
   private startGrace(userId: string): number {
     this.clearAbsence(userId);
     const graceMs = this.options.disconnectGraceMs ?? config.disconnectGraceMs;
-    const timer = setTimeout(() => {
-      this.graceTimers.delete(userId);
-      this.onGraceExpired(userId, graceMs);
-    }, graceMs);
-    this.graceTimers.set(userId, timer);
+    this.graces.start(userId, graceMs, () => this.onGraceExpired(userId, graceMs));
     return graceMs;
   }
 
   private clearAbsence(userId: string): void {
-    for (const timers of [this.graceTimers, this.seatTimers]) {
-      clearTimeout(timers.get(userId));
-      timers.delete(userId);
-    }
+    this.graces.cancel(userId);
+    this.seatHolds.cancel(userId);
   }
 
   /**
@@ -1056,15 +748,11 @@ export class Room {
    * bon moment, mais la barre passe : les autres n'attendent pas après lui.
    */
   private onGraceExpired(userId: string, graceMs: number): void {
-    if (this.disposed || this.sockets.has(userId)) return;
+    if (this.disposed || this.tabs.has(userId)) return;
     if (this.state.phase === 'lobby') {
       this.relieveAbsentHost();
       const lobbyMs = this.options.lobbyGraceMs ?? graceMs * LOBBY_GRACE_FACTOR;
-      const timer = setTimeout(() => {
-        this.seatTimers.delete(userId);
-        this.releaseSeat(userId);
-      }, Math.max(0, lobbyMs - graceMs));
-      this.seatTimers.set(userId, timer);
+      this.seatHolds.start(userId, Math.max(0, lobbyMs - graceMs), () => this.releaseSeat(userId));
     } else {
       // Le siège change de mains : à un robot, ou à personne si la table est vide.
       this.rearm();
@@ -1080,7 +768,7 @@ export class Room {
    * la table entière.
    */
   private releaseSeat(userId: string): void {
-    if (this.disposed || this.state.phase !== 'lobby' || this.sockets.has(userId)) return;
+    if (this.disposed || this.state.phase !== 'lobby' || this.tabs.has(userId)) return;
     if (this.state.players.some((p) => !isBotId(p.id) && p.id !== userId)) this.removePlayer(userId);
   }
 
@@ -1094,17 +782,11 @@ export class Room {
   private relieveAbsentHost(): void {
     if (this.state.phase !== 'lobby') return;
     const host = this.state.players.find((p) => p.id === this.state.hostId);
-    if (host && this.isAround(host)) return;
+    if (host && isAround(host, this.graces)) return;
     const heir = this.state.players.find((p) => !isBotId(p.id) && p.connected);
     if (!heir) return;
     this.apply({ type: 'PASS_HOST', playerId: heir.id });
     this.emitEvent({ type: 'host-changed', hostId: heir.id });
-  }
-
-  /** Un humain connecté, ou coupé depuis trop peu de temps pour le compter absent. */
-  private isAround(player: Player): boolean {
-    if (isBotId(player.id) || player.forfeited) return false;
-    return player.connected || this.graceTimers.has(player.id);
   }
 
   /** `pausedUntil` : il sort parce qu'il est écarté des tables ouvertes à tous, jusqu'à cette date. */
@@ -1134,23 +816,21 @@ export class Room {
    * où il n'est plus.
    */
   private dismiss(userId: string, code: RoomClosedCode, reason: string, until?: number): void {
-    for (const socket of this.sockets.get(userId) ?? []) {
+    for (const socket of this.tabs.of(userId)) {
       socket.emit('room:closed', { reason, code, ...(until && { until }) });
       void socket.leave(this.code);
     }
-    this.sockets.delete(userId);
+    this.tabs.forget(userId);
   }
 
   leave(userId: string, socket: Tab): void {
-    const set = this.sockets.get(userId);
-    set?.delete(socket);
-    if (set?.size === 0) this.sockets.delete(userId);
+    this.tabs.remove(userId, socket);
     void socket.leave(this.code);
     const removed = this.removePlayer(userId);
     // Une partie commencée ne rend pas les sièges : celui qui quitte reste à
     // table, marqué absent, et son tour se jouera tout seul. Sans ce marquage,
     // la table le croirait présent et l'attendrait à chaque tour.
-    if (!removed.ok && this.isMember(userId) && !this.sockets.has(userId)) {
+    if (!removed.ok && this.isMember(userId) && !this.tabs.has(userId)) {
       this.apply({ type: 'SET_CONNECTED', playerId: userId, connected: false });
     }
     if (this.connectedCount() === 0) this.callbacks.onEmpty?.(this);
@@ -1177,9 +857,7 @@ export class Room {
     if (!result.ok) return result;
 
     if (socket) {
-      const set = this.sockets.get(userId);
-      set?.delete(socket);
-      if (set?.size === 0) this.sockets.delete(userId);
+      this.tabs.remove(userId, socket);
       void socket.leave(this.code);
     }
     this.emitEvent({ type: 'player-left', playerId: userId, pseudo });
@@ -1188,7 +866,7 @@ export class Room {
   }
 
   connectedCount(): number {
-    return this.sockets.size;
+    return this.tabs.size;
   }
 
   /**
@@ -1198,7 +876,7 @@ export class Room {
    * depuis cinq minutes ne fait pas une table où envoyer un inconnu.
    */
   humanCount(): number {
-    return this.state.players.filter((p) => this.isAround(p)).length;
+    return this.state.players.filter((p) => isAround(p, this.graces)).length;
   }
 
   /* ---------------------------------------------------------------- */
@@ -1212,17 +890,13 @@ export class Room {
 
   dispose(): void {
     this.disposed = true;
-    if (this.autoplayTimer) clearTimeout(this.autoplayTimer);
-    if (this.turnTimer) clearTimeout(this.turnTimer);
-    for (const timers of [this.graceTimers, this.seatTimers]) {
-      for (const timer of timers.values()) clearTimeout(timer);
-      timers.clear();
+    this.autoplay.stop();
+    this.turnClock.stop();
+    this.graces.cancelAll();
+    this.seatHolds.cancelAll();
+    for (const [, tabs] of this.tabs) {
+      for (const socket of tabs) void socket.leave(this.code);
     }
-    this.autoplayTimer = null;
-    this.turnTimer = null;
-    for (const sockets of this.sockets.values()) {
-      for (const socket of sockets) void socket.leave(this.code);
-    }
-    this.sockets.clear();
+    this.tabs.clear();
   }
 }

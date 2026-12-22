@@ -76,7 +76,7 @@ export const pt: Messages = {
     live: 'Ao vivo',
     async: 'Cada um a seu tempo',
     asyncRule: 'Cada um tem 24 horas para jogar. Passado esse prazo, é excluído do jogo; em pausa, um robô joga por ele.',
-    zapAt: 'Anuncia-se com',
+    zapAt: 'Anuncia-se com no máximo',
     points: (n) => `${n} pontos`,
     runs: 'Sequências',
     sameSuit: 'Mesmo naipe',
@@ -438,7 +438,7 @@ export const pt: Messages = {
     took: (card) => `Levou ${card}.`,
     playsTakes: (pseudo, cards, card) => `${pseudo} baixa ${cards} e leva ${card}.`,
     takes: (pseudo, card) => `${pseudo} leva ${card}.`,
-    playedForYou: (cards) => `Baixado por si: ${cards}.`,
+    playedForYou: (cards) => `Baixado em seu lugar: ${cards}.`,
     announces: (pseudo) => `${pseudo} anuncia ZapZap.`,
     youAnnounce: 'Anunciou ZapZap.',
     confirmZap: 'Prima outra vez para anunciar ZapZap. Se falhar, são mais 30 pontos.',
@@ -464,7 +464,7 @@ export const pt: Messages = {
         title: 'Quanto valem as cartas',
         body: [
           'Ás: 1 ponto. De 2 a 10: o seu valor. Valete, Dama, Rei: 10 pontos. Joker: 0.',
-          '~Esse valor só conta na contagem. Não influencia o que pode baixar — aí o que manda é o valor da carta. Um Rei e uma Dama valem 10 os dois, mas não fazem par.',
+          '~Estes pontos só contam na contagem. Não influenciam o que pode baixar — aí o que manda é o valor da carta. Um Rei e uma Dama valem 10 os dois, mas não fazem par.',
         ],
       },
       {
@@ -582,7 +582,17 @@ export const pt: Messages = {
       'A sua sessão neste dispositivo foi terminada a partir de outro. Para recuperar a conta, mostre um código onde ela ainda esteja aberta e depois toque em “Já tenho uma conta”.',
     awayMail: 'Ou escolha um nome e depois peça, no seu perfil, uma ligação para o seu endereço de e-mail.',
     notYet: (date) =>
-      `Esta conta foi aberta aqui com um código. Por segurança, pode fazê-lo já onde esse código foi mostrado, mas aqui só a partir de ${date}.`,
+      `Esta conta foi aberta aqui com um código. Por segurança, algumas ações só serão possíveis aqui a partir de ${date}. Onde esse código foi mostrado, já pode fazê-las.`,
+    from: (date) => `Possível aqui a partir de ${date}.`,
+  },
+
+  myData: {
+    download: 'Transferir os meus dados',
+    what:
+      'O que o servidor guarda sobre si. Este ficheiro não nomeia nenhum outro jogador e não diz se há denúncias sobre si.',
+    save: 'Guardar o ficheiro',
+    look: (name) =>
+      `Procure ${name} nas suas transferências. Se não estiver lá, este navegador não consegue guardá-lo: tente noutro dispositivo.`,
   },
 
   verify: {
@@ -641,7 +651,7 @@ export const pt: Messages = {
     searchingDetail: 'A sua mesa está aberta a todos. Espere por jogadores, ou comece com robôs.',
     startWithBots: 'Começar com dois robôs',
     orInvite: 'Ou convide alguém com este código',
-    ruleZap: (n) => `Anuncia-se com ${n} pontos`,
+    ruleZap: (n) => `Anuncia-se com ${n} pontos ou menos`,
     ruleRuns: (min, same) => `Sequências desde ${min}, ${same ? 'mesmo naipe' : 'qualquer naipe'}`,
     ruleAnyCard: 'Leva-se qualquer carta de uma sequência',
     ruleJokers: 'Com jokers',
