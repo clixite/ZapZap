@@ -10,7 +10,7 @@ import type { Db } from './db/db';
 import { UsersRepo } from './db/users.repo';
 import { profileSchema } from './profile';
 import type { PushService } from './push/push';
-import { RateLimiter } from './rateLimit';
+import { GuestQuota, RateLimiter } from './rateLimit';
 import { securityHeaders } from './security';
 import { serveClient } from './staticFiles';
 
@@ -35,19 +35,6 @@ const subscriptionSchema = z.object({
 });
 
 /**
- * Création de comptes : 30 d'un coup, puis un toutes les vingt secondes.
- *
- * Chaque compte est une ligne en base pour toujours : sans plafond, une boucle
- * `curl` remplit le disque. Mais la limite est par **adresse IP**, et une
- * adresse IP n'est pas une personne : derrière la box d'un café, d'une école ou
- * d'une famille, tout le monde partage la même. Dix d'un coup — la valeur
- * précédente — refusait le compte au onzième joueur d'une soirée, avec pour
- * seul recours d'attendre une minute sans savoir pourquoi. Trente laisse passer
- * une tablée entière et arrête toujours net une boucle automatisée.
- */
-const guestLimiter = new RateLimiter(30, 1 / 20);
-
-/**
  * L'API.
  *
  * Tout ce qui concerne une partie en cours passe par les WebSockets, où l'état
@@ -66,6 +53,8 @@ export function createApp(
 ): Express {
   const app = express();
   const users = new UsersRepo(db);
+  const guestQuota = new GuestQuota();
+  const quotaJournal = new RateLimiter(1, 1 / 60);
 
   app.use(securityHeaders());
 
@@ -103,13 +92,19 @@ export function createApp(
    * premier coup.
    */
   app.post('/api/guest', (req, res) => {
-    if (!guestLimiter.allow(req.ip ?? 'unknown')) {
-      res.status(429).json({ error: 'RATE_LIMITED' });
-      return;
-    }
+    // La demande d'abord : un pseudo refusé ne crée rien, il ne coûte rien.
     const parsed = profileSchema.safeParse(req.body);
     if (!parsed.success) {
       res.status(400).json({ error: 'INVALID_PAYLOAD' });
+      return;
+    }
+    const blockedBy = guestQuota.blockedBy(req.ip);
+    if (blockedBy) {
+      // Le plafond commun ne se touche pas en temps normal : que cela se voie.
+      if (blockedBy === 'plafond' && quotaJournal.allow('plafond')) {
+        console.error('[comptes] plafond de création atteint, toutes adresses confondues');
+      }
+      res.status(429).json({ error: 'RATE_LIMITED' });
       return;
     }
     const id = newUserId();
