@@ -476,9 +476,10 @@ function Choice<T extends string>({
   onChange: (value: T) => void;
 }) {
   return (
-    <div className="flex flex-wrap items-center justify-between gap-x-3 rounded-xl bg-storm-800 px-3 py-2">
-      <span className="min-w-0 flex-1 truncate text-sm">{label}</span>
-      <div className="flex shrink-0 gap-1" role="radiogroup" aria-label={label} tabIndex={-1} onKeyDown={walkRadios}>
+    <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-xl bg-storm-800 px-3 py-2">
+      {/* Une question se lit en entier : faute de place, elle passe au-dessus des réponses. */}
+      <span className="text-sm">{label}</span>
+      <div className="ml-auto flex max-w-full gap-1" role="radiogroup" aria-label={label} tabIndex={-1} onKeyDown={walkRadios}>
         {options.map(([key, text]) => (
           <button
             key={key}
@@ -495,7 +496,7 @@ function Choice<T extends string>({
           </button>
         ))}
       </div>
-      {note && <p className="w-full pt-1.5 text-xs text-balance text-paper-300">{note}</p>}
+      {note && <p className="w-full pt-0.5 text-xs text-balance text-paper-300">{note}</p>}
     </div>
   );
 }

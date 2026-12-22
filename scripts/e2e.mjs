@@ -954,6 +954,19 @@ story('salon : code, invitation, réglages', async () => {
   check(!(await page.getByRole('radiogroup').first().isVisible().catch(() => false)), 'les réglages attendent qu’on les demande');
   await rules.click();
 
+  // Sur le plus petit téléphone, « Suites » se lisait « S… » : une question se lit en entier.
+  const { width, height } = page.viewportSize();
+  await page.setViewportSize({ width: 320, height });
+  const cut = await page.getByRole('radiogroup').evaluateAll((groups) =>
+    groups
+      .map((group) => group.previousElementSibling)
+      .filter((label) => label && label.scrollWidth > label.clientWidth)
+      .map((label) => label.textContent),
+  );
+  check(cut.length === 0, `à 320 px, chaque réglage dit son nom en entier${cut.length ? ` (coupés : ${cut.join(', ')})` : ''}`);
+  await checkNoHorizontalOverflow(page, 'Réglages à 320 px');
+  await page.setViewportSize({ width, height });
+
   // Chaque réglage doit se voir prendre effet : un réglage qui ne remonte pas
   // est pire que pas de réglage du tout.
   for (const [label, value] of [
