@@ -133,7 +133,7 @@ describe('mon tour', () => {
       type: 'discarded', playerId: 'me', combo: single(C('S', 4)),
     });
     vi.advanceTimersByTime(1_000);
-    expect(texts()).toEqual(['À vous de défausser.', 'À vous de piocher. À prendre : Roi de trèfle.']);
+    expect(texts()).toEqual(['À vous de défausser.', 'À vous de piocher. À prendre\u00a0: Roi de trèfle.']);
   });
 
   it('dit la carte que je viens de tirer, et ce que vaut ma main', () => {
@@ -158,7 +158,7 @@ describe('mon tour', () => {
       type: 'discarded', playerId: 'me', combo: single(C('H', 12)),
     });
     narrator.hear({ type: 'drew-stock', playerId: 'me' });
-    expect(texts()).toEqual(['Posé à votre place : Dame de cœur.', 'Vous piochez 7 de carreau. Votre main vaut 11 points.']);
+    expect(texts()).toEqual(['Posé à votre place\u00a0: Dame de cœur.', 'Vous piochez 7 de carreau. Votre main vaut 11 points.']);
   });
 
   it('dit que c’est à moi de donner', () => {
@@ -214,13 +214,13 @@ describe('la fin de manche', () => {
     vi.advanceTimersByTime(REVEAL_AT - 10);
     expect(texts()).toEqual(['Volt annonce ZapZap.']);
     vi.advanceTimersByTime(20);
-    expect(texts()).toEqual(['Volt annonce ZapZap.', 'Réussi ! Vous prenez 9 points. Votre total : 43 points.']);
+    expect(texts()).toEqual(['Volt annonce ZapZap.', 'Réussi\u00a0! Vous prenez 9 points. Votre total\u00a0: 43 points.']);
   });
 
   it('dit tout de suite où l’on en est quand on arrive en plein décompte', () => {
     step(scored(false, 0, 34));
     vi.advanceTimersByTime(1_000);
-    expect(texts()).toEqual(['Volt annonce ZapZap. Contré ! Vous ne prenez aucun point. Votre total : 34 points.']);
+    expect(texts()).toEqual(['Volt annonce ZapZap. Contré\u00a0! Vous ne prenez aucun point. Votre total\u00a0: 34 points.']);
   });
 
   it('ne traîne pas les coups d’avant l’annonce', () => {

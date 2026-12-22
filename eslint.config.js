@@ -76,10 +76,11 @@ export default defineConfig(
       'jsx-a11y/anchor-is-valid': ['error', { specialLink: ['to'] }],
       // Le bouton sans nom, absent des règles recommandées. Nos icônes sont muettes :
       // seules dans un bouton, elles ne le nomment pas. Un champ, lui, a son étiquette,
-      // et l'angle vide d'un tableau n'a rien à dire.
+      // et l'angle vide d'un tableau n'a rien à dire. `a` est ajouté pour nos `Link` :
+      // sans `href`, la règle ne les prenait pas pour des liens.
       'jsx-a11y/control-has-associated-label': [
         'error',
-        { controlComponents: ['Icon*'], ignoreElements: ['input', 'textarea', 'select', 'td'], depth: 5 },
+        { controlComponents: ['Icon*', 'a'], ignoreElements: ['input', 'textarea', 'select', 'td'], depth: 5 },
       ],
       'jsx-a11y/no-aria-hidden-on-focusable': 'error',
       'jsx-a11y/no-interactive-element-to-noninteractive-role': 'error',

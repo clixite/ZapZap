@@ -25,7 +25,7 @@
 
 import { spawn } from 'node:child_process';
 import { randomInt } from 'node:crypto';
-import { existsSync, mkdirSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { fileURLToPath } from 'node:url';
 import { devices } from 'playwright';
@@ -134,6 +134,99 @@ async function checkTapTargets(page, where) {
     total > 0 && small.length === 0,
     `${where} : ${total} cibles tactiles, toutes ≥ 44 px${small.length ? ` — ${small.join(', ')}` : ''}`,
   );
+}
+
+/** Le contrôleur, donné au navigateur par son protocole : notre politique de sécurité refuserait la balise. */
+const AXE = readFileSync(fileURLToPath(import.meta.resolve('axe-core/axe.min.js')), 'utf8');
+
+/** Ce que le contrôleur signale à tort. Une ligne par exception, avec sa raison. */
+const NOT_A_FAULT = [
+  // La lettre d'une figure est un dessin, pas une étiquette : on dit « valet de pique », jamais « V ».
+  ['label-content-name-mismatch', '[data-card]'],
+  // Une carte posée en recouvre une autre, il ne sait pas lire dessous. `colours.test.ts` tient leur encre.
+  ['color-contrast', '[data-card] *'],
+  // Le numéro de version est toujours en bas de l'écran, où le fond réel est sombre : 4,98 mesuré.
+  ['color-contrast', 'p.text-paper-300\\/60'],
+];
+
+/**
+ * De quoi mesurer les couleurs : le contrôleur renonce devant un dégradé ou un
+ * texte recouvert, sans rien dire. L'accueil passait ainsi sans être regardé. Le
+ * fond prend donc partout sa teinte la plus claire, la pire pour nos textes, et les
+ * zones de toucher transparentes posées sur les sièges s'effacent. Sans transition :
+ * lue aussitôt, la couleur serait encore celle d'avant.
+ */
+const FLAT = `
+  *, *::before, *::after { transition: none !important }
+  body { background: var(--color-storm-700) !important }
+  [class*="gradient"] { background-image: none !important }
+  button.absolute.inset-0 { display: none !important }`;
+
+/** Les défauts sérieux de l'écran tel qu'il est, et les textes dont la couleur n'a pas pu être lue. */
+const lookForFaults = (page) =>
+  page.evaluate(
+    async ({ flat, notAFault }) => {
+      // À mi-fondu, un texte est trop pâle : on attend la fin de ce qui finit bientôt.
+      // Jamais plus : la jauge d'un tour dure une minute, et une animation annulée
+      // au mauvais instant ne finit pas du tout.
+      const soon = 2_000;
+      const ending = document.getAnimations().filter((a) => a.effect?.getComputedTiming().endTime <= soon);
+      const late = new Promise((resolve) => setTimeout(resolve, soon));
+      await Promise.race([Promise.allSettled(ending.map((a) => a.finished)), late]);
+
+      const { axe } = window;
+      const serious = ({ impact }) => impact === 'serious' || impact === 'critical';
+      const told = (rules) =>
+        rules.filter(serious).flatMap(({ id, nodes }) =>
+          nodes
+            .filter(({ element }) => !notAFault.some(([rule, selector]) => rule === id && element.matches(selector)))
+            // Une lettre seule, un symbole : pas de quoi juger, il le dit et il a raison.
+            .filter(({ any }) => !['shortTextContent', 'nonBmp'].includes(any[0]?.data?.messageKey))
+            .map(({ element, any }) => `${id} « ${element.textContent.trim().slice(0, 30)} » ${any[0]?.message ?? ''}`),
+        );
+
+      const seen = await axe.run(document, { elementRef: true, rules: { 'color-contrast': { enabled: false } } });
+      const sheet = new CSSStyleSheet();
+      // Sur un écran qui défile, les boîtes du fond s'arrêtent à la première page : un
+      // paragraphe à cheval sur sa limite n'aurait pas un seul fond, mais deux.
+      const whole = `${document.documentElement.scrollHeight}px !important`;
+      sheet.replaceSync(`${flat} body, #root, #root > * { min-height: ${whole} }`);
+      document.adoptedStyleSheets = [sheet];
+      const colours = await axe.run(document, { elementRef: true, runOnly: ['color-contrast'] });
+      document.adoptedStyleSheets = [];
+      return { faults: told([...seen.violations, ...colours.violations]), unread: told(colours.incomplete) };
+    },
+    { flat: FLAT, notAFault: NOT_A_FAULT },
+  );
+
+/**
+ * Ce qu'un lecteur d'écran, ou un œil fatigué, ne pourrait pas utiliser.
+ *
+ * Le lint relit le code ; il ne voit ni les couleurs ni l'écran assemblé. axe-core
+ * les lit tels qu'ils s'affichent, sur un téléphone puis sur un ordinateur. Seuls
+ * les défauts sérieux et critiques comptent, et les textes dont il n'a pas su lire
+ * la couleur : ne pas savoir n'est pas réussir. Pour ceux-là on regarde à nouveau,
+ * le temps qu'une carte en vol ou une annonce ait fini de passer devant.
+ */
+async function checkAccessible(page, where) {
+  const size = page.viewportSize();
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.evaluate(AXE);
+  for (const [format, viewport] of [
+    ['téléphone', { width: 390, height: 844 }],
+    ['ordinateur', { width: 1280, height: 800 }],
+  ]) {
+    await page.setViewportSize(viewport);
+    let { faults, unread } = await lookForFaults(page);
+    for (let again = 0; again < 10 && unread.length > 0 && faults.length === 0; again++) {
+      await page.waitForTimeout(500);
+      ({ faults, unread } = await lookForFaults(page));
+    }
+    const told = [...faults, ...unread];
+    check(told.length === 0, `${where}, sur ${format} : aucun obstacle sérieux${told.length ? ` — ${told.join(' | ')}` : ''}`);
+  }
+  await page.setViewportSize(size);
+  await page.emulateMedia({ reducedMotion: null });
 }
 
 /** Entièrement dans la fenêtre, tel que l'écran s'ouvre — sans faire défiler quoi que ce soit. */
@@ -929,7 +1022,7 @@ story('premier joueur : le tutoriel', async () => {
   await player.page.getByRole('button', { name: 'Suivant' }).click();
   await player.page.getByRole('button', { name: 'Suivant' }).click();
   check(
-    await eventuallyVisible(player.page.getByText(/ZapZap : le pari/)),
+    await eventuallyVisible(player.page.getByText(/ZapZap\s: le pari/)),
     'les quatre étapes se parcourent jusqu’à l’annonce',
   );
   await capture(player.page, 'tutoriel-4');
@@ -1457,6 +1550,39 @@ story('cartes passées et réactions', async () => {
   await page.getByLabel('Envoyer une réaction').click();
   check(await eventuallyVisible(page.getByRole('group', { name: 'Réactions' })), 'la rangée de réactions s’ouvre');
   await closePlayer(player);
+});
+
+story('rien n’arrête un lecteur d’écran', async () => {
+  const context = await newContext();
+  const page = await context.newPage();
+  await page.goto('/');
+  await page.getByLabel('Votre pseudo').waitFor({ timeout: SETUP_TIMEOUT });
+  await checkAccessible(page, 'l’inscription');
+  await signUp(page, 'Louise');
+  await page.getByRole('button', { name: /Jouer maintenant/ }).waitFor({ timeout: SETUP_TIMEOUT });
+  await checkAccessible(page, 'l’accueil');
+  await page.goto('/profil');
+  await page.getByRole('heading', { level: 1 }).waitFor();
+  await checkAccessible(page, 'le profil');
+  await page.goto('/regles');
+  await page.getByRole('heading', { level: 1 }).waitFor();
+  await checkAccessible(page, 'les règles');
+  await page.goto('/');
+  await createTable(page);
+  await addBots(page, 1);
+  await checkAccessible(page, 'le salon');
+  await context.close();
+
+  // Le décompte et la fin se vérifient là où une partie y arrive : « fin de partie ».
+  const { host, guest } = await tableForTwo('Alice', 'Bruno');
+  const active = await whoSees([host, guest], myTurnBanner);
+  await checkAccessible(active.page, 'la table à mon tour');
+  await checkAccessible((active === host ? guest : host).page, 'la table au tour d’un autre');
+  await active.page.getByRole('button', { name: /^Masquer ou signaler/ }).click();
+  await active.page.getByRole('dialog').waitFor();
+  await checkAccessible(active.page, 'la feuille « masquer, signaler »');
+  await closePlayer(guest);
+  await closePlayer(host);
 });
 
 story('masquer un joueur, ou le signaler', async () => {
@@ -2634,6 +2760,8 @@ story('fin de partie et revanche', async () => {
       const hands =
         (await rows.filter({ has: host.page.locator('[data-card]') }).count()) +
         (await rows.filter({ hasText: 'Main vide' }).count());
+      // Une fois suffit : les décomptes se ressemblent, et la partie en compte dix.
+      if (lastRecap === null) await checkAccessible(host.page, 'le décompte');
       lastRecap = { hands, button: await next.innerText() };
       await capture(host.page, 'decompte');
       await next.click();
@@ -2664,6 +2792,7 @@ story('fin de partie et revanche', async () => {
     );
     await checkNoHorizontalOverflow(host.page, 'Fin de partie');
     await checkTapTargets(host.page, 'Fin de partie');
+    await checkAccessible(host.page, 'la fin de partie');
     await capture(host.page, 'fin-de-partie');
     await host.page.getByRole('button', { name: 'Un problème avec un joueur ?' }).click();
     await host.page.getByRole('dialog', { name: 'Bruno' }).getByRole('button', { name: 'Comportement gênant' }).click();

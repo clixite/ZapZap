@@ -132,7 +132,7 @@ describe('la sauvegarde par e-mail', () => {
     screen.fill(ADDRESS, ' alice@exemple.test ');
     await screen.press('Envoyer');
     expect(asked).toEqual([{ route: POST, body: { email: 'alice@exemple.test' } }]);
-    expect(said()).toEqual(['Lien envoyé ! Ouvrez votre boîte mail sur cet appareil.']);
+    expect(said()).toEqual(['Lien envoyé\u00a0! Ouvrez votre boîte mail sur cet appareil.']);
     expect(screen.text()).toContain('Lien envoyé !');
   });
 

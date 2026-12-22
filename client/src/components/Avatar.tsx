@@ -31,10 +31,23 @@ export interface AvatarProps {
   className?: string;
 }
 
+/**
+ * Les avatars bruns ou gris foncé, et leur pastille claire.
+ *
+ * Sur le violet des autres, on ne distinguait à 3:1 qu'un cinquième de leur
+ * dessin : la tête de l'aigle, les broches de la prise. Le reste se fondait. Ils
+ * gardent cette pastille partout où l'on montre un joueur, y compris là où les
+ * autres s'en passent. Pas dans la grille de choix : à côté du cyan de l'avatar
+ * retenu, un second disque clair se lirait comme un second choix.
+ */
+const DARK = new Set(['🦅', '🔌']);
+export const darkGround = (emoji: string) => (DARK.has(emoji) ? 'bg-paper-violet' : null);
+
 export function Avatar({ emoji, photo, size = 24, tone = 'solid', className }: AvatarProps) {
   // La photo se télécharge : si elle n'arrive pas — réseau coupé, compte
   // supprimé — l'émoji reprend sa place, plutôt qu'une pastille vide.
   const [missing, setMissing] = useState<string | null>(null);
+  const face = photo && photo !== missing ? photo : null;
   return (
     <span
       /*
@@ -46,12 +59,12 @@ export function Avatar({ emoji, photo, size = 24, tone = 'solid', className }: A
        */
       aria-hidden="true"
       className={`inline-flex shrink-0 items-center justify-center overflow-hidden rounded-full leading-none ${
-        tone === 'solid' ? 'bg-storm-700' : ''
+        (!face && darkGround(emoji)) || (tone === 'solid' ? 'bg-storm-700' : '')
       } ${className ?? ''}`}
       style={{ width: size, height: size, fontSize: Math.round(size * 0.56) }}
     >
-      {photo && photo !== missing ? (
-        <img src={photo} alt="" className="h-full w-full object-cover" onError={() => setMissing(photo)} />
+      {face ? (
+        <img src={face} alt="" className="h-full w-full object-cover" onError={() => setMissing(face)} />
       ) : (
         emoji
       )}
