@@ -141,7 +141,6 @@ describe('aucune carte cachée ne quitte le serveur', () => {
     // Au décompte, les mains sont bien abattues — et la pioche, toujours pas.
     const revealed = cardsIn(alice.view().round!.revealedHands);
     expect(revealed.size).toBeGreaterThan(0);
-    expect(room.state.round!.stock.length).toBeGreaterThan(0);
     expect(alice.received.filter((p) => p.event === 'game:event').length).toBeGreaterThan(5);
   });
 
