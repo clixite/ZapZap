@@ -218,28 +218,30 @@ export function Lobby() {
             <h2 className="text-xs font-medium tracking-wide text-paper-300 uppercase">
               {t.lobby.players(view.players.length, MAX_PLAYERS)}
             </h2>
-            {view.players.map((player) => (
-              <div key={player.id} className="flex items-center gap-3 rounded-xl bg-storm-800 px-4 py-2.5">
-                <Avatar emoji={player.avatar} photo={player.photo} size={30} />
-                <span className="min-w-0 flex-1 truncate">
-                  {player.pseudo}
-                  {player.id === view.hostId && <span className="ml-1 text-xs text-flash-300">{t.lobby.host}</span>}
-                  {player.id === view.you && <span className="ml-1 text-xs text-paper-300">{t.lobby.you}</span>}
-                </span>
-                {isHost && player.id !== view.you && (
-                  <button
-                    type="button"
-                    onClick={() =>
-                      void send(isBotId(player.id) ? 'room:removeBot' : 'room:kick', { playerId: player.id })
-                    }
-                    aria-label={t.lobby.removeNamed(player.pseudo)}
-                    className="-my-2.5 flex h-11 shrink-0 items-center px-3 text-xs text-paper-300 underline underline-offset-2"
-                  >
-                    {t.lobby.remove}
-                  </button>
-                )}
-              </div>
-            ))}
+            <ul className="flex flex-col gap-2">
+              {view.players.map((player) => (
+                <li key={player.id} className="flex items-center gap-3 rounded-xl bg-storm-800 px-4 py-2.5">
+                  <Avatar emoji={player.avatar} photo={player.photo} size={30} />
+                  <span className="min-w-0 flex-1 truncate">
+                    {player.pseudo}
+                    {player.id === view.hostId && <span className="ml-1 text-xs text-flash-300">{t.lobby.host}</span>}
+                    {player.id === view.you && <span className="ml-1 text-xs text-paper-300">{t.lobby.you}</span>}
+                  </span>
+                  {isHost && player.id !== view.you && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        void send(isBotId(player.id) ? 'room:removeBot' : 'room:kick', { playerId: player.id })
+                      }
+                      aria-label={t.lobby.removeNamed(player.pseudo)}
+                      className="-my-2.5 flex h-11 shrink-0 items-center px-3 text-xs text-paper-300 underline underline-offset-2"
+                    >
+                      {t.lobby.remove}
+                    </button>
+                  )}
+                </li>
+              ))}
+            </ul>
 
             {isHost && view.players.length < MAX_PLAYERS && (
               <button

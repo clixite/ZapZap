@@ -1058,13 +1058,16 @@ story('rejoindre par code et par lien', async () => {
   await byCode.page.getByRole('button', { name: 'Entrer' }).click();
   await byCode.page.waitForURL(/\/salon\//, { timeout: 15_000 });
   check(codeOf(byCode.page) === code, 'le code saisi en minuscules mène à la bonne table');
-  check(await eventuallyVisible(host.page.getByText('Paul')), 'l’hôte voit le nouveau joueur arriver');
+  check(
+    await eventuallyVisible(host.page.getByRole('listitem').filter({ hasText: 'Paul' })),
+    'l’hôte voit le nouveau joueur arriver',
+  );
 
   const byLink = await newPlayer('Léa');
   await byLink.page.goto(`/j/${code}`);
   await byLink.page.waitForURL(/\/salon\//, { timeout: 15_000 });
   check(codeOf(byLink.page) === code, 'le lien d’invitation /j/CODE mène à la table');
-  check(await eventuallyVisible(host.page.getByText('Léa')), 'l’hôte la voit arriver aussi');
+  check(await eventuallyVisible(host.page.getByRole('listitem').filter({ hasText: 'Léa' })), 'l’hôte la voit arriver aussi');
   check(await eventuallyVisible(host.page.getByText(/^Joueurs 3/)), 'la table compte maintenant trois joueurs');
   await capture(host.page, 'salon-a-trois');
 
@@ -1074,7 +1077,10 @@ story('rejoindre par code et par lien', async () => {
 
   // Et un joueur qui s'en va de lui-même disparaît de la liste de l'hôte.
   await byCode.page.getByRole('button', { name: 'Quitter la partie' }).click();
-  check(await eventuallyHidden(host.page.getByText('Paul')), 'un joueur parti disparaît de la liste');
+  check(
+    await eventuallyHidden(host.page.getByRole('listitem').filter({ hasText: 'Paul' })),
+    'un joueur parti disparaît de la liste',
+  );
 
   await closePlayer(byLink);
   await closePlayer(byCode);
