@@ -54,15 +54,20 @@ const io = new Server(http, {
   // Le client est servi par le même processus : aucune origine tierce à
   // autoriser. En développement, Vite fait proxy, donc même origine également.
   cors: { origin: false },
-  // Un téléphone qui passe du wifi à la 4G doit pouvoir reprendre sa session
-  // plutôt que d'en ouvrir une nouvelle et de perdre sa place à table.
-  connectionStateRecovery: { maxDisconnectionDuration: 120_000 },
   /*
-   * Les vues de partie se compressent très bien — ce sont des objets JSON
-   * répétitifs — et Socket.IO ne compresse rien par défaut. Le seuil évite de
-   * payer le coût du dégonflage sur les petits messages, où il ne rapporte rien.
+   * Ni compression, ni reprise de session : ce sont elles, et non les parties,
+   * qui bornaient le nombre de joueurs. Mesuré à 5 000 connexions et 1 250
+   * tables, sur quatre cœurs réservés :
+   *
+   *  - la compression gardait un contexte par connexion et faisait passer toutes
+   *    les vues par une même file. 1 788 Mo, 89 % d'un cœur et 97 ms d'attente
+   *    au 95e centile ; sans elle, 525 Mo, 39 % et 6 ms. Une vue pèse environ
+   *    2 Ko depuis que les photos et le journal n'y sont plus ;
+   *  - la reprise de session retenait chaque message pendant deux minutes, pour
+   *    rien : à chaque connexion, le client redemande sa table et reçoit une vue
+   *    complète, qui remplace aussitôt ce qu'on lui rejouerait.
    */
-  perMessageDeflate: { threshold: 1024 },
+  perMessageDeflate: false,
 });
 
 /**
