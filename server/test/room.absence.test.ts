@@ -109,6 +109,13 @@ describe('en direct, joueur coupé au-delà de la grâce', () => {
     await back.nextView((v) => pending(v as never)!.id === cleo.id, GRACE + 500);
   });
 
+  it('une partie enregistrée avant que le rythme n’existe se joue en direct', async () => {
+    // Le reste du serveur traite une partie sans rythme comme une partie en direct.
+    delete (state() as { pace?: unknown }).pace;
+    bob.leave();
+    await cleo.nextView((v) => pending(v as never)!.id === cleo.id, GRACE + 500);
+  });
+
   it('la table que tout le monde a quittée se tait, et repart au premier retour', async () => {
     for (const player of [alice, bob, cleo]) player.leave();
     expect(await until(() => bench.room(code).connectedCount() === 0)).toBe(true);

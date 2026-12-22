@@ -200,7 +200,7 @@ export class Room {
         player.connected = false;
         // Un déploiement coupe tout le monde d'un coup : chacun a le temps
         // ordinaire pour revenir. En asynchrone il n'y a rien à attendre.
-        if (restored.phase === 'lobby' || restored.pace === 'live') this.startGrace(player.id);
+        if (restored.phase === 'lobby' || restored.pace !== 'async') this.startGrace(player.id);
       }
       this.restoreDelayMs = Math.floor(Math.random() * (this.options.restoreSpreadMs ?? RESTORE_SPREAD_MS));
       this.afterChange();
@@ -503,7 +503,7 @@ export class Room {
    * temps en temps est le principe du mode, et personne n'y est remplacé.
    */
   private isAbsent(player: Player): boolean {
-    return this.state.pace === 'live' && !isBotId(player.id) && !this.isAround(player);
+    return this.state.pace !== 'async' && !isBotId(player.id) && !this.isAround(player);
   }
 
   /**
@@ -573,7 +573,7 @@ export class Room {
    * attend plutôt le premier qui revient, ou le balayage.
    */
   private isDormant(): boolean {
-    if (this.state.pace === 'live') return !this.state.players.some((p) => this.isAround(p));
+    if (this.state.pace !== 'async') return !this.state.players.some((p) => this.isAround(p));
     return !this.isWatched() && !this.state.players.some((p) => this.isAwake(p));
   }
 
@@ -681,7 +681,7 @@ export class Room {
    * deux de ces gels sur trois, le programmateur croyait n'avoir rien à faire.
    */
   checkStalled(now = Date.now()): void {
-    if (this.disposed || this.state.pace !== 'live' || !this.isWatched()) return;
+    if (this.disposed || this.state.pace === 'async' || !this.isWatched()) return;
     // Un tour minuté a le droit de durer jusqu'à son échéance, et pas au-delà.
     const deadline = this.isTurnTimed() ? this.turnDeadline : null;
     if (now - Math.max(this.updatedAt, deadline ?? 0) <= STALLED_AFTER_MS) return;
