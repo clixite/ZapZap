@@ -6,14 +6,18 @@ import { startServer, type TestServer } from './support/server';
 
 /** Le profil, par les routes que l'application appelle vraiment. */
 
-const ID = 'u_alice';
+let id: string;
 let server: TestServer;
 let token: string;
+let accounts = 0;
 
 beforeEach(async () => {
+  // Un compte neuf à chaque fois : le plafond de modifications se compte par
+  // compte, et survit au serveur de test.
+  id = `u_alice_${++accounts}`;
   server = await startServer();
-  server.users.create(ID, 'Alice', '⚡');
-  token = signToken(ID);
+  server.users.create(id, 'Alice', '⚡');
+  token = signToken(id);
 });
 
 afterEach(async () => {
@@ -37,7 +41,7 @@ describe('pseudo et avatar', () => {
   it('se changent, et le changement tient', async () => {
     const res = await api('PATCH', '/api/me', { pseudo: '  Alix ', avatar: '🔥' });
     expect(res.status).toBe(200);
-    expect(res.user).toMatchObject({ id: ID, pseudo: 'Alix', avatar: '🔥' });
+    expect(res.user).toMatchObject({ id, pseudo: 'Alix', avatar: '🔥' });
     expect((await api('GET', '/api/me')).user).toMatchObject({ pseudo: 'Alix', avatar: '🔥' });
   });
 
@@ -45,7 +49,7 @@ describe('pseudo et avatar', () => {
     'refuse %j sans rien changer',
     async (body) => {
       expect((await api('PATCH', '/api/me', body)).status).toBe(400);
-      expect(server.users.get(ID)).toMatchObject({ pseudo: 'Alice', avatar: '⚡' });
+      expect(server.users.get(id)).toMatchObject({ pseudo: 'Alice', avatar: '⚡' });
     },
   );
 });
@@ -88,11 +92,11 @@ describe('photo', () => {
 
 describe('suppression du compte', () => {
   it('efface tout, et le jeton ne sert plus à rien', async () => {
-    server.users.recordGameResult(ID, true, 1, 1, 12);
+    server.users.recordGameResult(id, true, 1, 1, 12);
     expect((await api('DELETE', '/api/me')).status).toBe(200);
 
-    expect(server.users.get(ID)).toBeNull();
-    expect(server.users.getStats(ID).gamesPlayed).toBe(0);
+    expect(server.users.get(id)).toBeNull();
+    expect(server.users.getStats(id).gamesPlayed).toBe(0);
     expect((await api('GET', '/api/me')).status).toBe(401);
 
     const socket = connect(server.url, { auth: { token }, transports: ['websocket'], reconnection: false });
