@@ -211,9 +211,15 @@ export interface CardFaceProps {
   /** Rend la carte cliquable au clavier et annonce son rôle. */
   label?: string;
   disabled?: boolean;
+  /** Toucher cette carte ouvre un choix, au lieu de la prendre. */
+  opens?: boolean;
+  /** Reçoit le focus quand la fenêtre qui la contient s'ouvre — voir `useModal`. */
+  autofocus?: boolean;
+  /** Dans un groupe parcouru aux flèches, une seule carte est un arrêt de Tab. */
+  tabIndex?: number;
 }
 
-export function CardFace({ card, width, selected, dimmed, muted, onClick, label, disabled }: CardFaceProps) {
+export function CardFace({ card, width, selected, dimmed, muted, onClick, label, disabled, opens, autofocus, tabIndex }: CardFaceProps) {
   const height = width * 1.5;
   // L'encre fonce avec le carton : le rang d'une carte hors jeu se lit encore.
   const ink = muted ? `color-mix(in srgb, ${inkFor(card)} 55%, var(--color-storm-950))` : inkFor(card);
@@ -250,7 +256,15 @@ export function CardFace({ card, width, selected, dimmed, muted, onClick, label,
   const style = {
     width,
     height,
-    boxShadow: selected ? 'var(--shadow-card-lifted)' : 'var(--shadow-card)',
+    // Le liseré n'est pas une bordure de la carte : il l'entoure, pour qu'une
+    // carte choisie se repère dans un éventail serré sans changer de gabarit.
+    // En ombre, et non en contour : le contour est au focus, sinon le même cyan
+    // disait les deux et l'on ne savait plus sur quelle carte on était.
+    boxShadow: [
+      ...(selected ? ['0 0 0 1px var(--color-storm-900)', '0 0 0 3.5px var(--color-volt-400)'] : []),
+      'var(--zz-focus-ink, 0 0 transparent)',
+      selected ? 'var(--shadow-card-lifted)' : 'var(--shadow-card)',
+    ].join(', '),
     /*
      * Éteinte veut dire « pas mariable avec ta sélection », pas « morte ».
      *
@@ -270,16 +284,13 @@ export function CardFace({ card, width, selected, dimmed, muted, onClick, label,
      */
     opacity: dimmed ? 0.8 : 1,
     filter: dimmed ? 'saturate(0.2)' : undefined,
-    // Le liseré n'est pas une bordure de la carte : il l'entoure, pour qu'une
-    // carte choisie se repère dans un éventail serré sans changer de gabarit.
-    outline: selected ? '2.5px solid var(--color-volt-400)' : undefined,
-    outlineOffset: 1,
   } as const;
 
   if (!onClick) {
     return (
       <span
         data-card={cardId(card)}
+        data-dimmed={dimmed || undefined}
         /*
          * `role="img"` n'est pas décoratif : sans lui, ce `span` a le rôle
          * `generic`, sur lequel la spécification ARIA **interdit** `aria-label`
@@ -302,11 +313,15 @@ export function CardFace({ card, width, selected, dimmed, muted, onClick, label,
     <button
       type="button"
       data-card={cardId(card)}
+      data-dimmed={dimmed || undefined}
+      data-autofocus={autofocus || undefined}
       onClick={onClick}
       disabled={disabled}
+      tabIndex={tabIndex}
       aria-pressed={selected}
       // Touchable pour s'expliquer, pas pour se laisser prendre.
       aria-disabled={muted}
+      aria-haspopup={opens ? 'dialog' : undefined}
       aria-label={name}
       className="block rounded-[7%/4.7%] transition-[filter,opacity] duration-150 active:brightness-95 disabled:cursor-not-allowed"
       style={style}

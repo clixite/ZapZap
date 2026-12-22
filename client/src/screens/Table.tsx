@@ -1,17 +1,18 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type MouseEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { ELIMINATION_SCORE, EMOTES, handValue, type EmoteId, type GameView, type Player } from '@zapzap/shared';
-import { isMuted, play, setMuted } from '../audio';
+import { ELIMINATION_SCORE, handValue, type EmoteId, type GameView, type Player } from '@zapzap/shared';
+import { play } from '../audio';
 import { Avatar } from '../components/Avatar';
 import { MiniCards } from '../components/CardFace';
 import { DealPicker, DealWaiting } from '../components/DealPicker';
 import { FirstTimeTutorial, tutorialSeen } from '../components/FirstTimeTutorial';
-import { HandFan } from '../components/HandFan';
+import { HandFan, HINT_ID } from '../components/HandFan';
 import { useT } from '../i18n';
-import { EMOTE_GLYPHS, EventTicker, TurnCountdown, useEmoteBubbles } from '../components/LiveFeedback';
-import { IconBack, IconHistory, IconMuted, IconSmile, IconSound } from '../components/icons';
+import { EventTicker, TurnCountdown, useEmoteBubbles } from '../components/LiveFeedback';
+import { IconBack, IconHistory, IconSmile } from '../components/icons';
 import { PassedCards } from '../components/PassedCards';
 import { PlayerSeats, orderedOpponents } from '../components/PlayerSeats';
+import { Reactions } from '../components/Reactions';
 import { RoundRecap } from '../components/RoundRecap';
 import { TableCentre } from '../components/TableCentre';
 import { TableMenu } from '../components/TableMenu';
@@ -27,10 +28,14 @@ import {
   type TableFrame,
 } from '../components/tableLayout';
 import { vibrate } from '../haptics';
+import { useFocusFollow, type Stage } from '../hooks/useFocusFollow';
+import { useNarration } from '../hooks/useNarration';
 import { useStagedView } from '../hooks/useStagedView';
+import { useTitle } from '../hooks/useTitle';
 import { useTableSounds } from '../hooks/useTableSounds';
 import { useWakeLock } from '../hooks/useWakeLock';
 import { useGame, useGameChannel } from '../store/game';
+import { say } from '../store/narrator';
 import { useSession } from '../store/session';
 
 /**
@@ -63,10 +68,14 @@ export function Table() {
   const user = useSession((s) => s.user);
   const connected = useSession((s) => s.connected);
   const [selected, setSelected] = useState<string[]>([]);
-  /** Premier tap sur ZapZap : armé. Deuxième : envoyé. Un raté coûte 30 points. */
-  const [zapArmed, setZapArmed] = useState(false);
+  /**
+   * Premier tap sur ZapZap : armé, pour ce temps-là. Deuxième : envoyé. Un raté
+   * coûte 30 points.
+   */
+  const [zapArmed, setZapArmed] = useState(0);
   const [showLog, setShowLog] = useState(false);
   const [showEmotes, setShowEmotes] = useState(false);
+  const react = useRef<HTMLButtonElement>(null);
   const [showMenu, setShowMenu] = useState(false);
   /*
    * Le tutoriel s'ouvre tout seul à la toute première partie.
@@ -77,12 +86,12 @@ export function Table() {
    * jeu ne doit pas avoir à le subir — et il se ferme d'un geste.
    */
   const [showTutorial, setShowTutorial] = useState(() => !tutorialSeen());
-  const [muted, setMutedState] = useState(isMuted);
   const bubbles = useEmoteBubbles(lastEvent);
   /** Vrai pendant la seconde qui suit la donne : la main entre carte par carte. */
   const [dealing, setDealing] = useState(false);
 
   useGameChannel();
+  useNarration();
 
   // L'écran reste allumé tant qu'on est à table : regarder les autres jouer,
   // c'est ne pas toucher son téléphone.
@@ -131,7 +140,7 @@ export function Table() {
   const seat = view?.round?.currentSeat;
   useEffect(() => {
     setSelected([]);
-    setZapArmed(false);
+    setZapArmed(0);
   }, [step, seat, view?.phase]);
 
   // « C'est à toi » s'entend : le joueur a souvent l'écran dans la poche.
@@ -169,13 +178,16 @@ export function Table() {
 
   useEffect(() => {
     if (!zapArmed) return;
-    const timer = setTimeout(() => setZapArmed(false), 3000);
+    const timer = setTimeout(() => setZapArmed(0), zapArmed);
     return () => clearTimeout(timer);
   }, [zapArmed]);
 
   useEffect(() => {
     if (view?.phase === 'game-over') navigate(`/fin/${view.code}`, { replace: true });
   }, [view?.phase, view?.code, navigate]);
+
+  useFocusFollow(stageOf(view, caller !== null), !busy);
+  useTitle(view && caller === null && awaitsMe(view) ? t.home.yourTurn : t.spoken.table(code ?? ''));
 
   const [screenRef, screen] = useElementSize({ width: 360, height: 640 });
   const frame = tableFrame(screen.width, screen.height);
@@ -222,17 +234,26 @@ export function Table() {
     });
   };
 
-  const zap = async () => {
+  const zap = async (event: MouseEvent) => {
     if (!zapArmed) {
-      setZapArmed(true);
+      // `detail` compte les clics d'un pointeur : zéro, c'est le clavier ou un
+      // lecteur d'écran. Entendre la question prend déjà les trois secondes.
+      setZapArmed(event.detail === 0 ? 12_000 : 3_000);
+      say(t.spoken.confirmZap);
       return;
     }
-    setZapArmed(false);
+    setZapArmed(0);
     await playMove('game:zap', undefined, { kind: 'zap' });
   };
 
-  const emote = async (id: EmoteId) => {
+  // Les réactions disparaissent avec le bouton touché : le focus retourne à celui
+  // qui les a ouvertes, pas en haut de page.
+  const closeEmotes = () => {
+    react.current?.focus();
     setShowEmotes(false);
+  };
+  const emote = async (id: EmoteId) => {
+    closeEmotes();
     await send('game:emote', { emote: id });
   };
 
@@ -247,6 +268,7 @@ export function Table() {
           : 'flex-col'
       }`}
     >
+      <h1 className="sr-only">{t.spoken.table(view.code)}</h1>
       {/*
         Le feutre remplit l'écran, la table tient dedans.
 
@@ -308,6 +330,8 @@ export function Table() {
                 la chercher.
               */}
               <span
+                // Un `span` nu n'a pas droit à un libellé : les lecteurs d'écran l'ignorent.
+                role="img"
                 aria-label={t.table.myScoreSpoken(me.totalScore, ELIMINATION_SCORE - me.totalScore)}
                 className={`flex h-11 items-center rounded-xl px-3 font-display text-sm font-bold tabular-nums ${
                   ELIMINATION_SCORE - me.totalScore <= 15
@@ -444,6 +468,7 @@ export function Table() {
 
             {round && view.phase !== 'round-scoring' && (
               <button
+                ref={react}
                 type="button"
                 onClick={() => setShowEmotes((s) => !s)}
                 aria-label={t.table.react}
@@ -456,40 +481,8 @@ export function Table() {
           </div>
 
           {/* La rangée d'émotes, au-dessus de la ligne d'état */}
-          {showEmotes && (
-            <div
-              className="zz-fade-up absolute inset-x-2 z-20 mx-auto flex max-w-lg flex-wrap justify-center gap-1 rounded-2xl bg-storm-950/95 p-2"
-              style={{ bottom: STATUS_H + 4 }}
-              role="menu"
-              aria-label={t.table.reactions}
-            >
-              {EMOTES.map((id) => (
-                <button
-                  key={id}
-                  type="button"
-                  role="menuitem"
-                  onClick={() => void emote(id)}
-                  aria-label={t.table.reactionNamed(EMOTE_GLYPHS[id])}
-                  className="flex h-11 w-11 items-center justify-center rounded-xl text-2xl transition-transform active:scale-90"
-                >
-                  {EMOTE_GLYPHS[id]}
-                </button>
-              ))}
-              {/* Le silence se décide d'un geste, sans quitter la table. */}
-              <button
-                type="button"
-                onClick={() => {
-                  const next = !muted;
-                  setMuted(next);
-                  setMutedState(next);
-                }}
-                aria-label={muted ? t.table.unmute : t.table.mute}
-                aria-pressed={muted}
-                className="flex h-11 w-11 items-center justify-center rounded-xl bg-storm-800 text-paper-300"
-              >
-                {muted ? <IconMuted /> : <IconSound />}
-              </button>
-            </div>
+          {showEmotes && view.phase !== 'round-scoring' && (
+            <Reactions onSend={(id) => void emote(id)} onClose={closeEmotes} />
           )}
         </div>
 
@@ -546,7 +539,7 @@ export function Table() {
               // Plein largeur et ambre vif : le bandeau est déjà maximalement
               // visible, une pulsation par-dessus n'ajoutait qu'un signal de plus
               // à un écran qui en comptait déjà cinq.
-              className="flex min-h-9 w-full items-center justify-center gap-2 rounded-t-2xl bg-flash-400 px-3 py-1.5 text-sm font-bold text-storm-950"
+              className="flex min-h-11 w-full items-center justify-center gap-2 rounded-t-2xl bg-flash-400 px-3 py-1.5 text-sm font-bold text-storm-950"
             >
               {t.table.pausedBanner} · <span className="underline">{t.table.resume}</span>
             </button>
@@ -573,7 +566,7 @@ export function Table() {
               interactive={canDiscard && !busy}
               onDiscard={discard}
               onZap={zap}
-              zapArmed={zapArmed}
+              zapArmed={zapArmed > 0}
               busy={busy}
               total={total}
               dealing={dealing}
@@ -593,17 +586,40 @@ export function Table() {
         attire l'œil là où le message est.
       */}
       {error && (
-        <button
-          type="button"
-          onClick={() => setError(null)}
-          role="alert"
-          className="zz-fade-up zz-shake fixed inset-x-4 bottom-24 z-50 mx-auto max-w-md rounded-xl bg-danger-solid px-4 py-3 text-sm font-medium text-white shadow-lg"
-        >
-          {error}
-        </button>
+        <div role="alert" className="zz-fade-up zz-shake fixed inset-x-4 bottom-24 z-50 mx-auto max-w-md">
+          <button
+            type="button"
+            onClick={() => setError(null)}
+            className="w-full rounded-xl bg-danger-solid px-4 py-3 text-sm font-medium text-white shadow-lg"
+          >
+            {error}
+          </button>
+        </div>
       )}
     </div>
   );
+}
+
+/** La table m'attend : à moi de donner ou de jouer. En pause, le serveur joue pour moi. */
+function awaitsMe(view: GameView): boolean {
+  const me = view.players.find((p) => p.id === view.you);
+  if (!me || me.away || !view.round) return false;
+  if (view.phase === 'dealing') return view.round.dealerSeat === me.seat;
+  return view.phase === 'playing' && view.round.currentSeat === me.seat;
+}
+
+/** Ce qu'on attend de moi, pour que le focus sache où aller : voir `useFocusFollow`. */
+function stageOf(view: GameView | null, suspense: boolean): Stage {
+  const round = view?.round;
+  if (!view || !round) return null;
+  if (view.phase === 'round-scoring') return 'recap';
+  const mine = !suspense && awaitsMe(view);
+  if (view.phase === 'dealing') return mine && round.dealChoices ? 'deal' : null;
+  if (view.phase !== 'playing') return null;
+  if (!mine) return 'watch';
+  if (round.turnStep === 'discard') return 'discard';
+  // Le talon ne s'allume qu'avec la vue du serveur, un instant après la pose.
+  return round.drawOptions ? 'draw' : null;
 }
 
 function HandArea({
@@ -624,7 +640,7 @@ function HandArea({
   onToggle: (id: string) => void;
   interactive: boolean;
   onDiscard: () => void;
-  onZap: () => void;
+  onZap: (event: MouseEvent) => void;
   zapArmed: boolean;
   busy: boolean;
   total: number;
@@ -662,7 +678,6 @@ function HandArea({
             type="button"
             onClick={onZap}
             disabled={busy}
-            aria-live="polite"
             className={`zz-zap w-32 flex-none rounded-xl py-3 font-display text-base font-bold text-storm-950 transition-transform active:scale-[0.98] disabled:opacity-50 ${
               zapArmed ? 'bg-danger-solid text-white' : 'bg-flash-400'
             }`}
@@ -689,6 +704,7 @@ function HandArea({
             type="button"
             onClick={onDiscard}
             disabled={!interactive || selected.length === 0 || busy}
+            aria-describedby={selected.length > 0 ? HINT_ID : undefined}
             className="flex-1 rounded-xl bg-volt-500 py-3 font-display text-lg font-bold text-storm-950 transition-transform active:scale-[0.98] disabled:opacity-40"
           >
             {t.table.discardAction}
@@ -776,8 +792,8 @@ function TurnBanner({
 
   return (
     <div
-      role="status"
-      aria-live="polite"
+      // Muet pour le lecteur d'écran : le narrateur dit le tour, une seule fois.
+      data-turn={myTurn ? 'mine' : 'theirs'}
       // `relative z-10` : les cartes de la donne s'animent depuis le tapis et
       // passaient par-dessus le bandeau, illisible pendant une seconde.
       /*

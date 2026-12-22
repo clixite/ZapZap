@@ -11,7 +11,7 @@ export function fakeBrowser() {
   const storage = new Map<string, string>();
   const page = Object.assign(new EventTarget(), {
     visibilityState: 'visible' as 'visible' | 'hidden',
-    documentElement: { lang: 'fr' },
+    documentElement: { lang: 'fr', dataset: {} as Record<string, string> },
   });
   const view = Object.assign(new EventTarget(), { location: { reload: vi.fn() } });
 

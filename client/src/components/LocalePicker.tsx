@@ -1,7 +1,8 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { LOCALES, LOCALE_NAMES, setLocale, useLocale, useT, type Locale } from '../i18n';
 import { IconGlobe } from './icons';
 import { vibrate } from '../haptics';
+import { walk } from '../walk';
 
 /**
  * Le choix de la langue.
@@ -19,15 +20,28 @@ export function LocalePicker({ variant = 'row' }: { variant?: 'row' | 'inline' }
   const t = useT();
   const locale = useLocale();
   const [open, setOpen] = useState(variant === 'inline');
+  const toggle = useRef<HTMLButtonElement>(null);
 
   const choose = (next: Locale) => {
     vibrate('tap');
     void setLocale(next);
-    if (variant === 'row') setOpen(false);
+    if (variant === 'inline') return;
+    // La liste se replie sur le bouton qu'on vient de toucher : sans cela, le
+    // clavier repartait du haut de la page.
+    toggle.current?.focus();
+    setOpen(false);
   };
 
   const list = (
-    <div className="zz-scroll grid max-h-64 grid-cols-2 gap-1.5 overflow-y-auto" role="listbox" aria-label={t.language}>
+    <div
+      className="zz-scroll grid max-h-64 grid-cols-2 gap-1.5 overflow-y-auto"
+      role="listbox"
+      aria-label={t.language}
+      tabIndex={-1}
+      // Se déplacer ne choisit pas : changer de langue à chaque flèche ferait
+      // perdre la sienne avant d'y arriver.
+      onKeyDown={(event) => void walk(event, '[role="option"]')}
+    >
       {LOCALES.map((code) => {
         const selected = code === locale;
         return (
@@ -36,13 +50,14 @@ export function LocalePicker({ variant = 'row' }: { variant?: 'row' | 'inline' }
             type="button"
             role="option"
             aria-selected={selected}
+            tabIndex={selected ? 0 : -1}
             data-locale={code}
             onClick={() => choose(code)}
             className={`flex min-h-11 items-center gap-2 rounded-xl px-3 text-left text-sm transition active:scale-95 ${
               selected ? 'bg-volt-500 font-bold text-storm-950' : 'bg-storm-800 text-paper-100'
             }`}
           >
-            <span className="text-[10px] font-bold tracking-wide uppercase opacity-60">{code}</span>
+            <span className="text-[10px] font-bold tracking-wide uppercase">{code}</span>
             <span className="min-w-0 flex-1 truncate">{LOCALE_NAMES[code]}</span>
             {selected && <span aria-hidden="true">✓</span>}
           </button>
@@ -56,6 +71,7 @@ export function LocalePicker({ variant = 'row' }: { variant?: 'row' | 'inline' }
   return (
     <div className="rounded-xl bg-storm-800 p-3">
       <button
+        ref={toggle}
         type="button"
         onClick={() => setOpen((v) => !v)}
         aria-expanded={open}

@@ -42,7 +42,6 @@ export function PushToggle() {
           type="button"
           onClick={() => void toggle()}
           disabled={busy}
-          aria-pressed={subscribed}
           data-push-toggle
           className={`mt-3 min-h-11 w-full rounded-lg py-2.5 text-sm font-bold transition-colors disabled:opacity-50 ${
             subscribed ? 'bg-storm-700 text-paper-100' : 'bg-volt-500 text-storm-950'

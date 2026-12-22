@@ -116,6 +116,16 @@ export function mount<P>(component: (props: P) => unknown, props: P) {
   };
 }
 
+export type Node = { type: unknown; key: string | null; props: Record<string, unknown> };
+
+/** Les éléments rendus qui répondent à `match`, dans l'ordre du document. */
+export function find(node: unknown, match: (node: Node) => boolean): Node[] {
+  if (Array.isArray(node)) return node.flatMap((child) => find(child, match));
+  if (!node || typeof node !== 'object' || !('props' in node)) return [];
+  const own = node as Node;
+  return [...(match(own) ? [own] : []), ...find(own.props.children, match)];
+}
+
 function textOf(node: unknown): string {
   if (typeof node === 'string' || typeof node === 'number') return String(node);
   if (Array.isArray(node)) return node.map(textOf).join(' ');

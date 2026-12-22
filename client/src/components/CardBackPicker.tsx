@@ -1,5 +1,6 @@
 import { useT } from '../i18n';
 import { vibrate } from '../haptics';
+import { walkRadios } from '../walk';
 import { IconBolt } from './icons';
 import {
   CARD_BACKS,
@@ -32,7 +33,13 @@ export function CardBackPicker() {
     <section className="rounded-xl bg-storm-800 p-3">
       <h2 className="text-sm font-medium">{t.theme.cardBack}</h2>
       <p className="mt-0.5 text-xs text-paper-300">{t.theme.cardBackDetail}</p>
-      <div className="mt-3 flex flex-wrap gap-3" role="radiogroup" aria-label={t.theme.cardBack}>
+      <div
+        className="mt-3 flex flex-wrap gap-3"
+        role="radiogroup"
+        aria-label={t.theme.cardBack}
+        tabIndex={-1}
+        onKeyDown={walkRadios}
+      >
         {CARD_BACKS.map((id) => {
           const style = CARD_BACK_STYLES[id];
           const selected = id === current;
@@ -43,6 +50,7 @@ export function CardBackPicker() {
               role="radio"
               aria-checked={selected}
               aria-label={t.theme.names[id]}
+              tabIndex={selected ? 0 : -1}
               data-cardback={id}
               onClick={() => choose(id)}
               className={`rounded-lg p-1 transition-transform active:scale-95 ${

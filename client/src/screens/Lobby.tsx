@@ -7,12 +7,15 @@ import { DeadInvite } from '../components/DeadInvite';
 import { InviteButtons } from '../components/InviteButtons';
 import { PageSheet, usePageSheet } from '../components/PageSheet';
 import { IconBolt } from '../components/icons';
+import { useLobbyVoice } from '../hooks/useNarration';
+import { useTitle } from '../hooks/useTitle';
 import { useT } from '../i18n';
 import { useInviteStatus } from '../invite';
 import { request } from '../socket';
 import { useGame, useGameChannel, useView } from '../store/game';
 import { useSession } from '../store/session';
 import { rulesSummary } from '../tableRules';
+import { walkRadios } from '../walk';
 
 /**
  * Le salon.
@@ -25,6 +28,7 @@ import { rulesSummary } from '../tableRules';
 export function Lobby() {
   const t = useT();
   const { code } = useParams<{ code: string }>();
+  useTitle(t.spoken.lobby(code ?? ''));
   const [params] = useSearchParams();
   const navigate = useNavigate();
   const error = useGame((s) => s.error);
@@ -44,6 +48,7 @@ export function Lobby() {
   const sheet = usePageSheet();
 
   useGameChannel();
+  useLobbyVoice();
 
   /*
    * On demande la table que l'URL nomme — pas « une » table.
@@ -142,6 +147,7 @@ export function Lobby() {
 
   return (
     <div className="flex h-full flex-col">
+      <h1 className="sr-only">{t.spoken.lobby(view.code)}</h1>
       <div className="zz-scroll min-h-0 flex-1 overflow-y-auto">
         <div className="zz-safe mx-auto flex w-full max-w-md flex-col gap-5 pb-6">
           {/*
@@ -409,7 +415,7 @@ export function Lobby() {
       <footer className="shrink-0 border-t border-storm-700 bg-storm-950/80 sm:border-transparent sm:bg-transparent sm:pb-6">
         <div className="mx-auto flex w-full max-w-md flex-col gap-2 px-5 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
           {error && (
-            <p role="alert" className="rounded-xl bg-danger/20 px-4 py-2 text-sm text-danger">
+            <p role="alert" className="rounded-xl bg-danger/20 px-4 py-2 text-sm text-paper-50">
               {error}
             </p>
           )}
@@ -470,15 +476,17 @@ function Choice<T extends string>({
   onChange: (value: T) => void;
 }) {
   return (
-    <div className="flex flex-wrap items-center justify-between gap-x-3 rounded-xl bg-storm-800 px-3 py-2">
-      <span className="min-w-0 flex-1 truncate text-sm">{label}</span>
-      <div className="flex shrink-0 gap-1" role="radiogroup" aria-label={label}>
+    <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-xl bg-storm-800 px-3 py-2">
+      {/* Une question se lit en entier : faute de place, elle passe au-dessus des réponses. */}
+      <span className="text-sm">{label}</span>
+      <div className="ml-auto flex max-w-full gap-1" role="radiogroup" aria-label={label} tabIndex={-1} onKeyDown={walkRadios}>
         {options.map(([key, text]) => (
           <button
             key={key}
             type="button"
             role="radio"
             aria-checked={value === key}
+            tabIndex={value === key ? 0 : -1}
             onClick={() => onChange(key)}
             className={`min-h-11 min-w-11 rounded-lg px-3 py-2 text-xs font-medium transition-colors ${
               value === key ? 'bg-volt-500 text-storm-950' : 'bg-storm-700 text-paper-300'
@@ -488,7 +496,7 @@ function Choice<T extends string>({
           </button>
         ))}
       </div>
-      {note && <p className="w-full pt-1.5 text-xs text-balance text-paper-300">{note}</p>}
+      {note && <p className="w-full pt-0.5 text-xs text-balance text-paper-300">{note}</p>}
     </div>
   );
 }
@@ -501,9 +509,11 @@ function Choice<T extends string>({
  * n'existe plus ne passe pas ici, le store ramène à l'accueil qui le dit.
  */
 function Refused({ code, reason, onRetry }: { code: string; reason: string; onRetry: () => void }) {
+  const t = useT();
   const { status, recheck } = useInviteStatus(code);
   return (
     <div className="zz-safe mx-auto flex min-h-full w-full max-w-sm flex-col justify-center">
+      <h1 className="sr-only">{t.spoken.lobby(code)}</h1>
       <DeadInvite
         code={code}
         // Une place vient de se libérer : ce n'est plus « complète », et réessayer suffit.

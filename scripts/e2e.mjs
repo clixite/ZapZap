@@ -934,7 +934,7 @@ story('salon : code, invitation, réglages', async () => {
   // panneau d'invitation, sinon la vérification juge un écran encore vide.
   await page.getByText('Invitez vos amis').waitFor({ timeout: 15_000 });
   check(await eventuallyVisible(page.getByText(code).first()), 'le code est affiché en grand');
-  check(await eventuallyVisible(page.getByRole('button', { name: 'WhatsApp' })), 'on peut inviter par WhatsApp');
+  check(await eventuallyVisible(page.getByRole('link', { name: 'WhatsApp' })), 'on peut inviter par WhatsApp');
   check(await eventuallyVisible(page.getByRole('button', { name: /Copier/ })), 'on peut copier le lien');
   await checkNoHorizontalOverflow(page, 'Salon');
   await checkTapTargets(page, 'Salon');
@@ -953,6 +953,19 @@ story('salon : code, invitation, réglages', async () => {
   check(await eventuallyVisible(rules), 'la ligne de résumé dit les règles de la table');
   check(!(await page.getByRole('radiogroup').first().isVisible().catch(() => false)), 'les réglages attendent qu’on les demande');
   await rules.click();
+
+  // Sur le plus petit téléphone, « Suites » se lisait « S… » : une question se lit en entier.
+  const { width, height } = page.viewportSize();
+  await page.setViewportSize({ width: 320, height });
+  const cut = await page.getByRole('radiogroup').evaluateAll((groups) =>
+    groups
+      .map((group) => group.previousElementSibling)
+      .filter((label) => label && label.scrollWidth > label.clientWidth)
+      .map((label) => label.textContent),
+  );
+  check(cut.length === 0, `à 320 px, chaque réglage dit son nom en entier${cut.length ? ` (coupés : ${cut.join(', ')})` : ''}`);
+  await checkNoHorizontalOverflow(page, 'Réglages à 320 px');
+  await page.setViewportSize({ width, height });
 
   // Chaque réglage doit se voir prendre effet : un réglage qui ne remonte pas
   // est pire que pas de réglage du tout.
@@ -1180,7 +1193,7 @@ story('un tour complet : qui joue, qui a posé quoi', async () => {
 
   // Le bandeau doit toujours nommer quelqu'un : c'est lui qui répond à « qui
   // joue ? », et il ne doit jamais être vide entre deux coups.
-  const banner = page.locator('[role="status"]').first();
+  const banner = page.locator('[data-turn]');
   const text = (await banner.textContent()) ?? '';
   check(/À vous|Au tour de/.test(text), `le bandeau de tour nomme le joueur attendu (« ${text.trim()} »)`);
 
@@ -1239,7 +1252,7 @@ story('la défausse dit qui a posé', async () => {
   await capture(first.page, 'defausse-attribuee');
 
   await host.page.getByLabel('Envoyer une réaction').click();
-  await host.page.getByRole('menuitem').first().click();
+  await host.page.getByRole('group', { name: 'Réactions' }).getByRole('button').first().click();
   const bubble = guest.page.getByRole('img', { name: 'Alice réagit' });
   check(await eventuallyVisible(bubble), 'une réaction s’affiche chez l’autre, à la place de son auteur');
   check(await eventuallyHidden(bubble), 'puis s’envole d’elle-même');
@@ -1300,7 +1313,7 @@ story('cartes passées et réactions', async () => {
   check(await eventuallyHidden(memoire), 'Échap referme le panneau, comme le promet aria-modal');
 
   await page.getByLabel('Envoyer une réaction').click();
-  check(await eventuallyVisible(page.getByRole('menu', { name: 'Réactions' })), 'la rangée de réactions s’ouvre');
+  check(await eventuallyVisible(page.getByRole('group', { name: 'Réactions' })), 'la rangée de réactions s’ouvre');
   await closePlayer(player);
 });
 

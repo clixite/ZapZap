@@ -1,6 +1,7 @@
 import { Suspense, useEffect, useState } from 'react';
 import { Navigate, Route, BrowserRouter as Router, Routes, useLocation, useParams } from 'react-router-dom';
 import { ErrorBoundary } from './components/ErrorBoundary';
+import { Narrator } from './components/Narrator';
 import { Reconnecting } from './components/Reconnecting';
 import { SignIn } from './components/SignIn';
 import { useT } from './i18n';
@@ -57,6 +58,7 @@ export function App() {
 
   return (
     <Router>
+      <Narrator />
       {/*
         La perte de connexion est signalée en permanence plutôt qu'en fugace :
         sur un téléphone qui change de réseau, le joueur doit comprendre
@@ -86,6 +88,8 @@ export function App() {
           {t.app.updateReady}
         </button>
       )}
+      {/* Une seule zone principale, pour tous les écrans : les règles et le profil s'ouvrent aussi dans la table. */}
+      <main className="h-full">
       <Guarded>
         <Suspense fallback={<div className="h-full" />}>
           <Routes>
@@ -146,6 +150,7 @@ export function App() {
           </Routes>
         </Suspense>
       </Guarded>
+      </main>
     </Router>
   );
 }

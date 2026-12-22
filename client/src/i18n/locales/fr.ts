@@ -461,6 +461,32 @@ export const fr = {
       `${rank} de ${suit}, ${value} point${value > 1 ? 's' : ''}`,
   },
 
+  // Ce que dit le lecteur d’écran pendant une partie, et que l’écran montre autrement.
+  // Des phrases courtes : elles s’enchaînent, et le joueur attend la fin pour jouer.
+  spoken: {
+    table: (code: string) => `Table ${code}`,
+    lobby: (code: string) => `Salon ${code}`,
+    card: (rank: string, suit: string) => `${rank} de ${suit}`,
+    joker: 'Joker',
+    yourDiscard: 'À vous de défausser.',
+    canZap: (n: number) => `Votre main vaut ${n} point${n > 1 ? 's' : ''}, vous pouvez annoncer ZapZap.`,
+    yourDraw: 'À vous de piocher.',
+    takeable: (cards: string) => `À prendre : ${cards}.`,
+    drew: (card: string) => `Vous piochez ${card}.`,
+    took: (card: string) => `Vous prenez ${card}.`,
+    playsTakes: (pseudo: string, cards: string, card: string) => `${pseudo} pose ${cards} et prend ${card}.`,
+    takes: (pseudo: string, card: string) => `${pseudo} prend ${card}.`,
+    playedForYou: (cards: string) => `Posé à votre place : ${cards}.`,
+    announces: (pseudo: string) => `${pseudo} annonce ZapZap.`,
+    youAnnounce: 'Vous annoncez ZapZap.',
+    confirmZap: 'Appuyez encore une fois pour annoncer ZapZap. Raté, c’est 30 points de plus.',
+    score: (n: number) =>
+      n === 0 ? 'Vous ne prenez aucun point.' : `Vous prenez ${n} point${n > 1 ? 's' : ''}.`,
+    total: (n: number) => `Votre total : ${n} point${n > 1 ? 's' : ''}.`,
+    hurry: (n: number) => `Plus que ${n} secondes pour jouer.`,
+    take: (card: string) => `Prendre : ${card}`,
+  },
+
   /*
    * Les règles ------------------------------------------------------
    *

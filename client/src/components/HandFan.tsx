@@ -1,4 +1,4 @@
-import { useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   cardId,
   classify,
@@ -10,8 +10,11 @@ import {
   type ZapVariants,
 } from '@zapzap/shared';
 import { vibrate } from '../haptics';
+import { useTimers } from '../hooks/useTimers';
 import { t as messages } from '../i18n';
+import { say } from '../store/narrator';
 import { setHandSort, useHandSort } from '../store/theme';
+import { walk } from '../walk';
 import { CardFace } from './CardFace';
 import { handLayout } from './tableLayout';
 
@@ -95,6 +98,11 @@ function useArrivals(ids: readonly string[]): ReadonlySet<string> {
 
 const EMPTY: ReadonlySet<string> = new Set();
 
+/** Le temps de finir sa sélection : on ne commente pas chaque carte au passage. */
+const HINT_MS = 700;
+/** La phrase sous la main, que « Défausser » cite comme sa description. */
+export const HINT_ID = 'zz-hand-hint';
+
 export function HandFan({
   hand: served,
   selected,
@@ -165,6 +173,23 @@ export function HandFan({
   const t = messages();
 
   /*
+   * Deux cartes vont-elles ensemble ? L'écran l'écrit sous la main, en silence.
+   *
+   * On le dit donc, une fois la sélection posée. Rien pour une carte seule : elle
+   * est toujours jouable, et son nom vient d'être lu avec ses points.
+   */
+  const timers = useTimers();
+  const verdict = chosen.length > 1 ? hintFor(chosen, kind) : null;
+  useEffect(() => {
+    if (verdict === null) timers.clear('hint');
+    else timers.set('hint', HINT_MS, () => say(verdict));
+  }, [verdict, timers]);
+
+  /** La carte où l'on est : la seule que Tab atteigne, les flèches font le reste. */
+  const [at, setAt] = useState<string | null>(null);
+  const stop = hand.some((card) => cardId(card) === at) ? at : hand[0] && cardId(hand[0]);
+
+  /*
    * Réarranger sa main, le geste que le carton permet et que l'écran
    * interdisait.
    *
@@ -182,9 +207,12 @@ export function HandFan({
       }}
       // Le libellé dit ce qu'on obtient en touchant, pas l'état courant :
       // « Trier par rang » sur un bouton déjà trié par rang ne veut rien
-      // dire pour quelqu'un qui ne voit pas ses cartes.
-      aria-label={order === 'suit' ? t.hand.sortToRank : t.hand.sortToSuit}
-      className="flex h-9 shrink-0 items-center gap-1.5 rounded-full bg-storm-800/80 px-3 text-xs font-medium text-paper-300"
+      // dire pour quelqu'un qui ne voit pas ses cartes. Il commence par le mot
+      // affiché : à la commande vocale, on dit ce qu'on voit.
+      aria-label={order === 'suit' ? `${t.hand.bySuit} — ${t.hand.sortToRank}` : `${t.hand.byRank} — ${t.hand.sortToSuit}`}
+      // 44 px sous le doigt, 36 à l'œil : le bouton déborde de sa pastille dans les
+      // marges de la main, qui n'ont pas un pixel de hauteur à donner.
+      className="relative z-20 flex h-9 shrink-0 items-center gap-1.5 rounded-full bg-storm-800/80 px-3 text-xs font-medium text-paper-300 before:absolute before:inset-x-0 before:-inset-y-1"
     >
       <IconSort />
       {order === 'suit' ? t.hand.bySuit : t.hand.byRank}
@@ -199,8 +227,16 @@ export function HandFan({
       <div
         className="relative"
         style={{ width: totalW, height: reserved }}
-        role="group"
+        role="toolbar"
         aria-label={t.hand.yourHand}
+        // Le focus s'y pose pendant le tour des autres : voir `useFocusFollow`.
+        tabIndex={-1}
+        data-hand
+        onFocus={(event) => {
+          const card = event.target.closest<HTMLElement>('[data-card]');
+          if (card) setAt(card.dataset.card ?? null);
+        }}
+        onKeyDown={(event) => void walk(event, '[data-card]')}
       >
         {hand.map((card, i) => {
           const id = cardId(card);
@@ -264,6 +300,7 @@ export function HandFan({
                  */
                 onClick={() => onToggle(id)}
                 disabled={!interactive}
+                tabIndex={id === stop ? 0 : -1}
               />
               </span>
             </span>
@@ -339,15 +376,16 @@ function ComboHint({
   if (chosen.length === 0) {
     return <p className="text-sm text-paper-300">{messages().hand.choose}</p>;
   }
-  if (kind) {
-    const value = handValue(chosen);
-    return (
-      <p className="text-sm font-medium text-volt-300">
-        {messages().hand.dropped(KIND_LABEL()[kind] ?? kind, value)}
-      </p>
-    );
-  }
-  return <p className="text-sm text-flash-300">{whyNot(chosen)}</p>;
+  return (
+    <p id={HINT_ID} className={`text-sm ${kind ? 'font-medium text-volt-300' : 'text-flash-300'}`}>
+      {hintFor(chosen, kind)}
+    </p>
+  );
+}
+
+/** Ce que vaut la sélection, ou pourquoi elle ne se pose pas : à l'œil et à l'oreille. */
+function hintFor(chosen: Card[], kind: string | null): string {
+  return kind ? messages().hand.dropped(KIND_LABEL()[kind] ?? kind, handValue(chosen)) : whyNot(chosen);
 }
 
 function whyNot(chosen: Card[]): string {

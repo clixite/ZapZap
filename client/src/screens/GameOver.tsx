@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { play } from '../audio';
 import { vibrate } from '../haptics';
+import { useFocusFollow } from '../hooks/useFocusFollow';
+import { useTitle } from '../hooks/useTitle';
 import { useT } from '../i18n';
 import { Avatar } from '../components/Avatar';
 import { Confetti } from '../components/Confetti';
@@ -9,6 +11,7 @@ import { IconShare } from '../components/icons';
 import { shareResult } from '../shareCard';
 import { sharedWinLine } from '../sharedWin';
 import { useGame, useGameChannel, useView } from '../store/game';
+import { say } from '../store/narrator';
 
 /** Le classement final : gagne qui a le moins de points, à plusieurs si le total est le même. */
 export function GameOver() {
@@ -21,6 +24,10 @@ export function GameOver() {
   const [shared, setShared] = useState(false);
 
   useGameChannel();
+  useTitle(t.gameOver.title);
+  // La table a disparu avec son dernier bouton : sans cela, l'écran s'ouvrait en
+  // silence, sans dire qui a gagné.
+  useFocusFollow(view ? 'end' : null, true);
 
   // La revanche a basculé la table sur une nouvelle partie : la vue redevient
   // un salon, on suit — que l'on soit l'hôte qui a cliqué ou un invité qui a
@@ -46,7 +53,7 @@ export function GameOver() {
   if (!view) {
     return (
       <Centered>
-        <button type="button" onClick={() => navigate('/')} className="underline underline-offset-4">
+        <button type="button" onClick={() => navigate('/')} className="min-h-11 px-2 underline underline-offset-4">
           {t.gameOver.home}
         </button>
       </Centered>
@@ -63,6 +70,7 @@ export function GameOver() {
     const outcome = await shareResult(view);
     if (outcome !== 'cancelled') {
       setShared(true);
+      say(t.gameOver.shared);
       setTimeout(() => setShared(false), 2000);
     }
   };

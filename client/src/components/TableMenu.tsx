@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { GameView } from '@zapzap/shared';
 import { useModal } from '../hooks/useModal';
 import { useT } from '../i18n';
@@ -55,7 +55,15 @@ function MenuPanel({
   onOpen,
 }: TableMenuProps & { onOpen: (page: SheetPage) => void }) {
   const t = useT();
-  const [confirmQuit, setConfirmQuit] = useState(false);
+  const [confirmQuit, setConfirmQuit] = useState<boolean | null>(null);
+  /*
+   * La question remplace le bouton qui la pose, et « Annuler » la remplace à son
+   * tour : le focus passe à chaque fois au bouton qui défait le geste.
+   */
+  const undo = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (confirmQuit !== null) undo.current?.focus();
+  }, [confirmQuit]);
   const panel = useModal<HTMLDivElement>(onClose);
   const me = view.players.find((p) => p.id === view.you);
   const away = me?.away ?? false;
@@ -112,7 +120,7 @@ function MenuPanel({
         */}
         {confirmQuit ? (
           <div className="mt-2 rounded-xl bg-danger/15 p-3">
-            <p className="text-sm text-paper-100">
+            <p id="quit-question" className="text-sm text-paper-100">
               {inGame ? t.menu.quitInGame : t.menu.quitLobby}
             </p>
             <div className="mt-2 flex gap-2">
@@ -124,7 +132,9 @@ function MenuPanel({
                 {t.menu.quitConfirm}
               </button>
               <button
+                ref={undo}
                 type="button"
+                aria-describedby="quit-question"
                 onClick={() => setConfirmQuit(false)}
                 className="min-h-11 rounded-lg px-4 text-sm text-paper-300"
               >
@@ -134,6 +144,7 @@ function MenuPanel({
           </div>
         ) : (
           <button
+            ref={undo}
             type="button"
             onClick={() => setConfirmQuit(true)}
             className="mt-2 min-h-11 w-full rounded-xl px-4 py-3 text-left text-sm font-medium text-danger"

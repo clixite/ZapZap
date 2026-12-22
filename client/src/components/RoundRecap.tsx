@@ -99,7 +99,8 @@ export function RoundRecap({ view, onNext, canAdvance, busy }: RoundRecapProps) 
         </thead>
         <tbody>
           {rows.map(({ player, hand, isCaller, beat, score, total, alert }) => {
-            const tone = isCaller ? 'bg-storm-700' : beat ? 'bg-success/15' : 'bg-storm-800/60';
+            // Pas plus clair : le rouge du danger s'écrit dessus, et doit s'y lire.
+            const tone = isCaller ? 'bg-storm-800' : beat ? 'bg-success/15' : 'bg-storm-800/40';
             return (
               <tr key={player.id}>
                 <th scope="row" className={`max-w-0 rounded-l-xl py-1.5 pl-3 font-normal ${tone}`}>

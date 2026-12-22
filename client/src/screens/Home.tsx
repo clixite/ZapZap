@@ -7,6 +7,7 @@ import { IconBolt } from '../components/icons';
 import { InstallPrompt } from '../components/InstallPrompt';
 import { SignIn } from '../components/SignIn';
 import { unseenExpulsions } from '../expulsions';
+import { useTitle } from '../hooks/useTitle';
 import { useT } from '../i18n';
 import { errorText } from '../i18n/errors';
 import { CODE_LENGTH, readCode } from '../invite';
@@ -40,6 +41,7 @@ import { useSession } from '../store/session';
  */
 export function Home() {
   const t = useT();
+  useTitle('');
   const { user, loading, signIn } = useSession();
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
@@ -268,7 +270,7 @@ export function Home() {
 
       {/* En haut, où se trouvent les boutons qui la provoquent : en bas de page, elle passait sous la ligne de flottaison. */}
       {error && !codeRefused && (
-        <p role="alert" className="rounded-xl bg-danger/20 px-4 py-2 text-sm text-danger">
+        <p role="alert" className="rounded-xl bg-danger/20 px-4 py-2 text-sm text-paper-50">
           {error}
         </p>
       )}
@@ -393,7 +395,7 @@ export function Home() {
               autoCapitalize="characters"
               autoComplete="off"
               spellCheck={false}
-              className="min-w-0 flex-1 rounded-lg bg-storm-950/60 px-3 py-3 text-center font-display text-xl tracking-[0.3em] uppercase placeholder:tracking-[0.3em] placeholder:text-paper-300/30"
+              className="min-w-0 flex-1 rounded-lg bg-storm-950/60 px-3 py-3 text-center font-display text-xl tracking-[0.3em] uppercase placeholder:tracking-[0.3em] placeholder:text-paper-300/60"
             />
             <button
               type="submit"
@@ -459,11 +461,11 @@ export function Home() {
       */}
       <InstallPrompt />
 
-      <nav className="mt-auto flex justify-center gap-4 pt-4 text-sm text-paper-300">
-        <Link to="/regles" className="underline underline-offset-4">
+      <nav className="mt-auto flex justify-center text-sm text-paper-300">
+        <Link to="/regles" className="flex min-h-11 items-center px-2 underline underline-offset-4">
           {t.home.howToPlay}
         </Link>
-        <Link to="/historique" className="underline underline-offset-4">
+        <Link to="/historique" className="flex min-h-11 items-center px-2 underline underline-offset-4">
           {t.home.history}
         </Link>
       </nav>

@@ -1,7 +1,7 @@
 import { cardId, type Card } from '@zapzap/shared';
 import { useModal } from '../hooks/useModal';
 import { useT } from '../i18n';
-import { CardFace } from './CardFace';
+import { CardFace, describeCard } from './CardFace';
 import { spreadLayout, type FeltLayout } from './tableLayout';
 
 /**
@@ -18,11 +18,14 @@ import { spreadLayout, type FeltLayout } from './tableLayout';
 export function RunSpread({
   layout,
   cards,
+  touched,
   onTake,
   onClose,
 }: {
   layout: FeltLayout;
   cards: readonly Card[];
+  /** La carte qu'on visait en dépliant : le clavier repart d'elle. */
+  touched: string;
   onTake: (id: string) => void;
   onClose: () => void;
 }) {
@@ -38,7 +41,7 @@ export function RunSpread({
       className="absolute inset-0 z-30 flex flex-col items-center justify-center outline-none"
     >
       {/* Toucher à côté replie la suite, sans rien prendre. */}
-      <button type="button" className="absolute inset-0 bg-storm-950/80" aria-label={t.menu.close} onClick={onClose} />
+      <button type="button" className="absolute inset-0 bg-storm-950/80" aria-label={t.passed.close} onClick={onClose} />
       <p
         className="pointer-events-none relative flex items-center text-center text-sm font-medium text-paper-50"
         style={{ height: titleH }}
@@ -53,7 +56,13 @@ export function RunSpread({
           const id = cardId(card);
           return (
             <span key={id} className="pointer-events-auto block">
-              <CardFace card={card} width={cardW} onClick={() => onTake(id)} />
+              <CardFace
+                card={card}
+                width={cardW}
+                onClick={() => onTake(id)}
+                label={t.spoken.take(describeCard(card))}
+                autofocus={id === touched}
+              />
             </span>
           );
         })}
