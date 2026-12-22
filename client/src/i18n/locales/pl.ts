@@ -517,6 +517,7 @@ export const pl: Messages = {
     NOT_IN_ROOM: 'Nie jesteś przy żadnym stole.',
     NO_OPEN_TABLE: 'W tej chwili nie ma otwartego stołu.',
     TOO_MANY_ROOMS: 'Masz już kilka gier w toku. Skończ najpierw jedną.',
+    SERVER_FULL: 'Wszystkie stoły są zajęte. Spróbuj ponownie za kilka minut.',
     RATE_LIMITED: 'Spokojnie! Spróbuj za chwilę.',
     INVALID_TOKEN: 'Sesja wygasła, odśwież stronę.',
     INVALID_PAYLOAD: 'Nieprawidłowe żądanie.',

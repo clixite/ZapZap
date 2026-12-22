@@ -520,6 +520,7 @@ export const es: Messages = {
     NOT_IN_ROOM: 'No estás en ninguna mesa.',
     NO_OPEN_TABLE: 'Ninguna mesa abierta por ahora.',
     TOO_MANY_ROOMS: 'Ya tienes varias partidas en curso. Termina una primero.',
+    SERVER_FULL: 'Todas las mesas están ocupadas. Inténtalo de nuevo en unos minutos.',
     RATE_LIMITED: '¡Con calma! Inténtalo dentro de un momento.',
     INVALID_TOKEN: 'Sesión caducada, recarga la página.',
     INVALID_PAYLOAD: 'Petición no válida.',

@@ -517,6 +517,7 @@ export const cs: Messages = {
     NOT_IN_ROOM: 'Nesedíš u žádného stolu.',
     NO_OPEN_TABLE: 'Právě teď žádný otevřený stůl.',
     TOO_MANY_ROOMS: 'Máš rozehráno několik partií. Nejdřív jednu dohraj.',
+    SERVER_FULL: 'Všechny stoly jsou obsazené. Zkus to znovu za pár minut.',
     RATE_LIMITED: 'Pomalu! Zkus to za chvíli.',
     INVALID_TOKEN: 'Sezení vypršelo, načti stránku znovu.',
     INVALID_PAYLOAD: 'Neplatný požadavek.',

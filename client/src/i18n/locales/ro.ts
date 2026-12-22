@@ -515,6 +515,7 @@ export const ro: Messages = {
     NOT_IN_ROOM: 'Nu ești la nicio masă.',
     NO_OPEN_TABLE: 'Nicio masă deschisă momentan.',
     TOO_MANY_ROOMS: 'Ai deja mai multe partide în curs. Termină una întâi.',
+    SERVER_FULL: 'Toate mesele sunt ocupate. Încearcă din nou peste câteva minute.',
     RATE_LIMITED: 'Încet! Încearcă peste o clipă.',
     INVALID_TOKEN: 'Sesiune expirată, reîncarcă pagina.',
     INVALID_PAYLOAD: 'Cerere nevalidă.',

@@ -518,6 +518,7 @@ export const sv: Messages = {
     NOT_IN_ROOM: 'Du sitter inte vid något bord.',
     NO_OPEN_TABLE: 'Inget öppet bord just nu.',
     TOO_MANY_ROOMS: 'Du har redan flera partier igång. Avsluta ett först.',
+    SERVER_FULL: 'Alla bord är upptagna. Försök igen om några minuter.',
     RATE_LIMITED: 'Lugn! Försök om en stund.',
     INVALID_TOKEN: 'Sessionen har gått ut, ladda om sidan.',
     INVALID_PAYLOAD: 'Ogiltig förfrågan.',

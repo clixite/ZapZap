@@ -187,8 +187,10 @@ function playOut(seed: number, steps: number): Record<string, number> {
       return allRooms(manager).size < before;
     },
     redemarrer: () => {
-      // Une table sans personne n'a rien à reprendre : elle seule disparaît.
-      const expected = [...allRooms(manager).values()].filter((r) => r.state.players.length > 0).map((r) => r.code);
+      // Un salon sans personne n'a rien à reprendre : lui seul disparaît.
+      const expected = [...allRooms(manager).values()]
+        .filter(({ state }) => state.phase !== 'lobby' || state.players.some((p) => !isBotId(p.id)))
+        .map((r) => r.code);
       manager.stop();
       expect([...allRooms(manager)]).toEqual([]);
       expect(manager.findRoomOf(USERS[0])).toBeUndefined();

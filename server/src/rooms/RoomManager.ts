@@ -18,6 +18,19 @@ interface SavedRow {
 
 type HostInfo = Pick<Player, 'id' | 'pseudo' | 'avatar'> & { photo?: string | null };
 
+/** Plus une table de libre. Les gestionnaires en font un refus lisible, pas une panne. */
+export class ServerFullError extends Error {}
+
+/**
+ * Un salon que son dernier humain a quitté.
+ *
+ * Quitté, pas perdu de vue : un hôte parti coller son invitation garde son
+ * siège, et ce salon-là n'est pas désert. Voir `Room.releaseSeat`.
+ */
+function isDeserted({ phase, players }: GameState): boolean {
+  return phase === 'lobby' && !players.some((p) => !isBotId(p.id));
+}
+
 /**
  * L'ensemble des tables.
  *
@@ -158,7 +171,7 @@ export class RoomManager {
       try {
         const state = decodeState(row.state);
         const host = state.players.find((p) => p.id === state.hostId) ?? state.players[0];
-        if (!host) {
+        if (!host || isDeserted(state)) {
           this.forget(row.code);
           continue;
         }
@@ -220,8 +233,11 @@ export class RoomManager {
         }
       },
       onEmpty: (room: Room) => {
-        // Une table vide n'est pas fermée sur-le-champ : quelqu'un peut revenir,
-        // et une partie asynchrone est vide par nature. Le balayage tranchera.
+        // Plus personne n'y est assis : son code ne mène à rien, il sert à d'autres.
+        if (isDeserted(room.state)) return this.remove(room.code, 'Partie fermée.');
+        // Sinon une table vide n'est pas fermée sur-le-champ : quelqu'un peut
+        // revenir, et une partie asynchrone est vide par nature. Le balayage
+        // tranchera.
         // Écriture immédiate : plus personne ne jouera pour déclencher le
         // regroupement.
         this.persist(room, true);
@@ -242,7 +258,9 @@ export class RoomManager {
   /* Cycle de vie                                                      */
   /* ---------------------------------------------------------------- */
 
+  /** Lève `ServerFullError` quand toutes les tables sont prises. */
   create(host: HostInfo): Room {
+    if (this.rooms.size >= config.maxRooms) throw new ServerFullError();
     const code = generateCode((c) => this.rooms.has(c));
     const room = new Room(this.io, code, host, this.callbacks(), this.roomOptions);
     this.rooms.set(code, room);
@@ -410,6 +428,10 @@ export class RoomManager {
 
   sweep(now = Date.now()): void {
     for (const room of this.rooms.values()) {
+      if (isDeserted(room.state)) {
+        this.remove(room.code, 'Partie fermée.');
+        continue;
+      }
       room.checkStalled(now);
       if (room.connectedCount() > 0) continue;
       // Une partie asynchrone est vide par nature : la fermer parce que

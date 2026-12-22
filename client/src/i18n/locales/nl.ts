@@ -520,6 +520,7 @@ export const nl: Messages = {
     NOT_IN_ROOM: 'Je zit aan geen enkele tafel.',
     NO_OPEN_TABLE: 'Op dit moment geen open tafel.',
     TOO_MANY_ROOMS: 'Je hebt al meerdere spellen lopen. Maak er eerst een af.',
+    SERVER_FULL: 'Alle tafels zijn bezet. Probeer het over een paar minuten opnieuw.',
     RATE_LIMITED: 'Rustig aan! Probeer het zo weer.',
     INVALID_TOKEN: 'Sessie verlopen, herlaad de pagina.',
     INVALID_PAYLOAD: 'Ongeldige aanvraag.',

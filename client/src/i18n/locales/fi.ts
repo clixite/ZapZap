@@ -518,6 +518,7 @@ export const fi: Messages = {
     NOT_IN_ROOM: 'Et ole missään pöydässä.',
     NO_OPEN_TABLE: 'Ei avoimia pöytiä juuri nyt.',
     TOO_MANY_ROOMS: 'Sinulla on jo useita pelejä kesken. Päätä ensin yksi.',
+    SERVER_FULL: 'Kaikki pöydät ovat varattuja. Yritä uudelleen muutaman minuutin kuluttua.',
     RATE_LIMITED: 'Rauhassa! Yritä hetken päästä.',
     INVALID_TOKEN: 'Istunto vanhentui, lataa sivu uudelleen.',
     INVALID_PAYLOAD: 'Virheellinen pyyntö.',

@@ -518,6 +518,7 @@ export const da: Messages = {
     NOT_IN_ROOM: 'Du sidder ikke ved noget bord.',
     NO_OPEN_TABLE: 'Intet åbent bord lige nu.',
     TOO_MANY_ROOMS: 'Du har allerede flere partier i gang. Afslut et først.',
+    SERVER_FULL: 'Alle borde er optaget. Prøv igen om et par minutter.',
     RATE_LIMITED: 'Rolig! Prøv igen om lidt.',
     INVALID_TOKEN: 'Sessionen er udløbet, genindlæs siden.',
     INVALID_PAYLOAD: 'Ugyldig forespørgsel.',

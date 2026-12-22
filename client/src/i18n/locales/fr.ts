@@ -583,6 +583,7 @@ export const fr = {
     NOT_IN_ROOM: 'Vous n’êtes à aucune table.',
     NO_OPEN_TABLE: 'Aucune table ouverte pour le moment.',
     TOO_MANY_ROOMS: 'Vous avez déjà plusieurs parties en cours. Finissez-en une d’abord.',
+    SERVER_FULL: 'Toutes les tables sont prises. Réessayez dans quelques minutes.',
     RATE_LIMITED: 'Doucement ! Réessayez dans un instant.',
     INVALID_TOKEN: 'Session expirée, rechargez la page.',
     INVALID_PAYLOAD: 'Requête invalide.',

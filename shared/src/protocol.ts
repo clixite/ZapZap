@@ -10,6 +10,8 @@ export type ErrorCode =
   | 'NOT_IN_ROOM'
   | 'NO_OPEN_TABLE'
   | 'TOO_MANY_ROOMS'
+  /** Le plafond du serveur, pas celui du joueur : plus aucune table à ouvrir. */
+  | 'SERVER_FULL'
   | 'RATE_LIMITED'
   | 'INVALID_TOKEN'
   | 'INVALID_PAYLOAD'
