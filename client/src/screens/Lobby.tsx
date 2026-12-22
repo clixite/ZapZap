@@ -7,7 +7,8 @@ import { Centered } from '../components/Centered';
 import { DeadInvite } from '../components/DeadInvite';
 import { InviteButtons } from '../components/InviteButtons';
 import { PageSheet, usePageSheet } from '../components/PageSheet';
-import { IconBolt } from '../components/icons';
+import { PlayerSheet, othersAt } from '../components/PlayerSheet';
+import { IconBolt, IconMore } from '../components/icons';
 import { useLobbyVoice } from '../hooks/useNarration';
 import { useTitle } from '../hooks/useTitle';
 import { useT } from '../i18n';
@@ -47,6 +48,8 @@ export function Lobby() {
   const [novice, setNovice] = useState(() => !tutorialSeen());
   const [showTutorial, setShowTutorial] = useState(false);
   const sheet = usePageSheet();
+  /** Le joueur dont on a touché les trois points : le masquer, le signaler. */
+  const [about, setAbout] = useState<string | null>(null);
 
   useGameChannel();
   useLobbyVoice();
@@ -116,6 +119,7 @@ export function Lobby() {
   }
 
   const isHost = view.hostId === view.you;
+  const others = othersAt(view);
   const enough = view.players.length >= MIN_PLAYERS;
   const alone = searching && view.players.length === 1;
 
@@ -239,6 +243,21 @@ export function Lobby() {
                     >
                       {t.lobby.remove}
                     </button>
+                  )}
+                  {others.includes(player) ? (
+                    <button
+                      type="button"
+                      onClick={() => setAbout(player.id)}
+                      aria-label={t.parcours.aboutPlayer(player.pseudo)}
+                      className={`-my-2.5 -mr-3 flex h-11 w-11 shrink-0 items-center justify-center text-paper-300 ${
+                        isHost ? '-ml-3' : ''
+                      }`}
+                    >
+                      <IconMore />
+                    </button>
+                  ) : (
+                    // Un robot n'a pas ce bouton, mais son « retirer » s'aligne sur celui des autres.
+                    isHost && player.id !== view.you && others.length > 0 && <span className="-mr-3 -ml-3 w-11 shrink-0" />
                   )}
                 </li>
               ))}
@@ -449,6 +468,7 @@ export function Lobby() {
       </footer>
 
       {sheet.page && <PageSheet page={sheet.page} view={view} />}
+      {about && <PlayerSheet view={view} about={about} onClose={() => setAbout(null)} />}
 
       {showTutorial && (
         <FirstTimeTutorial

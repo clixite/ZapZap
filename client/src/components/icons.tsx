@@ -147,6 +147,17 @@ export function IconDeal(props: IconProps) {
   );
 }
 
+/** Trois points : ce qu'on peut faire de cette ligne. */
+export function IconMore({ size = 20, className }: IconProps) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" className={className}>
+      <circle cx="5" cy="12" r="1.9" />
+      <circle cx="12" cy="12" r="1.9" />
+      <circle cx="19" cy="12" r="1.9" />
+    </svg>
+  );
+}
+
 /** L'éclair du jeu — marque, pas décor. */
 export function IconBolt({ size = 22, className }: IconProps) {
   return (

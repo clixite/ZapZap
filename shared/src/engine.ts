@@ -367,6 +367,7 @@ export function applyAction(prev: GameState, action: GameAction): EngineResult {
         eliminated: false,
         away: false,
       });
+      if (state.visibility === 'public' && !isBotId(action.player.id)) state.strangers = true;
       relieveBotHost(state);
       return { ok: true, state };
     }

@@ -168,6 +168,46 @@ export function openDatabase(path = config.dbPath): Database.Database {
     CREATE INDEX IF NOT EXISTS idx_push_user ON push_subscriptions(user_id);
 
     /*
+     * Qui ne veut plus lire le nom de qui. Voir moderation.repo.ts.
+     *
+     * Attachée aux deux comptes : le départ de l'un ou de l'autre l'efface.
+     */
+    CREATE TABLE IF NOT EXISTS hidden_players (
+      user_id   TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      hidden_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      hidden_at INTEGER NOT NULL,
+      PRIMARY KEY (user_id, hidden_id)
+    ) WITHOUT ROWID;
+
+    CREATE INDEX IF NOT EXISTS idx_hidden_players_hidden ON hidden_players(hidden_id);
+
+    /*
+     * Les signalements, effacés au bout de trois mois (voir housekeeping.ts).
+     *
+     * Ils partent avec le compte signalé : il n'y a plus ni nom à changer ni
+     * photo à retirer. Sans celui qui signale, ils restent, mais ne disent plus
+     * de qui ils viennent — partir ne doit pas effacer ce qu'on a dénoncé.
+     *
+     * La contrainte d'unicité est ce qui écarte les doublons.
+     */
+    CREATE TABLE IF NOT EXISTS reports (
+      reporter_id TEXT REFERENCES users(id) ON DELETE SET NULL,
+      reported_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      pseudo      TEXT NOT NULL,
+      photo       TEXT NOT NULL,
+      code        TEXT NOT NULL,
+      reason      TEXT NOT NULL,
+      created_at  INTEGER NOT NULL,
+      handled_at  INTEGER,
+      UNIQUE (reporter_id, reported_id, code, reason, pseudo, photo)
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_reports_reported ON reports(reported_id);
+    CREATE INDEX IF NOT EXISTS idx_reports_created ON reports(created_at);
+    /* Seulement ceux qui attendent : leur nombre se lit sans parcourir les autres. */
+    CREATE INDEX IF NOT EXISTS idx_reports_open ON reports(reported_id) WHERE handled_at IS NULL;
+
+    /*
      * Réglages du serveur qui doivent survivre à un redémarrage.
      *
      * Une seule entrée pour l'instant : la paire de clés VAPID. Elle pourrait
@@ -209,6 +249,9 @@ const columnsOf = (db: Db, table: string): string[] =>
  * la donne plus depuis que l'égalité se partage, et le pseudo change : sans elle,
  * supprimer un compte pourrait effacer le nom du voisin. Vide pour les parties
  * d'avant, dont les rangs étaient uniques. Elle ne sort pas du serveur.
+ *
+ * `strangers` : jouée à une table ouverte à tous. Vide pour les parties d'avant,
+ * dont on ne le sait plus.
  */
 const historyTable = (name: string) => `
   CREATE TABLE IF NOT EXISTS ${name} (
@@ -221,14 +264,19 @@ const historyTable = (name: string) => `
     won          INTEGER NOT NULL,
     standings    TEXT NOT NULL,
     game_id      TEXT,
-    my_line      INTEGER
+    my_line      INTEGER,
+    strangers    INTEGER
   );`;
 
 function openHistory(db: Db): void {
   db.exec(historyTable('game_history'));
   const columns = columnsOf(db, 'game_history');
   if (!columns.includes('game_id')) rebuildHistory(db);
-  else if (!columns.includes('my_line')) db.exec('ALTER TABLE game_history ADD COLUMN my_line INTEGER');
+  else {
+    for (const added of ['my_line', 'strangers']) {
+      if (!columns.includes(added)) db.exec(`ALTER TABLE game_history ADD COLUMN ${added} INTEGER`);
+    }
+  }
 
   /*
    * Les parties d'avant, et celles qu'une version précédente a écrites depuis.

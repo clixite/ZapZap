@@ -11,7 +11,10 @@ import type { Db } from './db';
  *  - les codes à recopier : dix minutes, puis un mois pour que l'appareil qui
  *    les a affichés apprenne s'ils ont servi ;
  *  - les parties mises de côté faute de savoir les relire, avec les pseudos de
- *    toute la tablée. On les garde le temps de comprendre pourquoi, pas plus.
+ *    toute la tablée. On les garde le temps de comprendre pourquoi, pas plus ;
+ *  - les signalements, traités ou non. Trois mois : assez pour qu'un joueur qui
+ *    recommence se voie, et pour répondre à qui conteste ; au-delà, c'est un
+ *    casier.
  *
  * Par petites pages, comme le ménage des comptes invités : la base est
  * synchrone, et ce fil est celui qui sert les tables.
@@ -22,6 +25,7 @@ export const PAGE = 200;
 export const ASIDE_RETENTION_MS = 30 * 24 * 60 * 60_000;
 /** Le temps que l'appareil d'origine rouvre le jeu et apprenne que son code a servi. */
 export const CODE_NOTICE_MS = 30 * 24 * 60 * 60_000;
+export const REPORT_RETENTION_MS = 90 * 24 * 60 * 60_000;
 /** Le démarrage a mieux à faire. */
 const FIRST_RUN_MS = 60_000;
 const EVERY_MS = 60 * 60_000;
@@ -38,7 +42,8 @@ export function sweepStale(db: Db, now: number): boolean {
   const handoffs = remove('handoffs', 'expires_at', now);
   const codes = remove('account_codes', 'expires_at', now - CODE_NOTICE_MS);
   const aside = remove('live_rooms_aside', 'aside_at', now - ASIDE_RETENTION_MS);
-  return [links, handoffs, codes, aside].includes(PAGE);
+  const reports = remove('reports', 'created_at', now - REPORT_RETENTION_MS);
+  return [links, handoffs, codes, aside, reports].includes(PAGE);
 }
 
 /** Lance le ménage, toutes les heures. Rend de quoi l'arrêter avant de fermer la base. */

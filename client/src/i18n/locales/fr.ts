@@ -291,9 +291,7 @@ export const fr = {
     mainMenuInGame: 'Votre place vous attend. Vous la retrouverez dans «\u00a0Mes parties en cours\u00a0».',
     mainMenuLobby: 'Vous gardez votre place à cette table.',
     rules: 'Les règles',
-    rulesDetail: 'Comment on joue, et les points litigieux.',
     profile: 'Mon profil',
-    profileDetail: 'Pseudo, avatar, sauvegarde du compte.',
     quit: 'Quitter définitivement la partie',
     quitConfirm: 'Quitter définitivement',
     quitInGame: 'Vous sortez de cette partie. Elle continue sans vous, et votre score reste au tableau.',
@@ -746,6 +744,27 @@ export const fr = {
     iosShare: 'Touchez ◻ «\u00a0Partager\u00a0», dans la barre de Safari ou sous «\u00a0•••\u00a0».',
     iosAdd: 'Choisissez «\u00a0Sur l’écran d’accueil\u00a0», puis «\u00a0Ajouter\u00a0».',
     iosOpen: 'Ouvrez ZapZap par sa nouvelle icône : ce même bouton, dans votre profil, activera les notifications.',
+    // Sous le bouton photo du profil : qui la verra, avant de la choisir.
+    photoSeen: 'Votre photo se voit aux tables sur code, par ceux qui y jouent avec vous. À une table ouverte à tout le monde, c’est votre avatar dessiné qui s’affiche.',
+    // Celui qu’on a masqué, partout où son nom s’afficherait ; à deux, le second est « Masqué 2 ».
+    hiddenPlayer: 'Masqué',
+    // Masquer ou signaler quelqu’un : depuis le salon, la table, son menu ou la fin de partie.
+    aboutPlayer: (pseudo: string) => `Masquer ou signaler ${pseudo}`,
+    aboutPlayers: 'Masquer ou signaler',
+    problem: 'Un problème avec un joueur ?',
+    hide: 'Masquer',
+    hideDetail: 'Pour vous seul, ici et dans vos prochaines parties : un nom et un avatar neutres, sans ses réactions.',
+    unhide: 'Ne plus masquer',
+    unhideDetail: 'Vous reverrez son nom et son avatar.',
+    unhideNamed: (pseudo: string) => `Ne plus masquer ${pseudo}`,
+    report: 'Signaler',
+    reportWhy: (pseudo: string) => `Pour quelle raison ? ${pseudo} n’en saura rien.`,
+    reasons: { name: 'Nom choquant', photo: 'Photo choquante', behaviour: 'Comportement gênant' },
+    // Rien de plus : personne ne regarde encore à cet instant, et l’on ne promet pas de suite.
+    reported: 'C’est signalé, merci.',
+    // Au profil, pour démasquer quelqu’un qu’on ne croise plus.
+    hiddenPlayers: 'Joueurs masqués',
+    nobodyHidden: 'Vous ne masquez personne.',
   },
 };
 

@@ -1,12 +1,13 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import type { GameView } from '@zapzap/shared';
+import type { GameView, Player } from '@zapzap/shared';
 import { Centered } from '../components/Centered';
 import { DealPicker, DealWaiting } from '../components/DealPicker';
 import { FeltOverlays } from '../components/FeltOverlays';
 import { HandPanel } from '../components/HandPanel';
 import { useEmoteBubbles } from '../components/LiveFeedback';
 import { PlayerSeats } from '../components/PlayerSeats';
+import { PlayerSheet } from '../components/PlayerSheet';
 import { RoundRecap } from '../components/RoundRecap';
 import { StatusBar } from '../components/StatusBar';
 import { TableCentre } from '../components/TableCentre';
@@ -54,6 +55,8 @@ export function Table() {
   );
   const user = useSession((s) => s.user);
   const bubbles = useEmoteBubbles(reaction);
+  /** L'adversaire qu'on vient de toucher : le masquer, le signaler. */
+  const [about, setAbout] = useState<string | null>(null);
 
   useGameChannel();
   useNarration();
@@ -139,7 +142,11 @@ export function Table() {
             style={{ maxWidth: FELT_MAX_W }}
           >
             <FeltOverlays view={view} />
-            {round && view.phase !== 'dealing' && <PlayerSeats view={view} layout={layout} bubbles={bubbles} />}
+            {about && <PlayerSheet view={view} about={about} onClose={() => setAbout(null)} />}
+
+            {round && view.phase !== 'dealing' && (
+              <PlayerSeats view={view} layout={layout} bubbles={bubbles} onPlayer={setAbout} />
+            )}
             {round && view.phase === 'playing' && (
               <TableCentre
                 layout={layout}
@@ -156,24 +163,7 @@ export function Table() {
               />
             )}
 
-            {view.phase === 'dealing' && (
-              <div
-                className="zz-scroll absolute inset-0 overflow-y-auto"
-                // Ce qui défile s'arrête à la ligne d'état, au lieu de passer dessous.
-                style={shortDeal ? { bottom: STATUS_H } : undefined}
-              >
-                {round?.dealChoices ? (
-                  <DealPicker
-                    view={view}
-                    onDeal={(handSize) => void send('game:deal', { handSize })}
-                    busy={busy}
-                    compact={shortDeal}
-                  />
-                ) : (
-                  <DealWaiting dealerPseudo={pending?.pseudo ?? '…'} />
-                )}
-              </div>
-            )}
+            {view.phase === 'dealing' && <DealStage view={view} dealer={pending} short={shortDeal} />}
 
             <StatusBar view={view} pending={pending} myTurn={myTurn} caller={caller} />
           </div>
@@ -228,6 +218,30 @@ export function Table() {
         {error && <Refusal text={error} onClose={() => setError(null)} />}
       </div>
     </>
+  );
+}
+
+/** La donne : à moi de choisir combien de cartes, ou à attendre qu'un autre choisisse. */
+function DealStage({ view, dealer, short }: { view: GameView; dealer: Player | null; short: boolean }) {
+  const send = useGame((s) => s.send);
+  const busy = useGame((s) => s.busy);
+  return (
+    <div
+      className="zz-scroll absolute inset-0 overflow-y-auto"
+      // Ce qui défile s'arrête à la ligne d'état, au lieu de passer dessous.
+      style={short ? { bottom: STATUS_H } : undefined}
+    >
+      {view.round?.dealChoices ? (
+        <DealPicker
+          view={view}
+          onDeal={(handSize) => void send('game:deal', { handSize })}
+          busy={busy}
+          compact={short}
+        />
+      ) : (
+        <DealWaiting dealerPseudo={dealer?.pseudo ?? '…'} />
+      )}
+    </div>
   );
 }
 

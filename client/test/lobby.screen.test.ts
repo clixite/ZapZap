@@ -80,6 +80,14 @@ describe('l’hôte', () => {
     ]);
   });
 
+  it('peut masquer ou signaler un joueur, pas un robot ni lui-même', async () => {
+    const screen = open({ players: [ALICE, BRUNO, VOLT] });
+    expect(screen.buttons().filter((name) => name.startsWith('Masquer'))).toEqual(['Masquer ou signaler Bruno']);
+    await screen.press('Masquer ou signaler Bruno');
+    await screen.press('Nom choquant');
+    expect(asked()).toEqual([['player:report', { code: 'KRTL', playerId: 'u_bruno', reason: 'name' }]]);
+  });
+
   it('n’ajoute plus de robot quand la table est pleine', () => {
     const guests = (n: number) => [ALICE, ...Array.from({ length: n - 1 }, (_, i) => seat(`bot:${i}`))];
     expect(open({ players: guests(MAX_PLAYERS - 1) }).buttons()).toContain('+ Ajouter un robot');

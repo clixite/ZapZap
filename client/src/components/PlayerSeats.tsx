@@ -5,6 +5,7 @@ import { useT } from '../i18n';
 import { Avatar } from './Avatar';
 import { MiniCards } from './CardFace';
 import { EMOTE_GLYPHS } from './LiveFeedback';
+import { othersAt } from './PlayerSheet';
 import type { FeltLayout } from './tableLayout';
 
 /**
@@ -41,10 +42,13 @@ export interface PlayerSeatsProps {
   layout: FeltLayout;
   /** Émote en cours par joueur — rendue en bulle au-dessus du siège. */
   bubbles?: Record<string, EmoteId>;
+  /** Un adversaire a été touché : de quoi le masquer ou le signaler. */
+  onPlayer?: (id: string) => void;
 }
 
-export function PlayerSeats({ view, layout, bubbles = {} }: PlayerSeatsProps) {
+export function PlayerSeats({ view, layout, bubbles = {}, onPlayer }: PlayerSeatsProps) {
   const opponents = orderedOpponents(view);
+  const humans = othersAt(view);
 
   return (
     <>
@@ -62,6 +66,7 @@ export function PlayerSeats({ view, layout, bubbles = {} }: PlayerSeatsProps) {
             width={seat.w}
             cards={view.round?.handCounts[player.id] ?? 0}
             bubble={bubbles[player.id] ?? null}
+            onTouch={onPlayer && humans.includes(player) ? () => onPlayer(player.id) : undefined}
           />
         );
       })}
@@ -140,6 +145,7 @@ function Seat({
   width,
   cards,
   bubble,
+  onTouch,
 }: {
   player: Player;
   view: GameView;
@@ -149,6 +155,7 @@ function Seat({
   width: number;
   cards: number;
   bubble: EmoteId | null;
+  onTouch?: () => void;
 }) {
   const t = useT();
   const round = view.round;
@@ -345,6 +352,21 @@ function Seat({
         {player.away ? t.table.isPaused : ''}
         {isPending ? t.table.itsTheirTurn : ''}
       </span>
+
+      {/*
+        Tout le siège se touche, visage, nom et score : le visage seul fait 30 px.
+        Au clavier, on passe par le menu de la table, qui mène au même endroit —
+        cinq arrêts de plus entre la main et la pioche se paieraient à chaque tour.
+      */}
+      {onTouch && (
+        <button
+          type="button"
+          tabIndex={-1}
+          onClick={onTouch}
+          aria-label={t.parcours.aboutPlayer(player.pseudo)}
+          className="absolute inset-0 rounded-xl"
+        />
+      )}
     </div>
   );
 }
