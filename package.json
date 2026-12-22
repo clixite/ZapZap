@@ -29,14 +29,14 @@
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
-    "@types/node": "^22.10.0",
+    "@types/node": "^22.20.8",
     "eslint": "^10.17.0",
     "eslint-plugin-jsx-a11y": "^6.10.2",
     "eslint-plugin-react-hooks": "^7.1.1",
     "globals": "^17.15.0",
-    "playwright": "^1.62.0",
+    "playwright": "^1.66.0",
     "socket.io-client": "^4.8.4",
-    "tsx": "^4.19.2",
+    "tsx": "^4.23.16",
     "typescript": "^5.7.0",
     "typescript-eslint": "^8.76.0",
     "vitest": "^5.1.2"
