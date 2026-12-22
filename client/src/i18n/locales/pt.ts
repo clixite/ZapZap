@@ -473,6 +473,12 @@ export const pt: Messages = {
     linkWaiting: 'A ligação ainda não pode ser verificada',
     linkWaitingDetail:
       'O servidor não responde de momento, ou está sem ligação. Deixe esta página aberta, continuamos a tentar sozinhos.',
+    removed: 'Foi retirado da mesa.',
+    closed: 'Esta mesa foi fechada.',
+    unknownError: 'Algo não funcionou. Tente de novo.',
+    invalidEmail: 'Este endereço de e-mail não é válido.',
+    mailDisabled: 'O envio de e-mails não está disponível de momento.',
+    mailBusy: 'Demasiados pedidos. Tente daqui a alguns minutos.',
   },
 
   verify: {

@@ -1,5 +1,6 @@
 import type { ActiveGame, GameHistoryEntry, LeaderboardRow, PublicUser, UserStats } from '@zapzap/shared';
 import { t } from './i18n';
+import type { ErrorKey } from './i18n/errors';
 
 const TOKEN_KEY = 'zapzap.token';
 const PROFILE_KEY = 'zapzap.profile';
@@ -69,19 +70,28 @@ export function storeProfile(token: string, user: PublicUser): void {
   }
 }
 
+/** Un échec que l'écran saura dire : il porte un code, jamais une phrase. */
+export class ApiFailure extends Error {
+  constructor(readonly code: ErrorKey) {
+    super(code);
+  }
+}
+
 export async function createGuest(pseudo: string, avatar: string): Promise<{ token: string; user: PublicUser }> {
   const res = await fetch('/api/guest', {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify({ pseudo, avatar }),
+  }).catch(() => {
+    throw new ApiFailure('OFFLINE');
   });
   // Le plafond de création est par adresse IP : derrière une box partagée, un
   // joueur peut se le prendre sans avoir rien fait de mal. Lui dire « réessayez »
   // sans dire quoi attendre, c'est le perdre — on nomme la cause et le délai.
   if (res.status === 429) {
-    throw new Error(t().errors.TOO_MANY_ACCOUNTS);
+    throw new ApiFailure('TOO_MANY_ACCOUNTS');
   }
-  if (!res.ok) throw new Error(t().errors.ACCOUNT_FAILED);
+  if (!res.ok) throw new ApiFailure('ACCOUNT_FAILED');
   return (await res.json()) as { token: string; user: PublicUser };
 }
 
@@ -247,16 +257,27 @@ export async function mailEnabled(): Promise<boolean> {
   }
 }
 
-/** Demande d'un lien magique. Renvoie le message d'erreur du serveur, ou null si parti. */
+/** Demande d'un lien magique. Rend ce qui a échoué, dans la langue du joueur, ou null si parti. */
 export async function requestMagicLink(email: string): Promise<string | null> {
+  const { errors, session } = t();
   const res = await fetch('/api/auth/magic-link', {
     method: 'POST',
     headers: { 'content-type': 'application/json', ...authHeaders() },
     body: JSON.stringify({ email }),
-  });
+  }).catch(() => null);
+  if (!res) return errors.OFFLINE;
   if (res.ok) return null;
-  const body = (await res.json().catch(() => null)) as { message?: string } | null;
-  return body?.message ?? t().errors.MAIL_FAILED;
+  const body = (await res.json().catch(() => null)) as { error?: string } | null;
+  switch (body?.error) {
+    case 'INVALID_PAYLOAD':
+      return session.invalidEmail;
+    case 'MAIL_DISABLED':
+      return session.mailDisabled;
+    case 'RATE_LIMITED':
+      return session.mailBusy;
+    default:
+      return errors.MAIL_FAILED;
+  }
 }
 
 /** Le verdict du serveur sur un lien magique — avec la même distinction que `MeReply`. */

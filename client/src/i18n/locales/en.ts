@@ -473,6 +473,12 @@ export const en: Messages = {
     linkWaiting: 'The link cannot be checked yet',
     linkWaitingDetail:
       'The server is not responding right now, or you are offline. Keep this page open, we keep trying on our own.',
+    removed: 'You have been removed from the table.',
+    closed: 'This table has been closed.',
+    unknownError: 'Something went wrong. Try again.',
+    invalidEmail: 'That email address is not valid.',
+    mailDisabled: 'Emails cannot be sent at the moment.',
+    mailBusy: 'Too many requests. Try again in a few minutes.',
   },
 
   verify: {

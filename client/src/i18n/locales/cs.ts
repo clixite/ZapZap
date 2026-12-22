@@ -471,6 +471,12 @@ export const cs: Messages = {
     linkWaiting: 'Odkaz zatím nejde ověřit',
     linkWaitingDetail:
       'Server zatím neodpovídá, nebo jsi offline. Nech tuhle stránku otevřenou, zkoušíme to dál sami.',
+    removed: 'Byl jsi odebrán od stolu.',
+    closed: 'Tenhle stůl se zavřel.',
+    unknownError: 'Něco se nepovedlo. Zkus to znovu.',
+    invalidEmail: 'Tahle e-mailová adresa není platná.',
+    mailDisabled: 'Odesílání e-mailů teď není k dispozici.',
+    mailBusy: 'Příliš mnoho žádostí. Zkus to za pár minut.',
   },
 
   verify: {

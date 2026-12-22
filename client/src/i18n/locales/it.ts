@@ -473,6 +473,12 @@ export const it: Messages = {
     linkWaiting: 'Il link non può ancora essere verificato',
     linkWaitingDetail:
       'Il server per ora non risponde, oppure sei offline. Tieni aperta questa pagina, continuiamo a riprovare da soli.',
+    removed: 'Sei stato rimosso dal tavolo.',
+    closed: 'Questo tavolo è stato chiuso.',
+    unknownError: 'Qualcosa non ha funzionato. Riprova.',
+    invalidEmail: 'Questo indirizzo e-mail non è valido.',
+    mailDisabled: 'L’invio di e-mail al momento non è disponibile.',
+    mailBusy: 'Troppe richieste. Riprova tra qualche minuto.',
   },
 
   verify: {

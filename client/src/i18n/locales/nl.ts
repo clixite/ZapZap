@@ -473,6 +473,12 @@ export const nl: Messages = {
     linkWaiting: 'De link kan nog niet worden gecontroleerd',
     linkWaitingDetail:
       'De server antwoordt even niet, of je bent offline. Laat deze pagina open, we blijven het zelf proberen.',
+    removed: 'Je bent van de tafel verwijderd.',
+    closed: 'Deze tafel is gesloten.',
+    unknownError: 'Er ging iets mis. Probeer het opnieuw.',
+    invalidEmail: 'Dit e-mailadres is niet geldig.',
+    mailDisabled: 'E-mails versturen kan op dit moment niet.',
+    mailBusy: 'Te veel aanvragen. Probeer het over een paar minuten opnieuw.',
   },
 
   verify: {

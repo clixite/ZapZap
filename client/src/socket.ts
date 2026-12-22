@@ -1,6 +1,5 @@
 import { io, type Socket } from 'socket.io-client';
-import type { Ack, ClientToServerEvents, ServerToClientEvents } from '@zapzap/shared';
-import { t } from './i18n';
+import type { Ack, ClientToServerEvents, ErrorCode, ServerToClientEvents } from '@zapzap/shared';
 
 export type GameSocket = Socket<ServerToClientEvents, ClientToServerEvents>;
 
@@ -77,6 +76,15 @@ export function dropConnection(): void {
 }
 
 /**
+ * La réponse à une demande, telle que les écrans la reçoivent.
+ *
+ * Le serveur joint à son code une phrase en français, pour les clients d'avant.
+ * Elle s'arrête ici : absente du type comme de l'objet, elle ne peut plus
+ * atteindre l'écran d'un joueur qui lit une autre langue. Voir `errorText`.
+ */
+export type Reply<T = unknown> = ({ ok: true } & T) | { ok: false; error: { code: ErrorCode } };
+
+/**
  * Un appel avec accusé de réception, en promesse.
  *
  * Le délai n'est pas une précaution de style : sans lui, un paquet perdu laisse
@@ -88,7 +96,7 @@ export function dropConnection(): void {
  * l'ouverture de l'application, où la connexion est en train de s'établir : on
  * attend qu'elle aboutisse ou échoue, sans rien mettre en file.
  */
-export function request<T>(event: keyof ClientToServerEvents, payload?: unknown, timeoutMs = 8_000): Promise<Ack<T>> {
+export function request<T>(event: keyof ClientToServerEvents, payload?: unknown, timeoutMs = 8_000): Promise<Reply<T>> {
   const current = socket;
   if (current?.connected) return deliver(current, event, payload, timeoutMs);
   if (!current || opened || !current.active) return Promise.resolve(failed('OFFLINE'));
@@ -97,8 +105,8 @@ export function request<T>(event: keyof ClientToServerEvents, payload?: unknown,
   );
 }
 
-function failed(code: 'OFFLINE' | 'TIMEOUT'): Ack<never> {
-  return { ok: false, error: { code, message: t().errors[code] } };
+function failed(code: ErrorCode): Reply<never> {
+  return { ok: false, error: { code } };
 }
 
 /** L'issue de la première connexion : aboutie, ou non. */
@@ -123,10 +131,12 @@ function deliver<T>(
   event: keyof ClientToServerEvents,
   payload: unknown,
   timeoutMs: number,
-): Promise<Ack<T>> {
+): Promise<Reply<T>> {
   return new Promise((resolve) => {
-    const done = (lost: Error | null, res: Ack<T>) =>
-      resolve(lost ? failed(current.connected ? 'TIMEOUT' : 'OFFLINE') : res);
+    const done = (lost: Error | null, res: Ack<T>) => {
+      if (lost) resolve(failed(current.connected ? 'TIMEOUT' : 'OFFLINE'));
+      else resolve(res.ok ? res : failed(res.error.code));
+    };
     const emitter = current.timeout(timeoutMs) as unknown as { emit: Function };
     if (payload === undefined) emitter.emit(event, done);
     else emitter.emit(event, payload, done);

@@ -473,6 +473,12 @@ export const es: Messages = {
     linkWaiting: 'Aún no se puede comprobar el enlace',
     linkWaitingDetail:
       'El servidor no responde por ahora, o no tienes conexión. Deja esta página abierta, seguimos intentándolo solos.',
+    removed: 'Te han retirado de la mesa.',
+    closed: 'Esta mesa se ha cerrado.',
+    unknownError: 'Algo no ha funcionado. Inténtalo de nuevo.',
+    invalidEmail: 'Esa dirección de correo no es válida.',
+    mailDisabled: 'El envío de correos no está disponible por ahora.',
+    mailBusy: 'Demasiadas solicitudes. Inténtalo dentro de unos minutos.',
   },
 
   verify: {

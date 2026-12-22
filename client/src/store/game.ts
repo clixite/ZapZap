@@ -1,8 +1,8 @@
 import { useEffect } from 'react';
 import { create } from 'zustand';
-import type { CardId, ErrorCode, GameView, TransientEvent } from '@zapzap/shared';
+import type { CardId, ErrorCode, GameView, RoomClosedCode, TransientEvent } from '@zapzap/shared';
 import { vibrate } from '../haptics';
-import { t } from '../i18n';
+import { errorText, roomClosedText } from '../i18n/errors';
 import { dropConnection, getSocket, request } from '../socket';
 import { applyPending, type Pending } from './optimistic';
 import { useSession } from './session';
@@ -12,7 +12,7 @@ interface GameStore {
   serverView: GameView | null;
   /** Le coup parti mais pas encore confirmé. */
   pending: Pending;
-  /** Dernier message d'erreur à montrer au joueur, effacé dès qu'il agit. */
+  /** Dernière erreur à montrer au joueur, dans sa langue, effacée dès qu'il agit. */
   error: string | null;
   /** Un coup est parti, on attend la réponse : sert à figer les boutons. */
   busy: boolean;
@@ -153,11 +153,11 @@ export const useGame = create<GameStore>((set, get) => ({
        */
       if (event.type === 'rematch') void get().join(event.code);
     };
-    const onClosed = ({ reason }: { reason: string }) =>
+    const onClosed = ({ code }: { code?: RoomClosedCode }) =>
       set({
         serverView: null,
         pending: null,
-        error: reason,
+        error: roomClosedText(code),
         wantedCode: null,
         denied: get().serverView?.code ?? get().wantedCode ?? null,
       });
@@ -209,7 +209,7 @@ export const useGame = create<GameStore>((set, get) => ({
       // Un refus se sent : le bandeau est en bas de l'écran, sous le pouce, et
       // le joueur qui regarde sa main ne le voyait pas passer.
       vibrate('failure');
-      set({ error: t().errors[failure] });
+      set({ error: errorText(failure) });
       return false;
     }
     return true;
@@ -225,7 +225,7 @@ export const useGame = create<GameStore>((set, get) => ({
       // Le cas est rare — le coup venait de la liste des coups légaux — mais il
       // existe : minuteur expiré, tour passé entre-temps.
       vibrate('failure');
-      set({ pending: null, error: t().errors[failure] });
+      set({ pending: null, error: errorText(failure) });
       return false;
     }
     // On ne vide pas `pending` ici : la vue serveur qui suit s'en charge, et

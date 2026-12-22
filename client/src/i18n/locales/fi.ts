@@ -471,6 +471,12 @@ export const fi: Messages = {
     linkWaiting: 'Linkkiä ei voi vielä tarkistaa',
     linkWaitingDetail:
       'Palvelin ei juuri nyt vastaa, tai olet offline-tilassa. Pidä tämä sivu auki, yritämme itse uudelleen.',
+    removed: 'Sinut poistettiin pöydästä.',
+    closed: 'Tämä pöytä on suljettu.',
+    unknownError: 'Jokin meni pieleen. Yritä uudelleen.',
+    invalidEmail: 'Tämä sähköpostiosoite ei kelpaa.',
+    mailDisabled: 'Sähköpostien lähetys ei ole juuri nyt käytössä.',
+    mailBusy: 'Liian monta pyyntöä. Yritä muutaman minuutin päästä.',
   },
 
   verify: {

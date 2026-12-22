@@ -107,7 +107,7 @@ async function atTable() {
   return { game: useGame, socket: getSocket()!, discard };
 }
 
-const offline = { ok: false, error: expect.objectContaining({ code: 'OFFLINE' }) };
+const offline = { ok: false, error: { code: 'OFFLINE' } };
 
 describe('un geste fait hors connexion', () => {
   it('échoue tout de suite, et ne part pas au retour du réseau', async () => {

@@ -533,6 +533,12 @@ export const fr = {
     linkWaiting: 'Le lien ne peut pas encore être vérifié',
     linkWaitingDetail:
       'Le serveur ne répond pas pour l’instant, ou vous êtes hors connexion. Gardez cette page ouverte, on réessaie tout seul.',
+    removed: 'Vous avez été retiré de la table.',
+    closed: 'Cette table a été fermée.',
+    unknownError: 'Quelque chose n’a pas marché. Réessayez.',
+    invalidEmail: 'Cette adresse e-mail n’est pas valide.',
+    mailDisabled: 'L’envoi d’e-mails n’est pas disponible pour le moment.',
+    mailBusy: 'Trop de demandes. Réessayez dans quelques minutes.',
   },
 
   /* Vérification du lien magique ------------------------------------ */

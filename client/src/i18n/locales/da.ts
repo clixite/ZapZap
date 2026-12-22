@@ -471,6 +471,12 @@ export const da: Messages = {
     linkWaiting: 'Linket kan ikke kontrolleres endnu',
     linkWaitingDetail:
       'Serveren svarer ikke lige nu, eller også er du offline. Lad siden være åben, vi prøver selv igen.',
+    removed: 'Du er blevet fjernet fra bordet.',
+    closed: 'Dette bord er lukket.',
+    unknownError: 'Noget gik galt. Prøv igen.',
+    invalidEmail: 'Denne e-mailadresse er ikke gyldig.',
+    mailDisabled: 'Det er ikke muligt at sende e-mails lige nu.',
+    mailBusy: 'For mange anmodninger. Prøv igen om et par minutter.',
   },
 
   verify: {

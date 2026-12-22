@@ -61,7 +61,7 @@ export function Profile() {
     return (
       <div className="flex h-full items-center justify-center px-6 text-center text-paper-300">
         <Link to="/" className="underline underline-offset-4">
-          Retour à l’accueil
+          {t.history.home}
         </Link>
       </div>
     );

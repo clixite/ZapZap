@@ -381,6 +381,47 @@ story('panne du serveur à l’ouverture', async () => {
   await closePlayer(player);
 });
 
+/**
+ * Une erreur se lit dans la langue de celui qui la reçoit.
+ *
+ * Le serveur envoie un code et, pour les anciens clients, une phrase en
+ * français. L'écran affichait la phrase : un joueur néerlandophone lisait tout
+ * le jeu dans sa langue, sauf au moment où quelque chose échouait.
+ */
+story('les erreurs parlent la langue du joueur', async () => {
+  const guest = await newPlayer('Lotte');
+  await guest.page.evaluate(() => localStorage.setItem('zapzap.locale', 'nl'));
+  await guest.page.reload();
+  await guest.page.getByRole('button', { name: /Nu spelen/ }).waitFor({ timeout: SETUP_TIMEOUT });
+
+  await guest.page.locator('#join-code').fill('ZZZZ');
+  await guest.page.getByRole('button', { name: 'Binnen', exact: true }).click();
+  check(
+    await eventuallyVisible(guest.page.getByText('Dit spel bestaat niet, of is afgelopen.')),
+    'code inconnu : le refus est en néerlandais',
+  );
+  check(
+    !(await guest.page.getByText('Cette partie n’existe pas').isVisible()),
+    'code inconnu : plus un mot de français',
+  );
+
+  // L'exclusion passe par un autre chemin que les refus : c'est le serveur qui
+  // parle le premier, et l'écran change sous les yeux du joueur.
+  const host = await newPlayer('Hôte');
+  await host.page.getByRole('button', { name: /Créer une table/ }).click();
+  await host.page.waitForURL(/\/salon\//, { timeout: SETUP_TIMEOUT });
+  await guest.page.goto(`/salon/${codeOf(host.page)}`);
+  await host.page.getByRole('button', { name: 'Retirer Lotte' }).click({ timeout: SETUP_TIMEOUT });
+  check(
+    await eventuallyVisible(guest.page.getByText('Je bent van de tafel verwijderd.')),
+    'exclusion : l’accueil dit ce qui s’est passé, en néerlandais',
+  );
+  await capture(guest.page, 'exclusion-nl');
+
+  await closePlayer(host);
+  await closePlayer(guest);
+});
+
 story('changer de langue', async () => {
   const player = await newPlayer('Polyglotte');
   const { page } = player;

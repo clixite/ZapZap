@@ -469,6 +469,12 @@ export const ro: Messages = {
     linkWaiting: 'Linkul nu poate fi verificat încă',
     linkWaitingDetail:
       'Serverul nu răspunde momentan sau nu ai conexiune. Lasă pagina deschisă, încercăm singuri în continuare.',
+    removed: 'Ai fost scos de la masă.',
+    closed: 'Această masă a fost închisă.',
+    unknownError: 'Ceva nu a mers. Încearcă din nou.',
+    invalidEmail: 'Această adresă de e-mail nu e validă.',
+    mailDisabled: 'Trimiterea de e-mailuri nu e disponibilă momentan.',
+    mailBusy: 'Prea multe cereri. Încearcă peste câteva minute.',
   },
 
   verify: {

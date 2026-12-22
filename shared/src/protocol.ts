@@ -25,8 +25,12 @@ export type ErrorCode =
 
 export interface ProtocolError {
   code: ErrorCode;
+  /** Phrase française, pour les clients d'avant : ceux d'aujourd'hui traduisent le code. */
   message: string;
 }
+
+/** Pourquoi l'on n'est plus à cette table : retiré, ou table fermée pour tous. */
+export type RoomClosedCode = 'REMOVED' | 'CLOSED';
 
 export type Ack<T = Record<string, never>> = ({ ok: true } & T) | { ok: false; error: ProtocolError };
 
@@ -117,5 +121,9 @@ export interface ClientToServerEvents {
 export interface ServerToClientEvents {
   'game:view': (view: GameView) => void;
   'game:event': (event: TransientEvent) => void;
-  'room:closed': (payload: { reason: string }) => void;
+  /**
+   * `reason` : phrase française, pour les clients d'avant. `code` : ce que ceux
+   * d'aujourd'hui traduisent ; absent, il vaut `REMOVED`, seul cas émis jusqu'ici.
+   */
+  'room:closed': (payload: { reason: string; code?: RoomClosedCode }) => void;
 }
