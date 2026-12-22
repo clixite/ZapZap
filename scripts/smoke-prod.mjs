@@ -29,12 +29,15 @@
  *   npx playwright install chromium   # une fois
  *   node scripts/smoke-prod.mjs
  *   BASE_URL=https://… node scripts/smoke-prod.mjs
+ *   BASE_URL=https://… ACCESS_PASSWORD=… node scripts/smoke-prod.mjs   # la préproduction
  */
 
 import { devices } from 'playwright';
 import { launchBrowser } from './browser.mjs';
 
 const BASE_URL = process.env.BASE_URL ?? 'https://zapzap.clixite-prod.cloud';
+/** Celui de la préproduction ; la production n'en a pas. */
+const ACCESS_PASSWORD = process.env.ACCESS_PASSWORD;
 const phone = devices['iPhone 13'];
 
 const results = [];
@@ -71,6 +74,9 @@ const context = await browser.newContext({
   baseURL: BASE_URL,
   locale: 'fr-BE',
   ignoreHTTPSErrors: Boolean(proxy),
+  ...(ACCESS_PASSWORD && {
+    httpCredentials: { username: 'zapzap', password: ACCESS_PASSWORD, origin: new URL(BASE_URL).origin },
+  }),
 });
 await context.addInitScript(() => {
   if (localStorage.getItem('zapzap.locale') === null) localStorage.setItem('zapzap.locale', 'fr');
@@ -88,6 +94,13 @@ const health = await context.request
   .catch(() => null);
 check(health?.ok, `la base répond (version ${health?.version ?? 'inconnue'})`);
 check(health?.concerns?.length === 0, `rien à signaler${health?.concerns?.length ? ` — ${health.concerns.join(', ')}` : ''}`);
+
+/* -- Une préproduction reste fermée, et inconnue des moteurs --------- */
+if (ACCESS_PASSWORD) {
+  const door = await fetch(BASE_URL).catch(() => null);
+  check(door?.status === 401, 'sans mot de passe, la porte est fermée');
+  check(/noindex/.test(door?.headers.get('x-robots-tag') ?? ''), 'aucun moteur ne l’indexe');
+}
 
 /* -- Le compte, et la table ---------------------------------------- */
 await page.goto('/');
@@ -199,4 +212,4 @@ if (failed.length > 0) {
   for (const f of failed) console.log(`  - ${f.description}`);
   process.exit(1);
 }
-console.log('La production sert bien la nouvelle version.');
+console.log(`${BASE_URL} sert bien la version ${health?.version ?? 'inconnue'}.`);
