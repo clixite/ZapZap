@@ -23,6 +23,9 @@ export default defineConfig(
   { linterOptions: { reportUnusedDisableDirectives: 'error' } },
 
   js.configs.recommended,
+  // Écrits en `\\u…`, les liants d'une classe de caractères sont voulus un par un :
+  // c'est ainsi que le nettoyage des pseudos les désigne.
+  { rules: { 'no-misleading-character-class': ['error', { allowEscape: true }] } },
 
   /* ---- TypeScript : règles qui ont besoin des types ---- */
   {

@@ -5,8 +5,11 @@ import { magicLinkRoutes } from './auth/magicLink';
 import { createApp } from './app';
 import { config } from './config';
 import { openDatabase } from './db/db';
+import { GuestPurge } from './db/guestPurge';
 import { UsersRepo } from './db/users.repo';
 import { createMailer } from './mail/mailer';
+import { stillAwaited } from './push/awaited';
+import { turnMessage } from './push/messages';
 import { PushService } from './push/push';
 import type { Room } from './rooms/Room';
 import { RoomManager } from './rooms/RoomManager';
@@ -78,21 +81,23 @@ const io = new Server(http, {
  * savoir laquelle rouvrir, la main du joueur ne regarde personne.
  */
 function notifyAwaited(room: Room, playerId: string): void {
-  const opponents = room.state.players.filter((p) => p.id !== playerId).length;
+  const opponents = room.state.players.length - 1;
   void push
-    .notify(playerId, {
-      title: 'ZapZap — c’est à vous',
-      body: `Table ${room.code}, ${opponents} adversaire${opponents > 1 ? 's' : ''} vous attend${opponents > 1 ? 'ent' : ''}.`,
-      url: `/table/${room.code}`,
-    })
-    .catch(() => {
-      // Le service de push est injoignable : rien à faire de plus ici, les
-      // abonnements morts sont nettoyés dans `notify`.
-    });
+    .notify(
+      playerId,
+      (locale) => turnMessage(locale, room.code, opponents),
+      () => stillAwaited(rooms, playerId),
+    )
+    .catch((error) => console.error('[push] notification impossible :', error));
 }
 
 rooms = new RoomManager(io, db, {}, recordGameOver, notifyAwaited);
 registerHandlers({ io, rooms, users });
+// Ouvrir l'application, c'est voir la liste de ses parties : plus rien à rappeler.
+io.on('connection', (socket) => push.cancelReminder(socket.data.userId as string));
+
+const guestPurge = new GuestPurge(db, (userId) => rooms?.findRoomOf(userId) !== undefined, config.guestRetentionDays);
+guestPurge.start();
 
 http.listen(config.port, () => {
   console.log(`ZapZap écoute sur le port ${config.port} — ${config.publicUrl}`);
@@ -101,6 +106,8 @@ http.listen(config.port, () => {
 function shutdown(signal: string): void {
   console.log(`${signal} reçu, arrêt.`);
   rooms?.stop();
+  push.stop();
+  guestPurge.stop();
   void io.close();
   http.close(() => {
     db.close();
