@@ -238,6 +238,8 @@ export function CardFace({ card, width, selected, dimmed, muted, onClick, label,
         muted ? 'bg-paper-muted' : 'bg-paper-50'
       }`}
       style={{ color: ink, fontSize: width * 0.3 }}
+      // Tout est dans le nom de la carte : « As », et non « A ».
+      aria-hidden="true"
     >
       <span className="flex shrink-0 items-baseline gap-[0.08em] font-display leading-none font-bold">
         {rankLabel(card)}

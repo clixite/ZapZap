@@ -756,8 +756,11 @@ a {
     border: 1px solid currentcolor;
   }
 
-  button:disabled {
+  /* Sans la transparence, un bouton éteint se confondrait avec le même, allumé. */
+  button:disabled:not([data-card]) {
     opacity: 1;
+    color: var(--color-paper-300);
+    background: transparent;
     border-style: dashed;
   }
 

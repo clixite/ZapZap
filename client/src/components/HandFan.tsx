@@ -212,7 +212,7 @@ export function HandFan({
       aria-label={order === 'suit' ? `${t.hand.bySuit} — ${t.hand.sortToRank}` : `${t.hand.byRank} — ${t.hand.sortToSuit}`}
       // 44 px sous le doigt, 36 à l'œil : le bouton déborde de sa pastille dans les
       // marges de la main, qui n'ont pas un pixel de hauteur à donner.
-      className="relative flex h-9 shrink-0 items-center gap-1.5 rounded-full bg-storm-800/80 px-3 text-xs font-medium text-paper-300 before:absolute before:inset-x-0 before:-inset-y-1"
+      className="relative z-20 flex h-9 shrink-0 items-center gap-1.5 rounded-full bg-storm-800/80 px-3 text-xs font-medium text-paper-300 before:absolute before:inset-x-0 before:-inset-y-1"
     >
       <IconSort />
       {order === 'suit' ? t.hand.bySuit : t.hand.byRank}
