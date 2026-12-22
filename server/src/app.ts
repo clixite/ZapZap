@@ -1,5 +1,5 @@
 import { existsSync } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
+import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import compression from 'compression';
 import express, { type Express, type Request } from 'express';
@@ -11,6 +11,7 @@ import { UsersRepo } from './db/users.repo';
 import { profileSchema } from './profile';
 import type { PushService } from './push/push';
 import { RateLimiter } from './rateLimit';
+import { serveClient } from './staticFiles';
 
 /** Ce que l'API attend du gestionnaire de tables — juste la liste par joueur. */
 export interface RoomsPort {
@@ -79,6 +80,13 @@ export function createApp(
   // Derrière Traefik, l'adresse du client est dans X-Forwarded-For : sans ce
   // réglage, tout le monde partagerait l'IP du proxy — et son seau de jetons.
   app.set('trust proxy', 1);
+
+  // Des réponses propres à un joueur et à un instant : rien à conserver. Une
+  // route qui sert autre chose — une image — pose son propre en-tête après.
+  app.use('/api', (_req, res, next) => {
+    res.setHeader('Cache-Control', 'no-store');
+    next();
+  });
 
   app.get('/api/health', (_req, res) => {
     res.json({ ok: true });
@@ -273,12 +281,7 @@ export function createApp(
    * Une pièce de moins à déployer.
    */
   const clientDist = resolve(dirname(fileURLToPath(import.meta.url)), '../../client/dist');
-  if (existsSync(clientDist)) {
-    app.use(express.static(clientDist));
-    app.get(/^(?!\/api|\/socket\.io).*/, (_req, res) => {
-      res.sendFile(join(clientDist, 'index.html'));
-    });
-  }
+  if (existsSync(clientDist)) serveClient(app, clientDist);
 
   return app;
 }
