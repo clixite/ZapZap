@@ -11,7 +11,7 @@ import {
   shuffle,
   sortHand,
 } from './cards';
-import { classify, findCombos, isLegalCombo, pickableFrom } from './combos';
+import { classify, findCombos, isLegalCombo, orderedCombo, pickableFrom } from './combos';
 import {
   DEAL_CHOICES,
   DEFAULT_VARIANTS,
@@ -33,7 +33,6 @@ import {
   isGamePace,
   isVisibility,
   type CardId,
-  type Combo,
   type GamePace,
   type GameState,
   type Player,
@@ -574,7 +573,7 @@ export function applyAction(prev: GameState, action: GameAction): EngineResult {
       if (!isLegalCombo(hand, cards, opts)) return err('ILLEGAL_COMBO');
 
       const kind = classify(cards, opts)!;
-      const combo: Combo = { kind, cards: sortHand(cards) };
+      const combo = orderedCombo({ kind, cards });
 
       // Retrait carte par carte : `filter` sur l'identifiant retirerait les deux
       // exemplaires si le paquet en contenait deux du même identifiant.

@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import type { GameState } from '@zapzap/shared';
+import { orderedCombo, type GameState } from '@zapzap/shared';
 
 /**
  * Le format des parties enregistrées.
@@ -61,6 +61,11 @@ export function decodeState(text: string): GameState {
   if (!checked.success) {
     const [issue] = checked.error.issues;
     throw new Error(`${issue.path.join('.')} : ${issue.message}`);
+  }
+  // Une suite « toutes couleurs » s'enregistrait par enseigne : on la remet par
+  // rang. La forme est la même, le numéro aussi : une version antérieure lit les deux.
+  for (const slot of [state.round?.lastDiscard, state.round?.pendingDiscard]) {
+    if (slot) slot.combo = orderedCombo(slot.combo);
   }
   return state;
 }

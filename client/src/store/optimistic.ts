@@ -34,6 +34,11 @@ export function applyPending(view: GameView, pending: Pending): GameView {
       const posed = new Set(pending.cardIds);
       const myHand = round.myHand.filter((c) => !posed.has(cardId(c)));
       const cards = round.myHand.filter((c) => posed.has(cardId(c)));
+      // Le serveur a déjà rangé cette pose en la proposant : dans l'ordre de la
+      // main, une suite « toutes couleurs » se rebattrait sous les yeux.
+      const combo = round.legalCombos?.find(
+        (c) => c.cards.length === posed.size && c.cards.every((card) => posed.has(cardId(card))),
+      ) ?? { kind: 'single' as const, cards };
       return {
         ...view,
         round: {
@@ -43,7 +48,7 @@ export function applyPending(view: GameView, pending: Pending): GameView {
           // La pose apparaît tout de suite au centre, à l'endroit exact où le
           // serveur la placera : c'est ce qui donne l'impression que la carte
           // « part ».
-          pendingDiscard: { playerId: view.you, combo: { kind: 'single', cards } },
+          pendingDiscard: { playerId: view.you, combo },
           turnStep: 'draw',
           legalCombos: null,
           canZap: false,
