@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DEFAULT_VARIANTS, type ZapVariants } from '@zapzap/shared';
 import { LOCALES, detectLocale, initialLocale, locale, setLocale, t, type Locale } from '../src/i18n';
 import { fr } from '../src/i18n/locales/fr';
+import glossary from '../src/i18n/GLOSSAIRE.md?raw';
 
 /**
  * Les treize catalogues, comparés au français — la langue de référence.
@@ -32,6 +33,27 @@ function leaves(node: unknown, path = '', found = new Map<string, Leaf>()): Map<
 
 const reference = leaves(fr);
 const others = LOCALES.filter((code) => code !== 'fr');
+
+/** Les notifications partent du serveur, dans la langue du téléphone et avec les mots des catalogues. */
+type Notice = { title: string; body: string };
+const { turnMessage, deadlineMessage, reportMessage, gameOverMessage } = Object.assign(
+  {},
+  ...Object.values(
+    import.meta.glob(['../../server/src/push/messages.ts', '../../server/src/rooms/gameOverNotice.ts'], { eager: true }),
+  ),
+) as {
+  turnMessage(locale: string, code: string, opponents: number): Notice;
+  deadlineMessage(locale: string, code: string, leftMs: number): Notice;
+  reportMessage(locale: string): Notice;
+  gameOverMessage(locale: string, code: string, end: { rank: number; total: number; shared: boolean }): Notice;
+};
+const notices: Record<string, (code: Locale) => Notice[]> = {
+  'c’est à vous': (code) => [1, 3, 5].map((n) => turnMessage(code, 'ABCD', n)),
+  'bientôt exclu': (code) => [deadlineMessage(code, 'ABCD', 4 * 3_600_000)],
+  signalement: (code) => [reportMessage(code)],
+  'partie finie': (code) =>
+    [1, 2].flatMap((rank) => [true, false].map((shared) => gameOverMessage(code, 'ABCD', { rank, total: 4, shared }))),
+};
 
 /** Un marqueur par paramètre, reconnaissable où qu'il atterrisse dans la phrase. */
 const marks = (count: number) => Array.from({ length: count }, (_, i) => `«${i}»`);
@@ -152,25 +174,150 @@ describe('les composants', () => {
 });
 
 /**
- * Un seul registre par langue : le portugais tutoyait dans les règles et le
- * profil, et vouvoyait partout ailleurs. Le message qu'on envoie à un ami
- * garde son « tu » : c'est le joueur qui parle, pas l'application.
+ * Un terme, un mot ; un registre par langue. Le portugais tutoyait dans les
+ * règles et vouvoyait ailleurs, le néerlandais appelait la pioche « stok » ici et
+ * « stapel » là.
+ *
+ * Les mots à écarter se lisent dans le glossaire : il n'y en a pas de copie ici.
+ * On ne cherche que des mots proscrits, jamais des mots obligés, pour qu'une
+ * phrase se reformule sans rien casser.
  */
-describe('le portugais', () => {
-  const FAMILIAR = [
-    /(?<!\p{L})(tu|te|ti|teus?|tuas?|contigo)(?!\p{L})/iu,
-    /(?<!\p{L})(podes|tenhas|tiras|marcas|levas|dás|vais|és|estás|seres|guardes|anuncies)(?!\p{L})/iu,
-    // L'impératif familier est aussi la troisième personne : seule la majuscule, en tête de phrase, les distingue.
-    /(?<!\p{L})(Põe|Toca|Pede|Abre|Tenta|Tira(?!-se)|Descarta|Larga|Conta(?= as )|Vem)(?!\p{L})/u,
-  ];
+describe('le glossaire', () => {
+  const sections = new Map(
+    glossary
+      .split(/^## /m)
+      .slice(1)
+      .map((section): [string, { notion: string; banned: string[] }[]] => [
+        section.slice(0, 2),
+        [...section.matchAll(/^\| ([^|]+) \| [^|]+ \|([^|]*)\|$/gm)].slice(1).map(([, notion, banned]) => ({
+          notion,
+          banned: [...banned.matchAll(/`([^`]+)`/g)].map(([, term]) => term),
+        })),
+      ]),
+  );
 
-  it('dit « você » du début à la fin', () => {
-    const slips = [...leaves(catalogueOf('pt'))].flatMap(([path, text]) => {
-      if (path === 'invite.text') return [];
-      const phrase = typeof text === 'string' ? text : text(...marks(text.length));
-      return FAMILIAR.some((sign) => sign.test(phrase)) ? [`${path} : ${phrase}`] : [];
+  /** `mot`, `mot*`, `*mot*`, ou `=Mot` : sa casse exacte, qui ne dit rien en tête de phrase. */
+  function says(phrase: string, term: string): boolean {
+    const [, exact, before, word, after] = /^(=?)(\*?)([^*]+)(\*?)$/.exec(term)!;
+    const sign = new RegExp(`${before ? '' : '(?<!\\p{L})'}${word}${after ? '' : '(?!\\p{L})'}`, exact ? 'gu' : 'giu');
+    const capital = exact && /^\p{Lu}/u.test(word);
+    return [...phrase.matchAll(sign)].some(({ index }) => !capital || /[\p{L}\d,;—()»”] ?\**$/u.test(phrase.slice(0, index)));
+  }
+
+  /** Chaque réglage à l'opposé de la table de référence : les règles ont alors d'autres phrases. */
+  const OTHER_TABLE: ZapVariants = { zapThreshold: 7, sameSuitRuns: false, minRun: 2, pickMiddle: true, rebound: false, jokers: true };
+
+  /** Tout ce que le jeu dit dans une langue : son catalogue, et les notifications du serveur. */
+  function everything(code: Locale): [string, string][] {
+    const { sections: rules } = (catalogueOf(code) as typeof fr).rules;
+    const said = [...leaves(catalogueOf(code)), ...leaves(rules(OTHER_TABLE), 'rules.autreTable')].map(([path, text]): [string, string] => {
+      if (typeof text === 'string') return [path, text];
+      return [path, [marks(text.length), ...[1, 3, 5].map((n) => marks(text.length).map(() => n))].map((args) => text(...args)).join(' / ')];
     });
-    expect(slips).toEqual([]);
+    for (const [name, compose] of Object.entries(notices)) {
+      for (const { title, body } of compose(code)) said.push([`serveur : ${name}`, `${title} / ${body}`]);
+    }
+    // « ty@przyklad.pl » n'est pas une phrase.
+    return said.filter(([, phrase]) => !/^\S+@\S+$/.test(phrase));
+  }
+
+  /** L'invitation, c'est le joueur qui l'écrit à un ami ; « votre classement » parle à tout le groupe. */
+  const OTHER_VOICE = new Set(['invite.text', 'leaderboard.title']);
+
+  const slips = (code: Locale, about: 'registre' | 'vocabulaire') =>
+    everything(code).flatMap(([path, phrase]) =>
+      sections
+        .get(code)!
+        .filter(({ notion }) => (notion === 'registre') === (about === 'registre'))
+        .flatMap(({ notion, banned }) => banned.map((term) => ({ notion, term })))
+        .filter(({ term }) => says(phrase, term) && !(about === 'registre' && OTHER_VOICE.has(path)))
+        .map(({ notion, term }) => `${path} — ${notion}, « ${term} » : ${phrase}`),
+    );
+
+  it('a les treize langues, et les mêmes notions pour chacune', () => {
+    expect([...sections.keys()].sort()).toEqual([...LOCALES].sort());
+    const notions = sections.get('fr')!.map(({ notion }) => notion);
+    expect(notions.length).toBeGreaterThan(10);
+    for (const [code, lines] of sections) expect([code, ...lines.map(({ notion }) => notion)]).toEqual([code, ...notions]);
+  });
+
+  it('reconnaît un mot entier, un début de mot, et la politesse à sa majuscule', () => {
+    expect(['Van de stok.', 'Stok', 'De stokken'].map((phrase) => says(phrase, 'stok'))).toEqual([true, true, false]);
+    expect(['Talonul', 'etalon'].map((phrase) => says(phrase, 'talon*'))).toEqual([true, false]);
+    expect(['Wenn Sie ziehen', 'Sie liegen offen.', 'dass sie zieht'].map((phrase) => says(phrase, '=Sie'))).toEqual([true, false, false]);
+    expect(['twoja kolej', 'Twoja kolej'].map((phrase) => says(phrase, '=twoja'))).toEqual([true, false]);
+  });
+
+  /**
+   * Les langues pas encore reprises d'après le glossaire. `it.fails` réussit tant
+   * qu'il y reste un mot écarté et tombe au dernier corrigé : on retire alors la
+   * langue d'ici, et plus rien n'y revient.
+   */
+  const PENDING = {
+    registre: new Set<Locale>(['pl']),
+    vocabulaire: new Set<Locale>(['cs', 'da', 'de', 'en', 'es', 'fi', 'fr', 'it', 'nl', 'pl', 'pt', 'ro', 'sv']),
+  };
+
+  describe.each(LOCALES)('%s', (code) => {
+    (PENDING.registre.has(code) ? it.fails : it)('garde son registre du début à la fin', () => {
+      expect(slips(code, 'registre')).toEqual([]);
+    });
+
+    (PENDING.vocabulaire.has(code) ? it.fails : it)('dit un mot, et un seul, par terme du jeu', () => {
+      expect(slips(code, 'vocabulaire')).toEqual([]);
+    });
+  });
+
+  /** L'impératif familier est aussi la troisième personne : le glossaire ne peut pas l'écarter, la majuscule en tête de phrase le trahit. */
+  it('le portugais ne tutoie pas non plus par ses verbes', () => {
+    const FAMILIAR = [
+      /(?<!\p{L})(podes|tenhas|tiras|marcas|levas|dás|vais|és|estás|seres|guardes|anuncies)(?!\p{L})/iu,
+      /(?<!\p{L})(Põe|Toca|Pede|Abre|Tenta|Tira(?!-se)|Descarta|Larga|Conta(?= as )|Vem)(?!\p{L})/u,
+    ];
+    const familiar = everything('pt').filter(([path, phrase]) => path !== 'invite.text' && FAMILIAR.some((sign) => sign.test(phrase)));
+    expect(familiar).toEqual([]);
+  });
+});
+
+/**
+ * On annonce avec cinq points ou moins, jamais à partir de cinq : une seule
+ * préposition suffit à dire la règle à l'envers, et le joueur attend alors une
+ * main forte.
+ */
+describe('le seuil de l’annonce', () => {
+  /** Ce qui dit « au plus », et ce qui dit « à partir de », dans chaque langue. */
+  const LIMIT: Record<Locale, [atMost: string, from: string]> = {
+    fr: ['au plus|ou moins', 'à partir de|dès|au moins|minimum'],
+    nl: ['hoogstens|of minder', 'vanaf|minstens|of meer'],
+    de: ['höchstens|oder weniger', 'ab|mindestens|oder mehr'],
+    en: ['at most|or less', 'from|at least|or more'],
+    da: ['højst|eller mindre', 'fra|mindst|eller mere'],
+    sv: ['högst|eller mindre', 'från|minst|eller mer'],
+    fi: ['enintään|tai alle|tai vähemmän', 'alkaen|vähintään|tai enemmän'],
+    it: ['al massimo|o meno', 'a partire da|almeno|o più'],
+    es: ['un máximo de|o menos', 'a partir de|desde|al menos|o más'],
+    pt: ['no máximo|ou menos', 'a partir de|desde|pelo menos|ou mais'],
+    ro: ['cel mult|sau mai puțin', 'de la|începând cu|cel puțin|sau mai mult'],
+    cs: ['nejvýš|či míň|nebo míň', 'od|aspoň|nejméně|nebo víc'],
+    pl: ['najwyżej|lub mniej', 'od|co najmniej|lub więcej'],
+  };
+  const says = (phrase: string, words: string) => new RegExp(`(?<!\\p{L})(${words})(?!\\p{L})`, 'iu').test(phrase);
+
+  it.each(LOCALES)('%s : au plus tant de points, jamais à partir de', (code) => {
+    const { lobby, parcours, tutorial, rules } = catalogueOf(code) as typeof fr;
+    const [atMost, from] = LIMIT[code];
+    for (const n of [5, 7] as const) {
+      const table: ZapVariants = { zapThreshold: n, sameSuitRuns: true, minRun: 3, pickMiddle: false, rebound: true, jokers: false };
+      const spoken = {
+        salon: `${lobby.zapAt} ${lobby.points(n)}`,
+        'règles de la table': parcours.ruleZap(n),
+        tutoriel: tutorial.callBody(n),
+        règles: rules.sections(table)[4].body[0],
+      };
+      for (const [where, phrase] of Object.entries(spoken)) {
+        expect([where, phrase, phrase.includes(String(n)), says(phrase, atMost), says(phrase, from)]).toEqual([where, phrase, true, true, false]);
+      }
+    }
   });
 });
 

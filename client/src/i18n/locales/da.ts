@@ -74,7 +74,7 @@ export const da: Messages = {
     live: 'Direkte',
     async: 'Hver når det passer',
     asyncRule: 'Hver har 24 timer til at spille. Derefter udelukkes man af spillet; på pause spiller en bot i ens sted.',
-    zapAt: 'Der meldes ved',
+    zapAt: 'Der meldes med højst',
     points: (n) => `${n} point`,
     runs: 'Rækker',
     sameSuit: 'Samme farve',
@@ -327,7 +327,7 @@ export const da: Messages = {
     rankLeft: (left, total) => `${left} af ${total} stadig i spil`,
     known: 'Hvad vi ved om hænderne',
     knownDetail:
-      'Kort taget fra bunken, for alles øjne, og endnu ikke lagt ned igen.',
+      'Kort taget fra kastebunken, for alles øjne, og endnu ikke lagt ned igen.',
     buried: (n) => `Begravet — ${n} kort`,
   },
 
@@ -503,7 +503,7 @@ export const da: Messages = {
         title: 'Et par vaner',
         body: [
           '-Kom af med billedkortene først. Tre billeder er 30 point, hvis nogen melder.',
-          '-Træk i blinde som udgangspunkt. At tage fra bunken fortæller hele bordet, hvad du bygger.',
+          '-Træk i blinde som udgangspunkt. At tage fra kastebunken fortæller hele bordet, hvad du bygger.',
           `-Tæl de andres kort. Den, der lægger tre kort pr. tur og trækker ét tilbage, falder hurtigt: meld ikke på ${v.zapThreshold} mod ham.`,
           '-Gem aldrig en kombination til senere. Et kongepar er 20 sovende point.',
           '-Når du giver: giv kort, hvis du fører.',
@@ -640,7 +640,7 @@ export const da: Messages = {
     searchingDetail: 'Dit bord er åbent for alle. Vent på spillere, eller begynd med bots.',
     startWithBots: 'Begynd med to bots',
     orInvite: 'Eller inviter nogen med denne kode',
-    ruleZap: (n) => `Der meldes ved ${n} point`,
+    ruleZap: (n) => `Der meldes ved ${n} point eller mindre`,
     ruleRuns: (min, same) => `Rækker fra ${min}, ${same ? 'samme farve' : 'alle farver'}`,
     ruleAnyCard: 'Alle kort i en række kan tages',
     ruleJokers: 'Med jokere',

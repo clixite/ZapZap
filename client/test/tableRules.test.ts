@@ -19,11 +19,11 @@ const table = (patch: Partial<typeof DEFAULT_VARIANTS> = {}) =>
 
 describe('le résumé des règles', () => {
   it('dit l’essentiel aux réglages de référence, sans détailler ce qui va de soi', () => {
-    expect(table()).toEqual(['Annonce à 5 points', 'Suites dès 3 cartes, même couleur', 'En direct', 'Sur code']);
+    expect(table()).toEqual(['Annonce à 5 points ou moins', 'Suites dès 3 cartes, même couleur', 'En direct', 'Sur code']);
   });
 
   it('montre chaque écart', () => {
-    expect(table({ zapThreshold: 7 })).toContain('Annonce à 7 points');
+    expect(table({ zapThreshold: 7 })).toContain('Annonce à 7 points ou moins');
     expect(table({ minRun: 2, sameSuitRuns: false })).toContain('Suites dès 2 cartes, toutes couleurs');
     expect(table({ jokers: true })).toContain('Avec jokers');
     expect(table({ rebound: false })).toContain('Sans rebond');
