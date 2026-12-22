@@ -1,4 +1,4 @@
-import type { ActiveGame, GameHistoryEntry, LeaderboardRow, PublicUser, UserStats } from '@zapzap/shared';
+import type { ActiveGame, ExpulsionNotice, GameHistoryEntry, LeaderboardRow, PublicUser, UserStats } from '@zapzap/shared';
 import { t } from './i18n';
 import type { ErrorKey } from './i18n/errors';
 
@@ -151,12 +151,13 @@ export async function fetchMe(token: string): Promise<MeReply> {
  * En REST et pas par le socket : en asynchrone on joue depuis plusieurs
  * appareils, le serveur fait autorité sur « qui m'attend ».
  */
-export async function fetchActiveGames(): Promise<ActiveGame[] | null> {
+export async function fetchActiveGames(): Promise<{ games: ActiveGame[]; expulsions: ExpulsionNotice[] } | null> {
   try {
     const res = await fetch('/api/me/games', { headers: authHeaders() });
     if (!res.ok) return null;
-    const body = (await res.json()) as { games: ActiveGame[] };
-    return body.games;
+    // Absentes d'un serveur revenu à la version d'avant.
+    const { games, expulsions = [] } = (await res.json()) as { games: ActiveGame[]; expulsions?: ExpulsionNotice[] };
+    return { games, expulsions };
   } catch {
     return null; // hors ligne : l'appelant garde ce qu'il sait
   }

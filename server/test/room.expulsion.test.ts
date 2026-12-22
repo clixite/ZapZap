@@ -284,6 +284,53 @@ describe('« chacun son heure », sans jouer pendant 24 heures', () => {
     });
   });
 
+  it('la partie finie, gardée pour être montrée, ne passe pas devant le salon où l’on attend', async () => {
+    await open(['bob']);
+    await gone(alice, bob);
+    bench.rooms.sweep(start + LIMIT + MINUTE);
+    for (const name of ['alice', 'bob']) {
+      const { code: lobby } = ok(await (await bench.player(name)).emit<{ code: string }>('room:create'));
+      const elsewhere = await bench.player(name);
+      expect(ok(await elsewhere.emit<{ code: string }>('room:quickMatch')).code).toBe(lobby);
+    }
+  });
+
+  /*
+   * La partie quitte « mes parties en cours » : sans un mot, l'exclu qui rouvre
+   * l'application croirait à un bug, et le vainqueur aussi.
+   */
+  describe('l’accueil dit ce qu’est devenue la partie', () => {
+    it('à l’exclu, pendant qu’elle continue sans lui', async () => {
+      await open();
+      await gone(alice);
+      expect(bench.rooms.expulsionsOf(alice.id)).toEqual([]);
+      bench.rooms.sweep(start + LIMIT + MINUTE);
+      expect(bench.rooms.expulsionsOf(alice.id)).toEqual([{ code, pseudo: null }]);
+      // Bob joue encore : il le lit à table.
+      expect(bench.rooms.expulsionsOf(bob.id)).toEqual([]);
+    });
+
+    it('au vainqueur, si c’est l’exclusion qui l’a finie', async () => {
+      await open(['bob']);
+      await gone(alice, bob);
+      bench.rooms.sweep(start + LIMIT + MINUTE);
+      expect(bench.rooms.expulsionsOf(alice.id)).toEqual([{ code, pseudo: null }]);
+      expect(bench.rooms.expulsionsOf(bob.id)).toEqual([{ code, pseudo: 'alice' }]);
+    });
+
+    it('pas à ceux qui ont fini la partie sans l’exclu', async () => {
+      await open();
+      await gone(alice);
+      bench.rooms.sweep(start + LIMIT + MINUTE);
+      bringToScoring(room());
+      Object.assign(seat(bob), { totalScore: 130, eliminated: true });
+      ok(await bob.emit('game:nextRound'));
+      expect(room().state.phase).toBe('game-over');
+      expect(bench.rooms.expulsionsOf(bob.id)).toEqual([]);
+      expect(bench.rooms.expulsionsOf(carl.id)).toEqual([]);
+    });
+  });
+
   describe('au décompte, quand personne ne relance', () => {
     it('la table relance d’elle-même, puis n’attend pas le donneur plus longtemps qu’un autre', async () => {
       await open(['bob']);

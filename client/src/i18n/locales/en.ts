@@ -12,6 +12,8 @@ export const en: Messages = {
     inLobby: 'In the lobby',
     roundOver: 'Round over',
     paused: 'Paused — a bot is playing',
+    expelled: (code) => `Table ${code}: you were removed, more than 24 hours without playing.`,
+    endedByExpulsion: (code, pseudo) => `Table ${code}: game over, ${pseudo} was removed for not playing.`,
     gameLine: (round, players, score) => `Round ${round} · ${players} players · ${score}/100 pts`,
     playNow: 'Play now',
     playNowDetail: 'We seat you at an open table. If there is none, we open one and others join you.',
@@ -62,6 +64,7 @@ export const en: Messages = {
     pace: 'Pace',
     live: 'Live',
     async: 'Everyone in their own time',
+    asyncRule: 'Everyone has 24 hours to play. After that they are removed from the game; on pause, a bot plays for them.',
     zapAt: 'Call at',
     points: (n) => `${n} points`,
     runs: 'Runs',
@@ -132,10 +135,13 @@ export const en: Messages = {
     mute: 'Mute',
     unmute: 'Unmute',
     secondsLeft: (n) => `${n}s before the turn plays itself`,
+    playBefore: (when) => `Play before ${when} or you are removed`,
+    hasUntil: (pseudo, when) => `${pseudo} has until ${when} to play`,
     dealer: 'Dealer',
     paused: 'PAUSED',
     eliminated: 'out',
     left: 'left',
+    expelled: 'removed',
     pt: (n) => `${n} pts`,
     seatSummary: (pseudo, cards, score) =>
       `${pseudo}, ${cards} card${cards > 1 ? 's' : ''} in hand, ${score} points`,
@@ -146,6 +152,7 @@ export const en: Messages = {
     itsTheirTurn: ', it is their turn',
     isPaused: ', paused, a bot is playing for them',
     hasLeft: ', left the game',
+    wasExpelled: ', removed for not playing',
     isEliminated: ', out',
   },
 
@@ -284,6 +291,7 @@ export const en: Messages = {
     you: 'you',
     points: (n) => `${n} pt`,
     outSuffix: ' · out',
+    expelledSuffix: ' · removed for not playing',
   },
 
   passed: {

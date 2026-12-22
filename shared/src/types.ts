@@ -365,6 +365,13 @@ export interface UserStats {
   bestRound: number;
 }
 
+/** Une exclusion à dire sur l'accueil : la partie n'y est plus « en cours ». */
+export interface ExpulsionNotice {
+  code: string;
+  /** Qui a été exclu, ce qui a mis fin à la partie. `null` : c'est vous. */
+  pseudo: string | null;
+}
+
 export interface ActiveGame {
   code: string;
   phase: Phase;

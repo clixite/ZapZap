@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import compression from 'compression';
 import express, { type Express, type Request } from 'express';
 import { z } from 'zod';
-import type { ActiveGame, PublicUser } from '@zapzap/shared';
+import type { ActiveGame, ExpulsionNotice, PublicUser } from '@zapzap/shared';
 import { newUserId, renewedToken, signToken, verifyToken } from './auth/tokens';
 import type { Db } from './db/db';
 import { hashFromName, jpegFromDataUrl } from './db/photos';
@@ -18,6 +18,7 @@ import { serveClient } from './staticFiles';
 /** Ce que l'API attend du gestionnaire de tables. */
 export interface RoomsPort {
   gamesOf(userId: string): ActiveGame[];
+  expulsionsOf(userId: string): ExpulsionNotice[];
   profileChanged(user: Pick<PublicUser, 'id' | 'pseudo' | 'avatar' | 'photo'>): void;
 }
 
@@ -217,7 +218,8 @@ export function createApp(
       res.status(401).json({ error: 'INVALID_TOKEN' });
       return;
     }
-    res.json({ games: getRooms()?.gamesOf(userId) ?? [] });
+    const rooms = getRooms();
+    res.json({ games: rooms?.gamesOf(userId) ?? [], expulsions: rooms?.expulsionsOf(userId) ?? [] });
   });
 
   /** Mes parties passées, les plus récentes d'abord. */

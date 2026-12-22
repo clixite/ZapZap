@@ -745,6 +745,37 @@ story('salon : code, invitation, réglages', async () => {
   await closePlayer(player);
 });
 
+story('chacun son heure : la règle et l’échéance', async () => {
+  const player = await newPlayer('Marie');
+  const { page } = player;
+  await page.getByRole('button', { name: /Créer une table/ }).click();
+  await page.waitForURL(/\/salon\//, { timeout: 15_000 });
+  await page.getByRole('button', { name: '+ Ajouter un robot' }).click();
+
+  const rule = page.getByText(/24 heures pour jouer/);
+  check((await rule.count()) === 0, 'en direct, le salon ne parle pas des 24 heures');
+  await page.getByRole('radio', { name: 'Chacun son heure', exact: true }).click();
+  check(await eventuallyVisible(rule), 'choisir « chacun son heure » affiche la règle des 24 heures');
+
+  const guest = await newPlayer('Paul');
+  await guest.page.goto(`/j/${codeOf(page)}`);
+  check(await eventuallyVisible(guest.page.getByText(/24 heures pour jouer/)), 'l’invité la lit aussi');
+
+  await page.getByRole('button', { name: 'Commencer' }).click();
+  await page.waitForURL(/\/table\//, { timeout: 15_000 });
+  // Le robot fait son affaire de son tour ; il reste un humain qu'on attend.
+  const mine = /Jouez avant .*\d\d:\d\d, sinon vous êtes exclu/;
+  const theirs = /(Marie|Paul) a jusqu’à .*\d\d:\d\d pour jouer/;
+  await page.waitForTimeout(3_000);
+  const seen = [await guest.page.getByText(mine).count(), await guest.page.getByText(theirs).count()];
+  check(await eventuallyVisible(page.getByText(mine).or(page.getByText(theirs))), 'la table dit jusqu’à quand elle attend');
+  check(seen[0] + seen[1] === 1, 'chacun lit si c’est lui qu’on attend, ou un autre');
+  await checkNoHorizontalOverflow(page, 'Table, chacun son heure');
+  await capture(page, 'chacun-son-heure');
+  await closePlayer(guest);
+  await closePlayer(player);
+});
+
 story('rejoindre par code et par lien', async () => {
   const host = await newPlayer('Marie');
   await host.page.getByRole('button', { name: /Créer une table/ }).click();

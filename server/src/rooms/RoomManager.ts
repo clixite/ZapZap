@@ -1,5 +1,5 @@
 import type { Server } from 'socket.io';
-import { isBotId, type ActiveGame, type OpenTable, type Player } from '@zapzap/shared';
+import { isBotId, type ActiveGame, type ExpulsionNotice, type OpenTable, type Player } from '@zapzap/shared';
 import { config } from '../config';
 import type { Db } from '../db/db';
 import { UsersRepo } from '../db/users.repo';
@@ -265,10 +265,12 @@ export class RoomManager {
    *
    * `gamesOf` exclut les parties terminées (elles n'ont rien à faire dans
    * « mes parties en cours »), mais la revanche se demande précisément depuis
-   * l'écran de fin : il faut pouvoir retrouver cette table-là.
+   * l'écran de fin : il faut pouvoir retrouver cette table-là. À défaut d'une
+   * autre seulement : finie sur une exclusion, elle est gardée plusieurs jours.
    */
   findRoomOf(userId: string): Room | undefined {
-    return this.index.roomsOf(userId)[0];
+    const rooms = this.index.roomsOf(userId).filter((room) => room.isMember(userId));
+    return rooms.find((room) => room.state.phase !== 'game-over') ?? rooms[0];
   }
 
   remove(code: string, reason: string): void {
@@ -321,6 +323,25 @@ export class RoomManager {
     }
     // Celle qui attend après nous d'abord : c'est la seule qu'on cherche.
     return games.sort((a, b) => Number(b.myTurn) - Number(a.myTurn) || b.updatedAt - a.updatedAt);
+  }
+
+  /**
+   * Les exclusions que ce joueur n'a peut-être pas vues se produire : la sienne,
+   * ou celle qui l'a fait gagner. La partie n'est alors plus « en cours », et
+   * disparaissait de l'accueil sans un mot.
+   */
+  expulsionsOf(userId: string): ExpulsionNotice[] {
+    const notices: ExpulsionNotice[] = [];
+    for (const { state } of this.index.roomsOf(userId)) {
+      const me = state.players.find((p) => p.id === userId);
+      if (me?.expelled) notices.push({ code: state.code, pseudo: null });
+      if (!me || me.forfeited || state.phase !== 'game-over') continue;
+      // Classé deuxième, il ne restait plus qu'un joueur : c'est ce qui a fini la
+      // partie. Exclu plus tôt, la suite s'est jouée normalement, et à table.
+      const last = state.players.find((p) => p.expelled && p.finishRank === 2);
+      if (last) notices.push({ code: state.code, pseudo: last.pseudo });
+    }
+    return notices;
   }
 
   /**

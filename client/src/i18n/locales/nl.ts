@@ -12,6 +12,8 @@ export const nl: Messages = {
     inLobby: 'In de lobby',
     roundOver: 'Ronde afgelopen',
     paused: 'Gepauzeerd — een bot speelt',
+    expelled: (code) => `Tafel ${code}: je bent eruit gezet, meer dan 24 uur niet gespeeld.`,
+    endedByExpulsion: (code, pseudo) => `Tafel ${code}: spel afgelopen, ${pseudo} is eruit gezet wegens afwezigheid.`,
     gameLine: (round, players, score) => `Ronde ${round} · ${players} spelers · ${score}/100 ptn`,
     playNow: 'Nu spelen',
     playNowDetail: 'We zetten je aan een open tafel. Is die er niet, dan openen we er een en anderen sluiten aan.',
@@ -62,6 +64,7 @@ export const nl: Messages = {
     pace: 'Tempo',
     live: 'Live',
     async: 'Ieder op zijn moment',
+    asyncRule: 'Iedereen heeft 24 uur om te spelen. Daarna word je uit het spel gezet; op pauze speelt een bot voor je.',
     zapAt: 'Roepen bij',
     points: (n) => `${n} punten`,
     runs: 'Reeksen',
@@ -132,10 +135,13 @@ export const nl: Messages = {
     mute: 'Geluid uit',
     unmute: 'Geluid aan',
     secondsLeft: (n) => `Nog ${n} s voor de beurt zichzelf speelt`,
+    playBefore: (when) => `Speel vóór ${when}, anders word je eruit gezet`,
+    hasUntil: (pseudo, when) => `${pseudo} heeft tot ${when} om te spelen`,
     dealer: 'Deler',
     paused: 'PAUZE',
     eliminated: 'uit',
     left: 'weg',
+    expelled: 'verwijderd',
     pt: (n) => `${n} ptn`,
     seatSummary: (pseudo, cards, score) =>
       `${pseudo}, ${cards} kaart${cards > 1 ? 'en' : ''} in de hand, ${score} punten`,
@@ -146,6 +152,7 @@ export const nl: Messages = {
     itsTheirTurn: ', hij is aan zet',
     isPaused: ', gepauzeerd, een bot speelt voor hem',
     hasLeft: ', heeft het spel verlaten',
+    wasExpelled: ', eruit gezet wegens afwezigheid',
     isEliminated: ', uit',
   },
 
@@ -284,6 +291,7 @@ export const nl: Messages = {
     you: 'jij',
     points: (n) => `${n} pt`,
     outSuffix: ' · uitgeschakeld',
+    expelledSuffix: ' · eruit gezet wegens afwezigheid',
   },
 
   passed: {

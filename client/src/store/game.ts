@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { create } from 'zustand';
 import type { CardId, ErrorCode, GameView, RoomClosedCode, TransientEvent } from '@zapzap/shared';
 import { vibrate } from '../haptics';
+import { markExpulsionSeen } from '../expulsions';
 import { errorText, roomClosedText } from '../i18n/errors';
 import { dropConnection, getSocket, request } from '../socket';
 import { applyPending, type Pending } from './optimistic';
@@ -175,6 +176,8 @@ export const useGame = create<GameStore>((set, get) => ({
       const wanted = get().wantedCode;
       if (wanted && view.code !== wanted) return;
       set({ serverView: view, pending: null });
+      // L'écran de fin dit qui a été exclu : l'accueil n'a plus à le faire.
+      if (view.phase === 'game-over' && view.players.some((p) => p.expelled)) markExpulsionSeen(view.code);
     };
     const onEvent = (event: TransientEvent) => {
       set({ lastEvent: event });
@@ -189,14 +192,11 @@ export const useGame = create<GameStore>((set, get) => ({
        */
       if (event.type === 'rematch') void get().join(event.code);
     };
-    const onClosed = ({ code }: { code?: RoomClosedCode }) =>
-      set({
-        serverView: null,
-        pending: null,
-        error: roomClosedText(code),
-        wantedCode: null,
-        denied: get().serverView?.code ?? get().wantedCode ?? null,
-      });
+    const onClosed = ({ code }: { code?: RoomClosedCode }) => {
+      const table = get().serverView?.code ?? get().wantedCode ?? null;
+      if (code === 'EXPELLED' && table) markExpulsionSeen(table);
+      set({ serverView: null, pending: null, error: roomClosedText(code), wantedCode: null, denied: table });
+    };
     /**
      * Connexion établie : on se rassoit d'office à la table.
      *
@@ -249,6 +249,8 @@ export const useGame = create<GameStore>((set, get) => ({
       // Un refus se sent : le bandeau est en bas de l'écran, sous le pouce, et
       // le joueur qui regarde sa main ne le voyait pas passer.
       vibrate('failure');
+      const { wantedCode } = get();
+      if (failure.code === 'EXPELLED' && wantedCode) markExpulsionSeen(wantedCode);
       set(afterFailure(get(), failure));
       return false;
     }

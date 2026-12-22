@@ -12,6 +12,8 @@ export const it: Messages = {
     inLobby: 'In sala',
     roundOver: 'Mano finita',
     paused: 'In pausa — gioca un bot',
+    expelled: (code) => `Tavolo ${code}: sei stato escluso, più di 24 ore senza giocare.`,
+    endedByExpulsion: (code, pseudo) => `Tavolo ${code}: partita finita, ${pseudo} è stato escluso per assenza.`,
     gameLine: (round, players, score) => `Mano ${round} · ${players} giocatori · ${score}/100 pt`,
     playNow: 'Gioca subito',
     playNowDetail: 'Ti sediamo a un tavolo aperto. Se non ce n’è, ne apriamo uno e gli altri ti raggiungono.',
@@ -62,6 +64,7 @@ export const it: Messages = {
     pace: 'Ritmo',
     live: 'Dal vivo',
     async: 'Ognuno quando vuole',
+    asyncRule: 'Ognuno ha 24 ore per giocare. Passato questo tempo viene escluso dalla partita; in pausa, un bot gioca al suo posto.',
     zapAt: 'Si dichiara a',
     points: (n) => `${n} punti`,
     runs: 'Scale',
@@ -132,10 +135,13 @@ export const it: Messages = {
     mute: 'Togli l’audio',
     unmute: 'Riattiva l’audio',
     secondsLeft: (n) => `${n} s prima che il turno si giochi da solo`,
+    playBefore: (when) => `Gioca entro ${when}, o sarai escluso`,
+    hasUntil: (pseudo, when) => `${pseudo} ha tempo fino a ${when}`,
     dealer: 'Mazziere',
     paused: 'PAUSA',
     eliminated: 'fuori',
     left: 'uscito',
+    expelled: 'escluso',
     pt: (n) => `${n} pt`,
     seatSummary: (pseudo, cards, score) =>
       `${pseudo}, ${cards} cart${cards > 1 ? 'e' : 'a'} in mano, ${score} punti`,
@@ -146,6 +152,7 @@ export const it: Messages = {
     itsTheirTurn: ', tocca a lui',
     isPaused: ', in pausa, un bot gioca per lui',
     hasLeft: ', ha lasciato la partita',
+    wasExpelled: ', escluso per assenza',
     isEliminated: ', fuori',
   },
 
@@ -284,6 +291,7 @@ export const it: Messages = {
     you: 'tu',
     points: (n) => `${n} pt`,
     outSuffix: ' · eliminato',
+    expelledSuffix: ' · escluso per assenza',
   },
 
   passed: {

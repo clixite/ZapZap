@@ -15,6 +15,7 @@ import { PlayerSeats, orderedOpponents } from '../components/PlayerSeats';
 import { RoundRecap } from '../components/RoundRecap';
 import { TableCentre } from '../components/TableCentre';
 import { TableMenu } from '../components/TableMenu';
+import { WaitDeadline } from '../components/WaitDeadline';
 import { ZapCallout } from '../components/ZapCallout';
 import { STATUS_H, useFeltLayout, type FeltLayout } from '../components/tableLayout';
 import { vibrate } from '../haptics';
@@ -446,6 +447,9 @@ export function Table() {
           <div className="flex min-w-0 flex-1 flex-col items-center justify-center">
             {view.turnDeadline != null && view.phase !== 'round-scoring' && (
               <TurnCountdown deadline={view.turnDeadline} mine={myTurn} />
+            )}
+            {view.expelsAt != null && pending && (
+              <WaitDeadline at={view.expelsAt} pseudo={myTurn ? null : pending.pseudo} />
             )}
           </div>
 
