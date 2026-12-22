@@ -531,6 +531,8 @@ export const cs: Messages = {
     recapRound: 'Kolo',
     recapTotal: 'Celkem',
     recapLeft: (n) => `ještě ${n}`,
+    backToTable: '← Zpět ke stolu',
+    backToLobby: '← Zpět do předsálí',
   },
 };
 

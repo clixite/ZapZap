@@ -531,6 +531,8 @@ export const da: Messages = {
     recapRound: 'Runde',
     recapTotal: 'I alt',
     recapLeft: (n) => `${n} tilbage`,
+    backToTable: '← Tilbage til bordet',
+    backToLobby: '← Tilbage til lobbyen',
   },
 };
 

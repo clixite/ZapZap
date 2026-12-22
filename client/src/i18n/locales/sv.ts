@@ -531,6 +531,8 @@ export const sv: Messages = {
     recapRound: 'Omgång',
     recapTotal: 'Totalt',
     recapLeft: (n) => `${n} kvar`,
+    backToTable: '← Tillbaka till bordet',
+    backToLobby: '← Tillbaka till lobbyn',
   },
 };
 

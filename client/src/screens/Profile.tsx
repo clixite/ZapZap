@@ -15,8 +15,11 @@ import { AVATAR_CHOICES, useSession } from '../store/session';
  * photo), la sauvegarde du compte par lien magique — c'est elle qui permet de
  * retrouver ses parties sur un autre appareil —, et la suppression, en deux
  * temps parce qu'elle emporte l'historique avec elle.
+ *
+ * `back` remplace le lien vers l'accueil quand le profil s'ouvre par-dessus une
+ * table ou un salon : on y revient, on ne les quitte pas.
  */
-export function Profile() {
+export function Profile({ back }: { back?: React.ReactNode }) {
   const t = useT();
   const user = useSession((s) => s.user);
   const setUser = useSession((s) => s.setUser);
@@ -61,7 +64,7 @@ export function Profile() {
     return (
       <div className="flex h-full items-center justify-center px-6 text-center text-paper-300">
         <Link to="/" className="underline underline-offset-4">
-          Retour à l’accueil
+          {t.table.backHome}
         </Link>
       </div>
     );
@@ -104,11 +107,14 @@ export function Profile() {
 
   return (
     <div className="zz-safe mx-auto flex w-full max-w-md flex-col gap-6 pb-8">
+      {back}
       <header>
-        <Link to="/" className="inline-flex min-h-11 items-center text-sm text-paper-300 underline underline-offset-4">
-          {t.profile.back}
-        </Link>
-        <h1 className="mt-3 font-display text-3xl font-bold">{t.profile.title}</h1>
+        {!back && (
+          <Link to="/" className="inline-flex min-h-11 items-center text-sm text-paper-300 underline underline-offset-4">
+            {t.profile.back}
+          </Link>
+        )}
+        <h1 className={`font-display text-3xl font-bold ${back ? '' : 'mt-3'}`}>{t.profile.title}</h1>
       </header>
 
       {/*
@@ -223,10 +229,14 @@ export function Profile() {
               </button>
             </div>
             {mailState === 'sent' && (
-              <p className="text-sm text-success">{t.profile.linkSent}</p>
+              <p role="status" className="text-sm text-success">
+                {t.profile.linkSent}
+              </p>
             )}
             {mailState !== 'idle' && mailState !== 'sending' && mailState !== 'sent' && (
-              <p className="text-sm text-danger">{mailState}</p>
+              <p role="alert" className="text-sm text-danger">
+                {mailState}
+              </p>
             )}
           </>
         )}

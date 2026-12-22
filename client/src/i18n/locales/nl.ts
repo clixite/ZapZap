@@ -533,6 +533,8 @@ export const nl: Messages = {
     recapRound: 'Ronde',
     recapTotal: 'Totaal',
     recapLeft: (n) => `nog ${n}`,
+    backToTable: '← Terug naar de tafel',
+    backToLobby: '← Terug naar de lobby',
   },
 };
 

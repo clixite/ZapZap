@@ -533,6 +533,8 @@ export const de: Messages = {
     recapRound: 'Runde',
     recapTotal: 'Gesamt',
     recapLeft: (n) => `noch ${n}`,
+    backToTable: '← Zurück zum Tisch',
+    backToLobby: '← Zurück zum Vorraum',
   },
 };
 

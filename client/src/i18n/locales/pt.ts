@@ -533,6 +533,8 @@ export const pt: Messages = {
     recapRound: 'Ronda',
     recapTotal: 'Total',
     recapLeft: (n) => `${n === 1 ? 'falta' : 'faltam'} ${n}`,
+    backToTable: '← Voltar à mesa',
+    backToLobby: '← Voltar à sala',
   },
 };
 

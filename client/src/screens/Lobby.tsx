@@ -4,6 +4,7 @@ import { MAX_PLAYERS, MIN_PLAYERS, isBotId, type ZapVariants } from '@zapzap/sha
 import { Avatar } from '../components/Avatar';
 import { FirstTimeTutorial, tutorialSeen } from '../components/FirstTimeTutorial';
 import { InviteButtons } from '../components/InviteButtons';
+import { PageSheet, usePageSheet } from '../components/PageSheet';
 import { IconBolt } from '../components/icons';
 import { useT } from '../i18n';
 import { request } from '../socket';
@@ -38,6 +39,7 @@ export function Lobby() {
   const [showSettings, setShowSettings] = useState(false);
   const [novice, setNovice] = useState(() => !tutorialSeen());
   const [showTutorial, setShowTutorial] = useState(false);
+  const sheet = usePageSheet();
 
   useGameChannel();
 
@@ -146,13 +148,14 @@ export function Lobby() {
             >
               {t.lobby.mainMenu}
             </Link>
-            <Link
-              to="/profil"
+            <button
+              type="button"
+              onClick={() => sheet.open('profil')}
               className="flex min-h-11 items-center gap-1.5 rounded-xl px-2 text-sm text-paper-300"
             >
               <Avatar emoji={user.avatar} photo={user.photo} size={24} />
               <span className="underline underline-offset-4">{t.lobby.profile}</span>
-            </Link>
+            </button>
           </div>
 
           {/*
@@ -416,6 +419,8 @@ export function Lobby() {
           )}
         </div>
       </footer>
+
+      {sheet.page && <PageSheet page={sheet.page} view={view} />}
 
       {showTutorial && (
         <FirstTimeTutorial

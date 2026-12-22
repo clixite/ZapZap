@@ -531,6 +531,8 @@ export const fi: Messages = {
     recapRound: 'Kierros',
     recapTotal: 'Yhteensä',
     recapLeft: (n) => `${n} jäljellä`,
+    backToTable: '← Takaisin pöytään',
+    backToLobby: '← Takaisin aulaan',
   },
 };
 

@@ -527,6 +527,8 @@ export const ro: Messages = {
     recapRound: 'Rundă',
     recapTotal: 'Total',
     recapLeft: (n) => `încă ${n}`,
+    backToTable: '← Înapoi la masă',
+    backToLobby: '← Înapoi în sală',
   },
 };
 

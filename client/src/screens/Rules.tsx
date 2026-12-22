@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom';
-import { DEFAULT_VARIANTS } from '@zapzap/shared';
+import { DEFAULT_VARIANTS, type GameView } from '@zapzap/shared';
 import { useT } from '../i18n';
+import { rulesSummary } from '../tableRules';
 
 /**
  * Les règles.
@@ -14,22 +15,46 @@ import { useT } from '../i18n';
  * dernier écran entièrement en français en dur : deux cents mots de prose qui
  * accueillaient en français un joueur qui avait choisi le néerlandais, sur
  * l'écran précisément fait pour celui qui ne connaît pas encore le jeu.
+ *
+ * Ouvertes depuis une table, elles disent les règles de **cette** table ; depuis
+ * l'accueil, celles de référence, en prévenant qu'un hôte peut en changer.
  */
-export function Rules() {
+export function Rules({
+  table,
+  back,
+}: {
+  table?: Pick<GameView, 'variants' | 'pace' | 'visibility'>;
+  /** Le retour fourni par l'écran qui ouvre les règles par-dessus lui. */
+  back?: React.ReactNode;
+}) {
   const t = useT();
+  const variants = table?.variants ?? DEFAULT_VARIANTS;
 
   return (
     <div className="zz-safe mx-auto flex w-full max-w-md flex-col gap-6 pb-8">
+      {back}
       <header>
-        <Link to="/" className="text-sm text-paper-300 underline underline-offset-4">
-          {t.rules.back}
-        </Link>
-        <h1 className="mt-3 font-display text-3xl font-bold">{t.rules.title}</h1>
+        {!back && (
+          <Link to="/" className="inline-flex min-h-11 items-center text-sm text-paper-300 underline underline-offset-4">
+            {t.rules.back}
+          </Link>
+        )}
+        <h1 className={`font-display text-3xl font-bold ${back ? '' : 'mt-3'}`}>{t.rules.title}</h1>
         <p className="mt-1 text-sm text-paper-300">{t.rules.subtitle}</p>
-        <p className="mt-3 rounded-xl bg-storm-800 px-4 py-2.5 text-sm text-paper-300">{t.parcours.defaultRules}</p>
+        <div className="mt-3 rounded-xl bg-storm-800 px-4 py-2.5 text-sm">
+          {table ? (
+            <>
+              <p className="font-medium text-volt-300">{t.parcours.tableRules}</p>
+              <p className="mt-0.5 text-paper-100">{rulesSummary(t, table).join(' · ')}</p>
+              {variants.jokers && <p className="mt-1.5 text-paper-300">{t.parcours.jokerRule}</p>}
+            </>
+          ) : (
+            <p className="text-paper-300">{t.parcours.defaultRules}</p>
+          )}
+        </div>
       </header>
 
-      {t.rules.sections(DEFAULT_VARIANTS).map((section) => (
+      {t.rules.sections(variants).map((section) => (
         <section key={section.title} className="flex flex-col gap-2">
           <h2 className="font-display text-lg font-bold text-volt-300">{section.title}</h2>
           <Body lines={section.body} />

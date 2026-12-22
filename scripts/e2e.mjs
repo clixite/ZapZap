@@ -897,11 +897,11 @@ story('pause, menu et départ définitif', async () => {
   await page.getByLabel('Menu de la partie').click();
   check(await eventuallyVisible(page.getByRole('dialog')), 'le menu de la partie s’ouvre');
   check(
-    await eventuallyVisible(page.getByRole('link', { name: /Mon profil/ })),
+    await eventuallyVisible(page.getByRole('button', { name: /Mon profil/ })),
     'le profil est atteignable depuis la table',
   );
   check(
-    await eventuallyVisible(page.getByRole('link', { name: /Les règles/ })),
+    await eventuallyVisible(page.getByRole('button', { name: /Les règles/ })),
     'les règles sont atteignables depuis la table',
   );
   await capture(page, 'menu-table');
@@ -936,6 +936,48 @@ story('pause, menu et départ définitif', async () => {
   );
   await capture(page, 'accueil-partie-en-cours');
   await closePlayer(player);
+});
+
+story('consulter les règles et le profil sans quitter la table', async () => {
+  const { player, code } = await tableWithBots('Lectrice');
+  const { page } = player;
+  await passDealing(page);
+  const hand = page.locator('[aria-label="Votre main"]');
+  const back = page.getByRole('button', { name: /Retour à la table/ });
+
+  await page.getByLabel('Menu de la partie').click();
+  await page.getByRole('button', { name: /Les règles/ }).click();
+  check(await eventuallyVisible(page.getByText('À cette table')), 'les règles s’ouvrent, et disent celles de la table');
+  await capture(page, 'regles-sur-table');
+  await back.click();
+  check(
+    codeOf(page) === code && (await eventuallyVisible(hand)) && !(await page.getByRole('dialog').isVisible()),
+    'un seul geste ramène au tapis',
+  );
+
+  await page.getByLabel('Menu de la partie').click();
+  await page.getByRole('button', { name: /Mon profil/ }).click();
+  check(await eventuallyVisible(page.getByRole('heading', { name: 'Mon profil' })), 'le profil s’ouvre par-dessus la table');
+  // Le geste retour du téléphone referme la feuille ; il ne quitte pas la partie.
+  await page.goBack();
+  check(
+    codeOf(page) === code && (await eventuallyVisible(hand)) && !(await page.getByRole('dialog').isVisible()),
+    'le retour du téléphone ramène aussi au tapis',
+  );
+  await closePlayer(player);
+
+  // Au salon aussi : on y change son avatar en attendant du monde.
+  const host = await newPlayer('Hôtesse');
+  await host.page.getByRole('button', { name: /Créer une table/ }).click();
+  await host.page.waitForURL(/\/salon\//, { timeout: SETUP_TIMEOUT });
+  const lobby = codeOf(host.page);
+  await host.page.getByRole('button', { name: 'Profil', exact: true }).click();
+  await host.page.getByRole('button', { name: /Retour au salon/ }).click();
+  check(
+    codeOf(host.page) === lobby && (await eventuallyVisible(host.page.getByText('Invitez vos amis'))),
+    'du profil, on revient au salon',
+  );
+  await closePlayer(host);
 });
 
 story('reconnexion en pleine partie', async () => {

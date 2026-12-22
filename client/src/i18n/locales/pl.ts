@@ -531,6 +531,8 @@ export const pl: Messages = {
     recapRound: 'Runda',
     recapTotal: 'Razem',
     recapLeft: (n) => `jeszcze ${n}`,
+    backToTable: '← Wróć do stołu',
+    backToLobby: '← Wróć do poczekalni',
   },
 };
 

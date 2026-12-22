@@ -600,6 +600,9 @@ export const fr = {
     recapRound: 'Manche',
     recapTotal: 'Total',
     recapLeft: (n: number) => `reste ${n}`,
+    // Règles et profil s’ouvrent par-dessus la table ou le salon : le retour dit où l’on va.
+    backToTable: '← Retour à la table',
+    backToLobby: '← Retour au salon',
   },
 };
 

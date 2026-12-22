@@ -533,6 +533,8 @@ export const en: Messages = {
     recapRound: 'Round',
     recapTotal: 'Total',
     recapLeft: (n) => `${n} left`,
+    backToTable: '← Back to the table',
+    backToLobby: '← Back to the lobby',
   },
 };
 

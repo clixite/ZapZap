@@ -533,6 +533,8 @@ export const it: Messages = {
     recapRound: 'Mano',
     recapTotal: 'Totale',
     recapLeft: (n) => `${n === 1 ? 'manca' : 'mancano'} ${n}`,
+    backToTable: '← Torna al tavolo',
+    backToLobby: '← Torna alla sala',
   },
 };
 
