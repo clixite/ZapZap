@@ -1,5 +1,12 @@
 import type { Server } from 'socket.io';
-import { isBotId, type ActiveGame, type GameState, type OpenTable, type Player } from '@zapzap/shared';
+import {
+  isBotId,
+  type ActiveGame,
+  type ExpulsionNotice,
+  type GameState,
+  type OpenTable,
+  type Player,
+} from '@zapzap/shared';
 import { newUserId } from '../auth/tokens';
 import { config } from '../config';
 import type { Db } from '../db/db';
@@ -27,6 +34,24 @@ type HostInfo = Pick<Player, 'id' | 'pseudo' | 'avatar'> & { photo?: string | nu
  */
 export const OPEN_TABLES_SHOWN = 10;
 
+/**
+ * Une partie finie avec un exclu reste ce temps-là, pour que chacun apprenne
+ * comment elle a fini.
+ *
+ * Elle occupe une place parmi `maxRooms`. À cinq mille joueurs dont un tiers
+ * « chacun son heure », si tous laissaient tomber leurs cinq parties à deux,
+ * 4 200 finiraient ainsi chaque jour : trois jours en gardent 12 500, avec la
+ * place de jouer à côté ; une semaine, 29 000, et plus personne n'ouvre de table.
+ */
+export const EXPULSION_KEPT_MS = 3 * 24 * 60 * 60_000;
+
+/**
+ * Avertissements demandés par balayage : chacun est un chiffrement et une
+ * connexion sur le fil qui sert les tables. Il n'y en a autant à la fois
+ * qu'après une panne ; les suivants partent une minute plus tard.
+ */
+export const WARNINGS_PER_SWEEP = 100;
+
 /** Plus une table de libre. Les gestionnaires en font un refus lisible, pas une panne. */
 export class ServerFullError extends Error {}
 
@@ -38,6 +63,16 @@ export class ServerFullError extends Error {}
  */
 function isDeserted({ phase, players }: GameState): boolean {
   return phase === 'lobby' && !players.some((p) => !isBotId(p.id));
+}
+
+/**
+ * Une partie qui n'attend plus personne : finie, ou sans plus aucun humain.
+ *
+ * Entre robots elle ne finira jamais — ils ne jouent pas pour une salle vide —
+ * et elle gardait sa place une semaine.
+ */
+function isOver({ phase, players }: GameState): boolean {
+  return phase === 'game-over' || (phase !== 'lobby' && players.every((p) => isBotId(p.id) || p.forfeited));
 }
 
 /**
@@ -61,6 +96,8 @@ export class RoomManager {
     private onGameOver?: (room: Room) => void,
     /** Appelé quand la table attend quelqu'un qui n'a pas d'onglet ouvert. */
     private onTurnAwaited?: (room: Room, playerId: string) => void,
+    /** Appelé quand quelqu'un va être exclu ; rend vrai s'il n'y a plus à le redire. */
+    private onExpulsionNear?: (room: Room, playerId: string, leftMs: number) => Promise<boolean>,
   ) {
     this.restore();
     this.sweepTimer = setInterval(() => this.sweep(), 60_000);
@@ -260,6 +297,14 @@ export class RoomManager {
           console.error('onTurnAwaited a échoué :', error);
         }
       },
+      onExpulsionNear: async (room: Room, playerId: string, leftMs: number) => {
+        try {
+          return (await this.onExpulsionNear?.(room, playerId, leftMs)) ?? true;
+        } catch (error) {
+          console.error('onExpulsionNear a échoué :', error);
+          return false;
+        }
+      },
     };
   }
 
@@ -287,10 +332,12 @@ export class RoomManager {
    *
    * `gamesOf` exclut les parties terminées (elles n'ont rien à faire dans
    * « mes parties en cours »), mais la revanche se demande précisément depuis
-   * l'écran de fin : il faut pouvoir retrouver cette table-là.
+   * l'écran de fin : il faut pouvoir retrouver cette table-là. À défaut d'une
+   * autre seulement : finie sur une exclusion, elle est gardée plusieurs jours.
    */
   findRoomOf(userId: string): Room | undefined {
-    return this.index.roomsOf(userId)[0];
+    const rooms = this.index.roomsOf(userId).filter((room) => room.isMember(userId));
+    return rooms.find((room) => room.state.phase !== 'game-over') ?? rooms[0];
   }
 
   remove(code: string, reason: string): void {
@@ -321,7 +368,8 @@ export class RoomManager {
     for (const room of this.index.roomsOf(userId)) {
       const state = room.state;
       const me = state.players.find((p) => p.id === userId);
-      if (state.phase === 'game-over' || !me) continue;
+      // Qui est parti pour de bon reste au tableau, mais n'est plus de la partie.
+      if (state.phase === 'game-over' || !me || me.forfeited) continue;
 
       const round = state.round;
       const pendingSeat =
@@ -342,6 +390,25 @@ export class RoomManager {
     }
     // Celle qui attend après nous d'abord : c'est la seule qu'on cherche.
     return games.sort((a, b) => Number(b.myTurn) - Number(a.myTurn) || b.updatedAt - a.updatedAt);
+  }
+
+  /**
+   * Les exclusions que ce joueur n'a peut-être pas vues se produire : la sienne,
+   * ou celle qui l'a fait gagner. La partie n'est alors plus « en cours », et
+   * disparaissait de l'accueil sans un mot.
+   */
+  expulsionsOf(userId: string): ExpulsionNotice[] {
+    const notices: ExpulsionNotice[] = [];
+    for (const { state } of this.index.roomsOf(userId)) {
+      const me = state.players.find((p) => p.id === userId);
+      if (me?.expelled) notices.push({ code: state.code, pseudo: null });
+      if (!me || me.forfeited || state.phase !== 'game-over') continue;
+      // Classé deuxième, il ne restait plus qu'un joueur : c'est ce qui a fini la
+      // partie. Exclu plus tôt, la suite s'est jouée normalement, et à table.
+      const last = state.players.find((p) => p.expelled && p.finishRank === 2);
+      if (last) notices.push({ code: state.code, pseudo: last.pseudo, ...(last.deleted && { deleted: true }) });
+    }
+    return notices;
   }
 
   /**
@@ -442,18 +509,25 @@ export class RoomManager {
   /* ---------------------------------------------------------------- */
 
   sweep(now = Date.now()): void {
+    let warnings = WARNINGS_PER_SWEEP;
     for (const room of this.rooms.values()) {
       if (isDeserted(room.state)) {
         this.remove(room.code, 'Partie fermée.');
         continue;
       }
       room.checkStalled(now);
+      room.checkOverdue(now);
+      if (warnings > 0 && room.warnOverdue(now)) warnings -= 1;
       if (room.connectedCount() > 0) continue;
       // Une partie asynchrone est vide par nature : la fermer parce que
       // personne n'est en ligne serait exactement l'inverse du mode.
-      const idleMs = room.state.pace === 'async' ? config.asyncRoomIdleMs : config.roomIdleMs;
-      const finished = room.state.phase === 'game-over';
-      if (finished || now - room.updatedAt > idleMs) {
+      let idleMs = room.state.pace === 'async' ? config.asyncRoomIdleMs : config.roomIdleMs;
+      // Une partie finie s'oublie aussitôt, sauf si quelqu'un en a été exclu :
+      // personne n'était devant, et chacun doit pouvoir apprendre comment.
+      const over = isOver(room.state);
+      if (over) idleMs = EXPULSION_KEPT_MS;
+      const forgotten = over && !room.state.players.some((p) => p.expelled);
+      if (forgotten || now - room.updatedAt > idleMs) {
         room.dispose();
         this.drop(room);
       }

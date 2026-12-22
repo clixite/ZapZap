@@ -1,4 +1,12 @@
 import type { Messages } from '../types';
+import { plurals } from '../plural';
+
+const plural = plurals('sv');
+
+const count = {
+  round: plural({ one: '# omgång', other: '# omgångar' }),
+  game: plural({ one: '# parti', other: '# partier' }),
+};
 
 export const sv: Messages = {
   language: 'Språk',
@@ -7,14 +15,16 @@ export const sv: Messages = {
     tagline: 'Kasta, ropa, lägsta handen vinner.',
     myProfile: (pseudo) => `Min profil — ${pseudo}`,
     ongoing: 'Mina pågående partier',
-    yourTurn: '⚡ Din tur',
+    yourTurn: 'Din tur',
     waitingFor: (pseudo) => `Väntar på ${pseudo}`,
     inLobby: 'I lobbyn',
     roundOver: 'Omgången slut',
     paused: 'Pausad — en bot spelar',
+    expelled: (code) => `Bord ${code}: du har uteslutits, mer än 24 timmar utan att spela.`,
+    endedByExpulsion: (code, pseudo) => `Bord ${code}: partiet är slut, ${pseudo} uteslöts på grund av frånvaro.`,
     gameLine: (round, players, score) => `Omgång ${round} · ${players} spelare · ${score}/100 p`,
     playNow: 'Spela nu',
-    playNowDetail: 'Vi sätter dig vid ett öppet bord. Finns inget öppnar vi ett, och andra ansluter.',
+    playNowDetail: 'Vi sätter dig vid ett öppet bord. Finns inget öppnar vi ditt: vänta på spelare eller börja med bottar.',
     withFriends: 'Med vänner',
     createTable: 'Skapa ett bord',
     createTableDetail: 'Du får en kod att skicka via WhatsApp eller SMS — och du väljer reglerna.',
@@ -62,6 +72,7 @@ export const sv: Messages = {
     pace: 'Tempo',
     live: 'Direkt',
     async: 'Var och en när det passar',
+    asyncRule: 'Var och en har 24 timmar på sig att spela. Därefter utesluts man ur partiet; vid paus spelar en bot i ens ställe.',
     zapAt: 'Man ropar vid',
     points: (n) => `${n} poäng`,
     runs: 'Stegar',
@@ -84,7 +95,7 @@ export const sv: Messages = {
     share: 'Dela…',
     copy: 'Kopiera länk',
     copied: 'Kopierad ✓',
-    text: (code, url) => `Häng med i min ZapZap-omgång ⚡ Kod ${code} — ${url}`,
+    text: (code) => `Häng med i min ZapZap-omgång ⚡ Kod ${code}`,
   },
   install: {
     title: 'Lägg ZapZap på hemskärmen',
@@ -131,10 +142,13 @@ export const sv: Messages = {
     mute: 'Stäng av ljudet',
     unmute: 'Slå på ljudet',
     secondsLeft: (n) => `${n} s innan turen spelas av sig själv`,
+    playBefore: (when) => `Spela före ${when}, annars utesluts du`,
+    hasUntil: (pseudo, when) => `${pseudo} har till ${when} på sig`,
     dealer: 'Given',
     paused: 'PAUS',
     eliminated: 'ute',
     left: 'gick',
+    expelled: 'utesluten',
     deletedPlayer: 'Raderat konto',
     pt: (n) => `${n} p`,
     seatSummary: (pseudo, cards, score) => `${pseudo}, ${cards} kort på hand, ${score} poäng`,
@@ -145,6 +159,7 @@ export const sv: Messages = {
     itsTheirTurn: ', det är hens tur',
     isPaused: ', pausad, en bot spelar åt hen',
     hasLeft: ', har lämnat partiet',
+    wasExpelled: ', utesluten på grund av frånvaro',
     isEliminated: ', ute',
   },
 
@@ -199,11 +214,13 @@ export const sv: Messages = {
     goal: 'Målet: den svagaste handen',
     goalBody: 'Varje kort är värt sina poäng — ess 1, klädda kort 10. Du vill inte vinna kort, du vill bli av med dem.',
     turn: 'Din tur: lägg ner, sedan dra',
-    turnBody: 'Lägg ett enstaka kort, en samling med samma valör, eller en stege på minst tre kort i en färg. En kombination per tur.',
+    turnBody: (min, same) =>
+      `Lägg ett enstaka kort, en samling med samma valör, eller en stege på minst ${min} kort ${same ? 'i samma färg' : 'i valfria färger'}. En kombination per tur.`,
     draw: 'Du drar alltid ett kort tillbaka',
     drawBody: 'Blint från talongen, eller från förra turens kasthög — stegens början eller slut. Aldrig din egen kastning.',
     call: 'ZapZap: vadet',
-    callBody: 'Hand på 5 poäng eller mindre, i början av din tur: du ropar. Ingen under — du får 0. Någon lika eller lägre — du tar 30.',
+    callBody: (n) =>
+      `Hand på ${n} poäng eller mindre, i början av din tur: du ropar. Ingen under — du får 0. Någon lika eller lägre — du tar 30.`,
   },
 
   push: {
@@ -218,8 +235,8 @@ export const sv: Messages = {
     title: 'Er rangordning',
     detail: 'De du har spelat färdiga partier med. Lägst snitt är bäst.',
     you: 'du',
-    wins: 'vinster',
-    line: (g, s) => `${g} partier · ${s} p i snitt`,
+    wins: plural({ one: 'vinst', other: 'vinster' }),
+    line: (g, s) => `${count.game(g)} · ${s} p i snitt`,
   },
 
   menu: {
@@ -249,7 +266,6 @@ export const sv: Messages = {
     yourChoice: 'Du ger',
     explain: 'Kort är en spurt. Långt ger utrymme att bygga.',
     waiting: (pseudo) => `${pseudo} väljer hur många kort som ska ges…`,
-    cardsUnit: 'kort',
   },
 
   recap: {
@@ -285,12 +301,13 @@ export const sv: Messages = {
     home: 'Tillbaka till start',
     share: 'Dela resultatet',
     shared: 'Delad',
-    cardTitle: (rounds) => `Partiet är slut — ${rounds} omgång${rounds > 1 ? 'ar' : ''}`,
+    cardTitle: (rounds) => `Partiet är slut — ${count.round(rounds)}`,
     cardText: (url) => `Vi har just spelat klart en omgång ZapZap ⚡ ${url}`,
-    roundsPlayed: (n) => `${n} spelad${n > 1 ? 'e' : ''} omgång${n > 1 ? 'ar' : ''}`,
+    roundsPlayed: plural({ one: '# spelad omgång', other: '# spelade omgångar' }),
     you: 'du',
     points: (n) => `${n} p`,
     outSuffix: ' · utslagen',
+    expelledSuffix: ' · utesluten på grund av frånvaro',
   },
 
   passed: {
@@ -314,14 +331,15 @@ export const sv: Messages = {
   feed: {
     joined: (pseudo) => `${pseudo} sätter sig vid bordet`,
     leftTable: (pseudo) => `${pseudo} lämnar bordet`,
+    expelled: (pseudo) => `${pseudo} utesluts på grund av frånvaro`,
     youDeal: (n) => `Du ger ${n} kort`,
     deals: (pseudo, n) => `${pseudo} ger ${n} kort`,
     plays: (pseudo, cards) => `${pseudo} lägger ${cards}`,
     drawsBlind: (pseudo) => `${pseudo} drar blint`,
     youTake: (card) => `Du plockar upp ${card}`,
     takes: (pseudo, card) => `${pseudo} plockar upp ${card}`,
-    zapWon: (pseudo) => `⚡ ${pseudo} ropar ZapZap — och klarar sig!`,
-    zapLost: (pseudo) => `⚡ ${pseudo} ropar ZapZap — och blir slagen!`,
+    zapWon: (pseudo) => `${pseudo} ropar ZapZap — och klarar sig!`,
+    zapLost: (pseudo) => `${pseudo} ropar ZapZap — och blir slagen!`,
     eliminated: (pseudo) => `${pseudo} är ute`,
     disconnected: (pseudo) => `${pseudo} tappade uppkopplingen`,
     reconnected: (pseudo) => `${pseudo} är tillbaka`,
@@ -387,12 +405,12 @@ export const sv: Messages = {
     youRanked: (rank) => (rank === 1 ? 'Vinst' : `${rank}:a plats`),
     backShort: '← Tillbaka',
     yourGames: 'Dina partier',
-    tileGames: 'partier',
-    tileWins: 'vinster',
+    tileGames: plural({ one: 'parti', other: 'partier' }),
+    tileWins: plural({ one: 'vinst', other: 'vinster' }),
     tileZaps: (won, called) => `lyckade utrop (${won}/${called})`,
     loading: 'Laddar…',
     none: 'Inget avslutat parti ännu. Din första vinst väntar på dig.',
-    won: '🏆 Vinst',
+    won: 'Vinst',
     ranked: (rank, total) => `${rank}:a av ${total}`,
     home: 'Tillbaka till start',
   },
@@ -408,7 +426,7 @@ export const sv: Messages = {
     back: '← Tillbaka',
     title: 'Så spelar man',
     subtitle: '2 till 6 spelare, 20 till 40 minuter.',
-    sections: [
+    sections: (v) => [
       {
         title: 'Målet',
         body: [
@@ -433,7 +451,7 @@ export const sv: Messages = {
       {
         title: 'Din tur: två handlingar',
         body: [
-          '**1. Kasta.** Ett ensamt kort, en uppsättning (par, tretal, fyrtal) eller en stege på minst 3 kort i samma färg. Esset är lågt: A-2-3 är en stege, D-K-A inte. En kombination per tur.',
+          `**1. Kasta.** Ett ensamt kort, en uppsättning (par, tretal, fyrtal) eller en stege på minst ${v.minRun} kort ${v.sameSuitRuns ? 'i samma färg' : 'i valfria färger'}. Esset är lågt: A-2-3 är en stege, D-K-A inte. En kombination per tur.`,
           '**2. Dra exakt ett kort.** Från talongen, blint, eller från förra turens kastade kort. På en stege bara kortet i början eller slutet. På en uppsättning vilket som helst.',
           '~Du drar alltid, även om du just tömt handen. Det går alltså aldrig att avsluta en tur utan kort — och en hand utan kombination blir aldrig kortare.',
         ],
@@ -441,25 +459,29 @@ export const sv: Messages = {
       {
         title: 'Utropet',
         body: [
-          'I början av din tur, innan du kastar, om din hand är värd 5 poäng eller mindre: du får ropa. Alla visar sina kort.',
+          `I början av din tur, innan du kastar, om din hand är värd ${v.zapThreshold} poäng eller mindre: du får ropa. Alla visar sina kort.`,
           '**Ingen under dig?** Du får 0, alla andra får summan av sin hand.',
           '**Någon lika bra eller bättre?** Du får 30 poäng. De som slår dig får 0, resten sin hand.',
-          '!Lika utfall gynnar alltid motropet, aldrig den som ropar. Att ropa på exakt 5 är en riktig chansning.',
+          `!Lika utfall gynnar alltid motropet, aldrig den som ropar. Att ropa på exakt ${v.zapThreshold} är en riktig chansning.`,
         ],
       },
-      {
-        title: 'Studsen',
-        body: [
-          'Om din poäng hamnar på **exakt** 50 faller den tillbaka till 25. Hamnar den på exakt 100 faller den till 50 och du åker inte ut.',
-          '~Det är vad som får fastnade partier att leva upp igen — och ibland siktar någon just på den räddande poängsumman.',
-        ],
-      },
+      ...(v.rebound
+        ? [
+          {
+            title: 'Studsen',
+            body: [
+              'Om din poäng hamnar på **exakt** 50 faller den tillbaka till 25. Hamnar den på exakt 100 faller den till 50 och du åker inte ut.',
+              '~Det är vad som får fastnade partier att leva upp igen — och ibland siktar någon just på den räddande poängsumman.',
+            ],
+          },
+          ]
+        : []),
       {
         title: 'Några vanor',
         body: [
           '-Gör dig av med klädda kort först. Tre klädda är 30 poäng om någon ropar.',
           '-Dra blint som standard. Att ta från kasthögen berättar för hela bordet vad du bygger.',
-          '-Räkna de andras kort. Den som lägger tre kort per tur och drar ett tillbaka sjunker snabbt: ropa inte på 5 mot honom.',
+          `-Räkna de andras kort. Den som lägger tre kort per tur och drar ett tillbaka sjunker snabbt: ropa inte på ${v.zapThreshold} mot honom.`,
           '-Spara aldrig en kombination till senare. Ett kungapar är 20 poäng som sover.',
           '-När du ger: ge kort giv om du leder.',
         ],
@@ -522,6 +544,7 @@ export const sv: Messages = {
     ILLEGAL_VARIANT: 'Ogiltig inställning.',
     ROOM_NOT_FOUND: 'Det här partiet finns inte, eller är slut.',
     GAME_ALREADY_STARTED: 'Partiet har redan börjat.',
+    EXPELLED: 'Du har uteslutits från det här partiet: mer än 24 timmar utan att spela.',
     ALREADY_IN_ROOM: 'Du sitter redan vid ett bord.',
     NOT_IN_ROOM: 'Du sitter inte vid något bord.',
     NO_OPEN_TABLE: 'Inget öppet bord just nu.',
@@ -536,6 +559,36 @@ export const sv: Messages = {
     TOO_MANY_ACCOUNTS: 'Många konton har just skapats från din anslutning. Försök om en minut.',
     ACCOUNT_FAILED: 'Kontot kunde inte skapas.',
     MAIL_FAILED: 'Sändningen misslyckades. Försök igen senare.',
+  },
+
+  parcours: {
+    searching: 'Vi letar efter spelare…',
+    searchingDetail: 'Ditt bord är öppet för alla. Vänta på spelare, eller börja med bottar.',
+    startWithBots: 'Börja med två bottar',
+    orInvite: 'Eller bjud in någon med den här koden',
+    ruleZap: (n) => `Man ropar vid ${n} poäng`,
+    ruleRuns: (min, same) => `Stegar från ${min}, ${same ? 'samma färg' : 'alla färger'}`,
+    ruleJokers: 'Med jokrar',
+    ruleNoRebound: 'Utan studs',
+    editRules: 'Ändra',
+    closeRules: 'Stäng',
+    jokerRule: 'Det finns två jokrar i leken. De är värda 0, läggs ensamma eller båda tillsammans, och ersätter aldrig ett annat kort.',
+    tableRules: 'Vid det här bordet',
+    defaultRules: 'Det här är grundreglerna. Bordets värd kan ändra ropgränsen, stegarna, studsen och jokrarna.',
+    newHere: 'Första partiet?',
+    gotIt: 'Jag förstår',
+    recapRound: 'Omgång',
+    recapTotal: 'Totalt',
+    recapLeft: (n) => `${n} kvar`,
+    backToTable: '← Tillbaka till bordet',
+    backToLobby: '← Tillbaka till lobbyn',
+    inviteUnknown: (code) => `Bord ${code} finns inte längre`,
+    inviteUnknownDetail: 'Spelet är slut, eller så är koden fel. Be om en ny, eller spela direkt.',
+    inviteFull: (code) => `Bord ${code} är fullt`,
+    inviteFullDetail: 'En plats kan fortfarande bli ledig. Försök igen om en stund, eller spela vid ett annat bord.',
+    inviteStarted: (code) => `Vid bord ${code} har spelet redan börjat`,
+    inviteStartedDetail: 'Man kan inte sätta sig mitt i ett spel. Be om koden till nästa, eller spela vid ett annat bord.',
+    retry: 'Försök igen',
   },
 };
 

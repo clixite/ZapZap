@@ -1,4 +1,12 @@
 import type { Messages } from '../types';
+import { plurals } from '../plural';
+
+const plural = plurals('da');
+
+const count = {
+  player: plural({ one: '# spiller', other: '# spillere' }),
+  round: plural({ one: '# runde', other: '# runder' }),
+};
 
 export const da: Messages = {
   language: 'Sprog',
@@ -7,14 +15,16 @@ export const da: Messages = {
     tagline: 'Smid af, meld, laveste hånd vinder.',
     myProfile: (pseudo) => `Min profil — ${pseudo}`,
     ongoing: 'Mine igangværende spil',
-    yourTurn: '⚡ Din tur',
+    yourTurn: 'Din tur',
     waitingFor: (pseudo) => `Venter på ${pseudo}`,
     inLobby: 'I lobbyen',
     roundOver: 'Runden er slut',
     paused: 'På pause — en bot spiller',
-    gameLine: (round, players, score) => `Runde ${round} · ${players} spillere · ${score}/100 p`,
+    expelled: (code) => `Bord ${code}: du er udelukket, mere end 24 timer uden at spille.`,
+    endedByExpulsion: (code, pseudo) => `Bord ${code}: spillet er slut, ${pseudo} blev udelukket på grund af fravær.`,
+    gameLine: (round, players, score) => `Runde ${round} · ${count.player(players)} · ${score}/100 p`,
     playNow: 'Spil nu',
-    playNowDetail: 'Vi sætter dig ved et åbent bord. Er der ingen, åbner vi et, og andre kommer til.',
+    playNowDetail: 'Vi sætter dig ved et åbent bord. Er der ingen, åbner vi dit: vent på spillere, eller start med bots.',
     withFriends: 'Med venner',
     createTable: 'Opret et bord',
     createTableDetail: 'Du får en kode at sende via WhatsApp eller sms — og du vælger reglerne.',
@@ -62,6 +72,7 @@ export const da: Messages = {
     pace: 'Tempo',
     live: 'Direkte',
     async: 'Hver når det passer',
+    asyncRule: 'Hver har 24 timer til at spille. Derefter udelukkes man af spillet; på pause spiller en bot i ens sted.',
     zapAt: 'Der meldes ved',
     points: (n) => `${n} point`,
     runs: 'Rækker',
@@ -84,7 +95,7 @@ export const da: Messages = {
     share: 'Del…',
     copy: 'Kopiér link',
     copied: 'Kopieret ✓',
-    text: (code, url) => `Kom med i mit ZapZap-spil ⚡ Kode ${code} — ${url}`,
+    text: (code) => `Kom med i mit ZapZap-spil ⚡ Kode ${code}`,
   },
   install: {
     title: 'Læg ZapZap på din hjemmeskærm',
@@ -131,10 +142,13 @@ export const da: Messages = {
     mute: 'Slå lyden fra',
     unmute: 'Slå lyden til',
     secondsLeft: (n) => `${n} s før turen spiller sig selv`,
+    playBefore: (when) => `Spil inden ${when}, ellers bliver du udelukket`,
+    hasUntil: (pseudo, when) => `${pseudo} har til ${when} til at spille`,
     dealer: 'Giver',
     paused: 'PAUSE',
     eliminated: 'ude',
     left: 'gik',
+    expelled: 'udelukket',
     deletedPlayer: 'Slettet konto',
     pt: (n) => `${n} p`,
     seatSummary: (pseudo, cards, score) => `${pseudo}, ${cards} kort på hånden, ${score} point`,
@@ -145,6 +159,7 @@ export const da: Messages = {
     itsTheirTurn: ', det er deres tur',
     isPaused: ', på pause, en bot spiller for dem',
     hasLeft: ', har forladt spillet',
+    wasExpelled: ', udelukket på grund af fravær',
     isEliminated: ', ude',
   },
 
@@ -199,11 +214,13 @@ export const da: Messages = {
     goal: 'Målet: den svageste hånd',
     goalBody: 'Hvert kort tæller sine point — es 1, billedkort 10. Du vil ikke vinde kort, du vil af med dem.',
     turn: 'Din tur: læg, og træk så',
-    turnBody: 'Læg et enkelt kort, et sæt med samme værdi, eller en række på mindst tre kort i én farve. Én kombination pr. tur.',
+    turnBody: (min, same) =>
+      `Læg et enkelt kort, et sæt med samme værdi, eller en række på mindst ${min} kort ${same ? 'i samme farve' : 'i vilkårlige farver'}. Én kombination pr. tur.`,
     draw: 'Du trækker altid ét kort igen',
     drawBody: 'Blindt fra bunken, eller fra sidste turs kastebunke — rækkens begyndelse eller slutning. Aldrig din egen afkastning.',
     call: 'ZapZap: væddemålet',
-    callBody: 'Hånd på 5 point eller mindre, i starten af din tur: du melder. Ingen under — du får 0. Nogen lige eller lavere — du tager 30.',
+    callBody: (n) =>
+      `Hånd på ${n} point eller mindre, i starten af din tur: du melder. Ingen under — du får 0. Nogen lige eller lavere — du tager 30.`,
   },
 
   push: {
@@ -218,7 +235,7 @@ export const da: Messages = {
     title: 'Jeres rangliste',
     detail: 'Dem du har spillet spil færdige med. Det laveste gennemsnit er bedst.',
     you: 'dig',
-    wins: 'sejre',
+    wins: plural({ one: 'sejr', other: 'sejre' }),
     line: (g, s) => `${g} spil · ${s} p i snit`,
   },
 
@@ -249,7 +266,6 @@ export const da: Messages = {
     yourChoice: 'Du giver',
     explain: 'Kort er et kapløb. Langt giver plads til at bygge.',
     waiting: (pseudo) => `${pseudo} vælger, hvor mange kort der skal gives…`,
-    cardsUnit: 'kort',
   },
 
   recap: {
@@ -285,12 +301,13 @@ export const da: Messages = {
     home: 'Tilbage til start',
     share: 'Del resultatet',
     shared: 'Delt',
-    cardTitle: (rounds) => `Spillet er slut — ${rounds} runde${rounds > 1 ? 'r' : ''}`,
+    cardTitle: (rounds) => `Spillet er slut — ${count.round(rounds)}`,
     cardText: (url) => `Vi har lige spillet et parti ZapZap ⚡ ${url}`,
-    roundsPlayed: (n) => `${n} spillet runde${n > 1 ? 'r' : ''}`,
+    roundsPlayed: plural({ one: '# spillet runde', other: '# spillede runder' }),
     you: 'dig',
     points: (n) => `${n} p`,
     outSuffix: ' · ude',
+    expelledSuffix: ' · udelukket på grund af fravær',
   },
 
   passed: {
@@ -314,14 +331,15 @@ export const da: Messages = {
   feed: {
     joined: (pseudo) => `${pseudo} sætter sig ved bordet`,
     leftTable: (pseudo) => `${pseudo} forlader bordet`,
+    expelled: (pseudo) => `${pseudo} er udelukket på grund af fravær`,
     youDeal: (n) => `Du giver ${n} kort`,
     deals: (pseudo, n) => `${pseudo} giver ${n} kort`,
     plays: (pseudo, cards) => `${pseudo} lægger ${cards}`,
     drawsBlind: (pseudo) => `${pseudo} trækker blindt`,
     youTake: (card) => `Du samler ${card} op`,
     takes: (pseudo, card) => `${pseudo} samler ${card} op`,
-    zapWon: (pseudo) => `⚡ ${pseudo} melder ZapZap — og slipper afsted med det!`,
-    zapLost: (pseudo) => `⚡ ${pseudo} melder ZapZap — og bliver slået!`,
+    zapWon: (pseudo) => `${pseudo} melder ZapZap — og slipper afsted med det!`,
+    zapLost: (pseudo) => `${pseudo} melder ZapZap — og bliver slået!`,
     eliminated: (pseudo) => `${pseudo} er ude`,
     disconnected: (pseudo) => `${pseudo} mistede forbindelsen`,
     reconnected: (pseudo) => `${pseudo} er tilbage`,
@@ -387,12 +405,12 @@ export const da: Messages = {
     youRanked: (rank) => (rank === 1 ? 'Sejr' : `${rank}. plads`),
     backShort: '← Tilbage',
     yourGames: 'Dine spil',
-    tileGames: 'spil',
-    tileWins: 'sejre',
+    tileGames: plural({ one: 'spil', other: 'spil' }),
+    tileWins: plural({ one: 'sejr', other: 'sejre' }),
     tileZaps: (won, called) => `vundne meldinger (${won}/${called})`,
     loading: 'Indlæser…',
     none: 'Ingen afsluttede spil endnu. Din første sejr venter på dig.',
-    won: '🏆 Sejr',
+    won: 'Sejr',
     ranked: (rank, total) => `${rank}. af ${total}`,
     home: 'Tilbage til start',
   },
@@ -408,7 +426,7 @@ export const da: Messages = {
     back: '← Tilbage',
     title: 'Sådan spiller man',
     subtitle: '2 til 6 spillere, 20 til 40 minutter.',
-    sections: [
+    sections: (v) => [
       {
         title: 'Målet',
         body: [
@@ -433,7 +451,7 @@ export const da: Messages = {
       {
         title: 'Din tur: to handlinger',
         body: [
-          '**1. Smid af.** Et enkelt kort, et sæt (par, tre eller fire ens) eller en sekvens på mindst 3 kort i samme farve. Esset er lavt: A-2-3 er en sekvens, D-K-A ikke. Én kombination pr. tur.',
+          `**1. Smid af.** Et enkelt kort, et sæt (par, tre eller fire ens) eller en sekvens på mindst ${v.minRun} kort ${v.sameSuitRuns ? 'i samme farve' : 'i vilkårlige farver'}. Esset er lavt: A-2-3 er en sekvens, D-K-A ikke. Én kombination pr. tur.`,
           '**2. Træk præcis ét kort.** Fra bunken, i blinde, eller fra sidste turs afsmidning. På en sekvens kun kortet i hver ende. På et sæt et hvilket som helst.',
           '~Du trækker altid, også hvis du lige har tømt hånden. Det er derfor umuligt at slutte en tur uden kort — og en hånd uden kombination bliver aldrig kortere.',
         ],
@@ -441,25 +459,29 @@ export const da: Messages = {
       {
         title: 'Meldingen',
         body: [
-          'I starten af din tur, før du smider af, hvis din hånd er 5 point værd eller mindre: du må melde. Alle viser kort.',
+          `I starten af din tur, før du smider af, hvis din hånd er ${v.zapThreshold} point værd eller mindre: du må melde. Alle viser kort.`,
           '**Ingen under dig?** Du får 0, alle andre får summen af deres hånd.',
           '**Nogen lige så god eller bedre?** Du får 30 point. De, der slår dig, får 0, resten deres hånd.',
-          '!Uafgjort er altid til fordel for modspilleren, aldrig for den, der melder. At melde på præcis 5 er et rigtigt væddemål.',
+          `!Uafgjort er altid til fordel for modspilleren, aldrig for den, der melder. At melde på præcis ${v.zapThreshold} er et rigtigt væddemål.`,
         ],
       },
-      {
-        title: 'Rebounden',
-        body: [
-          'Lander din score på **præcis** 50, falder den tilbage til 25. Lander den på præcis 100, falder den til 50, og du ryger ikke ud.',
-          '~Det er dét, der får fastlåste spil i gang igen — og somme tider sigter nogen netop efter det reddende pointtal.',
-        ],
-      },
+      ...(v.rebound
+        ? [
+          {
+            title: 'Rebounden',
+            body: [
+              'Lander din score på **præcis** 50, falder den tilbage til 25. Lander den på præcis 100, falder den til 50, og du ryger ikke ud.',
+              '~Det er dét, der får fastlåste spil i gang igen — og somme tider sigter nogen netop efter det reddende pointtal.',
+            ],
+          },
+          ]
+        : []),
       {
         title: 'Et par vaner',
         body: [
           '-Kom af med billedkortene først. Tre billeder er 30 point, hvis nogen melder.',
           '-Træk i blinde som udgangspunkt. At tage fra bunken fortæller hele bordet, hvad du bygger.',
-          '-Tæl de andres kort. Den, der lægger tre kort pr. tur og trækker ét tilbage, falder hurtigt: meld ikke på 5 mod ham.',
+          `-Tæl de andres kort. Den, der lægger tre kort pr. tur og trækker ét tilbage, falder hurtigt: meld ikke på ${v.zapThreshold} mod ham.`,
           '-Gem aldrig en kombination til senere. Et kongepar er 20 sovende point.',
           '-Når du giver: giv kort, hvis du fører.',
         ],
@@ -522,6 +544,7 @@ export const da: Messages = {
     ILLEGAL_VARIANT: 'Ugyldig indstilling.',
     ROOM_NOT_FOUND: 'Dette parti findes ikke, eller er slut.',
     GAME_ALREADY_STARTED: 'Partiet er allerede begyndt.',
+    EXPELLED: 'Du er udelukket fra dette spil: mere end 24 timer uden at spille.',
     ALREADY_IN_ROOM: 'Du sidder allerede ved et bord.',
     NOT_IN_ROOM: 'Du sidder ikke ved noget bord.',
     NO_OPEN_TABLE: 'Intet åbent bord lige nu.',
@@ -536,6 +559,36 @@ export const da: Messages = {
     TOO_MANY_ACCOUNTS: 'Der er lige oprettet mange konti fra din forbindelse. Prøv igen om et minut.',
     ACCOUNT_FAILED: 'Kontoen kunne ikke oprettes.',
     MAIL_FAILED: 'Afsendelsen mislykkedes. Prøv igen senere.',
+  },
+
+  parcours: {
+    searching: 'Vi leder efter spillere…',
+    searchingDetail: 'Dit bord er åbent for alle. Vent på spillere, eller begynd med bots.',
+    startWithBots: 'Begynd med to bots',
+    orInvite: 'Eller inviter nogen med denne kode',
+    ruleZap: (n) => `Der meldes ved ${n} point`,
+    ruleRuns: (min, same) => `Rækker fra ${min}, ${same ? 'samme farve' : 'alle farver'}`,
+    ruleJokers: 'Med jokere',
+    ruleNoRebound: 'Uden afbøjning',
+    editRules: 'Ændr',
+    closeRules: 'Luk',
+    jokerRule: 'Der er to jokere i spillet. De er 0 værd, lægges alene eller begge sammen, og de erstatter aldrig et andet kort.',
+    tableRules: 'Ved dette bord',
+    defaultRules: 'Dette er standardreglerne. Værten ved et bord kan ændre meldegrænsen, rækkerne, afbøjningen og jokerne.',
+    newHere: 'Første spil?',
+    gotIt: 'Forstået',
+    recapRound: 'Runde',
+    recapTotal: 'I alt',
+    recapLeft: (n) => `${n} tilbage`,
+    backToTable: '← Tilbage til bordet',
+    backToLobby: '← Tilbage til lobbyen',
+    inviteUnknown: (code) => `Bord ${code} findes ikke længere`,
+    inviteUnknownDetail: 'Spillet er slut, eller der er en fejl i koden. Bed om en ny, eller spil med det samme.',
+    inviteFull: (code) => `Bord ${code} er fuldt`,
+    inviteFullDetail: 'Der kan stadig blive en plads ledig. Prøv igen om lidt, eller spil ved et andet bord.',
+    inviteStarted: (code) => `Ved bord ${code} er spillet allerede i gang`,
+    inviteStartedDetail: 'Man kan ikke sætte sig midt i et spil. Bed om koden til det næste, eller spil ved et andet bord.',
+    retry: 'Prøv igen',
   },
 };
 

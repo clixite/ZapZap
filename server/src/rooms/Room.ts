@@ -16,6 +16,7 @@ import {
   type GameState,
   type GameView,
   type Player,
+  type RoomClosedCode,
   type TransientEvent,
 } from '@zapzap/shared';
 import { config } from '../config';
@@ -33,6 +34,11 @@ export interface RoomCallbacks {
    * asynchrone, vers un humain sans onglet ouvert.
    */
   onTurnAwaited?: (room: Room, playerId: string) => void;
+  /**
+   * Il va être exclu, et n'a pas la table sous les yeux. Rend vrai une fois
+   * qu'il n'y a plus à le redire ; faux, la table redemandera.
+   */
+  onExpulsionNear?: (room: Room, playerId: string, leftMs: number) => Promise<boolean>;
 }
 
 export interface RoomOptions {
@@ -67,17 +73,44 @@ const LOBBY_GRACE_FACTOR = 10;
 /** Sans rien de nouveau depuis si longtemps, une table qui attend le serveur est figée. */
 const STALLED_AFTER_MS = 3 * 60_000;
 
+/**
+ * Celui qui a la table ouverte quand son délai s'achève a encore ce temps-là.
+ *
+ * Il vient peut-être d'arriver, prévenu à la dernière heure : l'exclure pendant
+ * qu'il réfléchit serait absurde. Mais une seule fois par attente — un onglet
+ * oublié sur un ordinateur ne doit pas immobiliser la table des autres.
+ */
+const LAST_CALL_MS = 10 * 60_000;
+
+/** On prévient celui qu'on attend quand il ne lui reste plus que ce temps-là. */
+const WARN_BEFORE_MS = 4 * 60 * 60_000;
+/** … mais pas s'il reste trop peu pour revenir : ce serait annoncer un fait accompli. */
+const WARN_AT_LEAST_MS = 15 * 60_000;
+
 /** Plafond de l'attente entre deux essais d'un coup automatique qui ne passe pas. */
 const AUTOPLAY_RETRY_MAX_MS = 60_000;
 
 /**
  * L'état de la partie, plus ce que la table doit retrouver après un redémarrage
- * et qui ne regarde pas les joueurs : `viewOf` le retire de ce qu'elle envoie.
+ * et qui ne regarde pas les joueurs : `viewFor` nomme ce qu'elle envoie, et ne
+ * nomme rien de ceci.
  */
 type RoomState = GameState & {
   /** La dernière attente signalée. Voir `notifyAwaited`. */
   notifiedFor?: string;
+  /** Ce que la table attend, et depuis quand. Voir `trackWait`. */
+  awaiting?: Awaiting;
 };
+
+/** Une attente sans minuteur : la clé dit laquelle, pour que son début ne bouge pas. */
+interface Awaiting {
+  key: string;
+  since: number;
+  /** Le dernier délai déjà accordé à un joueur présent. Voir `LAST_CALL_MS`. */
+  lastCall?: number;
+  /** On l'a prévenu qu'il allait être exclu. Voir `warnOverdue`. */
+  warned?: boolean;
+}
 
 /** Un coup que la table doit jouer d'elle-même : lequel, quand, et comment. */
 interface Autoplay {
@@ -143,6 +176,8 @@ export class Room {
   private disposed = false;
   /** Décalage du premier coup automatique, le temps du constructeur d'une table relue. */
   private restoreDelayMs = 0;
+  /** Table relue au démarrage : personne n'en est exclu avant cette heure. */
+  private noExpulsionBefore = 0;
 
   /**
    * Statistiques de session, accumulées manche après manche.
@@ -202,6 +237,7 @@ export class Room {
         // ordinaire pour revenir. En asynchrone il n'y a rien à attendre.
         if (restored.phase === 'lobby' || restored.pace !== 'async') this.startGrace(player.id);
       }
+      this.noExpulsionBefore = this.updatedAt + config.asyncRestartGraceMs;
       this.restoreDelayMs = Math.floor(Math.random() * (this.options.restoreSpreadMs ?? RESTORE_SPREAD_MS));
       this.afterChange();
       this.restoreDelayMs = 0;
@@ -311,6 +347,7 @@ export class Room {
   /** Diffusion, minuteur, robots, sauvegarde : dans cet ordre, après chaque coup. */
   private afterChange(): void {
     if (this.disposed) return;
+    this.trackWait();
     this.rearm();
     this.notifyAwaited();
     this.callbacks.onChanged?.(this);
@@ -352,9 +389,9 @@ export class Room {
 
   /** Un robot n'a pas de compte à rebours, même quand il tient le siège d'un humain. */
   private viewOf(userId: string): GameView {
-    const { notifiedFor: _, ...state } = this.state;
     const pending = this.pendingPlayer();
-    return viewFor(state, userId, pending && this.playsItself(pending) ? null : this.turnDeadline);
+    const turnDeadline = pending && this.playsItself(pending) ? null : this.turnDeadline;
+    return viewFor(this.state, userId, turnDeadline, pending && this.waitDeadline());
   }
 
   emitEvent(event: TransientEvent): void {
@@ -475,6 +512,126 @@ export class Room {
     return this.state.round!.turnStep === 'discard'
       ? { type: 'DISCARD', playerId, cardIds: defaultDiscard(this.state, playerId) }
       : { type: 'DRAW', playerId, from: defaultDraw(this.state) };
+  }
+
+  /* ---------------------------------------------------------------- */
+  /* « Chacun son heure »                                              */
+  /* ---------------------------------------------------------------- */
+
+  /**
+   * Note depuis quand la table attend quelqu'un.
+   *
+   * La date est enregistrée avec la partie : un déploiement ne la remet pas à
+   * zéro. Une partie d'avant n'en a pas, son attente commence quand on la
+   * relit. Chaque coup change la clé, donc la date ; une connexion, non. Une
+   * pause l'efface — un robot tient le siège, on n'attend plus personne — et le
+   * retour rend un délai entier.
+   */
+  private trackWait(): void {
+    const key = this.waitKey();
+    if (key === (this.state.awaiting?.key ?? null)) return;
+    if (key) this.state.awaiting = { key, since: Date.now() };
+    else delete this.state.awaiting;
+  }
+
+  /** L'attente en cours, ou `null` si la table n'attend pas un humain à son heure. */
+  private waitKey(): string | null {
+    if (this.state.pace !== 'async') return null;
+    if (this.state.phase === 'round-scoring') {
+      // On n'y attend personne en particulier : chacun peut relancer.
+      return this.state.players.some((p) => this.isAwake(p)) ? `scoring:${this.state.roundIndex}` : null;
+    }
+    const pending = this.pendingPlayer();
+    return pending && this.isAwake(pending) ? this.turnKey() : null;
+  }
+
+  private waitDeadline(): number | null {
+    const { awaiting } = this.state;
+    if (!awaiting) return null;
+    return Math.max(awaiting.since + config.asyncTurnLimitMs, awaiting.lastCall ?? 0, this.noExpulsionBefore);
+  }
+
+  /**
+   * L'échéance d'une attente, appliquée à chaque balayage.
+   *
+   * Pas un minuteur par table : il y en aurait des milliers, à réarmer après
+   * chaque coup et à chaque démarrage, pour une règle que la minute près
+   * n'intéresse pas. Le balayage compare deux dates.
+   *
+   * Un joueur est exclu. Au décompte personne n'est attendu plus qu'un autre,
+   * donc personne n'est en faute : la table relance la manche, et c'est le
+   * donneur qui a vingt-quatre heures. Sans cela, il suffisait que tous ceux
+   * qui jouent encore s'en aillent pour qu'un joueur en pause attende une
+   * semaine une manche que son robot était prêt à jouer.
+   */
+  checkOverdue(now = Date.now()): void {
+    const deadline = this.waitDeadline();
+    if (this.disposed || deadline === null || now < deadline) return;
+    try {
+      const pending = this.pendingPlayer();
+      const awaiting = this.state.awaiting!;
+      if (!pending) {
+        const anyone = this.state.players.find((p) => !p.eliminated);
+        if (anyone) this.apply({ type: 'NEXT_ROUND', playerId: anyone.id });
+      } else if (this.sockets.has(pending.id) && !awaiting.lastCall) {
+        awaiting.lastCall = now + LAST_CALL_MS;
+        this.broadcastViews();
+        this.callbacks.onChanged?.(this);
+      } else {
+        this.expel(pending);
+      }
+    } catch (error) {
+      // Le balayage continue : une table malade ne prive pas les autres.
+      console.error(`[room ${this.code}] attente dépassée, rien n’a pu être fait`, error);
+    }
+  }
+
+  /**
+   * Prévient celui qu'on attend, avant qu'il ne soit trop tard.
+   *
+   * Une fois par attente, et c'est noté avec la partie — mais seulement quand le
+   * message est parti : tant qu'il ne l'est pas, le balayage suivant réessaie.
+   * Un autre appel qui vient de sonner, une panne du service ou un redémarrage
+   * ne font donc que le retarder.
+   *
+   * Rend vrai si un envoi a été demandé, pour que le balayage les compte.
+   */
+  warnOverdue(now = Date.now()): boolean {
+    const { awaiting } = this.state;
+    const deadline = this.waitDeadline();
+    const pending = this.pendingPlayer();
+    if (this.disposed || !awaiting || awaiting.warned || deadline === null || !pending) return false;
+    const leftMs = deadline - now;
+    if (leftMs > WARN_BEFORE_MS || leftMs < WARN_AT_LEAST_MS || this.sockets.has(pending.id)) return false;
+
+    void this.callbacks.onExpulsionNear?.(this, pending.id, leftMs).then((settled) => {
+      // Il a pu jouer pendant l'envoi : ce n'est alors plus cette attente-là.
+      if (!settled || this.disposed || this.state.awaiting?.key !== awaiting.key) return;
+      this.state.awaiting.warned = true;
+      this.callbacks.onChanged?.(this);
+    });
+    return true;
+  }
+
+  /**
+   * Exclu pour ne pas avoir joué : le même départ que l'abandon, sauf le motif.
+   *
+   * Le motif est posé avant le coup, pour que la vue qu'il diffuse le porte
+   * déjà. Et ses écrans sont prévenus avant tout : la suite ne les regarde plus,
+   * et une partie à deux qui s'achève les aurait menés à l'écran de fin.
+   */
+  private expel(player: Player): void {
+    const { id: playerId, pseudo } = player;
+    const before = this.state;
+    this.dismiss(playerId, 'EXPELLED', 'Vous avez été exclu de la partie : plus de 24 heures sans jouer.');
+    player.expelled = true;
+    try {
+      if (!this.apply({ type: 'FORFEIT', playerId }).ok) return;
+    } finally {
+      if (this.state === before) delete player.expelled;
+    }
+    this.emitEvent({ type: 'player-expelled', playerId, pseudo });
+    if (this.connectedCount() === 0) this.callbacks.onEmpty?.(this);
   }
 
   /* ---------------------------------------------------------------- */
@@ -774,11 +931,12 @@ export class Room {
   /**
    * Signale les joueurs sortis par le coup qui vient d'être joué — et eux
    * seulement. Rediffuser tous les éliminés de la partie ferait rejouer le son
-   * et l'animation de sortie aux mêmes joueurs à chaque manche.
+   * et l'animation de sortie aux mêmes joueurs à chaque manche. Un exclu a sa
+   * propre annonce, qui dit pourquoi : « éliminé » voudrait dire cent points.
    */
   private emitNewEliminations(before: ReadonlySet<string>): void {
     for (const player of this.state.players) {
-      if (player.eliminated && !before.has(player.id)) {
+      if (player.eliminated && !player.expelled && !before.has(player.id)) {
         this.emitEvent({ type: 'player-eliminated', playerId: player.id });
       }
     }
@@ -797,8 +955,13 @@ export class Room {
   /* Connexions                                                        */
   /* ---------------------------------------------------------------- */
 
+  /** Assis à cette table. Un exclu reste au tableau des scores, mais n'en est plus. */
   isMember(userId: string): boolean {
-    return this.state.players.some((p) => p.id === userId);
+    return this.state.players.some((p) => p.id === userId && !p.expelled);
+  }
+
+  hasExpelled(userId: string): boolean {
+    return this.state.players.some((p) => p.id === userId && p.expelled);
   }
 
   attach(userId: string, socket: Socket): void {
@@ -940,22 +1103,26 @@ export class Room {
     if (!result.ok) return result;
     this.clearAbsence(userId);
 
-    // Les connexions de l'exclu sont libérées, sinon il continuerait de
-    // recevoir les vues et les événements d'une table où il n'est plus.
-    const sockets = this.sockets.get(userId);
-    if (sockets) {
-      for (const socket of sockets) {
-        socket.emit('room:closed', { reason: 'Vous avez été retiré de la partie.' });
-        void socket.leave(this.code);
-      }
-      this.sockets.delete(userId);
-    }
-
+    this.dismiss(userId, 'REMOVED', 'Vous avez été retiré de la partie.');
     this.emitEvent({ type: 'player-left', playerId: userId, pseudo: player.pseudo });
     if (wasHost && this.state.players.length > 0) {
       this.emitEvent({ type: 'host-changed', hostId: this.state.hostId });
     }
     return { ok: true };
+  }
+
+  /**
+   * Libère les écrans de quelqu'un qui n'est plus de la table, en disant pourquoi.
+   *
+   * Sinon il continuerait de recevoir les vues et les événements d'une partie
+   * où il n'est plus.
+   */
+  private dismiss(userId: string, code: RoomClosedCode, reason: string): void {
+    for (const socket of this.sockets.get(userId) ?? []) {
+      socket.emit('room:closed', { reason, code });
+      void socket.leave(this.code);
+    }
+    this.sockets.delete(userId);
   }
 
   leave(userId: string, socket: Socket): void {
@@ -1023,7 +1190,7 @@ export class Room {
   /* ---------------------------------------------------------------- */
 
   close(reason: string): void {
-    this.io.to(this.code).emit('room:closed', { reason });
+    this.io.to(this.code).emit('room:closed', { reason, code: 'CLOSED' satisfies RoomClosedCode });
     this.dispose();
   }
 

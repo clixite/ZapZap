@@ -1,4 +1,15 @@
 import type { Messages } from '../types';
+import { plurals } from '../plural';
+
+const plural = plurals('nl');
+
+const count = {
+  point: plural({ one: '# punt', other: '# punten' }),
+  card: plural({ one: '# kaart', other: '# kaarten' }),
+  player: plural({ one: '# speler', other: '# spelers' }),
+  round: plural({ one: '# ronde', other: '# rondes' }),
+  game: plural({ one: '# spel', other: '# spellen' }),
+};
 
 export const nl: Messages = {
   language: 'Taal',
@@ -7,14 +18,16 @@ export const nl: Messages = {
     tagline: 'Afleggen, roepen, de laagste hand wint.',
     myProfile: (pseudo) => `Mijn profiel — ${pseudo}`,
     ongoing: 'Mijn lopende spellen',
-    yourTurn: '⚡ Jij bent aan zet',
+    yourTurn: 'Jij bent aan zet',
     waitingFor: (pseudo) => `Wachten op ${pseudo}`,
     inLobby: 'In de lobby',
     roundOver: 'Ronde afgelopen',
     paused: 'Gepauzeerd — een bot speelt',
-    gameLine: (round, players, score) => `Ronde ${round} · ${players} spelers · ${score}/100 ptn`,
+    expelled: (code) => `Tafel ${code}: je bent eruit gezet, meer dan 24 uur niet gespeeld.`,
+    endedByExpulsion: (code, pseudo) => `Tafel ${code}: spel afgelopen, ${pseudo} is eruit gezet wegens afwezigheid.`,
+    gameLine: (round, players, score) => `Ronde ${round} · ${count.player(players)} · ${score}/100 ptn`,
     playNow: 'Nu spelen',
-    playNowDetail: 'We zetten je aan een open tafel. Is die er niet, dan openen we er een en anderen sluiten aan.',
+    playNowDetail: 'We zetten je aan een open tafel. Is die er niet, dan openen we de jouwe: wacht op spelers of begin met bots.',
     withFriends: 'Met vrienden',
     createTable: 'Een tafel maken',
     createTableDetail: 'Je krijgt een code om via WhatsApp of sms te sturen — en jij kiest de regels.',
@@ -62,6 +75,7 @@ export const nl: Messages = {
     pace: 'Tempo',
     live: 'Live',
     async: 'Ieder op zijn moment',
+    asyncRule: 'Iedereen heeft 24 uur om te spelen. Daarna word je uit het spel gezet; op pauze speelt een bot voor je.',
     zapAt: 'Roepen bij',
     points: (n) => `${n} punten`,
     runs: 'Reeksen',
@@ -84,7 +98,7 @@ export const nl: Messages = {
     share: 'Delen…',
     copy: 'Link kopiëren',
     copied: 'Gekopieerd ✓',
-    text: (code, url) => `Kom meespelen met ZapZap ⚡ Code ${code} — ${url}`,
+    text: (code) => `Kom meespelen met ZapZap ⚡ Code ${code}`,
   },
   install: {
     title: 'Zet ZapZap op je beginscherm',
@@ -105,10 +119,10 @@ export const nl: Messages = {
     discard: 'Aflegstapel',
     turnedUp: 'Opengelegd',
     youPlayed: 'Jij legde',
-    cardsLeft: (n) => `${n} kaart${n > 1 ? 'en' : ''}`,
+    cardsLeft: count.card,
     headOrTail: 'Kop of staart',
     takeable: 'Te nemen',
-    drawBlind: (n) => `Blind trekken, nog ${n} kaarten`,
+    drawBlind: (n) => `Blind trekken, nog ${count.card(n)}`,
     yourDeal: 'Jij deelt',
     theirDeal: (pseudo) => `${pseudo} kiest de deal`,
     roundOver: 'Ronde afgelopen',
@@ -122,7 +136,7 @@ export const nl: Messages = {
     resume: 'hervatten',
     discardAction: 'Afleggen',
     chooseCards: 'Kies een kaart, een set of een reeks.',
-    handWorth: (n) => `Je hand is ${n} punten waard.`,
+    handWorth: (n) => `Je hand is ${count.point(n)} waard.`,
     zap: (n) => `ZapZap! (${n} ptn)`,
     seenCards: 'Bekijk de kaarten die al langskwamen',
     react: 'Een reactie sturen',
@@ -131,21 +145,24 @@ export const nl: Messages = {
     mute: 'Geluid uit',
     unmute: 'Geluid aan',
     secondsLeft: (n) => `Nog ${n} s voor de beurt zichzelf speelt`,
+    playBefore: (when) => `Speel vóór ${when}, anders word je eruit gezet`,
+    hasUntil: (pseudo, when) => `${pseudo} heeft tot ${when} om te spelen`,
     dealer: 'Deler',
     paused: 'PAUZE',
     eliminated: 'uit',
     left: 'weg',
+    expelled: 'verwijderd',
     deletedPlayer: 'Verwijderd account',
     pt: (n) => `${n} ptn`,
-    seatSummary: (pseudo, cards, score) =>
-      `${pseudo}, ${cards} kaart${cards > 1 ? 'en' : ''} in de hand, ${score} punten`,
+    seatSummary: (pseudo, cards, score) => `${pseudo}, ${count.card(cards)} in de hand, ${count.point(score)}`,
     myScore: (n, max) => `${n}/${max}`,
-    myScoreSpoken: (n, left) => `Jouw score: ${n} punten, nog ${left} voor uitschakeling`,
-    nearOut: (n) => `, nog ${n} punten voor uitschakeling`,
+    myScoreSpoken: (n, left) => `Jouw score: ${count.point(n)}, nog ${left} voor uitschakeling`,
+    nearOut: (n) => `, nog ${count.point(n)} voor uitschakeling`,
     canZap: ' — kan roepen',
-    itsTheirTurn: ', hij is aan zet',
-    isPaused: ', gepauzeerd, een bot speelt voor hem',
+    itsTheirTurn: ', is aan zet',
+    isPaused: ', gepauzeerd, er speelt een bot',
     hasLeft: ', heeft het spel verlaten',
+    wasExpelled: ', eruit gezet wegens afwezigheid',
     isEliminated: ', uit',
   },
 
@@ -165,9 +182,9 @@ export const nl: Messages = {
     single: 'Losse kaart',
     set: 'Set',
     run: 'Reeks',
-    dropped: (kind, value) => `${kind} — ${value} punt${value > 1 ? 'en' : ''} kwijt`,
+    dropped: (kind, value) => `${kind} — ${count.point(value)} kwijt`,
     choose: 'Kies een kaart, een set of een reeks.',
-    worth: (n) => `Je hand is ${n} punten waard.`,
+    worth: (n) => `Je hand is ${count.point(n)} waard.`,
     whyJoker: 'Een joker leg je alleen, of als paar jokers.',
     whyFour: 'Hoogstens vier kaarten voor een carré.',
     whyPair: 'Twee kaarten vormen alleen een paar bij dezelfde waarde.',
@@ -200,11 +217,13 @@ export const nl: Messages = {
     goal: 'Het doel: de zwakste hand',
     goalBody: 'Elke kaart telt haar punten — aas 1, plaatjes 10. Je wilt geen kaarten winnen, je wilt ze kwijt.',
     turn: 'Jouw beurt: leggen, dan trekken',
-    turnBody: 'Leg één kaart, een set van dezelfde waarde, of een reeks van minstens drie kaarten in één kleur. Eén combinatie per beurt.',
+    turnBody: (min, same) =>
+      `Leg één kaart, een set van dezelfde waarde, of een reeks van minstens ${min} kaarten ${same ? 'in dezelfde kleur' : 'in willekeurige kleuren'}. Eén combinatie per beurt.`,
     draw: 'Je trekt altijd één kaart terug',
     drawBody: 'Blind van de stok, of uit de aflegstapel van de vorige beurt — kop of staart van een reeks. Nooit je eigen aflegging.',
     call: 'ZapZap: de gok',
-    callBody: 'Hand op 5 punten of minder, aan het begin van je beurt: je roept. Niemand eronder, je scoort 0. Iemand gelijk of lager, je krijgt er 30.',
+    callBody: (n) =>
+      `Hand op ${n} punten of minder, aan het begin van je beurt: je roept. Niemand eronder, je scoort 0. Iemand gelijk of lager, je krijgt er 30.`,
   },
 
   push: {
@@ -219,8 +238,8 @@ export const nl: Messages = {
     title: 'Jullie klassement',
     detail: 'De mensen met wie je spellen hebt uitgespeeld. De laagste gemiddelde score is de beste.',
     you: 'jij',
-    wins: 'winst',
-    line: (g, s) => `${g} spellen · gemiddeld ${s} ptn`,
+    wins: plural({ one: 'zege', other: 'zeges' }),
+    line: (g, s) => `${count.game(g)} · gemiddeld ${s} ptn`,
   },
 
   menu: {
@@ -250,7 +269,6 @@ export const nl: Messages = {
     yourChoice: 'Jij deelt',
     explain: 'Kort is een sprint. Lang geeft ruimte om op te bouwen.',
     waiting: (pseudo) => `${pseudo} kiest hoeveel kaarten er gedeeld worden…`,
-    cardsUnit: 'kaarten',
   },
 
   recap: {
@@ -260,11 +278,11 @@ export const nl: Messages = {
     youSucceeded: 'Geslaagd geroepen!',
     youFailed: 'Geroepen en geklopt',
     beatenBy: (n, pseudo) =>
-      `${n === 1 ? 'Eén speler zit' : `${n} spelers zitten`} even laag of lager. ${pseudo} krijgt er 30.`,
+      `${plural({ one: 'Eén speler zit', other: '# spelers zitten' })(n)} even laag of lager. ${pseudo} krijgt er 30.`,
     stuck: 'Ronde vastgelopen',
     stuckDetail: 'Niemand riep: iedereen telt zijn hand.',
     success: (pseudo) => `${pseudo} komt ermee weg`,
-    successDetail: (n) => `${n} punt${n > 1 ? 'en' : ''} in de hand, niemand eronder.`,
+    successDetail: (n) => `${count.point(n)} in de hand, niemand eronder.`,
     failed: (pseudo) => `${pseudo} wordt geklopt`,
     announces: 'roept',
     counters: 'klopt',
@@ -287,12 +305,13 @@ export const nl: Messages = {
     home: 'Terug naar start',
     share: 'Resultaat delen',
     shared: 'Gedeeld',
-    cardTitle: (rounds) => `Partij afgelopen — ${rounds} ronde${rounds > 1 ? 's' : ''}`,
+    cardTitle: (rounds) => `Partij afgelopen — ${count.round(rounds)}`,
     cardText: (url) => `We hebben net een partij ZapZap gespeeld ⚡ ${url}`,
-    roundsPlayed: (n) => `${n} ronde${n > 1 ? 's' : ''} gespeeld`,
+    roundsPlayed: (n) => `${count.round(n)} gespeeld`,
     you: 'jij',
     points: (n) => `${n} pt`,
     outSuffix: ' · uitgeschakeld',
+    expelledSuffix: ' · eruit gezet wegens afwezigheid',
   },
 
   passed: {
@@ -310,20 +329,21 @@ export const nl: Messages = {
     known: 'Wat we van de handen weten',
     knownDetail:
       'Kaarten die uit de aflegstapel zijn gepakt, in het volle zicht, en nog niet teruggelegd.',
-    buried: (n) => `Begraven — ${n} kaart${n > 1 ? 'en' : ''}`,
+    buried: (n) => `Begraven — ${count.card(n)}`,
   },
 
   feed: {
     joined: (pseudo) => `${pseudo} komt aan tafel`,
     leftTable: (pseudo) => `${pseudo} verlaat de tafel`,
+    expelled: (pseudo) => `${pseudo} is eruit gezet wegens afwezigheid`,
     youDeal: (n) => `Jij deelt ${n} kaarten`,
     deals: (pseudo, n) => `${pseudo} deelt ${n} kaarten`,
     plays: (pseudo, cards) => `${pseudo} legt ${cards}`,
     drawsBlind: (pseudo) => `${pseudo} trekt blind`,
     youTake: (card) => `Jij raapt de ${card} op`,
     takes: (pseudo, card) => `${pseudo} raapt de ${card} op`,
-    zapWon: (pseudo) => `⚡ ${pseudo} roept ZapZap — en komt ermee weg!`,
-    zapLost: (pseudo) => `⚡ ${pseudo} roept ZapZap — en wordt geklopt!`,
+    zapWon: (pseudo) => `${pseudo} roept ZapZap — en komt ermee weg!`,
+    zapLost: (pseudo) => `${pseudo} roept ZapZap — en wordt geklopt!`,
     eliminated: (pseudo) => `${pseudo} ligt eruit`,
     disconnected: (pseudo) => `${pseudo} verloor de verbinding`,
     reconnected: (pseudo) => `${pseudo} is terug`,
@@ -389,12 +409,12 @@ export const nl: Messages = {
     youRanked: (rank) => (rank === 1 ? 'Overwinning' : `${rank}e plaats`),
     backShort: '← Terug',
     yourGames: 'Je partijen',
-    tileGames: 'partijen',
-    tileWins: 'overwinningen',
+    tileGames: plural({ one: 'partij', other: 'partijen' }),
+    tileWins: plural({ one: 'overwinning', other: 'overwinningen' }),
     tileZaps: (won, called) => `geslaagde calls (${won}/${called})`,
     loading: 'Laden…',
     none: 'Nog geen afgelopen partij. Je eerste overwinning wacht op je.',
-    won: '🏆 Gewonnen',
+    won: 'Gewonnen',
     ranked: (rank, total) => `${rank}e van ${total}`,
     home: 'Terug naar het begin',
   },
@@ -410,7 +430,7 @@ export const nl: Messages = {
     back: '← Terug',
     title: 'Hoe je speelt',
     subtitle: '2 tot 6 spelers, 20 tot 40 minuten.',
-    sections: [
+    sections: (v) => [
       {
         title: 'Het doel',
         body: [
@@ -435,7 +455,7 @@ export const nl: Messages = {
       {
         title: 'Jouw beurt: twee handelingen',
         body: [
-          '**1. Leg af.** Eén kaart, een set (paar, drie- of vierkaart) of een reeks van minstens 3 kaarten in dezelfde kleur. De aas is laag: A-2-3 is een reeks, V-H-A niet. Eén combinatie per beurt.',
+          `**1. Leg af.** Eén kaart, een set (paar, drie- of vierkaart) of een reeks van minstens ${v.minRun} kaarten ${v.sameSuitRuns ? 'in dezelfde kleur' : 'in willekeurige kleuren'}. De aas is laag: A-2-3 is een reeks, V-H-A niet. Eén combinatie per beurt.`,
           '**2. Pak precies één kaart.** Blind van de stapel, of uit de aflegstapel van de vorige beurt. Bij een reeks alleen de kop- of staartkaart. Bij een set om het even welke.',
           '~Je pakt altijd, ook als je je hand net leeg hebt gespeeld. Je kunt dus nooit zonder kaarten eindigen — en een hand zonder combinatie wordt nooit korter.',
         ],
@@ -443,25 +463,29 @@ export const nl: Messages = {
       {
         title: 'De call',
         body: [
-          'Aan het begin van je beurt, vóór je aflegt, als je hand 5 punten of minder waard is: je mag roepen. Iedereen legt open.',
+          `Aan het begin van je beurt, vóór je aflegt, als je hand ${v.zapThreshold} punten of minder waard is: je mag roepen. Iedereen legt open.`,
           '**Niemand lager?** Jij scoort 0, alle anderen scoren hun hand.',
           '**Iemand even goed of beter?** Jij krijgt 30 punten. Wie je klopt scoort 0, de rest hun hand.',
-          '!Gelijkspel is altijd in het voordeel van de tegenroeper, nooit van de roeper. Roepen op precies 5 is een echte gok.',
+          `!Gelijkspel is altijd in het voordeel van de tegenroeper, nooit van de roeper. Roepen op precies ${v.zapThreshold} is een echte gok.`,
         ],
       },
-      {
-        title: 'De terugval',
-        body: [
-          'Komt je score **precies** op 50, dan zakt hij terug naar 25. Komt hij precies op 100, dan zakt hij naar 50 en lig je er niet uit.',
-          '~Dat blaast vastgelopen partijen weer leven in — en soms mikt iemand echt op dat ene reddende aantal punten.',
-        ],
-      },
+      ...(v.rebound
+        ? [
+          {
+            title: 'De terugval',
+            body: [
+              'Komt je score **precies** op 50, dan zakt hij terug naar 25. Komt hij precies op 100, dan zakt hij naar 50 en lig je er niet uit.',
+              '~Dat blaast vastgelopen partijen weer leven in — en soms mikt iemand echt op dat ene reddende aantal punten.',
+            ],
+          },
+          ]
+        : []),
       {
         title: 'Een paar gewoontes',
         body: [
           '-Ruim eerst de plaatjes op. Drie plaatjes is 30 punten als iemand roept.',
           '-Pak standaard blind. Uit de aflegstapel pakken vertelt de hele tafel wat je bouwt.',
-          '-Tel de kaarten van de anderen. Wie drie kaarten per beurt aflegt en er één terugpakt, zakt snel: roep niet op 5 tegen hem.',
+          `-Tel de kaarten van de anderen. Wie drie kaarten per beurt aflegt en er één terugpakt, zakt snel: roep niet op ${v.zapThreshold} tegen hem.`,
           '-Bewaar nooit een combinatie voor later. Een paar Heren is 20 punten die liggen te slapen.',
           '-Als jij geeft: geef kort wanneer je op kop staat.',
         ],
@@ -524,6 +548,7 @@ export const nl: Messages = {
     ILLEGAL_VARIANT: 'Ongeldige instelling.',
     ROOM_NOT_FOUND: 'Dit spel bestaat niet, of is afgelopen.',
     GAME_ALREADY_STARTED: 'Het spel is al begonnen.',
+    EXPELLED: 'Je bent uit dit spel gezet: meer dan 24 uur niet gespeeld.',
     ALREADY_IN_ROOM: 'Je zit al aan een tafel.',
     NOT_IN_ROOM: 'Je zit aan geen enkele tafel.',
     NO_OPEN_TABLE: 'Op dit moment geen open tafel.',
@@ -538,6 +563,36 @@ export const nl: Messages = {
     TOO_MANY_ACCOUNTS: 'Er zijn net veel accounts aangemaakt vanaf jouw verbinding. Probeer over een minuut opnieuw.',
     ACCOUNT_FAILED: 'Account aanmaken is niet gelukt.',
     MAIL_FAILED: 'Versturen is mislukt. Probeer het later opnieuw.',
+  },
+
+  parcours: {
+    searching: 'We zoeken spelers…',
+    searchingDetail: 'Je tafel staat open voor iedereen. Wacht op spelers, of begin met bots.',
+    startWithBots: 'Beginnen met twee bots',
+    orInvite: 'Of nodig iemand uit met deze code',
+    ruleZap: (n) => `Roepen bij ${n} punten`,
+    ruleRuns: (min, same) => `Reeksen vanaf ${min}, ${same ? 'zelfde kleur' : 'alle kleuren'}`,
+    ruleJokers: 'Met jokers',
+    ruleNoRebound: 'Zonder terugkaatsen',
+    editRules: 'Wijzigen',
+    closeRules: 'Inklappen',
+    jokerRule: 'Er zitten twee jokers in het spel. Ze zijn 0 waard, je legt ze alleen of met z’n tweeën, en ze vervangen nooit een andere kaart.',
+    tableRules: 'Aan deze tafel',
+    defaultRules: 'Dit zijn de standaardregels. De gastheer van een tafel kan de roepgrens, de reeksen, het terugkaatsen en de jokers aanpassen.',
+    newHere: 'Eerste keer?',
+    gotIt: 'Begrepen',
+    recapRound: 'Ronde',
+    recapTotal: 'Totaal',
+    recapLeft: (n) => `nog ${n}`,
+    backToTable: '← Terug naar de tafel',
+    backToLobby: '← Terug naar de lobby',
+    inviteUnknown: (code) => `Tafel ${code} bestaat niet meer`,
+    inviteUnknownDetail: 'Het spel is afgelopen, of er zit een fout in de code. Vraag een nieuwe, of speel meteen.',
+    inviteFull: (code) => `Tafel ${code} is vol`,
+    inviteFullDetail: 'Er kan nog een plaats vrijkomen. Probeer het zo opnieuw, of speel aan een andere tafel.',
+    inviteStarted: (code) => `Aan tafel ${code} is het spel al begonnen`,
+    inviteStartedDetail: 'Tijdens een spel kun je niet aanschuiven. Vraag de code van het volgende, of speel aan een andere tafel.',
+    retry: 'Opnieuw proberen',
   },
 };
 

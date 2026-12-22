@@ -1,4 +1,14 @@
 import type { Messages } from '../types';
+import { plurals } from '../plural';
+
+const plural = plurals('de');
+
+const count = {
+  point: plural({ one: '# Punkt', other: '# Punkte' }),
+  card: plural({ one: '# Karte', other: '# Karten' }),
+  round: plural({ one: '# Runde', other: '# Runden' }),
+  game: plural({ one: '# Partie', other: '# Partien' }),
+};
 
 export const de: Messages = {
   language: 'Sprache',
@@ -7,14 +17,16 @@ export const de: Messages = {
     tagline: 'Ablegen, ansagen, die niedrigste Hand gewinnt.',
     myProfile: (pseudo) => `Mein Profil — ${pseudo}`,
     ongoing: 'Meine laufenden Partien',
-    yourTurn: '⚡ Du bist dran',
+    yourTurn: 'Du bist dran',
     waitingFor: (pseudo) => `Warten auf ${pseudo}`,
     inLobby: 'Im Vorraum',
     roundOver: 'Runde beendet',
     paused: 'Pausiert — ein Bot spielt',
+    expelled: (code) => `Tisch ${code}: Du wurdest ausgeschlossen, mehr als 24 Stunden nicht gespielt.`,
+    endedByExpulsion: (code, pseudo) => `Tisch ${code}: Partie beendet, ${pseudo} wurde wegen Abwesenheit ausgeschlossen.`,
     gameLine: (round, players, score) => `Runde ${round} · ${players} Spieler · ${score}/100 Pkt`,
     playNow: 'Jetzt spielen',
-    playNowDetail: 'Wir setzen dich an einen offenen Tisch. Gibt es keinen, öffnen wir einen und andere kommen dazu.',
+    playNowDetail: 'Wir setzen dich an einen offenen Tisch. Gibt es keinen, öffnen wir deinen: Warte auf Mitspieler oder fang mit Bots an.',
     withFriends: 'Unter Freunden',
     createTable: 'Tisch eröffnen',
     createTableDetail: 'Du bekommst einen Code für WhatsApp oder SMS — und du bestimmst die Regeln.',
@@ -62,6 +74,7 @@ export const de: Messages = {
     pace: 'Tempo',
     live: 'Live',
     async: 'Jeder wann er will',
+    asyncRule: 'Jeder hat 24 Stunden zum Spielen. Danach wird er aus der Partie ausgeschlossen; in der Pause spielt ein Bot für ihn.',
     zapAt: 'Ansagen ab',
     points: (n) => `${n} Punkten`,
     runs: 'Folgen',
@@ -84,7 +97,7 @@ export const de: Messages = {
     share: 'Teilen…',
     copy: 'Link kopieren',
     copied: 'Kopiert ✓',
-    text: (code, url) => `Spiel bei meiner ZapZap-Runde mit ⚡ Code ${code} — ${url}`,
+    text: (code) => `Spiel bei meiner ZapZap-Runde mit ⚡ Code ${code}`,
   },
   install: {
     title: 'Leg ZapZap auf deinen Startbildschirm',
@@ -105,10 +118,10 @@ export const de: Messages = {
     discard: 'Ablage',
     turnedUp: 'Aufgedeckt',
     youPlayed: 'Du hast gelegt',
-    cardsLeft: (n) => `${n} Karte${n > 1 ? 'n' : ''}`,
+    cardsLeft: count.card,
     headOrTail: 'Kopf oder Ende',
     takeable: 'Zu nehmen',
-    drawBlind: (n) => `Blind ziehen, noch ${n} Karten`,
+    drawBlind: (n) => `Blind ziehen, noch ${count.card(n)}`,
     yourDeal: 'Du gibst',
     theirDeal: (pseudo) => `${pseudo} wählt die Gabe`,
     roundOver: 'Runde beendet',
@@ -122,7 +135,7 @@ export const de: Messages = {
     resume: 'fortsetzen',
     discardAction: 'Ablegen',
     chooseCards: 'Wähle eine Karte, einen Satz oder eine Folge.',
-    handWorth: (n) => `Deine Hand ist ${n} Punkte wert.`,
+    handWorth: (n) => `Deine Hand ist ${count.point(n)} wert.`,
     zap: (n) => `ZapZap! (${n} Pkt)`,
     seenCards: 'Bereits gespielte Karten ansehen',
     react: 'Eine Reaktion senden',
@@ -131,21 +144,24 @@ export const de: Messages = {
     mute: 'Ton aus',
     unmute: 'Ton an',
     secondsLeft: (n) => `${n} s bis der Zug von selbst gespielt wird`,
+    playBefore: (when) => `Spiel bis ${when}, sonst wirst du ausgeschlossen`,
+    hasUntil: (pseudo, when) => `${pseudo} hat bis ${when} Zeit`,
     dealer: 'Geber',
     paused: 'PAUSE',
     eliminated: 'raus',
     left: 'weg',
+    expelled: 'Ausschluss',
     deletedPlayer: 'Gelöschtes Konto',
     pt: (n) => `${n} Pkt`,
-    seatSummary: (pseudo, cards, score) =>
-      `${pseudo}, ${cards} Karte${cards > 1 ? 'n' : ''} auf der Hand, ${score} Punkte`,
+    seatSummary: (pseudo, cards, score) => `${pseudo}, ${count.card(cards)} auf der Hand, ${count.point(score)}`,
     myScore: (n, max) => `${n}/${max}`,
     myScoreSpoken: (n, left) => `Dein Punktestand: ${n}, noch ${left} bis zum Ausscheiden`,
-    nearOut: (n) => `, noch ${n} Punkte bis zum Ausscheiden`,
+    nearOut: (n) => `, noch ${count.point(n)} bis zum Ausscheiden`,
     canZap: ' — kann ansagen',
     itsTheirTurn: ', ist am Zug',
-    isPaused: ', pausiert, ein Bot spielt für ihn',
+    isPaused: ', pausiert, ein Bot spielt',
     hasLeft: ', hat die Partie verlassen',
+    wasExpelled: ', wegen Abwesenheit ausgeschlossen',
     isEliminated: ', raus',
   },
 
@@ -165,9 +181,9 @@ export const de: Messages = {
     single: 'Einzelkarte',
     set: 'Satz',
     run: 'Folge',
-    dropped: (kind, value) => `${kind} — ${value} Punkt${value > 1 ? 'e' : ''} los`,
+    dropped: (kind, value) => `${kind} — ${count.point(value)} los`,
     choose: 'Wähle eine Karte, einen Satz oder eine Folge.',
-    worth: (n) => `Deine Hand ist ${n} Punkte wert.`,
+    worth: (n) => `Deine Hand ist ${count.point(n)} wert.`,
     whyJoker: 'Ein Joker geht allein, oder als Jokerpaar.',
     whyFour: 'Höchstens vier Karten für einen Vierling.',
     whyPair: 'Zwei Karten sind nur ein Paar, wenn sie den gleichen Wert haben.',
@@ -200,11 +216,13 @@ export const de: Messages = {
     goal: 'Das Ziel: die schwächste Hand',
     goalBody: 'Jede Karte zählt ihre Punkte — Ass 1, Bilder 10. Du willst keine Karten gewinnen, du willst sie loswerden.',
     turn: 'Dein Zug: legen, dann ziehen',
-    turnBody: 'Lege eine Einzelkarte, einen Satz gleichen Werts oder eine Folge von mindestens drei Karten einer Farbe. Eine Kombination pro Zug.',
+    turnBody: (min, same) =>
+      `Lege eine Einzelkarte, einen Satz gleichen Werts oder eine Folge von mindestens ${min} Karten ${same ? 'derselben Farbe' : 'beliebiger Farben'}. Eine Kombination pro Zug.`,
     draw: 'Du ziehst immer eine Karte nach',
     drawBody: 'Blind vom Talon, oder aus der Ablage des letzten Zuges — Kopf oder Ende einer Folge. Nie deine eigene Ablage.',
     call: 'ZapZap: die Wette',
-    callBody: 'Hand mit 5 Punkten oder weniger, zu Zugbeginn: du sagst an. Niemand darunter, du bekommst 0. Jemand gleichauf oder darunter, du bekommst 30.',
+    callBody: (n) =>
+      `Hand mit ${n} Punkten oder weniger, zu Zugbeginn: du sagst an. Niemand darunter, du bekommst 0. Jemand gleichauf oder darunter, du bekommst 30.`,
   },
 
   push: {
@@ -219,8 +237,8 @@ export const de: Messages = {
     title: 'Eure Rangliste',
     detail: 'Die Leute, mit denen du Partien zu Ende gespielt hast. Der niedrigste Schnitt ist der beste.',
     you: 'du',
-    wins: 'Siege',
-    line: (g, s) => `${g} Partien · Ø ${s} Pkt`,
+    wins: plural({ one: 'Sieg', other: 'Siege' }),
+    line: (g, s) => `${count.game(g)} · Ø ${s} Pkt`,
   },
 
   menu: {
@@ -250,7 +268,6 @@ export const de: Messages = {
     yourChoice: 'Du gibst',
     explain: 'Kurz ist ein Sprint. Lang gibt Raum zum Aufbauen.',
     waiting: (pseudo) => `${pseudo} wählt, wie viele Karten gegeben werden…`,
-    cardsUnit: 'Karten',
   },
 
   recap: {
@@ -260,11 +277,11 @@ export const de: Messages = {
     youSucceeded: 'Ansage geglückt!',
     youFailed: 'Ansage danebengegangen',
     beatenBy: (n, pseudo) =>
-      `${n === 1 ? 'Ein Spieler liegt' : `${n} Spieler liegen`} gleichauf oder darunter. ${pseudo} bekommt 30.`,
+      `${plural({ one: 'Ein Spieler liegt', other: '# Spieler liegen' })(n)} gleichauf oder darunter. ${pseudo} bekommt 30.`,
     stuck: 'Runde festgefahren',
     stuckDetail: 'Niemand hat angesagt: Jeder zählt seine Hand.',
     success: (pseudo) => `${pseudo} kommt damit durch`,
-    successDetail: (n) => `${n} Punkt${n > 1 ? 'e' : ''} auf der Hand, niemand darunter.`,
+    successDetail: (n) => `${count.point(n)} auf der Hand, niemand darunter.`,
     failed: (pseudo) => `${pseudo} wird geschlagen`,
     announces: 'sagt an',
     counters: 'schlägt',
@@ -287,12 +304,13 @@ export const de: Messages = {
     home: 'Zurück zum Start',
     share: 'Ergebnis teilen',
     shared: 'Geteilt',
-    cardTitle: (rounds) => `Partie beendet — ${rounds} Runde${rounds > 1 ? 'n' : ''}`,
+    cardTitle: (rounds) => `Partie beendet — ${count.round(rounds)}`,
     cardText: (url) => `Wir haben gerade eine Runde ZapZap gespielt ⚡ ${url}`,
-    roundsPlayed: (n) => `${n} Runde${n > 1 ? 'n' : ''} gespielt`,
+    roundsPlayed: (n) => `${count.round(n)} gespielt`,
     you: 'du',
     points: (n) => `${n} Pkt`,
     outSuffix: ' · ausgeschieden',
+    expelledSuffix: ' · wegen Abwesenheit ausgeschlossen',
   },
 
   passed: {
@@ -310,20 +328,21 @@ export const de: Messages = {
     known: 'Was wir von den Blättern wissen',
     knownDetail:
       'Karten, die vor aller Augen aus dem Ablagestapel genommen und noch nicht abgelegt wurden.',
-    buried: (n) => `Begraben — ${n} Karte${n > 1 ? 'n' : ''}`,
+    buried: (n) => `Begraben — ${count.card(n)}`,
   },
 
   feed: {
     joined: (pseudo) => `${pseudo} kommt an den Tisch`,
     leftTable: (pseudo) => `${pseudo} verlässt den Tisch`,
+    expelled: (pseudo) => `${pseudo} wird wegen Abwesenheit ausgeschlossen`,
     youDeal: (n) => `Du gibst ${n} Karten`,
     deals: (pseudo, n) => `${pseudo} gibt ${n} Karten`,
     plays: (pseudo, cards) => `${pseudo} legt ${cards}`,
     drawsBlind: (pseudo) => `${pseudo} zieht blind`,
     youTake: (card) => `Du nimmst die ${card}`,
     takes: (pseudo, card) => `${pseudo} nimmt die ${card}`,
-    zapWon: (pseudo) => `⚡ ${pseudo} sagt ZapZap an — und kommt durch!`,
-    zapLost: (pseudo) => `⚡ ${pseudo} sagt ZapZap an — und wird geschlagen!`,
+    zapWon: (pseudo) => `${pseudo} sagt ZapZap an — und kommt durch!`,
+    zapLost: (pseudo) => `${pseudo} sagt ZapZap an — und wird geschlagen!`,
     eliminated: (pseudo) => `${pseudo} ist raus`,
     disconnected: (pseudo) => `${pseudo} hat die Verbindung verloren`,
     reconnected: (pseudo) => `${pseudo} ist zurück`,
@@ -389,12 +408,12 @@ export const de: Messages = {
     youRanked: (rank) => (rank === 1 ? 'Sieg' : `${rank}. Platz`),
     backShort: '← Zurück',
     yourGames: 'Deine Partien',
-    tileGames: 'Partien',
-    tileWins: 'Siege',
+    tileGames: plural({ one: 'Partie', other: 'Partien' }),
+    tileWins: plural({ one: 'Sieg', other: 'Siege' }),
     tileZaps: (won, called) => `gelungene Ansagen (${won}/${called})`,
     loading: 'Wird geladen…',
     none: 'Noch keine beendete Partie. Dein erster Sieg wartet auf dich.',
-    won: '🏆 Sieg',
+    won: 'Sieg',
     ranked: (rank, total) => `${rank}. von ${total}`,
     home: 'Zurück zum Start',
   },
@@ -410,7 +429,7 @@ export const de: Messages = {
     back: '← Zurück',
     title: 'So wird gespielt',
     subtitle: '2 bis 6 Spieler, 20 bis 40 Minuten.',
-    sections: [
+    sections: (v) => [
       {
         title: 'Das Ziel',
         body: [
@@ -435,7 +454,7 @@ export const de: Messages = {
       {
         title: 'Dein Zug: zwei Handlungen',
         body: [
-          '**1. Ablegen.** Eine einzelne Karte, ein Satz (Paar, Drilling, Vierling) oder eine Folge aus mindestens 3 Karten derselben Farbe. Das Ass ist niedrig: A-2-3 ist eine Folge, D-K-A nicht. Eine Kombination pro Zug.',
+          `**1. Ablegen.** Eine einzelne Karte, ein Satz (Paar, Drilling, Vierling) oder eine Folge aus mindestens ${v.minRun} Karten ${v.sameSuitRuns ? 'derselben Farbe' : 'beliebiger Farben'}. Das Ass ist niedrig: A-2-3 ist eine Folge, D-K-A nicht. Eine Kombination pro Zug.`,
           '**2. Genau eine Karte ziehen.** Blind vom Stapel oder aus dem Ablagestapel des vorherigen Zuges. Bei einer Folge nur die Kopf- oder Endkarte. Bei einem Satz eine beliebige.',
           '~Du ziehst immer, auch wenn du dein Blatt gerade geleert hast. Ohne Karten kann ein Zug also nie enden — und ein Blatt ohne Kombination wird nie kürzer.',
         ],
@@ -443,25 +462,29 @@ export const de: Messages = {
       {
         title: 'Die Ansage',
         body: [
-          'Zu Beginn deines Zuges, vor dem Ablegen, wenn dein Blatt 5 Punkte oder weniger wert ist: du darfst ansagen. Alle decken auf.',
+          `Zu Beginn deines Zuges, vor dem Ablegen, wenn dein Blatt ${v.zapThreshold} Punkte oder weniger wert ist: du darfst ansagen. Alle decken auf.`,
           '**Niemand darunter?** Du bekommst 0, alle anderen ihr Blatt.',
           '**Jemand gleichauf oder besser?** Du bekommst 30 Punkte. Wer dich schlägt bekommt 0, der Rest sein Blatt.',
-          '!Gleichstand geht immer zugunsten des Gegenspielers, nie des Ansagers. Bei genau 5 anzusagen ist ein echtes Wagnis.',
+          `!Gleichstand geht immer zugunsten des Gegenspielers, nie des Ansagers. Bei genau ${v.zapThreshold} anzusagen ist ein echtes Wagnis.`,
         ],
       },
-      {
-        title: 'Der Rückfall',
-        body: [
-          'Landet dein Punktestand **genau** auf 50, fällt er auf 25 zurück. Landet er genau auf 100, fällt er auf 50 und du scheidest nicht aus.',
-          '~Das bringt festgefahrene Partien wieder in Gang — und manchmal zielt jemand tatsächlich auf genau die rettende Punktzahl.',
-        ],
-      },
+      ...(v.rebound
+        ? [
+          {
+            title: 'Der Rückfall',
+            body: [
+              'Landet dein Punktestand **genau** auf 50, fällt er auf 25 zurück. Landet er genau auf 100, fällt er auf 50 und du scheidest nicht aus.',
+              '~Das bringt festgefahrene Partien wieder in Gang — und manchmal zielt jemand tatsächlich auf genau die rettende Punktzahl.',
+            ],
+          },
+          ]
+        : []),
       {
         title: 'Ein paar Gewohnheiten',
         body: [
           '-Wirf zuerst die Bilder ab. Drei Bilder sind 30 Punkte, wenn jemand ansagt.',
           '-Zieh im Zweifel blind. Aus dem Ablagestapel zu nehmen verrät dem ganzen Tisch, was du baust.',
-          '-Zähl die Karten der anderen. Wer drei Karten pro Zug ablegt und eine zurückzieht, sinkt schnell: sag gegen ihn nicht bei 5 an.',
+          `-Zähl die Karten der anderen. Wer drei Karten pro Zug ablegt und eine zurückzieht, sinkt schnell: sag gegen ihn nicht bei ${v.zapThreshold} an.`,
           '-Heb nie eine Kombination für später auf. Ein Königspaar sind 20 schlafende Punkte.',
           '-Wenn du gibst: gib kurz, wenn du in Führung liegst.',
         ],
@@ -524,6 +547,7 @@ export const de: Messages = {
     ILLEGAL_VARIANT: 'Ungültige Einstellung.',
     ROOM_NOT_FOUND: 'Diese Partie gibt es nicht, oder sie ist vorbei.',
     GAME_ALREADY_STARTED: 'Die Partie hat schon begonnen.',
+    EXPELLED: 'Du wurdest aus dieser Partie ausgeschlossen: mehr als 24 Stunden nicht gespielt.',
     ALREADY_IN_ROOM: 'Du sitzt schon an einem Tisch.',
     NOT_IN_ROOM: 'Du sitzt an keinem Tisch.',
     NO_OPEN_TABLE: 'Im Moment kein offener Tisch.',
@@ -538,6 +562,36 @@ export const de: Messages = {
     TOO_MANY_ACCOUNTS: 'Von deinem Anschluss wurden gerade viele Konten erstellt. Versuch es in einer Minute nochmal.',
     ACCOUNT_FAILED: 'Konto konnte nicht erstellt werden.',
     MAIL_FAILED: 'Senden fehlgeschlagen. Versuch es später noch einmal.',
+  },
+
+  parcours: {
+    searching: 'Mitspieler gesucht…',
+    searchingDetail: 'Dein Tisch steht allen offen. Warte auf Mitspieler oder fang mit Bots an.',
+    startWithBots: 'Mit zwei Bots anfangen',
+    orInvite: 'Oder lade jemanden mit diesem Code ein',
+    ruleZap: (n) => `Ansage ab ${n} Punkten`,
+    ruleRuns: (min, same) => `Folgen ab ${min}, ${same ? 'gleiche Farbe' : 'alle Farben'}`,
+    ruleJokers: 'Mit Jokern',
+    ruleNoRebound: 'Ohne Rückprall',
+    editRules: 'Ändern',
+    closeRules: 'Einklappen',
+    jokerRule: 'Zwei Joker sind im Spiel. Sie zählen 0, werden einzeln oder beide zusammen abgelegt und ersetzen nie eine andere Karte.',
+    tableRules: 'An diesem Tisch',
+    defaultRules: 'Das sind die Standardregeln. Der Gastgeber kann Ansagegrenze, Folgen, Rückprall und Joker ändern.',
+    newHere: 'Erste Partie?',
+    gotIt: 'Verstanden',
+    recapRound: 'Runde',
+    recapTotal: 'Gesamt',
+    recapLeft: (n) => `noch ${n}`,
+    backToTable: '← Zurück zum Tisch',
+    backToLobby: '← Zurück zum Vorraum',
+    inviteUnknown: (code) => `Den Tisch ${code} gibt es nicht mehr`,
+    inviteUnknownDetail: 'Die Partie ist vorbei, oder der Code enthält einen Fehler. Lass dir einen neuen geben oder spiel sofort los.',
+    inviteFull: (code) => `Tisch ${code} ist voll`,
+    inviteFullDetail: 'Vielleicht wird noch ein Platz frei. Versuch es gleich noch einmal oder spiel an einem anderen Tisch.',
+    inviteStarted: (code) => `An Tisch ${code} läuft die Partie schon`,
+    inviteStartedDetail: 'Mitten in der Partie kann man nicht einsteigen. Frag nach dem Code der nächsten oder spiel an einem anderen Tisch.',
+    retry: 'Noch einmal versuchen',
   },
 };
 

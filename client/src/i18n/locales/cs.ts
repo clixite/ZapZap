@@ -1,4 +1,14 @@
 import type { Messages } from '../types';
+import { plurals } from '../plural';
+
+const plural = plurals('cs');
+
+const count = {
+  point: plural({ one: '# bod', few: '# body', other: '# bodů' }),
+  card: plural({ one: '# karta', few: '# karty', other: '# karet' }),
+  round: plural({ one: '# kolo', few: '# kola', other: '# kol' }),
+  game: plural({ one: '# partie', few: '# partie', other: '# partií' }),
+};
 
 export const cs: Messages = {
   language: 'Jazyk',
@@ -7,14 +17,16 @@ export const cs: Messages = {
     tagline: 'Odhazuj, hlas, vyhrává nejnižší ruka.',
     myProfile: (pseudo) => `Můj profil — ${pseudo}`,
     ongoing: 'Moje rozehrané partie',
-    yourTurn: '⚡ Jsi na řadě',
+    yourTurn: 'Jsi na řadě',
     waitingFor: (pseudo) => `Čeká se na hráče ${pseudo}`,
     inLobby: 'V předsálí',
     roundOver: 'Kolo skončilo',
     paused: 'Pauza — hraje bot',
+    expelled: (code) => `Stůl ${code}: byl jsi vyloučen, přes 24 hodin bez tahu.`,
+    endedByExpulsion: (code, pseudo) => `Stůl ${code}: partie skončila, ${pseudo} byl vyloučen pro nepřítomnost.`,
     gameLine: (round, players, score) => `Kolo ${round} · hráčů: ${players} · ${score}/100 b`,
     playNow: 'Hrát hned',
-    playNowDetail: 'Posadíme tě k otevřenému stolu. Když žádný není, otevřeme nový a ostatní se přidají.',
+    playNowDetail: 'Posadíme tě k otevřenému stolu. Když žádný není, otevřeme tvůj: počkej na hráče, nebo začni s boty.',
     withFriends: 'S přáteli',
     createTable: 'Založit stůl',
     createTableDetail: 'Dostaneš kód k odeslání přes WhatsApp nebo SMS — a pravidla určuješ ty.',
@@ -62,6 +74,7 @@ export const cs: Messages = {
     pace: 'Tempo',
     live: 'Živě',
     async: 'Každý po svém',
+    asyncRule: 'Každý má 24 hodin na tah. Potom je z partie vyloučen; při pauze za něj hraje bot.',
     zapAt: 'Hlásí se při',
     points: (n) => `${n} bodech`,
     runs: 'Postupky',
@@ -84,7 +97,7 @@ export const cs: Messages = {
     share: 'Sdílet…',
     copy: 'Kopírovat odkaz',
     copied: 'Zkopírováno ✓',
-    text: (code, url) => `Přidej se ke mně na ZapZap ⚡ Kód ${code} — ${url}`,
+    text: (code) => `Přidej se ke mně na ZapZap ⚡ Kód ${code}`,
   },
   install: {
     title: 'Přidej ZapZap na plochu',
@@ -105,7 +118,7 @@ export const cs: Messages = {
     discard: 'Odhazovací hromádka',
     turnedUp: 'Otočená karta',
     youPlayed: 'Vyložil jsi',
-    cardsLeft: (n) => `${n} karet`,
+    cardsLeft: count.card,
     headOrTail: 'Začátek nebo konec',
     takeable: 'K odebrání',
     drawBlind: (n) => `Líznout naslepo, zbývá karet: ${n}`,
@@ -122,7 +135,7 @@ export const cs: Messages = {
     resume: 'pokračovat',
     discardAction: 'Odhodit',
     chooseCards: 'Vyber kartu, skupinu nebo postupku.',
-    handWorth: (n) => `Tvoje ruka má hodnotu ${n} bodů.`,
+    handWorth: (n) => `Tvoje ruka má hodnotu ${plural({ one: '# bodu', other: '# bodů' })(n)}.`,
     zap: (n) => `ZapZap! (${n} b)`,
     seenCards: 'Zobrazit karty, které už prošly',
     react: 'Poslat reakci',
@@ -131,20 +144,24 @@ export const cs: Messages = {
     mute: 'Ztlumit',
     unmute: 'Zapnout zvuk',
     secondsLeft: (n) => `${n} s, než se tah zahraje sám`,
+    playBefore: (when) => `Zahraj do ${when}, jinak budeš vyloučen`,
+    hasUntil: (pseudo, when) => `${pseudo} má čas do ${when}`,
     dealer: 'Rozdávající',
     paused: 'PAUZA',
     eliminated: 'venku',
     left: 'odešel',
+    expelled: 'vyloučen',
     deletedPlayer: 'Smazaný účet',
     pt: (n) => `${n} b`,
     seatSummary: (pseudo, cards, score) => `${pseudo}, karet v ruce: ${cards}, bodů: ${score}`,
     myScore: (n, max) => `${n}/${max}`,
-    myScoreSpoken: (n, left) => `Tvé skóre: ${n} bodů, ${left} do vyřazení`,
-    nearOut: (n) => `, ${n} bodů od vyřazení`,
+    myScoreSpoken: (n, left) => `Tvé skóre: ${count.point(n)}, ${left} do vyřazení`,
+    nearOut: (n) => `, ${count.point(n)} od vyřazení`,
     canZap: ' — může hlásit',
     itsTheirTurn: ', je na řadě',
-    isPaused: ', pauza, hraje za něj bot',
+    isPaused: ', pauza, hraje bot',
     hasLeft: ', opustil partii',
+    wasExpelled: ', vyloučen pro nepřítomnost',
     isEliminated: ', venku',
   },
 
@@ -164,9 +181,9 @@ export const cs: Messages = {
     single: 'Jedna karta',
     set: 'Skupina',
     run: 'Postupka',
-    dropped: (kind, value) => `${kind} — o ${value} bodů méně`,
+    dropped: (kind, value) => `${kind} — o ${count.point(value)} méně`,
     choose: 'Vyber kartu, skupinu nebo postupku.',
-    worth: (n) => `Tvoje ruka má hodnotu ${n} bodů.`,
+    worth: (n) => `Tvoje ruka má hodnotu ${plural({ one: '# bodu', other: '# bodů' })(n)}.`,
     whyJoker: 'Žolík se pokládá sám, nebo v páru žolíků.',
     whyFour: 'Nejvýš čtyři karty do kareta.',
     whyPair: 'Dvě karty tvoří pár jen při stejné hodnotě.',
@@ -199,11 +216,13 @@ export const cs: Messages = {
     goal: 'Cíl: nejslabší ruka',
     goalBody: 'Každá karta má své body — eso 1, figury 10. Nejde o získávání karet, ale o zbavování se jich.',
     turn: 'Tvůj tah: vylož, pak lízni',
-    turnBody: 'Vylož jednu kartu, skupinu stejné hodnoty nebo postupku aspoň tří karet v jedné barvě. Jedna kombinace za tah.',
+    turnBody: (min, same) =>
+      `Vylož jednu kartu, skupinu stejné hodnoty nebo postupku aspoň ${min} karet ${same ? 'stejné barvy' : 'libovolných barev'}. Jedna kombinace za tah.`,
     draw: 'Vždy si lízneš jednu kartu',
     drawBody: 'Naslepo z balíčku, nebo z odhazovací hromádky z minulého tahu — začátek či konec postupky. Nikdy vlastní odhoz.',
     call: 'ZapZap: sázka',
-    callBody: 'Ruka na 5 bodů či míň, na začátku tahu: hlásíš. Nikdo níž — máš 0. Někdo stejně či níž — bereš 30.',
+    callBody: (n) =>
+      `Ruka na ${n} bodů či míň, na začátku tahu: hlásíš. Nikdo níž — máš 0. Někdo stejně či níž — bereš 30.`,
   },
 
   push: {
@@ -218,8 +237,8 @@ export const cs: Messages = {
     title: 'Vaše pořadí',
     detail: 'Lidé, s nimiž jsi dohrál partie. Nejnižší průměr je nejlepší.',
     you: 'ty',
-    wins: 'výher',
-    line: (g, s) => `${g} partií · průměr ${s} b`,
+    wins: plural({ one: 'výhra', few: 'výhry', other: 'výher' }),
+    line: (g, s) => `${count.game(g)} · průměr ${s} b`,
   },
 
   menu: {
@@ -249,7 +268,6 @@ export const cs: Messages = {
     yourChoice: 'Rozdáváš ty',
     explain: 'Krátce je závod. Dlouze je prostor stavět.',
     waiting: (pseudo) => `${pseudo} vybírá, kolik karet rozdat…`,
-    cardsUnit: 'karet',
   },
 
   recap: {
@@ -262,7 +280,7 @@ export const cs: Messages = {
     stuck: 'Kolo se zaseklo',
     stuckDetail: 'Nikdo nehlásil: každý si počítá ruku.',
     success: (pseudo) => `${pseudo} to ustál`,
-    successDetail: (n) => `${n} bodů v ruce, nikdo níž.`,
+    successDetail: (n) => `${count.point(n)} v ruce, nikdo níž.`,
     failed: (pseudo) => `${pseudo} je přebit`,
     announces: 'hlásí',
     counters: 'přebíjí',
@@ -285,12 +303,13 @@ export const cs: Messages = {
     home: 'Zpět na začátek',
     share: 'Sdílet výsledek',
     shared: 'Sdíleno',
-    cardTitle: (rounds) => `Hra skončila — ${rounds} kol${rounds === 1 ? 'o' : rounds < 5 ? 'a' : ''}`,
+    cardTitle: (rounds) => `Hra skončila — ${count.round(rounds)}`,
     cardText: (url) => `Právě jsme dohráli partii ZapZap ⚡ ${url}`,
     roundsPlayed: (n) => `odehraná kola: ${n}`,
     you: 'ty',
     points: (n) => `${n} b`,
     outSuffix: ' · vyřazen',
+    expelledSuffix: ' · vyloučen pro nepřítomnost',
   },
 
   passed: {
@@ -308,20 +327,21 @@ export const cs: Messages = {
     known: 'Co víme o rukou',
     knownDetail:
       'Karty vzaté z odhazovacího stohu před očima všech a dosud nepoložené.',
-    buried: (n) => `Pohřbeno — ${n} karet`,
+    buried: (n) => `Pohřbeno — ${count.card(n)}`,
   },
 
   feed: {
     joined: (pseudo) => `${pseudo} si sedá ke stolu`,
     leftTable: (pseudo) => `${pseudo} opouští stůl`,
-    youDeal: (n) => `Rozdáváš ${n} karet`,
-    deals: (pseudo, n) => `${pseudo} rozdává ${n} karet`,
+    expelled: (pseudo) => `${pseudo} je vyloučen pro nepřítomnost`,
+    youDeal: (n) => `Rozdáváš ${count.card(n)}`,
+    deals: (pseudo, n) => `${pseudo} rozdává ${count.card(n)}`,
     plays: (pseudo, cards) => `${pseudo} vykládá ${cards}`,
     drawsBlind: (pseudo) => `${pseudo} líže naslepo`,
     youTake: (card) => `Bereš ${card}`,
     takes: (pseudo, card) => `${pseudo} bere ${card}`,
-    zapWon: (pseudo) => `⚡ ${pseudo} hlásí ZapZap — a ustál to!`,
-    zapLost: (pseudo) => `⚡ ${pseudo} hlásí ZapZap — a je přebit!`,
+    zapWon: (pseudo) => `${pseudo} hlásí ZapZap — a ustál to!`,
+    zapLost: (pseudo) => `${pseudo} hlásí ZapZap — a je přebit!`,
     eliminated: (pseudo) => `${pseudo} je venku`,
     disconnected: (pseudo) => `${pseudo} ztratil spojení`,
     reconnected: (pseudo) => `${pseudo} je zpátky`,
@@ -387,12 +407,12 @@ export const cs: Messages = {
     youRanked: (rank) => (rank === 1 ? 'Výhra' : `${rank}. místo`),
     backShort: '← Zpět',
     yourGames: 'Tvoje hry',
-    tileGames: 'her',
-    tileWins: 'výher',
+    tileGames: plural({ one: 'hra', few: 'hry', other: 'her' }),
+    tileWins: plural({ one: 'výhra', few: 'výhry', other: 'výher' }),
     tileZaps: (won, called) => `úspěšná hlášení (${won}/${called})`,
     loading: 'Načítání…',
     none: 'Zatím žádná dohraná hra. První výhra na tebe čeká.',
-    won: '🏆 Výhra',
+    won: 'Výhra',
     ranked: (rank, total) => `${rank}. z ${total}`,
     home: 'Zpět na úvod',
   },
@@ -408,7 +428,7 @@ export const cs: Messages = {
     back: '← Zpět',
     title: 'Jak se hraje',
     subtitle: '2 až 6 hráčů, 20 až 40 minut.',
-    sections: [
+    sections: (v) => [
       {
         title: 'Cíl hry',
         body: [
@@ -433,7 +453,7 @@ export const cs: Messages = {
       {
         title: 'Tvůj tah: dvě akce',
         body: [
-          '**1. Odhoď.** Jednu kartu, skupinu (pár, trojici, čtveřici) nebo postupku aspoň 3 karet stejné barvy. Eso je nízké: A-2-3 je postupka, D-K-A ne. Jedna kombinace za tah.',
+          `**1. Odhoď.** Jednu kartu, skupinu (pár, trojici, čtveřici) nebo postupku aspoň ${v.minRun} karet ${v.sameSuitRuns ? 'stejné barvy' : 'libovolných barev'}. Eso je nízké: A-2-3 je postupka, D-K-A ne. Jedna kombinace za tah.`,
           '**2. Lízni přesně jednu kartu.** Z balíčku naslepo, nebo z odhozu z minulého tahu. Z postupky jen kartu z kraje. Ze skupiny kteroukoli.',
           '~Líznout musíš vždy, i když jsi právě vyprázdnil ruku. Tah tedy nikdy nekončí bez karet — a ruka bez kombinace se nikdy nezkrátí.',
         ],
@@ -441,25 +461,29 @@ export const cs: Messages = {
       {
         title: 'Hlášení',
         body: [
-          'Na začátku svého tahu, před odhozem, pokud tvoje ruka platí 5 bodů nebo míň: můžeš ohlásit. Všichni odkryjí karty.',
+          `Na začátku svého tahu, před odhozem, pokud tvoje ruka platí ${v.zapThreshold} bodů nebo míň: můžeš ohlásit. Všichni odkryjí karty.`,
           '**Nikdo níž?** Zapisuješ si 0, každý ostatní součet své ruky.',
           '**Někdo stejně nebo líp?** Bereš 30 bodů. Kdo tě porazil zapisuje 0, ostatní svou ruku.',
-          '!Remíza vždycky nahrává protihráči, nikdy hlásícímu. Ohlásit na rovných 5 je opravdová sázka.',
+          `!Remíza vždycky nahrává protihráči, nikdy hlásícímu. Ohlásit na rovných ${v.zapThreshold} je opravdová sázka.`,
         ],
       },
-      {
-        title: 'Odraz',
-        body: [
-          'Když tvoje skóre dopadne **přesně** na 50, spadne zpátky na 25. Když dopadne přesně na 100, spadne na 50 a nevypadáváš.',
-          '~To rozhýbe hry, které se zaseknou — a občas někdo opravdu míří na to jedno zachraňující číslo.',
-        ],
-      },
+      ...(v.rebound
+        ? [
+          {
+            title: 'Odraz',
+            body: [
+              'Když tvoje skóre dopadne **přesně** na 50, spadne zpátky na 25. Když dopadne přesně na 100, spadne na 50 a nevypadáváš.',
+              '~To rozhýbe hry, které se zaseknou — a občas někdo opravdu míří na to jedno zachraňující číslo.',
+            ],
+          },
+          ]
+        : []),
       {
         title: 'Pár návyků',
         body: [
           '-Zbav se nejdřív obrázků. Tři obrázky jsou 30 bodů, když někdo ohlásí.',
           '-Líznat naslepo je výchozí volba. Brát z odhozu prozradí celému stolu, co stavíš.',
-          '-Počítej karty ostatních. Kdo pokládá tři karty za tah a jednu si lízne, jde dolů rychle: proti němu na 5 nehlas.',
+          `-Počítej karty ostatních. Kdo pokládá tři karty za tah a jednu si lízne, jde dolů rychle: proti němu na ${v.zapThreshold} nehlas.`,
           '-Nikdy si nešetři kombinaci na později. Pár králů je 20 spících bodů.',
           '-Když rozdáváš, rozdávej krátce, pokud vedeš.',
         ],
@@ -521,6 +545,7 @@ export const cs: Messages = {
     ILLEGAL_VARIANT: 'Neplatné nastavení.',
     ROOM_NOT_FOUND: 'Tahle partie neexistuje, nebo skončila.',
     GAME_ALREADY_STARTED: 'Partie už začala.',
+    EXPELLED: 'Byl jsi vyloučen z této partie: přes 24 hodin bez tahu.',
     ALREADY_IN_ROOM: 'Už sedíš u stolu.',
     NOT_IN_ROOM: 'Nesedíš u žádného stolu.',
     NO_OPEN_TABLE: 'Právě teď žádný otevřený stůl.',
@@ -535,6 +560,36 @@ export const cs: Messages = {
     TOO_MANY_ACCOUNTS: 'Z tvého připojení právě vzniklo hodně účtů. Zkus to za minutu.',
     ACCOUNT_FAILED: 'Účet se nepodařilo vytvořit.',
     MAIL_FAILED: 'Odeslání selhalo. Zkus to později.',
+  },
+
+  parcours: {
+    searching: 'Hledáme hráče…',
+    searchingDetail: 'Tvůj stůl je otevřený všem. Počkej na hráče, nebo začni s boty.',
+    startWithBots: 'Začít se dvěma boty',
+    orInvite: 'Nebo někoho pozvi tímto kódem',
+    ruleZap: (n) => `Hlásí se při ${n} bodech`,
+    ruleRuns: (min, same) => `Postupky od ${min}, ${same ? 'stejná barva' : 'libovolné barvy'}`,
+    ruleJokers: 'Se žolíky',
+    ruleNoRebound: 'Bez odrazu',
+    editRules: 'Změnit',
+    closeRules: 'Sbalit',
+    jokerRule: 'V balíčku jsou dva žolíci. Platí 0, vykládají se samostatně nebo oba společně a nikdy nenahrazují jinou kartu.',
+    tableRules: 'U tohoto stolu',
+    defaultRules: 'Tohle jsou základní pravidla. Hostitel stolu může změnit hranici hlášení, postupky, odraz a žolíky.',
+    newHere: 'První hra?',
+    gotIt: 'Rozumím',
+    recapRound: 'Kolo',
+    recapTotal: 'Celkem',
+    recapLeft: (n) => `ještě ${n}`,
+    backToTable: '← Zpět ke stolu',
+    backToLobby: '← Zpět do předsálí',
+    inviteUnknown: (code) => `Stůl ${code} už neexistuje`,
+    inviteUnknownDetail: 'Partie skončila, nebo je v kódu chyba. Řekni si o nový, nebo hraj hned.',
+    inviteFull: (code) => `Stůl ${code} je plný`,
+    inviteFullDetail: 'Místo se ještě může uvolnit. Zkus to za chvíli, nebo hraj u jiného stolu.',
+    inviteStarted: (code) => `U stolu ${code} už partie začala`,
+    inviteStartedDetail: 'Do rozehrané partie se přisednout nedá. Řekni si o kód příští, nebo hraj u jiného stolu.',
+    retry: 'Zkusit znovu',
   },
 };
 

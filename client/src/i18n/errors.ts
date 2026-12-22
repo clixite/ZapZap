@@ -27,6 +27,7 @@ export function errorText(code: ErrorKey): string {
  * retiré ce joueur.
  */
 export function roomClosedText(code: RoomClosedCode | undefined): string {
-  const { session } = t();
+  const { session, errors } = t();
+  if (code === 'EXPELLED') return errors.EXPELLED;
   return code === 'CLOSED' ? session.closed : session.removed;
 }

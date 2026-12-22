@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { useT } from '../i18n';
+import { useLocale, useT } from '../i18n';
+import { inviteUrl } from '../invite';
 
 /**
  * Inviter, par le canal que la tablée utilise déjà.
@@ -11,12 +12,13 @@ import { useT } from '../i18n';
 export function InviteButtons({ code }: { code: string }) {
   const t = useT();
   const [copied, setCopied] = useState(false);
-  const url = `${location.origin}/j/${code}`;
-  const text = t.invite.text(code, url);
+  const url = inviteUrl(location.origin, code, useLocale());
+  const text = t.invite.text(code);
+  const message = `${text} — ${url}`;
 
   const isIos = /iPhone|iPad|iPod/.test(navigator.userAgent);
   // iOS et Android ne s'accordent pas sur le séparateur du corps de SMS.
-  const smsHref = isIos ? `sms:&body=${encodeURIComponent(text)}` : `sms:?body=${encodeURIComponent(text)}`;
+  const smsHref = isIos ? `sms:&body=${encodeURIComponent(message)}` : `sms:?body=${encodeURIComponent(message)}`;
 
   const copy = async () => {
     try {
@@ -29,6 +31,7 @@ export function InviteButtons({ code }: { code: string }) {
     }
   };
 
+  // Le système ajoute lui-même `url` au message : l'y écrire aussi l'enverrait deux fois.
   const nativeShare = async () => {
     await navigator.share?.({ title: 'ZapZap', text, url }).catch(() => {});
   };
@@ -36,7 +39,7 @@ export function InviteButtons({ code }: { code: string }) {
   return (
     <div className="flex flex-wrap justify-center gap-2">
       <a
-        href={`https://wa.me/?text=${encodeURIComponent(text)}`}
+        href={`https://wa.me/?text=${encodeURIComponent(message)}`}
         target="_blank"
         rel="noreferrer"
         role="button"

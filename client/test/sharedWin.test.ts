@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
+import { DEFAULT_VARIANTS } from '@zapzap/shared';
 import { LOCALES, setLocale, t } from '../src/i18n';
 import { sharedWinLine } from '../src/sharedWin';
 
@@ -36,7 +37,7 @@ describe('une victoire partagée se dit', () => {
       await setLocale('fr');
       expect(here.gameOver.sharedWin).not.toBe(t().gameOver.sharedWin);
       // La règle se lit là où l'on apprend comment la partie finit.
-      expect(here.rules.sections[0]!.body[1]).toMatch(/100.*\. .*\. .*\.$/s);
+      expect(here.rules.sections(DEFAULT_VARIANTS)[0]!.body[1]).toMatch(/100.*\. .*\. .*\.$/s);
     }
   });
 });

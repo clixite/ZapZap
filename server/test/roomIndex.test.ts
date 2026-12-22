@@ -51,15 +51,16 @@ const inside = (manager: RoomManager) => manager as unknown as { rooms: Map<stri
 const allRooms = (manager: RoomManager) => inside(manager).rooms;
 
 function scanRoomOf(manager: RoomManager, userId: string): Room | undefined {
-  for (const room of allRooms(manager).values()) if (room.isMember(userId)) return room;
-  return undefined;
+  const mine = [...allRooms(manager).values()].filter((room) => room.isMember(userId));
+  return mine.find((room) => room.state.phase !== 'game-over') ?? mine[0];
 }
 
 function scanGames(manager: RoomManager, userId: string): string[] {
   const games: Pick<ActiveGame, 'code' | 'myTurn' | 'updatedAt'>[] = [];
   for (const room of allRooms(manager).values()) {
     const { state } = room;
-    if (state.phase === 'game-over' || !room.isMember(userId)) continue;
+    const me = state.players.find((p) => p.id === userId);
+    if (state.phase === 'game-over' || !me || me.forfeited) continue;
     const seat =
       state.phase === 'dealing'
         ? state.round?.dealerSeat

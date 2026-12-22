@@ -97,7 +97,7 @@ export function DealPicker({ view, onDeal, busy, compact = false }: DealPickerPr
               à l'œil, la question juste au-dessus le dit déjà ; à l'oreille, un
               bouton qui s'annonce « 5 » tout court ne veut rien dire.
             */
-            aria-label={`${size} ${t.deal.cardsUnit}`}
+            aria-label={t.table.cardsLeft(size)}
             className="flex h-16 flex-1 items-center justify-center rounded-xl border border-storm-500 bg-storm-800 font-display text-2xl font-bold text-volt-300 transition-colors active:bg-storm-700 disabled:opacity-50"
           >
             {size}

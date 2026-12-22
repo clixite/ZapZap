@@ -92,6 +92,11 @@ export interface Player {
    * scores, et elle évite de faire passer un départ pour une défaite.
    */
   forfeited?: boolean;
+  /**
+   * Toujours avec `forfeited` : il n'est pas parti, la table l'a exclu pour ne
+   * pas avoir joué à temps, dans une partie « chacun son heure ».
+   */
+  expelled?: boolean;
   /** Rang final (1 = vainqueur, à plusieurs en cas d'égalité), renseigné à mesure que les joueurs sortent. */
   finishRank?: number;
   /**
@@ -323,6 +328,14 @@ export interface GameView extends Omit<GameState, 'round' | 'seed'> {
    * combien de temps il reste. Facultative — les vues d'avant n'en ont pas.
    */
   serverTime?: number;
+  /**
+   * Horodatage (ms) auquel le joueur attendu sera exclu s'il n'a pas joué, dans
+   * une partie « chacun son heure ». `null` quand personne n'est attendu.
+   *
+   * À part de `turnDeadline` : un client d'avant en ferait une jauge de
+   * plusieurs heures.
+   */
+  expelsAt?: number | null;
 }
 
 /* ------------------------------------------------------------------ */
@@ -369,6 +382,15 @@ export interface UserStats {
   zapsCalled: number;
   zapsWon: number;
   bestRound: number;
+}
+
+/** Une exclusion à dire sur l'accueil : la partie n'y est plus « en cours ». */
+export interface ExpulsionNotice {
+  code: string;
+  /** Qui a été exclu, ce qui a mis fin à la partie. `null` : c'est vous. */
+  pseudo: string | null;
+  /** Il a supprimé son compte depuis. Voir `Player.deleted`. */
+  deleted?: boolean;
 }
 
 export interface ActiveGame {

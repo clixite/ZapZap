@@ -25,6 +25,7 @@ import { viewFor } from '../src/sockets/views';
 const VIEW_KEYS = [
   'code',
   'createdAt',
+  'expelsAt',
   'hostId',
   'maxPlayers',
   'pace',

@@ -163,7 +163,7 @@ function Seat({
           <span
             className="zz-zap absolute -top-6 left-1/2 z-10 -translate-x-1/2 rounded-full bg-paper-50 px-1.5 py-0.5 text-base shadow-lg"
             role="img"
-            aria-label={`${player.pseudo} réagit`}
+            aria-label={t.feed.reacts(player.pseudo)}
           >
             {EMOTE_GLYPHS[bubble]}
           </span>
@@ -268,7 +268,13 @@ function Seat({
                 : 'text-paper-300'
         }`}
       >
-        {player.eliminated ? (player.forfeited ? t.table.left : t.table.eliminated) : t.table.pt(player.totalScore)}
+        {player.expelled
+          ? t.table.expelled
+          : player.forfeited
+            ? t.table.left
+            : player.eliminated
+              ? t.table.eliminated
+              : t.table.pt(player.totalScore)}
       </span>
 
       {/*
@@ -291,7 +297,13 @@ function Seat({
           ? t.table.nearOut(ELIMINATION_SCORE - player.totalScore)
           : ''}
         {cards <= 2 ? t.table.canZap : ''}
-        {player.eliminated ? (player.forfeited ? t.table.hasLeft : t.table.isEliminated) : ''}
+        {player.expelled
+          ? t.table.wasExpelled
+          : player.forfeited
+            ? t.table.hasLeft
+            : player.eliminated
+              ? t.table.isEliminated
+              : ''}
         {player.away ? t.table.isPaused : ''}
         {isPending ? t.table.itsTheirTurn : ''}
       </span>
