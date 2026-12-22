@@ -102,7 +102,8 @@ export const GUESTS_PER_MINUTE = 120;
  *
  * **Pour tout le monde** : ce que le premier ne borne pas, c'est le nombre
  * d'adresses. Chaque compte est une ligne en base ; à 120 par minute, 172 800
- * par jour, elle ne grossit pas de plus de 45 Mo par jour. Ceux qui ont déjà un compte ne passent pas ici :
+ * par jour, elle ne peut pas croître plus vite que le ménage quotidien ne la
+ * vide (voir db/guestPurge.ts). Ceux qui ont déjà un compte ne passent pas ici :
  * plafond atteint, ils jouent comme si de rien n'était.
  */
 export class GuestQuota {
