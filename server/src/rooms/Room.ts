@@ -328,7 +328,7 @@ export class Room {
    * Qui laisse la machine jouer : les robots, et les joueurs en pause.
    *
    * Le remplaçant d'un joueur en pause est le même robot que les adversaires
-   * artificiels — il lit le journal public, pas la main des autres. Ce n'est
+   * artificiels — il compte les cartes des autres, il ne les voit pas. Ce n'est
    * donc pas un avantage : c'est exactement ce que la table sait déjà.
    */
   private playsItself(player: { id: string; away?: boolean }): boolean {

@@ -1,19 +1,21 @@
 import { cardId, cardValue, handValue } from './cards';
 import { findCombos, pickableFrom, type ComboOptions } from './combos';
 import { DEAL_CHOICES, comboOptions, type ZapVariants } from './rules';
-import type { Card, Combo, GameState, RoundEvent } from './types';
+import type { Card, Combo, GameState } from './types';
 
 /**
  * Le joueur automatique.
  *
- * Il ne triche pas : il ne reçoit que ce qu'un humain assis à sa place verrait —
- * sa main, les tailles des mains adverses, et le journal public de la manche.
- * Toute sa lecture des adversaires vient du journal, exactement comme la nôtre.
+ * Il ne triche pas : il ne lit que ce qu'un humain assis à sa place verrait —
+ * sa main, la défausse où puiser, le nombre de cartes de chacun et les scores.
+ * Il en lit même moins : il ne retient pas les cartes déjà passées, et un joueur
+ * qui les compte sait des choses qu'il ignore.
  *
  * Sa stratégie est celle des cinq réflexes du règlement (§9), dans l'ordre :
- * purger les figures, piocher à l'aveugle par défaut, compter les mains
- * adverses, ne jamais garder une combinaison pour plus tard, et — quand c'est à
- * lui de donner — choisir la taille de main qui le sert au tableau des scores.
+ * purger les figures, piocher à l'aveugle par défaut, regarder combien de cartes
+ * il reste aux autres avant d'annoncer, ne jamais garder une combinaison pour
+ * plus tard, et — quand c'est à lui de donner — choisir la taille de main qui le
+ * sert au tableau des scores.
  */
 
 const BOT_PREFIX = 'bot:';
@@ -41,57 +43,6 @@ export function botProfile(index: number): BotProfile {
     pseudo: BOT_NAMES[index % BOT_NAMES.length],
     avatar: BOT_AVATARS[index % BOT_AVATARS.length],
   };
-}
-
-/* ------------------------------------------------------------------ */
-/* Lecture du journal                                                  */
-/* ------------------------------------------------------------------ */
-
-/**
- * Ce que le journal apprend sur un adversaire.
- *
- * Un joueur qui pose trois cartes par tour et n'en remonte qu'une descend vite :
- * c'est le signal du §9.3, et c'est ce qui doit dissuader d'annoncer à la limite
- * du seuil. On mesure donc le rythme de délestage, pas la valeur des mains — que
- * personne ne connaît.
- */
-export interface OpponentRead {
-  /** Cartes lâchées, moins les cartes reprises. Plus c'est haut, plus il descend. */
-  shed: number;
-  /** A-t-il ramassé dans la défausse ? Signe qu'il construit une combinaison. */
-  picked: number;
-}
-
-export function readOpponents(log: readonly RoundEvent[]): Record<string, OpponentRead> {
-  const reads: Record<string, OpponentRead> = {};
-  const of = (id: string): OpponentRead => (reads[id] ??= { shed: 0, picked: 0 });
-  for (const event of log) {
-    switch (event.type) {
-      case 'discard':
-        of(event.playerId).shed += event.combo.cards.length;
-        break;
-      case 'draw-stock':
-        of(event.playerId).shed -= 1;
-        break;
-      case 'draw-discard':
-        of(event.playerId).shed -= 1;
-        of(event.playerId).picked += 1;
-        break;
-      default:
-        break;
-    }
-  }
-  return reads;
-}
-
-/** Cartes déjà tombées et vues de tous : la mémoire du compteur de cartes. */
-export function seenCards(log: readonly RoundEvent[]): Card[] {
-  const seen: Card[] = [];
-  for (const event of log) {
-    if (event.type === 'deal') seen.push(event.upCard);
-    else if (event.type === 'discard') seen.push(...event.combo.cards);
-  }
-  return seen;
 }
 
 /* ------------------------------------------------------------------ */

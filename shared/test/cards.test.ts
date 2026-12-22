@@ -6,9 +6,7 @@ import {
   cardValue,
   fullDeck,
   handValue,
-  hashSeed,
   isJoker,
-  mulberry32,
   shuffle,
   sortHand,
   sortHandBy,
@@ -76,26 +74,26 @@ describe('paquet', () => {
 
 describe('battage', () => {
   it('est reproductible à graine égale', () => {
-    const a = shuffle(fullDeck(false), mulberry32(hashSeed('graine')));
-    const b = shuffle(fullDeck(false), mulberry32(hashSeed('graine')));
+    const a = shuffle(fullDeck(false), 'graine');
+    const b = shuffle(fullDeck(false), 'graine');
     expect(a).toEqual(b);
   });
 
   it('diffère d’une graine à l’autre', () => {
-    const a = shuffle(fullDeck(false), mulberry32(hashSeed('une')));
-    const b = shuffle(fullDeck(false), mulberry32(hashSeed('autre')));
+    const a = shuffle(fullDeck(false), 'une');
+    const b = shuffle(fullDeck(false), 'autre');
     expect(a).not.toEqual(b);
   });
 
   it('conserve toutes les cartes', () => {
-    const shuffled = shuffle(fullDeck(true), mulberry32(hashSeed('x')));
+    const shuffled = shuffle(fullDeck(true), 'x');
     expect(new Set(shuffled.map(cardId)).size).toBe(54);
   });
 
   it('ne modifie pas le paquet d’origine', () => {
     const deck = fullDeck(false);
     const before = [...deck];
-    shuffle(deck, mulberry32(1));
+    shuffle(deck, '1');
     expect(deck).toEqual(before);
   });
 });

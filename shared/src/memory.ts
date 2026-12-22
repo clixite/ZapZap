@@ -29,14 +29,16 @@ import type { Card, RoundEvent } from './types';
  * tenue de comptes, pas le raisonnement.
  *
  *  - **`dead`** — les cartes qui dorment dans la défausse, hors d'atteinte.
- *    Elles ne reviendront pas dans une main de cette manche, sauf remélange ;
+ *    Elles ne reviendront pas dans une main de cette manche, sauf remélange.
+ *    Ce sont celles que le moteur a enterrées, à chaque étape du tour — sauf la
+ *    main d'un joueur qui quitte la table, enterrée sans que personne la voie ;
  *  - **`held`** — les cartes qu'on a vu quelqu'un *ramasser* et qu'il n'a pas
  *    reposées depuis. Celles-là, on sait qui les a. C'est le prix que paie un
  *    joueur qui préfère la défausse au talon, et c'est pour cette raison que
  *    piocher à l'aveugle est le coup par défaut.
  */
 export interface RoundMemory {
-  /** Dans la défausse, plus ramassables — sauf la dernière pose, encore en jeu. */
+  /** Enterrées dans la défausse. Les poses encore à prendre n'y sont pas. */
   dead: Card[];
   /** Ce que l'on sait de la main de chacun, faute qu'il l'ait cachée. */
   held: Record<string, Card[]>;
@@ -47,18 +49,39 @@ export interface RoundMemory {
 /**
  * Rejoue le journal et en tire ce que la table sait.
  *
- * La subtilité est la **dernière pose** : elle est sur la défausse, donc visible
- * de tous, mais elle est encore ramassable par le joueur suivant. La compter
- * parmi les cartes mortes serait faux — c'est précisément la seule que
- * quelqu'un peut encore récupérer. Elle est donc exclue, ce qui explique le
- * suivi de `pending` ci-dessous.
+ * La subtilité est ce qui est **encore à prendre**, visible de tous mais pas
+ * mort. Il y a jusqu'à deux poses dans ce cas : la défausse du tour précédent,
+ * où celui qui joue peut puiser jusqu'à ce qu'il ait pioché, et la sienne, que
+ * le suivant pourra prendre. Rien n'est donc enterré à la pose : c'est la pioche
+ * qui clôt le tour, ici comme dans `endTurn`.
  */
 export function readRoundMemory(log: readonly RoundEvent[]): RoundMemory {
   let dead: Card[] = [];
   const held: Record<string, Card[]> = {};
   let reshuffled = false;
-  /** La pose du tour précédent : sur la table, mais encore à prendre. */
+  /** La défausse du tour précédent : à prendre par celui qui joue. */
   let live: Card[] = [];
+  /** Ce que celui qui joue vient de poser, à prendre une fois son tour fini. */
+  let pending: Card[] = [];
+
+  /**
+   * Ces cartes viennent d'être vues ailleurs : plus personne d'autre ne les tient.
+   *
+   * On les retire de toutes les mains, pas seulement de celle du joueur. Une
+   * manche commencée avant une mise à jour garde un journal où il manque à
+   * certaines poses la carte reprise ensuite ; sans ce passage, elle resterait
+   * affichée chez deux joueurs à la fois jusqu'à la donne suivante.
+   */
+  const seenElsewhere = (cards: readonly Card[]) => {
+    const seen = new Set(cards.map(cardId));
+    for (const id of Object.keys(held)) held[id] = held[id].filter((c) => !seen.has(cardId(c)));
+  };
+
+  const endTurn = () => {
+    dead = dead.concat(live);
+    live = pending;
+    pending = [];
+  };
 
   for (const event of log) {
     switch (event.type) {
@@ -68,26 +91,30 @@ export function readRoundMemory(log: readonly RoundEvent[]): RoundMemory {
         live = [event.upCard];
         break;
 
-      case 'discard': {
-        // Ce qui était ramassable ne l'est plus : ça rejoint le tas mort.
-        dead = dead.concat(live);
-        live = [...event.combo.cards];
-        // Poser une carte qu'on nous avait vu ramasser, c'est la rendre.
-        const known = held[event.playerId];
-        if (known) {
-          const posed = new Set(event.combo.cards.map(cardId));
-          held[event.playerId] = known.filter((c) => !posed.has(cardId(c)));
+      case 'discard':
+        // Une pose encore en attente veut dire que son auteur a quitté la table
+        // sans piocher : personne n'a pu la reprendre, elle est enterrée aussi.
+        if (pending.length > 0) {
+          endTurn();
+          endTurn();
         }
+        pending = [...event.combo.cards];
+        // Poser une carte qu'on nous avait vu ramasser, c'est la rendre.
+        seenElsewhere(event.combo.cards);
         break;
-      }
+
+      case 'draw-stock':
+        endTurn();
+        break;
 
       case 'draw-discard': {
         // Reprise dans la défausse : tout le monde a vu quelle carte, et chez
         // qui elle part.
         const taken = cardId(event.card);
         live = live.filter((c) => cardId(c) !== taken);
-        dead = dead.filter((c) => cardId(c) !== taken);
+        seenElsewhere([event.card]);
         held[event.playerId] = [...(held[event.playerId] ?? []), event.card];
+        endTurn();
         break;
       }
 
@@ -101,7 +128,8 @@ export function readRoundMemory(log: readonly RoundEvent[]): RoundMemory {
          * une certitude devenue fausse — le pire des états.
          *
          * Ce que l'on sait des mains, en revanche, reste vrai : ces cartes-là
-         * sont chez quelqu'un, pas dans le tas remélangé.
+         * sont chez quelqu'un, pas dans le tas remélangé. Les deux poses encore
+         * sur la table n'y retournent pas non plus.
          */
         dead = [];
         reshuffled = true;

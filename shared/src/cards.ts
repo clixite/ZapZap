@@ -1,3 +1,4 @@
+import { uniformBelow, wordStream } from './random';
 import type { Card, CardId, Rank, Suit } from './types';
 
 /**
@@ -73,11 +74,11 @@ export function fullDeck(withJokers: boolean): Card[] {
 /* ------------------------------------------------------------------ */
 
 /**
- * Générateur déterministe : à graine égale, distribution égale.
+ * Un petit générateur déterministe, pour ce qui n'a pas à rester secret.
  *
- * Ce n'est pas un détail de test. Le serveur redémarre, les parties en cours
- * sont ressuscitées depuis SQLite ; sans distribution reproductible il faudrait
- * persister chaque main à chaque coup.
+ * `hashSeed` et `mulberry32` ne tiennent que sur 32 bits, ce qui s'énumère : ils
+ * conviennent au choix du premier donneur, que toute la table voit, et aux
+ * simulations. Jamais à des cartes — c'est le travail de `shuffle`.
  */
 export function mulberry32(seed: number): () => number {
   let a = seed >>> 0;
@@ -98,11 +99,19 @@ export function hashSeed(text: string): number {
   return h >>> 0;
 }
 
-/** Battage de Fisher-Yates, sur une copie. */
-export function shuffle<T>(items: readonly T[], rand: () => number): T[] {
+/**
+ * Battage de Fisher-Yates, sur une copie.
+ *
+ * Prend une clé, pas un générateur : ce qui bat les cartes n'est pas un choix de
+ * l'appelant. À clé égale, le battage est égal — les tests et le banc d'essai
+ * rejouent des parties entières là-dessus — et sans la clé il ne se devine pas,
+ * à condition qu'elle porte la graine secrète de la table en entier.
+ */
+export function shuffle<T>(items: readonly T[], key: string): T[] {
+  const nextWord = wordStream(key);
   const out = [...items];
   for (let i = out.length - 1; i > 0; i--) {
-    const j = Math.floor(rand() * (i + 1));
+    const j = uniformBelow(i + 1, nextWord);
     [out[i], out[j]] = [out[j], out[i]];
   }
   return out;
