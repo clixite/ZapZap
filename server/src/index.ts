@@ -4,8 +4,11 @@ import { magicLinkRoutes } from './auth/magicLink';
 import { createApp } from './app';
 import { config } from './config';
 import { openDatabase } from './db/db';
+import { GuestPurge } from './db/guestPurge';
 import { UsersRepo } from './db/users.repo';
 import { createMailer } from './mail/mailer';
+import { stillAwaited } from './push/awaited';
+import { turnMessage } from './push/messages';
 import { PushService } from './push/push';
 import type { Room } from './rooms/Room';
 import { RoomManager } from './rooms/RoomManager';
@@ -25,15 +28,20 @@ const io = new Server(http, {
   // Le client est servi par le même processus : aucune origine tierce à
   // autoriser. En développement, Vite fait proxy, donc même origine également.
   cors: { origin: false },
-  // Un téléphone qui passe du wifi à la 4G doit pouvoir reprendre sa session
-  // plutôt que d'en ouvrir une nouvelle et de perdre sa place à table.
-  connectionStateRecovery: { maxDisconnectionDuration: 120_000 },
   /*
-   * Les vues de partie se compressent très bien — ce sont des objets JSON
-   * répétitifs — et Socket.IO ne compresse rien par défaut. Le seuil évite de
-   * payer le coût du dégonflage sur les petits messages, où il ne rapporte rien.
+   * Ni compression, ni reprise de session : ce sont elles, et non les parties,
+   * qui bornaient le nombre de joueurs. Mesuré à 5 000 connexions et 1 250
+   * tables, sur quatre cœurs réservés :
+   *
+   *  - la compression gardait un contexte par connexion et faisait passer toutes
+   *    les vues par une même file. 1 788 Mo, 89 % d'un cœur et 97 ms d'attente
+   *    au 95e centile ; sans elle, 525 Mo, 39 % et 6 ms. Une vue pèse environ
+   *    2 Ko depuis que les photos et le journal n'y sont plus ;
+   *  - la reprise de session retenait chaque message pendant deux minutes, pour
+   *    rien : à chaque connexion, le client redemande sa table et reçoit une vue
+   *    complète, qui remplace aussitôt ce qu'on lui rejouerait.
    */
-  perMessageDeflate: { threshold: 1024 },
+  perMessageDeflate: false,
 });
 
 /**
@@ -44,21 +52,23 @@ const io = new Server(http, {
  * savoir laquelle rouvrir, la main du joueur ne regarde personne.
  */
 function notifyAwaited(room: Room, playerId: string): void {
-  const opponents = room.state.players.filter((p) => p.id !== playerId).length;
+  const opponents = room.state.players.length - 1;
   void push
-    .notify(playerId, {
-      title: 'ZapZap — c’est à vous',
-      body: `Table ${room.code}, ${opponents} adversaire${opponents > 1 ? 's' : ''} vous attend${opponents > 1 ? 'ent' : ''}.`,
-      url: `/table/${room.code}`,
-    })
-    .catch(() => {
-      // Le service de push est injoignable : rien à faire de plus ici, les
-      // abonnements morts sont nettoyés dans `notify`.
-    });
+    .notify(
+      playerId,
+      (locale) => turnMessage(locale, room.code, opponents),
+      () => stillAwaited(rooms, playerId),
+    )
+    .catch((error) => console.error('[push] notification impossible :', error));
 }
 
 rooms = new RoomManager(io, db, {}, (room) => recordGameOver(users, room), notifyAwaited);
 registerHandlers({ io, rooms, users });
+// Ouvrir l'application, c'est voir la liste de ses parties : plus rien à rappeler.
+io.on('connection', (socket) => push.cancelReminder(socket.data.userId as string));
+
+const guestPurge = new GuestPurge(db, (userId) => rooms?.findRoomOf(userId) !== undefined, config.guestRetentionDays);
+guestPurge.start();
 
 http.listen(config.port, () => {
   console.log(`ZapZap écoute sur le port ${config.port} — ${config.publicUrl}`);
@@ -67,6 +77,8 @@ http.listen(config.port, () => {
 function shutdown(signal: string): void {
   console.log(`${signal} reçu, arrêt.`);
   rooms?.stop();
+  push.stop();
+  guestPurge.stop();
   void io.close();
   http.close(() => {
     db.close();

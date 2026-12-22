@@ -164,8 +164,7 @@ function openDealing(state: GameState, roundIndex: number, dealerSeat: number): 
 function dealRound(state: GameState, handSize: number): void {
   const round = state.round!;
   const players = activePlayers(state);
-  const rand = mulberry32(hashSeed(`${state.seed}:round:${round.roundIndex}`));
-  const deck = shuffle(fullDeck(state.variants.jokers), rand);
+  const deck = shuffle(fullDeck(state.variants.jokers), `${state.seed}:round:${round.roundIndex}`);
 
   const hands: RoundState['hands'] = {};
   players.forEach((p, i) => {
@@ -549,7 +548,9 @@ export function applyAction(prev: GameState, action: GameAction): EngineResult {
       round.hands[action.playerId] = sortHand(remaining);
       round.pendingDiscard = { playerId: action.playerId, combo };
       round.turnStep = 'draw';
-      round.log.push({ type: 'discard', playerId: action.playerId, combo });
+      // Le journal garde sa propre copie : c'est une archive, et la pose, elle,
+      // continue de vivre sur la table, où le joueur suivant peut y puiser.
+      round.log.push({ type: 'discard', playerId: action.playerId, combo: { kind, cards: [...combo.cards] } });
       return { ok: true, state };
     }
 
@@ -564,8 +565,10 @@ export function applyAction(prev: GameState, action: GameAction): EngineResult {
           // Pioche épuisée : on remélange les cartes enterrées. La défausse
           // ramassable reste sur la table, elle est encore en jeu.
           if (round.discardPile.length === 0) return err('ILLEGAL_DRAW');
-          const rand = mulberry32(hashSeed(`${state.seed}:reshuffle:${round.roundIndex}:${round.log.length}`));
-          round.stock = shuffle(round.discardPile, rand);
+          round.stock = shuffle(
+            round.discardPile,
+            `${state.seed}:reshuffle:${round.roundIndex}:${round.log.length}`,
+          );
           round.log.push({ type: 'reshuffle', cards: round.discardPile.length });
           round.discardPile = [];
         }
@@ -574,11 +577,17 @@ export function applyAction(prev: GameState, action: GameAction): EngineResult {
         round.log.push({ type: 'draw-stock', playerId: action.playerId });
       } else {
         if (!round.lastDiscard) return err('ILLEGAL_DRAW');
+        const { playerId: author, combo } = round.lastDiscard;
         const wanted = cardFromId(action.from.cardId);
-        const pickable = pickableFrom(round.lastDiscard.combo);
-        if (!pickable.some((c) => sameCard(c, wanted))) return err('ILLEGAL_DRAW');
-        const idx = round.lastDiscard.combo.cards.findIndex((c) => sameCard(c, wanted));
-        const [card] = round.lastDiscard.combo.cards.splice(idx, 1);
+        const card = pickableFrom(combo).find((c) => sameCard(c, wanted));
+        if (!card) return err('ILLEGAL_DRAW');
+        // Une pose neuve plutôt qu'un retrait en place : `structuredClone`
+        // conserve les partages, donc rogner ce tableau rognerait aussi tout ce
+        // qui le référence ailleurs dans l'état.
+        round.lastDiscard = {
+          playerId: author,
+          combo: { ...combo, cards: combo.cards.filter((c) => c !== card) },
+        };
         round.hands[action.playerId] = sortHand([...(round.hands[action.playerId] ?? []), card]);
         round.log.push({ type: 'draw-discard', playerId: action.playerId, card });
       }

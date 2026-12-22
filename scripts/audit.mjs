@@ -16,15 +16,8 @@
 
 import { spawnSync } from 'node:child_process';
 
-const EXCEPTIONS = {
-  'GHSA-x8j4-g9rr-8j87': {
-    until: '2027-03-31',
-    why:
-      'react-router 6, sans correctif avant la version 7 : une adresse faite de milliers de barres ' +
-      'obliques fige l’onglet de celui qui l’ouvre (0,1 s à 16 000, 0,7 s à 60 000). ' +
-      'Rien n’atteint le serveur ni les autres joueurs. Se règle en montant react-router-dom en 7.',
-  },
-};
+/** Par identifiant d'avis : `{ until: 'AAAA-MM-JJ', why: '…' }`. */
+const EXCEPTIONS = {};
 
 const BLOCKING = new Set(['high', 'critical']);
 

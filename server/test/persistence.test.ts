@@ -88,7 +88,7 @@ describe('au démarrage', () => {
     for (const name of Object.keys(broken)) expect(restored.get(name), name).toBeUndefined();
 
     // Chacune est nommée dans le journal, et gardée telle quelle pour qui voudra la réparer.
-    const journal = logged.mock.calls.map((call) => call.join(' ')).join('\n');
+    const journal = logged.mock.calls.map((call: unknown[]) => call.join(' ')).join('\n');
     const aside = db.prepare('SELECT code, state, reason FROM live_rooms_aside ORDER BY code').all() as {
       code: string;
       state: string;

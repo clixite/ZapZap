@@ -14,6 +14,7 @@ import {
   type Player,
 } from '@zapzap/shared';
 import type { UsersRepo } from '../db/users.repo';
+import { profileSchema } from '../profile';
 import { RateLimiter } from '../rateLimit';
 import { normalizeCode } from '../rooms/roomCodes';
 import type { RoomManager } from '../rooms/RoomManager';
@@ -85,13 +86,6 @@ const drawSchema = z.union([
   z.object({ source: z.literal('discard'), cardId: cardIdSchema }),
 ]);
 const joinSchema = z.object({ code: z.string().min(1).max(16) });
-const profileSchema = z.object({
-  // Un pseudo est affiché à toute la table, y compris sur les parties
-  // publiques : on le borne, on retire les caractères de contrôle, et le reste
-  // relève du signalement, pas du filtre automatique.
-  pseudo: z.string().trim().min(1).max(20),
-  avatar: z.string().trim().min(1).max(8),
-});
 
 /** Parties simultanées par joueur : au-delà, il sème des tables sans les jouer. */
 const MAX_ACTIVE_ROOMS = 5;
