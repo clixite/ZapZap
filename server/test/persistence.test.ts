@@ -1,10 +1,11 @@
 import type { Server } from 'socket.io';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { GameState } from '@zapzap/shared';
+import { cardFromId, cardId, type GameState } from '@zapzap/shared';
 import { openDatabase, type Db } from '../src/db/db';
 import { UsersRepo } from '../src/db/users.repo';
 import type { Room } from '../src/rooms/Room';
 import { RoomManager } from '../src/rooms/RoomManager';
+import { viewFor } from '../src/sockets/views';
 import { jpeg } from './helpers/jpeg';
 
 /**
@@ -143,6 +144,39 @@ describe('au démarrage', () => {
     expect(facingRun(before)).toMatchObject({ ok: false, error: 'ILLEGAL_DRAW' });
     expect(facingRun({ ...before, pickMiddle: false })).toMatchObject({ ok: false, error: 'ILLEGAL_DRAW' });
     expect(facingRun({ ...before, pickMiddle: true })).toMatchObject({ ok: true });
+    expect(logged).not.toHaveBeenCalled();
+  });
+
+  it('remet dans l’ordre une suite enregistrée par enseigne, et la partie continue', () => {
+    const { code, state } = savedGame();
+    const cards = (ids: string) => ids.split(' ').map(cardFromId);
+    const { id: playerId } = state.players.find((p) => p.seat === state.round!.currentSeat)!;
+    const [next] = state.players.filter((p) => p.id !== playerId);
+    // Ce que la version d'avant écrivait : 2♥ 3♥ A♦ 4♦, et une autre pose qui attend.
+    const round = {
+      ...state.round,
+      turnStep: 'draw',
+      lastDiscard: { playerId: next.id, combo: { kind: 'run', cards: cards('H2 H3 D1 D4') } },
+      pendingDiscard: { playerId, combo: { kind: 'run', cards: cards('S9 S11 C10') } },
+    };
+    const draw = (wanted: string) => {
+      put(code, { version: 2, ...state, variants: { ...state.variants, sameSuitRuns: false }, round });
+      const room = open().get(code)!;
+      const seen = viewFor(room.state, playerId).round!;
+      expect(seen.lastDiscard!.combo).toEqual({ kind: 'run', cards: cards('D1 H2 H3 D4') });
+      expect(seen.pendingDiscard!.combo).toEqual({ kind: 'run', cards: cards('S9 C10 S11') });
+      expect(seen.drawOptions!.map((option) => option.cardId)).toEqual(['D1', 'D4']);
+      return { room, result: room.apply({ type: 'DRAW', playerId, from: { source: 'discard', cardId: wanted } }) };
+    };
+
+    expect(draw('H3').result).toMatchObject({ ok: false, error: 'ILLEGAL_DRAW' });
+    expect(draw('D1').result.ok).toBe(true);
+    const { room, result } = draw('D4');
+    expect(result.ok).toBe(true);
+    // La pose en attente devient celle qu'on prend, dans l'ordre elle aussi.
+    expect(viewFor(room.state, next.id).round!.lastDiscard!.combo.cards).toEqual(cards('S9 C10 S11'));
+    const [single] = room.state.round!.hands[next.id];
+    expect(room.apply({ type: 'DISCARD', playerId: next.id, cardIds: [cardId(single)] }).ok).toBe(true);
     expect(logged).not.toHaveBeenCalled();
   });
 
