@@ -7,7 +7,7 @@ import { dirname, join } from 'node:path';
 import express from 'express';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { LINK_RETRY_MS, magicLinkRoutes } from '../src/auth/magicLink';
-import { readToken } from '../src/auth/tokens';
+import { readToken, signToken } from '../src/auth/tokens';
 import { openDatabase, type Db } from '../src/db/db';
 import { sweepStale } from '../src/db/housekeeping';
 import { UsersRepo } from '../src/db/users.repo';
@@ -35,7 +35,8 @@ beforeEach(async () => {
   app.use(express.json());
   // Aucun e-mail ne part : la boîte aux lettres est cette variable.
   const mailer = { enabled: true, provider: 'console' as const, sendMagicLink: async (_: string, sent: string) => void (link = sent) };
-  app.use('/api', magicLinkRoutes(db, users, mailer));
+  // Zoé joue une partie en ce moment.
+  app.use('/api', magicLinkRoutes(db, users, mailer, (id) => (id === 'u_zoe' ? [{ phase: 'playing' }] : [])));
   http = createServer(app);
   await new Promise<void>((resolve) => http.listen(0, resolve));
   url = `http://localhost:${(http.address() as AddressInfo).port}`;
@@ -51,10 +52,10 @@ afterEach(async () => {
 const device = () => randomBytes(32).toString('base64url');
 const later = (ms: number) => vi.setSystemTime(Date.now() + ms);
 
-async function receiveLink(email = 'nico@exemple.be'): Promise<string> {
+async function receiveLink(email = 'nico@exemple.be', bearer = ''): Promise<string> {
   await fetch(`${url}/api/auth/magic-link`, {
     method: 'POST',
-    headers: { 'content-type': 'application/json' },
+    headers: { 'content-type': 'application/json', authorization: `Bearer ${bearer}` },
     body: JSON.stringify({ email }),
   });
   return new URL(link).searchParams.get('t')!;
@@ -146,6 +147,69 @@ describe('un lien dont la réponse s’est perdue', () => {
     expect((await fetch(`${url}/api/auth/verify?t=${token}`)).status).toBe(500);
     failing.mockRestore();
     expect(await open(token)).toMatch(/^u_/);
+  });
+});
+
+/** L'appareil qui ouvre le lien a déjà un compte : il demande d'abord lequel arriverait. */
+describe('avant de remplacer un compte', () => {
+  const player = (id: string, pseudo: string, email?: string) => {
+    if (email) users.createWithEmail(id, pseudo, '⚡', email);
+    else users.create(id, pseudo, '⚡');
+    return signToken(id);
+  };
+  async function peek(token: string, bearer: string, proof?: string): Promise<unknown> {
+    const res = await fetch(`${url}/api/auth/link/peek`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', authorization: `Bearer ${bearer}`, ...(proof && { 'x-zapzap-device': proof }) },
+      body: JSON.stringify({ link: token }),
+    });
+    const body = (await res.json()) as { error?: string };
+    return body.error ? `${res.status} ${body.error}` : body;
+  }
+
+  it('dit quel compte ce lien ouvre et ce qu’on quitte, sans rien consommer', async () => {
+    const zoe = player('u_zoe', 'Zoé');
+    player('u_nico', 'Nico', 'nico@exemple.be');
+    const token = await receiveLink();
+    for (let i = 0; i < 2; i++) {
+      expect(await peek(token, zoe)).toEqual({
+        opens: { id: 'u_nico', pseudo: 'Nico', games: 0 },
+        here: { id: 'u_zoe', games: 0, playing: true },
+      });
+    }
+    expect(await open(token)).toBe('u_nico');
+  });
+
+  it('… l’invité que le lien rattache, encore sans adresse après la question', async () => {
+    const zoe = player('u_zoe', 'Zoé');
+    const token = await receiveLink('invite@exemple.be', player('u_invite', 'Invité'));
+    expect(await peek(token, zoe)).toMatchObject({ opens: { id: 'u_invite', pseudo: 'Invité' } });
+    expect(users.get('u_invite')!.isGuest).toBe(true);
+  });
+
+  it('… ou un compte tout neuf, qui n’existe pas encore', async () => {
+    const zoe = player('u_zoe', 'Zoé');
+    const token = await receiveLink('personne@exemple.be');
+    expect(await peek(token, zoe)).toMatchObject({ opens: { id: null, pseudo: 'Joueur', games: 0 } });
+    expect(users.getByEmail('personne@exemple.be')).toBeNull();
+  });
+
+  it('refuse un lien inconnu, périmé, ou déjà servi à un autre appareil', async () => {
+    const zoe = player('u_zoe', 'Zoé');
+    expect(await peek('inconnu', zoe)).toBe(EXPIRED);
+    const token = await receiveLink();
+    const phone = device();
+    const opened = await open(token, phone);
+    expect(await peek(token, zoe, phone)).toMatchObject({ opens: { id: opened } });
+    expect(await peek(token, zoe, device())).toBe(EXPIRED);
+    expect(await peek(token, zoe)).toBe(EXPIRED);
+    const late = await receiveLink('tard@exemple.be');
+    later(16 * 60_000);
+    expect(await peek(late, zoe)).toBe(EXPIRED);
+  });
+
+  it('ne répond qu’à qui a un compte', async () => {
+    expect(await peek(await receiveLink(), 'pas-un-jeton')).toBe('401 INVALID_TOKEN');
   });
 });
 

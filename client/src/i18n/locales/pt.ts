@@ -587,6 +587,8 @@ export const pt: Messages = {
 
   verify: {
     checking: 'A verificar a ligação…',
+    another: 'Mudar de conta?',
+    opens: (name, games) => `Esta ligação abre outra conta: ${name}, ${count.game(games)}.`,
     invalid: 'Ligação inválida ou expirada',
     invalidDetail: 'Uma ligação mágica só vive quinze minutos. Peça outra a partir do seu perfil.',
     home: 'Voltar ao início',

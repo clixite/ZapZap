@@ -583,6 +583,8 @@ export const ro: Messages = {
 
   verify: {
     checking: 'Se verifică linkul…',
+    another: 'Schimbi contul?',
+    opens: (name, games) => `Acest link deschide alt cont: ${name}, ${count.game(games)}.`,
     invalid: 'Link invalid sau expirat',
     invalidDetail: 'Un link magic trăiește doar cincisprezece minute. Cere altul din profilul tău.',
     home: 'Înapoi la început',
