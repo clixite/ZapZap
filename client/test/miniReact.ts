@@ -10,14 +10,15 @@ import { createRequire } from 'node:module';
  * quand une dépendance change, puis rejouer — et on regarde ce que le composant
  * rend.
  *
- * Usage : `vi.mock('react', () => import('./miniReact'))`, puis `mount`.
+ * Usage : `vi.mock('react', () => import('./miniReact'))`, puis `mount`. Pour un
+ * écran entier, composants imbriqués compris : `screen.ts`.
  */
 // Le vrai React par `require` : l'importer d'ici reviendrait au bouchon lui-même.
 const real = createRequire(import.meta.url)('react') as typeof import('react');
-export const { isValidElement, memo } = real;
+export const { createElement, isValidElement, memo, lazy, Suspense, Fragment } = real;
 
 type Cleanup = (() => void) | void;
-interface Cell {
+export interface Cell {
   value?: unknown;
   deps?: readonly unknown[];
   cleanup?: Cleanup;
@@ -72,8 +73,33 @@ export function useEffect(run: () => Cleanup, deps?: readonly unknown[]): void {
 }
 export const useLayoutEffect = useEffect;
 
-export function useSyncExternalStore<T>(_subscribe: unknown, snapshot: () => T): T {
-  return snapshot();
+export function useSyncExternalStore<T>(subscribe: (changed: () => void) => () => void, snapshot: () => T): T {
+  const [, redraw] = useState({});
+  const shown = snapshot();
+  useEffect(() => subscribe(() => void (Object.is(snapshot(), shown) || redraw({}))), [shown]);
+  return shown;
+}
+
+/** Rend un composant avec sa mémoire à lui, puis rend la main à celui qui l'entoure. */
+export function renderWith<P>(own: Cell[], redraw: () => void, component: (props: P) => unknown, props: P): unknown {
+  const outer = [cells, index, rerender] as const;
+  [cells, index, rerender] = [own, 0, redraw];
+  try {
+    return component(props);
+  } finally {
+    [cells, index, rerender] = outer;
+  }
+}
+
+/** Joue les effets que le dernier rendu a laissés en attente. */
+export function runEffects(own: Cell[]): void {
+  for (const cell of own) {
+    if (!cell.run) continue;
+    const run = cell.run;
+    cell.run = undefined;
+    cell.cleanup?.();
+    cell.cleanup = run();
+  }
 }
 
 export function mount<P>(component: (props: P) => unknown, props: P) {
@@ -91,17 +117,10 @@ export function mount<P>(component: (props: P) => unknown, props: P) {
     do {
       again = false;
       if (++passes > 25) throw new Error('Trop de rendus d’affilée');
-      [cells, index, rerender] = [own, 0, render];
-      output = component(current);
+      output = renderWith(own, render, component, current);
     } while (again);
     rendering = false;
-    for (const cell of own) {
-      if (!cell.run) continue;
-      const run = cell.run;
-      cell.run = undefined;
-      cell.cleanup?.();
-      cell.cleanup = run();
-    }
+    runEffects(own);
   };
   render();
   return {
@@ -126,7 +145,7 @@ export function find(node: unknown, match: (node: Node) => boolean): Node[] {
   return [...(match(own) ? [own] : []), ...find(own.props.children, match)];
 }
 
-function textOf(node: unknown): string {
+export function textOf(node: unknown): string {
   if (typeof node === 'string' || typeof node === 'number') return String(node);
   if (Array.isArray(node)) return node.map(textOf).join(' ');
   if (real.isValidElement<{ children?: unknown }>(node)) return textOf(node.props.children);
