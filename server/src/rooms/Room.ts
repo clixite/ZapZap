@@ -39,7 +39,18 @@ export interface RoomOptions {
   turnTimeoutMs?: number;
   disconnectGraceMs?: number;
   scoringAutoAdvanceMs?: number;
+  /** Étalement des tables relues au démarrage, voir `RESTORE_SPREAD_MS`. */
+  restoreSpreadMs?: number;
 }
+
+/**
+ * Fenêtre dans laquelle les tables relues au démarrage reprennent leur jeu.
+ *
+ * Toutes repartiraient sinon dans la même milliseconde, au moment précis où
+ * tous les joueurs se reconnectent. Trois secondes de décalage au plus : le
+ * temps d'une reconnexion, personne ne le remarque.
+ */
+const RESTORE_SPREAD_MS = 3_000;
 
 /**
  * Une table.
@@ -63,6 +74,8 @@ export class Room {
   /** Clé du tour courant : sert à ne pas réarmer le minuteur pour rien. */
   private lastTurnKey: string | null = null;
   private disposed = false;
+  /** Décalage du premier coup automatique, le temps du constructeur d'une table relue. */
+  private restoreDelayMs = 0;
 
   /**
    * Statistiques de session, accumulées manche après manche.
@@ -111,7 +124,16 @@ export class Room {
       // Une partie ressuscitée déjà finie a déjà été comptée avant le
       // redémarrage : la notifier à nouveau doublerait les statistiques.
       this.gameOverNotified = restored.phase === 'game-over';
+      // Personne n'est connecté à un serveur qui démarre, quoi qu'en dise l'état
+      // enregistré. Le remettre d'équerre avant la première décision, pas
+      // après : une table où tout le monde est en pause se croyait regardée et
+      // repartait toute seule.
+      for (const player of restored.players) {
+        if (!isBotId(player.id)) player.connected = false;
+      }
+      this.restoreDelayMs = Math.floor(Math.random() * (this.options.restoreSpreadMs ?? RESTORE_SPREAD_MS));
       this.afterChange();
+      this.restoreDelayMs = 0;
     }
   }
 
@@ -356,10 +378,7 @@ export class Room {
     if (this.state.pace === 'async') {
       // Chacun peut relancer : la table n'est bloquée que si plus personne
       // n'est en mesure de le faire.
-      const awake = this.state.players.filter(
-        (p) => !p.eliminated && !isBotId(p.id) && !p.away,
-      );
-      if (awake.length > 0) return null;
+      if (this.state.players.some((p) => this.isAwake(p))) return null;
       return this.state.players.find((p) => !p.eliminated) ?? null;
     }
 
@@ -378,8 +397,36 @@ export class Room {
     return this.state.players.some((p) => !isBotId(p.id) && p.connected);
   }
 
+  /** Un humain encore en jeu et qui tient sa place : la partie peut l'attendre. */
+  private isAwake(player: Player): boolean {
+    return !isBotId(player.id) && !player.eliminated && !player.away;
+  }
+
+  /**
+   * Plus personne pour qui jouer.
+   *
+   * Au redémarrage du serveur, chaque table asynchrone dont le joueur attendu
+   * est en pause reprenait sa partie toute seule, à un coup par 800 ms, vers
+   * zéro socket — et comme chaque coup rafraîchit `updatedAt`, le balayage ne
+   * la fermait jamais. Trente tables restaurées, c'était plusieurs minutes de
+   * processeur et de disque après chaque bascule de conteneur.
+   *
+   * L'absence de spectateur ne suffit pourtant pas à s'arrêter : une table
+   * asynchrone est vide par nature. Tant qu'un humain tient sa place, les robots
+   * finissent leurs tours — quelques coups, pas davantage, puisque la chaîne
+   * s'arrête sur lui et le fait prévenir. S'arrêter avant, c'était laisser la
+   * partie en suspens sur un robot que personne n'attendait plus.
+   *
+   * En temps réel on continue : la table est vide parce que quelqu'un a perdu
+   * sa connexion trente secondes, et elle doit tourner pour lui.
+   */
+  private isDormant(): boolean {
+    if (this.state.pace !== 'async') return false;
+    return !this.isWatched() && !this.state.players.some((p) => this.isAwake(p));
+  }
+
   private scheduleAutoplay(): void {
-    if (this.autoplayTimer) return;
+    if (this.autoplayTimer || this.isDormant()) return;
 
     /*
      * Le décompte s'enchaîne tout seul quand celui qui devrait le faire n'est
@@ -388,7 +435,6 @@ export class Room {
      */
     const advancer = this.scoringAdvancer();
     if (advancer) {
-      if (this.state.pace === 'async' && this.connectedCount() === 0) return;
       this.autoplayTimer = setTimeout(() => {
         this.autoplayTimer = null;
         if (this.disposed) return;
@@ -411,21 +457,8 @@ export class Room {
 
     const pending = this.pendingPlayer();
     if (!pending || !this.playsItself(pending)) return;
-    /*
-     * Personne ne regarde : on ne joue pour personne.
-     *
-     * Au redémarrage du serveur, chaque table asynchrone dont le joueur attendu
-     * est en pause reprenait sa partie toute seule, à un coup par 800 ms, vers
-     * zéro socket — et comme chaque coup rafraîchit `updatedAt`, le balayage ne
-     * la fermait jamais. Trente tables restaurées, c'était plusieurs minutes de
-     * processeur et de disque après chaque bascule de conteneur.
-     *
-     * En temps réel on continue : la table est vide parce que quelqu'un a perdu
-     * sa connexion trente secondes, et elle doit tourner pour lui.
-     */
-    if (this.state.pace === 'async' && this.connectedCount() === 0) return;
 
-    const delay = this.options.botDelayMs ?? config.botDelayMs;
+    const delay = (this.options.botDelayMs ?? config.botDelayMs) + this.restoreDelayMs;
     this.autoplayTimer = setTimeout(() => {
       this.autoplayTimer = null;
       if (this.disposed) return;
@@ -559,6 +592,13 @@ export class Room {
       clearTimeout(grace);
       this.graceTimers.delete(userId);
     }
+    // Le socket d'abord, l'état ensuite : c'est le changement d'état qui
+    // relance la table, et elle ne repart que si quelqu'un la regarde.
+    // Dans l'autre ordre, elle se croyait encore vide et ne repartait jamais.
+    let set = this.sockets.get(userId);
+    if (!set) this.sockets.set(userId, (set = new Set()));
+    set.add(socket);
+
     // On se fie à l'état, pas au minuteur de grâce : après un redémarrage du
     // serveur, les joueurs sont marqués déconnectés sans qu'aucun minuteur
     // n'existe — conditionner la reconnexion au minuteur les laissait absents
@@ -569,9 +609,6 @@ export class Room {
       this.emitEvent({ type: 'player-reconnected', playerId: userId });
     }
 
-    let set = this.sockets.get(userId);
-    if (!set) this.sockets.set(userId, (set = new Set()));
-    set.add(socket);
     void socket.join(this.code);
     socket.emit('game:view', viewFor(this.state, userId, this.turnDeadline));
   }
