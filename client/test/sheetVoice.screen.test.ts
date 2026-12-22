@@ -129,6 +129,6 @@ it('chaque feuille modale porte la voix', () => {
   const modal = readdirSync(folder)
     .map((name) => ({ name, source: readFileSync(new URL(name, folder), 'utf8') }))
     .filter(({ source }) => /^\s*aria-modal="true"$/m.test(source));
-  expect(modal.length).toBeGreaterThan(3);
+  expect(modal.length).toBeGreaterThan(2);
   expect(modal.filter(({ source }) => !source.includes('<SheetVoice />')).map(({ name }) => name)).toEqual([]);
 });

@@ -4,7 +4,20 @@ import { useT } from '../i18n';
 import { SheetVoice } from './Narrator';
 
 /** Une feuille qui monte du bas de l'écran, par-dessus la table ou le salon. */
-export function BottomSheet({ label, onClose, children }: { label: string; onClose: () => void; children: ReactNode }) {
+export function BottomSheet({
+  label,
+  closeLabel,
+  describedBy,
+  onClose,
+  children,
+}: {
+  label: string;
+  /** Ce que fait un appui à côté, s'il ne fait pas que fermer. */
+  closeLabel?: string;
+  describedBy?: string;
+  onClose: () => void;
+  children: ReactNode;
+}) {
   const t = useT();
   const panel = useModal<HTMLDivElement>(onClose);
   return (
@@ -20,9 +33,10 @@ export function BottomSheet({ label, onClose, children }: { label: string; onClo
       role="dialog"
       aria-modal="true"
       aria-label={label}
+      aria-describedby={describedBy}
     >
       {/* Toucher à côté referme : c'est le geste attendu d'une feuille. */}
-      <button type="button" className="flex-1" aria-label={t.menu.close} onClick={onClose} />
+      <button type="button" className="flex-1" aria-label={closeLabel ?? t.menu.close} onClick={onClose} />
 
       <div className="zz-fade-up zz-scroll max-h-[85%] overflow-y-auto rounded-t-2xl bg-storm-900 p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
         <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-storm-600" aria-hidden="true" />
