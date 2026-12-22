@@ -1,13 +1,14 @@
 import { createServer, type Server as HttpServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import type { Server, Socket } from 'socket.io';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { GameView, PublicUser } from '@zapzap/shared';
 import { createApp } from '../src/app';
 import { signToken } from '../src/auth/tokens';
 import { openDatabase, type Db } from '../src/db/db';
 import { jpegFromDataUrl } from '../src/db/photos';
 import { UsersRepo } from '../src/db/users.repo';
+import { PHOTOS_PER_SECOND } from '../src/rateLimit';
 import { RoomManager } from '../src/rooms/RoomManager';
 import { jpeg } from './helpers/jpeg';
 
@@ -157,6 +158,81 @@ describe('la photo a une adresse', () => {
     }
     expect(statuses[0]).toBe(200);
     expect(statuses.at(-1)).toBe(429);
+  });
+});
+
+describe('le débit des photos', () => {
+  const CAFE = '203.0.113.7';
+  const HOME = '198.51.100.9';
+  const from = (address: string) => ({ 'x-forwarded-for': address });
+  const upload = (userId: string, address: string) =>
+    fetch(`${url}/api/me/photo`, {
+      method: 'PUT',
+      headers: { 'content-type': 'application/json', authorization: `Bearer ${signToken(userId)}`, ...from(address) },
+      body: JSON.stringify({ photo: null }),
+    }).then((res) => res.status);
+  /** Des téléchargements par paquets, comme des navigateurs qui ouvrent la même table. */
+  async function download(path: string, address: string, count: number): Promise<number[]> {
+    const statuses: number[] = [];
+    while (statuses.length < count) {
+      const batch = Array.from({ length: Math.min(60, count - statuses.length) }, async () => {
+        const res = await fetch(url + path, { headers: from(address) });
+        await res.arrayBuffer();
+        return res.status;
+      });
+      statuses.push(...(await Promise.all(batch)));
+    }
+    return statuses;
+  }
+
+  // L'heure ne bouge que si on la bouge : sur une machine chargée, la recharge
+  // suivrait la boucle et le test ne dirait plus rien.
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    users.create('u_a', 'Alice', '⚡');
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('laisse deux cents joueurs de la même adresse découvrir chacun une table de six, puis freine une boucle', async () => {
+    const photo = (await putPhoto('u_a', dataUrl(jpeg(1))))!;
+    expect(new Set(await download(photo, CAFE, 200 * 6))).toEqual(new Set([200]));
+    expect(new Set(await download(photo, CAFE, 120))).toEqual(new Set([429]));
+
+    // Le voisin n'y est pour rien, et le refus ne se met pas en cache : l'image reviendra.
+    expect(await download(photo, HOME, 1)).toEqual([200]);
+    const refused = await fetch(url + photo, { headers: from(CAFE) });
+    expect(refused.status).toBe(429);
+    expect(refused.headers.get('cache-control')).toBe('no-store');
+
+    vi.setSystemTime(Date.now() + 1_000);
+    const next = await download(photo, CAFE, PHOTOS_PER_SECOND + 10);
+    expect(next.filter((status) => status === 200)).toHaveLength(PHOTOS_PER_SECOND);
+  }, 20_000);
+
+  it('compte aussi les adresses de photo inventées', async () => {
+    const guesses = await download(`/api/photo/${'0'.repeat(32)}.jpg`, CAFE, 1_260);
+    expect(guesses[0]).toBe(404);
+    expect(guesses.at(-1)).toBe(429);
+  }, 20_000);
+
+  it('borne les envois d’une adresse, quel que soit le nombre de comptes', async () => {
+    const ids = Array.from({ length: 10 }, (_, i) => `u_cafe_${i}`);
+    for (const id of ids) users.create(id, id, '⚡');
+    const statuses: number[] = [];
+    for (const id of ids) for (let i = 0; i < 15; i++) statuses.push(await upload(id, CAFE));
+    // Trente personnes qui essaient chacune trois ou quatre photos passent.
+    expect(statuses.slice(0, 120).every((status) => status === 200)).toBe(true);
+    expect(statuses.at(-1)).toBe(429);
+    users.create('u_ailleurs', 'Zoé', '⚡');
+    expect(await upload('u_ailleurs', HOME)).toBe(200);
+  });
+
+  it('un compte qui dépasse sa part ne prend pas celle de ses voisins', async () => {
+    users.create('u_emballe', 'Max', '⚡');
+    for (let i = 0; i < 200; i++) await upload('u_emballe', CAFE);
+    expect(await upload('u_a', CAFE)).toBe(200);
   });
 });
 
