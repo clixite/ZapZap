@@ -61,9 +61,9 @@ interface Box {
 const apart = (a: Box, b: Box) =>
   a.right <= b.left + 1 || b.right <= a.left + 1 || a.bottom <= b.top + 1 || b.bottom <= a.top + 1;
 const seatBoxes = (layout: ReturnType<typeof computeLayout>): Box[] =>
-  layout.seats.map(({ x, y }) => ({
-    left: x - layout.seatW / 2,
-    right: x + layout.seatW / 2,
+  layout.seats.map(({ x, y, w }) => ({
+    left: x - w / 2,
+    right: x + w / 2,
     top: y - layout.seatH / 2,
     bottom: y + layout.seatH / 2,
   }));
@@ -133,7 +133,7 @@ describe('sièges', () => {
             const layout = computeLayout(w, h, opp, inset);
             for (const seat of layout.seats) {
               const top = seat.y - layout.seatH / 2;
-              const half = layout.avatar / 2 + 4;
+              const half = layout.avatar / 2 + (layout.avatar < 48 ? 8 : 4);
               const beside = seat.x - half >= 12 + 44 && seat.x + half <= w - 12 - 68;
               expect(beside || top >= inset + 12 + 44, `${w}×${h}, ${opp + 1} joueurs, encoche ${inset}`).toBe(true);
             }
@@ -192,13 +192,27 @@ describe('sièges', () => {
     }
   });
 
-  it('ne cache pas un score sous la défausse, à quatre sur le plus petit téléphone', () => {
-    // 320×568 : le dernier siège descendait sous le mien, et la paire sur son score.
-    for (const [w, h, opp] of [[320, 230, 3], [375, 226, 4], [390, 226, 4]]) {
-      const layout = computeLayout(w, h, opp);
-      const fan = discardFan(layout, 2);
-      const last = seatBoxes(layout).at(-1)!;
-      expect(fan.top, `${w}×${h}`).toBeGreaterThanOrEqual(last.bottom - 4);
+  it('ne pose jamais une carte sur un adversaire, ni son nom ni son score', () => {
+    // 320×568, cinq joueurs : une suite couvrait le nom et les 88 points du dernier.
+    for (const w of [320, 344, 360, 375, 390, 414, 430]) {
+      for (const h of [226, 230, 256, 270, 283, 290, 298, 325, 355, 398, 502]) {
+        for (const opp of OPPONENTS) {
+          const layout = computeLayout(w, h, opp);
+          const stock = stockRect(layout);
+          // Rangée en haut, un tapis minuscule laisse la carte à prendre frôler un score.
+          const slack = layout.seatsBelowCorners ? 4 : 12;
+          for (const n of [1, 2, 3, 5, 7]) {
+            for (const open of [false, true]) {
+              const { left, right, top } = discardFan(layout, n, open);
+              for (const seat of seatBoxes(layout)) {
+                const where = `${w}×${h}, ${opp + 1} joueurs, ${n} cartes`;
+                expect(top >= seat.bottom - slack || left >= seat.right || right <= seat.left, where).toBe(true);
+                expect(stock.top >= seat.bottom - slack || stock.left >= seat.right || stock.right <= seat.left, where).toBe(true);
+              }
+            }
+          }
+        }
+      }
     }
   });
 

@@ -26,6 +26,16 @@ import type { FeltLayout } from './tableLayout';
  *    on voyait les cartes changer sans jamais voir qui les avait mises.
  */
 
+/**
+ * En dessous, les pastilles s'écartent du visage.
+ *
+ * À six sur un petit téléphone il fait 30 px : PAUSE, le D du donneur et le
+ * nombre de cartes en cachaient plus de la moitié, et c'est à lui seul qu'on
+ * reconnaît un ami. Chacune prend donc son coin et déborde sur le côté, où le
+ * siège a de la place, et la pause se dit par son pictogramme.
+ */
+const SMALL_FACE = 48;
+
 export interface PlayerSeatsProps {
   view: GameView;
   layout: FeltLayout;
@@ -49,6 +59,7 @@ export function PlayerSeats({ view, layout, bubbles = {} }: PlayerSeatsProps) {
             layout={layout}
             x={seat.x}
             y={seat.y}
+            width={seat.w}
             cards={view.round?.handCounts[player.id] ?? 0}
             bubble={bubbles[player.id] ?? null}
           />
@@ -126,6 +137,7 @@ function Seat({
   layout,
   x,
   y,
+  width,
   cards,
   bubble,
 }: {
@@ -134,6 +146,7 @@ function Seat({
   layout: FeltLayout;
   x: number;
   y: number;
+  width: number;
   cards: number;
   bubble: EmoteId | null;
 }) {
@@ -144,6 +157,7 @@ function Seat({
     ((view.phase === 'dealing' && player.seat === round.dealerSeat) ||
       (view.phase === 'playing' && player.seat === round.currentSeat));
   const isDealer = round !== null && player.seat === round.dealerSeat;
+  const small = layout.avatar < SMALL_FACE;
   const absent = player.away || (!player.connected && !isBotId(player.id));
   // La pose qu'il vient de faire et qui n'est pas encore passée au centre.
   const posing = round?.pendingDiscard?.playerId === player.id ? round.pendingDiscard : null;
@@ -154,7 +168,7 @@ function Seat({
       style={{
         left: x,
         top: y,
-        width: layout.seatW,
+        width,
         transform: 'translate(-50%, -50%)',
       }}
     >
@@ -204,7 +218,7 @@ function Seat({
           à faire le tour de la table et à comparer.
         */}
         <span
-          className={`absolute -right-1 -bottom-1 flex min-w-5 items-center justify-center rounded-full px-1 text-[11px] font-bold ${
+          className={`absolute ${small ? '-right-2' : '-right-1'} -bottom-1 flex min-w-5 items-center justify-center rounded-full px-1 text-[11px] font-bold ${
             cards <= 2
               ? 'zz-alert bg-danger-solid text-white'
               : cards <= 4
@@ -221,20 +235,31 @@ function Seat({
           siège. Le cacher serait mentir sur qui joue — et le rythme régulier du
           remplaçant trahirait l'absence de toute façon.
         */}
-        {player.away && (
-          <span
-            className="absolute -top-1 left-1/2 -translate-x-1/2 rounded-full bg-storm-950/90 px-1.5 text-[9px] font-bold text-flash-300"
-            title={t.table.pausedBanner}
-          >
-            {t.table.paused}
-          </span>
-        )}
+        {player.away &&
+          (small ? (
+            <span
+              className="absolute -top-1 -right-2 flex h-4 w-4 items-center justify-center gap-0.5 rounded-full bg-storm-950 text-flash-300"
+              title={t.table.pausedBanner}
+              aria-hidden="true"
+              data-paused
+            >
+              <span className="h-2 w-0.5 rounded-full bg-current" />
+              <span className="h-2 w-0.5 rounded-full bg-current" />
+            </span>
+          ) : (
+            <span
+              className="absolute -top-1 left-1/2 -translate-x-1/2 rounded-full bg-storm-950/90 px-1.5 text-[9px] font-bold text-flash-300"
+              title={t.table.pausedBanner}
+            >
+              {t.table.paused}
+            </span>
+          ))}
 
         {isDealer && (
           <span
-            // En pause, le haut du siège est pris par l'étiquette qui le dit.
-            className={`absolute -left-1 flex h-4 w-4 items-center justify-center rounded-full bg-flash-400 text-[9px] font-bold text-storm-950 ${
-              player.away ? '-bottom-1' : '-top-1'
+            // En pause, le haut d'un grand siège est pris par l'étiquette qui le dit.
+            className={`absolute ${small ? '-left-2' : '-left-1'} flex h-4 w-4 items-center justify-center rounded-full bg-flash-400 text-[9px] font-bold text-storm-950 ${
+              player.away && !small ? '-bottom-1' : '-top-1'
             }`}
             title={t.table.dealer}
             aria-hidden="true"

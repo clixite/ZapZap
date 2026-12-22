@@ -34,7 +34,8 @@ export interface FeltLayout {
   /** Ce que l'encoche mange en haut. */
   insetTop: number;
   /** Centre de chaque siège adverse, dans l'ordre du tour à partir de moi. */
-  seats: Point[];
+  /** `w` : la largeur du siège, moindre aux bouts quand les tas passent entre eux. */
+  seats: (Point & { w: number })[];
   seatW: number;
   seatH: number;
   /**
@@ -107,7 +108,13 @@ const SEAT_W_MIN = 44;
 const NAME_W = 56;
 const NAME_W_MIN = 48;
 /** En dessous, il ne reste pas une carte de haut entre les sièges et la ligne d'état. */
-const SHORT_FELT = 260;
+const SHORT_FELT = 290;
+/** Deux marges, un talon, et trois cartes ouvertes qui se prennent chacune du doigt. */
+const PILES_W_MIN = 224;
+/** De combien une pastille déborde d'un petit visage : `-right-2`, voir `PlayerSeats`. */
+const BADGE_OUT = 8;
+/** Entre un siège du bout et le tas qui le côtoie. */
+const FLANK = 3;
 /**
  * Bande réservée en bas du tapis : ligne d'état et bouton des réactions.
  * Rien du centre ne doit y descendre.
@@ -136,6 +143,9 @@ export const STACK_SLANT = 0.6;
 export function stackStep(cardW: number): number {
   return Math.max(1.5, cardW * 0.028);
 }
+
+/** De combien un talon plein dépasse sa carte en largeur. */
+const stackSlant = (cardW: number) => STACK_LAYERS_MAX * stackStep(cardW) * STACK_SLANT;
 
 /**
  * Étiquette et légende, au-dessus et au-dessous de chaque tas.
@@ -221,28 +231,35 @@ function seatsInRow(width: number, height: number, opponents: number, insetTop: 
   const fits = (bandW: number, name: number) => bandW / n - GUTTER >= name;
   const between = width - SCORE_W * 2;
   /*
-   * Sur un tapis très court, descendre coûte plus qu'un nom coupé : le siège du
-   * bout passe derrière la défausse, et son score avec. On serre alors la rangée
-   * jusqu'à la sortie, plus étroite que mon score, quitte à perdre le milieu.
+   * Sur un tapis très court, à quatre, descendre coûte plus qu'un nom coupé : la
+   * rangée se serre jusqu'à la sortie, plus étroite que mon score, quitte à
+   * perdre le milieu. À cinq ou six, elle n'y tient plus : les sièges des bouts
+   * descendent, étroits, et les tas se logent entre eux — voir `flanked`.
    */
+  const short = height - insetTop < SHORT_FELT;
   const beside = width - CORNER_W - SCORE_W;
-  const squeezed = !fits(between, NAME_W) && height - insetTop < SHORT_FELT && fits(beside, NAME_W_MIN);
+  const squeezed = !fits(between, NAME_W) && short && n <= 3 && fits(beside, NAME_W_MIN);
   const seatsBelowCorners = !squeezed && !fits(between, NAME_W);
   const seatBandX = seatsBelowCorners ? EDGE : squeezed ? CORNER_W : SCORE_W;
   const seatBandW = seatsBelowCorners ? usableW : squeezed ? beside : Math.max(120, between);
 
   // Le siège doit tenir dans la bande, quel que soit le nombre d'adversaires.
   // En arc, deux voisins ne sont pas à la même hauteur : ils peuvent se serrer.
-  const slotW = Math.max(SEAT_W_MIN, seatBandW / n - (seatsBelowCorners ? GUTTER_ARC : GUTTER));
+  // Sur un tapis très court, les bouts laissent entre eux le talon et une suite de trois.
+  const sides = (width - PILES_W_MIN) / 2;
+  const widest = short && seatsBelowCorners ? Math.min(NAME_W, Math.max(NAME_W_MIN, sides)) : Infinity;
+  const share = Math.max(SEAT_W_MIN, seatBandW / n - (seatsBelowCorners ? GUTTER_ARC : GUTTER));
+  const slotW = Math.min(widest, share);
   // Assis en arc, ce sont les sièges des bouts qui poussent les tas vers le bas :
   // on y dépense un peu moins de hauteur en portrait, la place va au nom.
   const face = seatsBelowCorners ? 0.5 : 0.62;
   const avatar = Math.round(Math.min(AVATAR_MAX, Math.max(AVATAR_MIN, Math.min(slotW * face, usableH * 0.16))));
   const showName = slotW >= NAME_W_MIN;
   const seatH = seatHeight(avatar, showName);
+  // Celle des bouts, la plus étroite : c'est entre eux que passent les tas.
   const seatW = Math.round(slotW);
 
-  const seats: Point[] = [];
+  const seats: Seating['seats'] = [];
   if (opponents > 0) {
     // Arc surbaissé : les sièges des extrémités descendent un peu, ce qui
     // creuse le haut du tapis et fait lire une table plutôt qu'une barre. Sous
@@ -251,10 +268,14 @@ function seatsInRow(width: number, height: number, opponents: number, insetTop: 
     const top = insetTop + EDGE + seatH / 2;
     for (let i = 0; i < opponents; i++) {
       const t = opponents === 1 ? 0.5 : i / (opponents - 1);
-      const x = seatBandX + slotW / 2 + t * (seatBandW - slotW);
       const out = Math.abs(t - 0.5) * 2;
+      // Seuls les sièges des bouts se serrent contre le bord : leurs voisins
+      // gardent leur place, leur nom, et leurs pastilles à côté de mon score.
+      const own = out === 1 ? slotW : share;
+      const clear = seatsBelowCorners && out < 1 ? width - SCORE_W + 2 - avatar / 2 - BADGE_OUT : Infinity;
+      const x = Math.min(seatBandX + own / 2 + t * (seatBandW - own), clear);
       const y = top + (seatsBelowCorners ? out ** 2 : out) * arc;
-      seats.push({ x: Math.round(x), y: Math.round(y) });
+      seats.push({ x: Math.round(x), y: Math.round(y), w: Math.round(own) });
     }
   }
 
@@ -308,8 +329,9 @@ function seatsAround(width: number, height: number, opponents: number, insetTop:
 
   const xs = angles.map((a) => Math.round(width / 2 + rx * Math.sin(a)));
   const apart = Math.min(SEAT_W_MAX + GUTTER, ...xs.slice(1).map((x, i) => x - xs[i]));
-  const seats = angles.map((a, i) => ({ x: xs[i], y: Math.round(top + seatH / 2 + ry * (1 - Math.cos(a))) }));
-  return { seats, seatW: apart - GUTTER, seatH, avatar: AVATAR_MAX, showName: true, seatsBelowCorners: false };
+  const seatW = apart - GUTTER;
+  const seats = angles.map((a, i) => ({ x: xs[i], y: Math.round(top + seatH / 2 + ry * (1 - Math.cos(a))), w: seatW }));
+  return { seats, seatW, seatH, avatar: AVATAR_MAX, showName: true, seatsBelowCorners: false };
 }
 
 /**
@@ -447,7 +469,21 @@ export function computeLayout(
 
   // La défausse s'ouvre vers la droite : un siège qui se trouve à sa hauteur l'arrête.
   const beside = seats.filter((s) => s.x > width / 2 && s.y + seatH / 2 > centreY - half && !above.includes(s));
-  const fanRight = Math.min(width - EDGE, ...beside.map((s) => s.x - seatW / 2 - PAD));
+  /*
+   * Un tapis si court que les tas remontent entre les deux sièges des bouts.
+   *
+   * La défausse s'étalait jusqu'au bord, par-dessus le nom et le score du dernier
+   * joueur : à 88 points, c'est justement lui qu'on surveille. Le talon se range
+   * contre le premier siège, et elle prend tout ce qui reste jusqu'au dernier.
+   */
+  const fanTop = centreY + half - LABELS_H / 2 - Math.max(TOUCH, cardW) * CARD_RATIO - TAKE_LIFT;
+  const flanked = seatsBelowCorners && fanTop < lowestSeat;
+  const fanRight = flanked
+    ? seats[seats.length - 1].x - seatW / 2 - FLANK
+    : Math.min(width - EDGE, ...beside.map((s) => s.x - seatW / 2 - PAD));
+  const stockHalf = (cardW + stackSlant(cardW)) / 2;
+  const stockX = flanked ? seats[0].x + seatW / 2 + FLANK + stockHalf : width / 2 - cardW / 2 - gap / 2;
+  const discardX = flanked ? (stockX + stockHalf + STOCK_CLEARANCE + fanRight) / 2 : width / 2 + cardW / 2 + gap / 2;
 
   return {
     width,
@@ -461,8 +497,8 @@ export function computeLayout(
     labelRight: tuck ? seats[seats.length - 1].x - seatW / 2 - PAD / 2 : fanRight + PAD / 2,
     avatar,
     showName,
-    stock: { x: Math.round(width / 2 - cardW / 2 - gap / 2), y: centreY },
-    discard: { x: Math.round(width / 2 + cardW / 2 + gap / 2), y: centreY },
+    stock: { x: Math.round(stockX), y: centreY },
+    discard: { x: Math.round(discardX), y: centreY },
     cardW,
     cardH,
     pileH,
@@ -485,8 +521,7 @@ function pileFloor(layout: FeltLayout): number {
 
 /** Ce que le talon occupe quand il est plein, donc au plus large. */
 export function stockRect(layout: FeltLayout): Rect {
-  const slant = STACK_LAYERS_MAX * stackStep(layout.cardW) * STACK_SLANT;
-  const half = (layout.cardW + slant) / 2;
+  const half = (layout.cardW + stackSlant(layout.cardW)) / 2;
   const bottom = pileFloor(layout);
   return {
     left: layout.stock.x - half,
