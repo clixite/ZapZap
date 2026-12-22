@@ -47,18 +47,9 @@ it('écarte les pastilles d’un petit visage, la pause comprise', () => {
   expect(html).not.toContain('left-1/2');
 });
 
-it('garde une longue pose entière à l’écran, même au bord', () => {
-  const layout = computeLayout(320, 260, 5);
-  const cards = [8, 9, 10, 11, 12].map((rank) => ({ suit: 'D', rank }));
-  const html = seat({}, 1, 0, layout, { playerId: 'lea', combo: { kind: 'run', cards } });
-  // Centrée sous le siège, elle ne déborde pas si elle tient dans deux fois la distance au bord.
-  const width = Number(/max-width:(\d+(?:\.\d+)?)px/.exec(html)?.[1]);
-  expect(width).toBeLessThanOrEqual(2 * layout.seats[0].x);
-  expect(html).toMatch(/data-pose[^>]*>.*flex-wrap/);
-  // Sur un tapis haut, une ligne tient au-dessus des tas : elle se décale sans se replier.
-  const tall = computeLayout(390, 500, 5);
-  expect(tall.showPileLabels).toBe(true);
-  const row = seat({}, 1, 0, tall, { playerId: 'lea', combo: { kind: 'run', cards } });
-  expect(row).toContain('max-width:382px');
-  expect(row).toContain(`translate:clamp(${4 - tall.seats[0].x}px, -50%, `);
+it('laisse aux tas le toucher qui tombe sur une pose', () => {
+  const pendingDiscard = { playerId: 'lea', combo: { kind: 'single', cards: [{ suit: 'D', rank: 8 }] } };
+  for (const layout of [computeLayout(320, 260, 5), computeLayout(390, 500, 5)]) {
+    expect(seat({}, 1, 0, layout, pendingDiscard)).toMatch(/data-pose="true" class="[^"]*pointer-events-none/);
+  }
 });

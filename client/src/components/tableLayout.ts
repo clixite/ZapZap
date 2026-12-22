@@ -531,6 +531,48 @@ export function stockRect(layout: FeltLayout): Rect {
   };
 }
 
+/** Une carte écrite et l'air qui la suit : « 8♥ », le cœur est le plus large. */
+const CHIP_W = 30;
+/** Deux cartes de front et le tour de la bulle, « 10♥ » compris. */
+const POSE_COLUMN = 66;
+/** Une ligne de cartes écrites, tour compris. */
+const POSE_H = 18;
+
+export interface PoseRoom {
+  left: number;
+  right: number;
+  /** Deux cartes de front, et non toutes sur une ligne. */
+  column: boolean;
+}
+
+/**
+ * La place d'une pose, sous le siège de son auteur.
+ *
+ * D'ordinaire une ligne, décalée vers l'intérieur si le bord la couperait. Sur
+ * un tapis trop court pour les étiquettes des tas, le siège du bout descend à
+ * leur hauteur : la pose se met alors en colonne, entre le bord et le tas.
+ */
+export function poseRoom(layout: FeltLayout, seat: number): PoseRoom {
+  const { width } = layout;
+  const { x } = layout.seats[seat];
+  if (layout.showPileLabels || Math.min(x, width - x) >= width / 5) return { left: 4, right: width - 4, column: false };
+  if (x < width / 2) return { left: 1, right: stockRect(layout).left - 2, column: true };
+  return { left: Math.min(layout.fanRight + 2, width - 1 - POSE_COLUMN), right: width - 1, column: true };
+}
+
+/** Une pose de `count` cartes sous son siège, sur une ligne. */
+export function poseRect(layout: FeltLayout, seat: number, count: number): Rect {
+  const { x, y } = layout.seats[seat];
+  const room = poseRoom(layout, seat);
+  const w = Math.min(room.right - room.left, count * CHIP_W + 10);
+  const left = Math.max(room.left, Math.min(x - w / 2, room.right - w));
+  const top = y + layout.seatH / 2;
+  return { left, right: left + w, top, bottom: top + POSE_H };
+}
+
+/** Le haut des lettres d'une étiquette de tas. */
+export const labelTop = (layout: FeltLayout): number => layout.stock.y - layout.pileH / 2 + 1;
+
 /** Une carte de la défausse étalée : son centre et son inclinaison. */
 export interface FanCard {
   x: number;

@@ -13,6 +13,9 @@ import {
   discardFan,
   handHeight,
   handLayout,
+  labelTop,
+  poseRect,
+  poseRoom,
   spreadLayout,
   stockRect,
   tableFrame,
@@ -734,5 +737,45 @@ describe('robustesse', () => {
       expect(Number.isFinite(layout.cardW)).toBe(true);
       expect(layout.seats).toHaveLength(opp);
     }
+  });
+});
+
+/*
+ * La pose d'un adversaire se lit sous son siège tant qu'il n'a pas pioché. Au
+ * bord de l'écran, ses premières cartes sortaient par le côté.
+ */
+describe('la pose sous un siège', () => {
+  const FELTS = [226, 255, 260, 300, 340, 420, 498, 560, 700];
+  const everyFelt = (check: (layout: ReturnType<typeof computeLayout>, seat: number, name: string) => void) => {
+    for (const w of [...WIDTHS, 1280])
+      for (const h of FELTS)
+        for (let opp = 1; opp <= 5; opp++) {
+          const layout = computeLayout(w, h, opp);
+          for (let i = 0; i < opp; i++) check(layout, i, `${w}×${h}, ${opp + 1} joueurs, siège ${i}`);
+        }
+  };
+
+  it('ne sort jamais de l’écran, même à sept cartes', () => {
+    everyFelt((layout, i, name) => {
+      const { left, right, column } = poseRoom(layout, i);
+      expect(left, name).toBeGreaterThanOrEqual(1);
+      expect(right, name).toBeLessThanOrEqual(layout.width - 1);
+      // Sept cartes sur une ligne, ou deux de front.
+      if (!column) expect(right - left, name).toBeGreaterThanOrEqual(7 * 30 + 10);
+    });
+  });
+
+  it('se met en colonne à côté du talon, sans mordre dessus', () => {
+    const layout = computeLayout(320, 255, 5);
+    const { left, right, column } = poseRoom(layout, 0);
+    expect(column).toBe(true);
+    expect(right).toBeLessThan(stockRect(layout).left);
+    // Deux cœurs de front : 26 px chacun, trois d'air et quatre de tour.
+    expect(right - left).toBeGreaterThanOrEqual(59);
+  });
+
+  it('tient entre le siège et l’étiquette du talon, sur un téléphone courant', () => {
+    const layout = computeLayout(390, 498, 5);
+    expect(poseRect(layout, 0, 5).bottom).toBeLessThanOrEqual(labelTop(layout));
   });
 });

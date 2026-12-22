@@ -6,7 +6,7 @@ import { Avatar } from './Avatar';
 import { MiniCards } from './CardFace';
 import { EMOTE_GLYPHS } from './LiveFeedback';
 import { othersAt } from './PlayerSheet';
-import type { FeltLayout } from './tableLayout';
+import { poseRoom, type FeltLayout } from './tableLayout';
 
 /**
  * Les adversaires autour du tapis.
@@ -61,6 +61,7 @@ export function PlayerSeats({ view, layout, bubbles = {}, onPlayer }: PlayerSeat
             player={player}
             view={view}
             layout={layout}
+            index={i}
             x={seat.x}
             y={seat.y}
             width={seat.w}
@@ -140,6 +141,7 @@ function Seat({
   player,
   view,
   layout,
+  index,
   x,
   y,
   width,
@@ -150,6 +152,8 @@ function Seat({
   player: Player;
   view: GameView;
   layout: FeltLayout;
+  /** Son rang parmi les sièges. */
+  index: number;
   x: number;
   y: number;
   width: number;
@@ -168,11 +172,12 @@ function Seat({
   const absent = player.away || (!player.connected && !isBotId(player.id));
   // La pose qu'il vient de faire et qui n'est pas encore passée au centre.
   const posing = round?.pendingDiscard?.playerId === player.id ? round.pendingDiscard : null;
+  const room = poseRoom(layout, index);
 
   return (
     <div
-      // Repliée à côté du talon, sa pose passe devant : il en cachait un bout.
-      className={`absolute flex flex-col items-center ${posing && !layout.showPileLabels ? 'z-10' : ''}`}
+      // Sa pose passe devant les tas : ils en cachaient le bas.
+      className={`absolute flex flex-col items-center ${posing ? 'z-10' : ''}`}
       style={{
         left: x,
         top: y,
@@ -333,16 +338,15 @@ function Seat({
       {posing && (
         <span
           data-pose
-          className="absolute top-full left-1/2 z-10 mt-0.5 flex w-max rounded-xl bg-storm-950/90 px-1.5 py-0.5 ring-1 ring-volt-400/60"
-          // Au bord de l'écran, une longue suite sortait par le côté, et ses
-          // premières cartes avec elle. Elle se décale ; sur un tapis serré, où
-          // elle couvrirait les tas, elle passe à la ligne.
+          // Sourde au doigt : elle frôle les tas, et c'est eux qu'on touche.
+          className={`pointer-events-none absolute top-full left-1/2 z-10 flex w-max rounded-xl bg-storm-950/90 py-px ring-1 ring-volt-400/60 ${
+            room.column ? 'mt-px px-0.5' : 'px-1.5'
+          }`}
           style={{
-            maxWidth: layout.showPileLabels ? layout.width - 8 : 2 * (Math.min(x, layout.width - x) - 4),
-            translate: `clamp(${4 - x}px, -50%, ${layout.width - 4 - x}px - 100%)`,
+            translate: `clamp(${room.left - x}px, -50%, ${room.right - x}px - 100%)`,
           }}
         >
-          <MiniCards cards={posing.combo.cards} wrap />
+          <MiniCards cards={posing.combo.cards} column={room.column} />
         </span>
       )}
 

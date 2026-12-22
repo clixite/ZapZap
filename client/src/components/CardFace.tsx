@@ -360,10 +360,14 @@ export function CardFace({ card, width, selected, dimmed, muted, onClick, label,
  * propre pose pendant qu'on pioche. Une vraie carte miniature à cette échelle
  * n'est plus lisible ; le rang et le symbole, si.
  */
-export function MiniCards({ cards, size = LEGIBLE, wrap = false }: { cards: Card[]; size?: number; wrap?: boolean }) {
+export function MiniCards({ cards, size = LEGIBLE, column = false }: { cards: Card[]; size?: number; column?: boolean }) {
   return (
     <span
-      className={`inline-flex items-center gap-x-[0.35em] whitespace-nowrap ${wrap ? 'flex-wrap justify-center gap-y-0.5' : ''}`}
+      className={
+        column
+          ? 'grid grid-cols-[auto_auto] justify-items-center gap-x-[0.25em] gap-y-0.5 [&>:last-child:nth-child(odd)]:col-span-2'
+          : 'inline-flex items-center gap-[0.35em]'
+      }
       style={{ fontSize: size }}
     >
       {cards.map((card) => (
@@ -371,7 +375,7 @@ export function MiniCards({ cards, size = LEGIBLE, wrap = false }: { cards: Card
           key={cardId(card)}
           data-fly={cardId(card)}
           role="img"
-          className="rounded-[3px] bg-paper-50 px-[0.28em] font-display leading-[1.35] font-bold"
+          className="rounded-[3px] bg-paper-50 px-[0.28em] font-display leading-[1.35] font-bold whitespace-nowrap"
           style={{ color: inkFor(card) }}
           aria-label={describeCard(card)}
         >
