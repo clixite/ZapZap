@@ -998,7 +998,7 @@ story('premier joueur : le tutoriel', async () => {
   await player.page.getByRole('button', { name: 'Suivant' }).click();
   await player.page.getByRole('button', { name: 'Suivant' }).click();
   check(
-    await eventuallyVisible(player.page.getByText(/ZapZap : le pari/)),
+    await eventuallyVisible(player.page.getByText(/ZapZap\s: le pari/)),
     'les quatre étapes se parcourent jusqu’à l’annonce',
   );
   await capture(player.page, 'tutoriel-4');

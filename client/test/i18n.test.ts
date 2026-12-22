@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import ts from 'typescript';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DEFAULT_VARIANTS, type ZapVariants } from '@zapzap/shared';
 import { LOCALES, detectLocale, initialLocale, locale, setLocale, t, type Locale } from '../src/i18n';
@@ -40,22 +42,41 @@ describe('les langues proposées', () => {
   });
 });
 
-describe.each(LOCALES)('%s, à la ligne', (code) => {
-  it('ne laisse pas un guillemet seul en bout de ligne', () => {
-    const wrong = [...leaves(catalogueOf(code))].filter(([, text]) => {
-      const said = typeof text === 'string' ? text : text(...marks(text.length)).replace(/«\d+»/g, '');
-      return /« | »/.test(said);
-    });
-    expect(wrong.map(([path]) => path)).toEqual([]);
-  });
-});
+/**
+ * Chaque texte écrit dans un catalogue, lu dans le code et non dans le résultat :
+ * appelée une fois, une fonction ne montre qu'une de ses branches. Les morceaux
+ * d'un gabarit se recollent autour d'un point, à la place de ce qu'on y insère.
+ */
+function written(code: Locale): string[] {
+  const path = new URL(fileOf(code), import.meta.url);
+  const source = ts.createSourceFile(code, readFileSync(path, 'utf8'), ts.ScriptTarget.Latest, true);
+  const found: string[] = [];
+  const visit = (node: ts.Node): void => {
+    if (ts.isImportDeclaration(node)) return;
+    if (ts.isStringLiteralLike(node)) found.push(node.text);
+    if (ts.isTemplateExpression(node)) {
+      found.push([node.head.text, ...node.templateSpans.map((span) => span.literal.text)].join('•'));
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(source);
+  return found;
+}
 
-it('en français, le code à recopier ne laisse pas un signe seul en début de ligne', () => {
-  const wrong = [...leaves(catalogueOf('fr'))].filter(([path, text]) => {
-    if (!/^accountCode\.|^devices\.|leftInSafari|CODE_REFUSED|CODE_DEVICE/.test(path)) return false;
-    return / [:;?!]/.test(typeof text === 'string' ? text : text(...marks(text.length)));
-  });
-  expect(wrong.map(([path]) => path)).toEqual([]);
+/** Ce que chaque langue ne s'écrit jamais. Seulement ce qui y est certain. */
+const NEVER: Partial<Record<Locale, RegExp>> = {
+  // L'espace d'avant le signe est insécable, dans les guillemets aussi ; et il y en a toujours une.
+  fr: / [:;?!»]|« |[\p{L}\d•)][;?!»]/u,
+  // Le guillemet qui ouvre est le même que celui qui ferme.
+  sv: /“|\s[:;?!]/,
+  fi: /“|\s[:;?!]/,
+  es: /\s[:;?!»]|«\s|^[^¿]*\?|^(?!!)[^¡]*!/,
+};
+/** Partout ailleurs le signe touche le mot : une espace y est un reste de français. */
+const NO_SPACE = /\s[:;?!»]|«\s/;
+
+it.each(LOCALES)('%s : aucun signe seul en début de ligne, et la ponctuation de la langue', (code) => {
+  expect(written(code).filter((text) => (NEVER[code] ?? NO_SPACE).test(text))).toEqual([]);
 });
 
 describe.each(others)('%s, face au français', (code) => {

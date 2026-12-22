@@ -54,7 +54,7 @@ export function ZapCallout({ event, nameOf }: { event: TransientEvent | null; na
     >
       <span className="zz-zap flex items-center gap-2 font-display text-4xl font-bold text-flash-400 drop-shadow-lg">
         <IconBolt size={34} />
-        {'ZapZap !'}
+        {'ZapZap\u00a0!'}
       </span>
       <span className="text-lg font-medium text-paper-50">{call.pseudo}</span>
       {verdict && (
