@@ -4,16 +4,18 @@ import { fileURLToPath } from 'node:url';
 import compression from 'compression';
 import express, { type Express, type Request } from 'express';
 import { z } from 'zod';
-import type { ActiveGame } from '@zapzap/shared';
+import type { ActiveGame, PublicUser } from '@zapzap/shared';
 import { newUserId, signToken, verifyToken } from './auth/tokens';
 import type { Db } from './db/db';
+import { hashFromName, jpegFromDataUrl } from './db/photos';
 import { UsersRepo } from './db/users.repo';
 import type { PushService } from './push/push';
 import { RateLimiter } from './rateLimit';
 
-/** Ce que l'API attend du gestionnaire de tables — juste la liste par joueur. */
+/** Ce que l'API attend du gestionnaire de tables. */
 export interface RoomsPort {
   gamesOf(userId: string): ActiveGame[];
+  profileChanged(user: Pick<PublicUser, 'id' | 'pseudo' | 'avatar' | 'photo'>): void;
 }
 
 /** L'identité portée par l'en-tête Authorization, ou null. */
@@ -48,6 +50,14 @@ const guestSchema = z.object({
  * une tablée entière et arrête toujours net une boucle automatisée.
  */
 const guestLimiter = new RateLimiter(30, 1 / 20);
+
+/**
+ * Changements de profil : vingt d'un coup, puis un toutes les trois secondes.
+ *
+ * Chacun est rediffusé à toutes les tables du joueur. Personne n'essaie vingt
+ * photos d'affilée ; une boucle, si, et c'est la tablée qui la recevrait.
+ */
+const profileLimiter = new RateLimiter(20, 1 / 3);
 
 /**
  * L'API.
@@ -216,20 +226,27 @@ export function createApp(
       res.status(401).json({ error: 'INVALID_TOKEN' });
       return;
     }
+    if (!profileLimiter.allow(userId)) {
+      res.status(429).json({ error: 'RATE_LIMITED' });
+      return;
+    }
     const parsed = guestSchema.safeParse(req.body);
     if (!parsed.success) {
       res.status(400).json({ error: 'INVALID_PAYLOAD' });
       return;
     }
     users.updateProfile(userId, parsed.data.pseudo, parsed.data.avatar);
-    res.json({ user: users.get(userId) });
+    const user = users.get(userId)!;
+    getRooms()?.profileChanged(user);
+    res.json({ user });
   });
 
   /**
-   * Photo de profil : un JPEG en data URL, réduit côté client (96–192 px).
+   * Photo de profil : un JPEG en data URL, réduit côté client à 96 px.
    *
-   * La borne est stricte parce que la photo repart dans chaque vue de partie
-   * diffusée à toute la table : une image lourde ralentirait chaque coup.
+   * Seule son adresse repart dans les vues. Les tables du joueur sont prévenues
+   * aussitôt : l'ancienne adresse cesse de répondre, et une table qui la
+   * garderait afficherait un trou à la place du visage.
    */
   app.put('/api/me/photo', (req, res) => {
     const userId = bearerUserId(req);
@@ -237,13 +254,40 @@ export function createApp(
       res.status(401).json({ error: 'INVALID_TOKEN' });
       return;
     }
+    if (!profileLimiter.allow(userId)) {
+      res.status(429).json({ error: 'RATE_LIMITED' });
+      return;
+    }
     const photo = (req.body as { photo?: unknown } | undefined)?.photo;
-    if (photo !== null && (typeof photo !== 'string' || !photo.startsWith('data:image/jpeg;base64,') || photo.length > 64_000)) {
+    const jpeg = jpegFromDataUrl(photo);
+    if (photo !== null && !jpeg) {
       res.status(400).json({ error: 'INVALID_PAYLOAD' });
       return;
     }
-    users.updatePhoto(userId, photo);
-    res.json({ user: users.get(userId) });
+    users.updatePhoto(userId, jpeg);
+    const user = users.get(userId)!;
+    getRooms()?.profileChanged(user);
+    res.json({ user });
+  });
+
+  /**
+   * L'image elle-même. Sans jeton : c'est un `<img>` qui la demande.
+   *
+   * Immuable parce que l'adresse est l'empreinte du contenu, et `private` pour
+   * qu'aucun cache partagé ne la garde : une photo retirée doit cesser d'être
+   * servie, et nous ne pourrions pas la lui faire oublier.
+   */
+  app.get('/api/photo/:name', (req, res) => {
+    const hash = hashFromName(req.params.name);
+    const jpeg = hash && users.getPhoto(hash);
+    if (!jpeg) {
+      res.status(404).set('Cache-Control', 'no-store').json({ error: 'NOT_FOUND' });
+      return;
+    }
+    res
+      .set({ 'Cache-Control': 'private, max-age=31536000, immutable', 'X-Content-Type-Options': 'nosniff' })
+      .type('jpg')
+      .send(jpeg);
   });
 
   /**
@@ -252,11 +296,13 @@ export function createApp(
    */
   app.delete('/api/me', (req, res) => {
     const userId = bearerUserId(req);
-    if (!userId || !users.get(userId)) {
+    const user = userId ? users.get(userId) : null;
+    if (!user) {
       res.status(401).json({ error: 'INVALID_TOKEN' });
       return;
     }
-    users.deleteAccount(userId);
+    users.deleteAccount(user.id);
+    getRooms()?.profileChanged({ ...user, photo: null });
     res.json({ ok: true });
   });
 

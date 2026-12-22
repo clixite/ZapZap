@@ -47,7 +47,7 @@ beforeEach(async () => {
 afterEach(async () => {
   for (const client of clients.splice(0)) client.disconnect();
   rooms.stop();
-  ioServer.close();
+  void ioServer.close();
   await new Promise<void>((resolve) => http.close(() => resolve()));
   db.close();
 });
@@ -559,16 +559,9 @@ describe('robots', () => {
     expectOk(await alice.emit('room:setPace', { pace: 'async' }));
     expectOk(await alice.emit('game:start'));
 
-    /*
-     * On n'attend pas la phase de donne : elle peut être déjà passée.
-     *
-     * Deux fois sur trois le donneur est un robot, et il distribue une
-     * milliseconde après le coup d'envoi. Quand la vue `playing` arrivait avant
-     * qu'on ne se mette à attendre `dealing`, celle-ci ne revenait jamais et le
-     * test échouait au hasard. Seul compte ce qui dépend de nous : si c'est à
-     * Alice de donner, la table l'attend, sans limite de temps.
-     */
-    const started = await alice.nextView((v) => v.phase !== 'lobby');
+    // Pas « la vue de la donne » : un robot donneur distribue en une milliseconde,
+    // et elle est parfois déjà remplacée quand on commence à l'attendre.
+    const started = await alice.nextView((v) => v.round !== null);
     const dealerId = started.players.find((p) => p.seat === started.round!.dealerSeat)!.id;
     if (dealerId === alice.id) expectOk(await alice.emit('game:deal', { handSize: 3 }));
 
@@ -661,6 +654,24 @@ describe('exclusion', () => {
 });
 
 describe('limitation de débit', () => {
+  it('borne aussi les lectures, sans qu’elles empêchent de jouer', async () => {
+    const alice = await join('alice');
+    expectOk(await alice.emit('room:create'));
+
+    // Un vrai joueur en fait une toutes les cinq secondes à l'accueil, une par
+    // coup avec le panneau ouvert : trente d'affilée passent sans un refus.
+    for (const event of ['room:openTables', 'game:log']) {
+      for (let i = 0; i < 15; i++) expectOk(await alice.emit(event));
+    }
+    const flood = await Promise.all(Array.from({ length: 100 }, () => alice.emit('room:openTables')));
+    const refused = flood.filter((ack) => !ack.ok);
+    expect(refused.length).toBeGreaterThan(50);
+    expect(refused.every((ack) => !ack.ok && ack.error.code === 'RATE_LIMITED')).toBe(true);
+
+    // Le seau des lectures est à part : avoir trop regardé n'empêche pas d'agir.
+    expectOk(await alice.emit('room:addBot'));
+  });
+
   it('finit par rejeter un flot d’émotes', async () => {
     const alice = await join('alice');
     expectOk(await alice.emit<{ code: string }>('room:create'));
@@ -774,7 +785,7 @@ describe('revanche', () => {
 
   it('ne se demande que d’une partie finie', async () => {
     const alice = await join('alice');
-    const { code } = expectOk(await alice.emit<{ code: string }>('room:create'));
+    expectOk(await alice.emit<{ code: string }>('room:create'));
 
     const early = await alice.emit('room:rematch');
     expect(early.ok).toBe(false);

@@ -1,10 +1,11 @@
 /**
  * Photo de profil : réduite sur l'appareil, jamais envoyée en pleine taille.
  *
- * La photo repart dans chaque vue de partie diffusée à toute la table — elle
- * doit peser quelques kilo-octets, pas quelques mégaoctets. On la recadre en
- * carré, on la réduit à 96 px et on l'encode en JPEG avant qu'elle ne quitte
- * le téléphone.
+ * Elle n'est jamais affichée plus grande qu'une pastille, et toute la table la
+ * télécharge — elle doit peser quelques kilo-octets, pas quelques mégaoctets.
+ * On la recadre en carré, on la réduit à 96 px et on l'encode en JPEG avant
+ * qu'elle ne quitte le téléphone. Le serveur la range et rend son adresse :
+ * c'est elle, et non l'image, qui circule ensuite dans les parties.
  */
 const SIZE = 96;
 const QUALITY = 0.8;

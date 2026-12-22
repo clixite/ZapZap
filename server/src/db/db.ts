@@ -31,6 +31,22 @@ export function openDatabase(path = config.dbPath): Database.Database {
       seen_at     INTEGER NOT NULL
     );
 
+    /*
+     * Les photos de profil, à part des comptes.
+     *
+     * users.photo n'en garde que l'adresse : les octets ne sont relus que
+     * quand un navigateur les demande, et non à chaque lecture d'un compte.
+     * Une ligne par joueur, et non par image — deux joueurs peuvent avoir la
+     * même, et le départ de l'un ne doit pas effacer celle de l'autre.
+     */
+    CREATE TABLE IF NOT EXISTS photos (
+      user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+      hash    TEXT NOT NULL,
+      jpeg    BLOB NOT NULL
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_photos_hash ON photos(hash);
+
     CREATE TABLE IF NOT EXISTS stats (
       user_id      TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
       games_played INTEGER NOT NULL DEFAULT 0,
@@ -83,6 +99,20 @@ export function openDatabase(path = config.dbPath): Database.Database {
       code       TEXT PRIMARY KEY,
       state      TEXT NOT NULL,
       updated_at INTEGER NOT NULL
+    );
+
+    /*
+     * Les parties qu'on n'a pas su relire, telles qu'elles étaient écrites.
+     *
+     * Elles ne sont ni reprises ni perdues : une fois la cause corrigée, les
+     * recopier dans live_rooms suffit à les faire revenir au démarrage suivant.
+     */
+    CREATE TABLE IF NOT EXISTS live_rooms_aside (
+      code       TEXT NOT NULL,
+      state      TEXT NOT NULL,
+      updated_at INTEGER NOT NULL,
+      reason     TEXT NOT NULL,
+      aside_at   INTEGER NOT NULL
     );
 
     /*

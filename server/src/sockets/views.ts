@@ -25,6 +25,11 @@ import {
  *
  * Le corollaire est que les coups légaux sont calculés ici, côté serveur. Le
  * client n'a pas à savoir ce qui est jouable, il l'apprend.
+ *
+ * Chaque champ envoyé est donc nommé, un par un. Retirer les secrets d'une
+ * copie de l'état demande de penser à tous, et TypeScript ne dit rien quand on
+ * en oublie un : `{ ...reste }` peut porter plus de champs que son type. Dans
+ * une liste écrite, un champ de trop ou de moins ne compile pas.
  */
 
 /** Combinaisons proposées, dédoublonnées et triées pour l'affichage. */
@@ -67,7 +72,7 @@ export function dealChoicesFor(state: GameState): number[] {
 
 function roundViewFor(state: GameState, playerId: string): RoundView {
   const round = state.round!;
-  const { hands, stock, discardPile, ...shared } = round;
+  const { hands, stock, discardPile } = round;
 
   const isDealer = state.players.find((p) => p.seat === round.dealerSeat)?.id === playerId;
   const isCurrent = state.players.find((p) => p.seat === round.currentSeat)?.id === playerId;
@@ -76,7 +81,16 @@ function roundViewFor(state: GameState, playerId: string): RoundView {
   const myTurnToDraw = state.phase === 'playing' && isCurrent && round.turnStep === 'draw';
 
   return {
-    ...shared,
+    roundIndex: round.roundIndex,
+    dealerSeat: round.dealerSeat,
+    handSize: round.handSize,
+    lastDiscard: round.lastDiscard,
+    pendingDiscard: round.pendingDiscard,
+    currentSeat: round.currentSeat,
+    turnStep: round.turnStep,
+    turnsPlayed: round.turnsPlayed,
+    zapCall: round.zapCall,
+    roundScores: round.roundScores,
     myHand,
     handCounts: Object.fromEntries(state.players.map((p) => [p.id, (hands[p.id] ?? []).length])),
     stockCount: stock.length,
@@ -92,11 +106,20 @@ function roundViewFor(state: GameState, playerId: string): RoundView {
 }
 
 export function viewFor(state: GameState, playerId: string, turnDeadline: number | null = null): GameView {
-  const { round, seed, ...shared } = state;
   return {
-    ...shared,
+    code: state.code,
+    hostId: state.hostId,
+    phase: state.phase,
+    players: state.players,
+    maxPlayers: state.maxPlayers,
+    variants: state.variants,
+    pace: state.pace,
+    visibility: state.visibility,
+    roundIndex: state.roundIndex,
+    createdAt: state.createdAt,
+    groupId: state.groupId,
     you: playerId,
-    round: round ? roundViewFor(state, playerId) : null,
+    round: state.round ? roundViewFor(state, playerId) : null,
     turnDeadline,
   };
 }

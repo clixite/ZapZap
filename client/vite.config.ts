@@ -20,6 +20,17 @@ export default defineConfig({
   define: {
     __APP_VERSION__: JSON.stringify(buildStamp),
   },
+  build: {
+    /*
+     * Les navigateurs servis, écrits ici plutôt que laissés à l'outil.
+     *
+     * La cible par défaut de Vite avance à chaque version majeure — de Safari 14
+     * à 16.4 en trois sauts — et un téléphone qui jouait la veille reçoit un
+     * matin un fichier qu'il ne sait pas lire. Lâcher un navigateur est une
+     * décision de produit : elle se prend ici, pas dans une mise à jour d'outil.
+     */
+    target: ['es2020', 'edge88', 'firefox78', 'chrome87', 'safari14'],
+  },
   resolve: {
     alias: {
       '@zapzap/shared': fileURLToPath(new URL('../shared/src/index.ts', import.meta.url)),
