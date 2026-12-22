@@ -530,6 +530,9 @@ export const it: Messages = {
     defaultRules: 'Queste sono le regole di riferimento. Chi ospita il tavolo può cambiare la soglia, le scale, il rimbalzo e i jolly.',
     newHere: 'Prima partita?',
     gotIt: 'Capito',
+    recapRound: 'Mano',
+    recapTotal: 'Totale',
+    recapLeft: (n) => `${n === 1 ? 'manca' : 'mancano'} ${n}`,
   },
 };
 

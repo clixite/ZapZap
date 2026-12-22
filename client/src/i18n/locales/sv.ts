@@ -528,6 +528,9 @@ export const sv: Messages = {
     defaultRules: 'Det här är grundreglerna. Bordets värd kan ändra ropgränsen, stegarna, studsen och jokrarna.',
     newHere: 'Första partiet?',
     gotIt: 'Jag förstår',
+    recapRound: 'Omgång',
+    recapTotal: 'Totalt',
+    recapLeft: (n) => `${n} kvar`,
   },
 };
 

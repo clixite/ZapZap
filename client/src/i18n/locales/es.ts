@@ -530,6 +530,9 @@ export const es: Messages = {
     defaultRules: 'Estas son las reglas de referencia. El anfitrión puede cambiar el límite para cantar, las escaleras, el rebote y los comodines.',
     newHere: '¿Primera partida?',
     gotIt: 'Entendido',
+    recapRound: 'Ronda',
+    recapTotal: 'Total',
+    recapLeft: (n) => `${n === 1 ? 'queda' : 'quedan'} ${n}`,
   },
 };
 

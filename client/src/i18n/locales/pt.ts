@@ -530,6 +530,9 @@ export const pt: Messages = {
     defaultRules: 'Estas são as regras de referência. O anfitrião pode alterar o limite para anunciar, as sequências, o ressalto e os jokers.',
     newHere: 'Primeiro jogo?',
     gotIt: 'Percebi',
+    recapRound: 'Ronda',
+    recapTotal: 'Total',
+    recapLeft: (n) => `${n === 1 ? 'falta' : 'faltam'} ${n}`,
   },
 };
 

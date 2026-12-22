@@ -528,6 +528,9 @@ export const fi: Messages = {
     defaultRules: 'Nämä ovat perussäännöt. Pöydän isäntä voi muuttaa huutorajaa, suoria, kimmotusta ja jokereita.',
     newHere: 'Ensimmäinen peli?',
     gotIt: 'Selvä',
+    recapRound: 'Kierros',
+    recapTotal: 'Yhteensä',
+    recapLeft: (n) => `${n} jäljellä`,
   },
 };
 

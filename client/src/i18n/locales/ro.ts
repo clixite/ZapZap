@@ -524,6 +524,9 @@ export const ro: Messages = {
     defaultRules: 'Acestea sunt regulile de referință. Gazda mesei poate schimba pragul de anunț, scările, ricoșeul și jokerii.',
     newHere: 'Prima partidă?',
     gotIt: 'Am înțeles',
+    recapRound: 'Rundă',
+    recapTotal: 'Total',
+    recapLeft: (n) => `încă ${n}`,
   },
 };
 

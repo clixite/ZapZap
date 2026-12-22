@@ -530,6 +530,9 @@ export const nl: Messages = {
     defaultRules: 'Dit zijn de standaardregels. De gastheer van een tafel kan de roepgrens, de reeksen, het terugkaatsen en de jokers aanpassen.',
     newHere: 'Eerste keer?',
     gotIt: 'Begrepen',
+    recapRound: 'Ronde',
+    recapTotal: 'Totaal',
+    recapLeft: (n) => `nog ${n}`,
   },
 };
 

@@ -396,7 +396,7 @@ export function Table() {
         )}
 
         {view.phase === 'round-scoring' && round && (
-          <div className="zz-scroll absolute inset-0 overflow-y-auto bg-storm-900/95">
+          <div className="zz-scroll absolute inset-0 overflow-y-auto bg-storm-900">
             <RoundRecap
               view={view}
               onNext={() => void send('game:nextRound')}
@@ -419,9 +419,12 @@ export function Table() {
           </div>
         )}
 
-        {/* Ligne d'état : réservée, rien ne descend dessus */}
+        {/*
+          Ligne d'état : réservée, rien ne descend dessus. Absente du décompte :
+          vide, elle recouvrait « Manche suivante » et avalait les touches.
+        */}
         <div
-          className="absolute inset-x-0 bottom-0 flex items-center gap-1 px-2"
+          className={`absolute inset-x-0 bottom-0 items-center gap-1 px-2 ${view.phase === 'round-scoring' ? 'hidden' : 'flex'}`}
           style={{ height: STATUS_H }}
         >
           {round && view.phase === 'playing' && (
@@ -498,7 +501,14 @@ export function Table() {
         )}
       </div>
 
-      {/* La main, toujours visible, coiffée du bandeau de tour */}
+      {/*
+        La main, toujours visible, coiffée du bandeau de tour — sauf au
+        décompte. La manche est finie, ma main est déjà abattue dans la feuille
+        avec les autres, et le panneau lui prenait un tiers de l'écran. Il ne
+        reste que si je suis en pause : c'est là que se trouve le bouton qui
+        l'arrête.
+      */}
+      {(view.phase !== 'round-scoring' || iAmAway) && (
       <div
         className={`shrink-0 rounded-t-2xl bg-storm-800/80 pb-[max(0.75rem,env(safe-area-inset-bottom))] ${
           myTurn && !iAmAway ? 'zz-hand-live' : ''
@@ -535,19 +545,22 @@ export function Table() {
             <TurnBanner view={view} myTurn={myTurn} pending={pending} />
           )
         )}
-        <HandArea
-          view={view}
-          selected={selected}
-          onToggle={toggle}
-          interactive={canDiscard && !busy}
-          onDiscard={discard}
-          onZap={zap}
-          zapArmed={zapArmed}
-          busy={busy}
-          total={total}
-          dealing={dealing}
-        />
+        {view.phase !== 'round-scoring' && (
+          <HandArea
+            view={view}
+            selected={selected}
+            onToggle={toggle}
+            interactive={canDiscard && !busy}
+            onDiscard={discard}
+            onZap={zap}
+            zapArmed={zapArmed}
+            busy={busy}
+            total={total}
+            dealing={dealing}
+          />
+        )}
       </div>
+      )}
 
       {/*
         Le refus d'un coup doit s'entendre autant que se voir.

@@ -596,6 +596,10 @@ export const fr = {
     // Au salon, pour qui n’a jamais joué : apprendre en attendant, plutôt que pendant son tour.
     newHere: 'Première partie ?',
     gotIt: 'Compris',
+    // Le décompte : deux colonnes étroites, d’où des mots courts.
+    recapRound: 'Manche',
+    recapTotal: 'Total',
+    recapLeft: (n: number) => `reste ${n}`,
   },
 };
 

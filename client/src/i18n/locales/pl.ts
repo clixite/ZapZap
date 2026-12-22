@@ -528,6 +528,9 @@ export const pl: Messages = {
     defaultRules: 'To zasady podstawowe. Gospodarz stołu może zmienić próg ogłaszania, sekwensy, odbicie i jokery.',
     newHere: 'Pierwsza gra?',
     gotIt: 'Rozumiem',
+    recapRound: 'Runda',
+    recapTotal: 'Razem',
+    recapLeft: (n) => `jeszcze ${n}`,
   },
 };
 

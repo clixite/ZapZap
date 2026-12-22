@@ -528,6 +528,9 @@ export const da: Messages = {
     defaultRules: 'Dette er standardreglerne. Værten ved et bord kan ændre meldegrænsen, rækkerne, afbøjningen og jokerne.',
     newHere: 'Første spil?',
     gotIt: 'Forstået',
+    recapRound: 'Runde',
+    recapTotal: 'I alt',
+    recapLeft: (n) => `${n} tilbage`,
   },
 };
 

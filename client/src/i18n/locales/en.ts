@@ -530,6 +530,9 @@ export const en: Messages = {
     defaultRules: 'These are the standard rules. A table’s host can change the call limit, the runs, the bounce and the jokers.',
     newHere: 'First game?',
     gotIt: 'Got it',
+    recapRound: 'Round',
+    recapTotal: 'Total',
+    recapLeft: (n) => `${n} left`,
   },
 };
 

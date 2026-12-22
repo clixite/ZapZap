@@ -530,6 +530,9 @@ export const de: Messages = {
     defaultRules: 'Das sind die Standardregeln. Der Gastgeber kann Ansagegrenze, Folgen, Rückprall und Joker ändern.',
     newHere: 'Erste Partie?',
     gotIt: 'Verstanden',
+    recapRound: 'Runde',
+    recapTotal: 'Gesamt',
+    recapLeft: (n) => `noch ${n}`,
   },
 };
 

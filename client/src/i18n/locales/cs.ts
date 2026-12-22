@@ -528,6 +528,9 @@ export const cs: Messages = {
     defaultRules: 'Tohle jsou základní pravidla. Hostitel stolu může změnit hranici hlášení, postupky, odraz a žolíky.',
     newHere: 'První hra?',
     gotIt: 'Rozumím',
+    recapRound: 'Kolo',
+    recapTotal: 'Celkem',
+    recapLeft: (n) => `ještě ${n}`,
   },
 };
 
