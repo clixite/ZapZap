@@ -1,4 +1,4 @@
-import { useLayoutEffect, useMemo, useState } from 'react';
+import { useCallback, useLayoutEffect, useMemo, useState } from 'react';
 
 /**
  * Géométrie du tapis.
@@ -59,6 +59,8 @@ export interface FeltLayout {
    * les laisser se marcher dessus ; les lecteurs d'écran les gardent.
    */
   showPileLabels: boolean;
+  /** Jusqu'où la défausse peut s'étaler : le bord du tapis, ou le siège de droite. */
+  fanRight: number;
   /**
    * Hauteur totale d'un tas : étiquette, carte, relief et légende.
    *
@@ -100,6 +102,19 @@ export const STATUS_H = 48;
  */
 export const STACK_LIFT = 12;
 
+/*
+ * L'épaisseur d'un tas, partagée avec le dessin des feuillets.
+ *
+ * Un tas ne monte pas droit : chaque feuillet recule aussi vers la gauche, et
+ * un talon plein est donc plus large que sa carte. Tant que ce calcul ne vivait
+ * que dans le dessin, la géométrie croyait le talon plus étroit qu'il n'est.
+ */
+export const STACK_LAYERS_MAX = 5;
+export const STACK_SLANT = 0.6;
+export function stackStep(cardW: number): number {
+  return Math.max(1.5, cardW * 0.028);
+}
+
 /**
  * Étiquette et légende, au-dessus et au-dessous de chaque tas.
  *
@@ -107,6 +122,9 @@ export const STACK_LIFT = 12;
  * centrale, et les deux lignes de texte débordaient par-dessous — la légende
  * « 30 cartes » descendait dans la bande réservée à la ligne d'état, où se
  * trouvent le bouton du journal et celui des réactions. Mesuré, pas supposé.
+ *
+ * Dix-sept pixels par ligne : treize de texte et quatre d'écart. `TableCentre`
+ * impose ces hauteurs plutôt que de laisser l'interligne décider.
  */
 const LABELS_H = 34;
 
@@ -155,29 +173,10 @@ function seatHeight(avatar: number, withName: boolean): number {
   return avatar + (withName ? 40 : 30);
 }
 
-/**
- * La géométrie, pour une taille de tapis et un nombre d'adversaires donnés.
- *
- * Fonction pure : c'est ce qui permet de la balayer sur toutes les tailles
- * d'écran plausibles dans un test unitaire, plutôt que de découvrir un
- * chevauchement sur un téléphone qu'on n'a pas sous la main.
- */
-export function computeLayout(
-  width: number,
-  height: number,
-  opponents: number,
-  /*
-   * Ce que l'encoche mange en haut du feutre.
-   *
-   * `viewport-fit=cover` fait monter le tapis jusqu'au bord physique de
-   * l'écran. Les sièges partaient donc de `PAD`, soit huit pixels du haut — et
-   * sur un téléphone à encoche, le siège du milieu se retrouvait derrière
-   * l'horloge, sa pastille de cartes coupée. Un décalage plutôt qu'une marge
-   * CSS : un élément en position absolue se place par rapport à la boîte de
-   * remplissage, une `padding-top` ne l'aurait pas déplacé d'un pixel.
-   */
-  insetTop = 0,
-): FeltLayout {
+type Seating = Pick<FeltLayout, 'seats' | 'seatW' | 'seatH' | 'avatar' | 'showName' | 'seatsBelowCorners'>;
+
+/** Les sièges sur un téléphone : une rangée à peine courbée, en haut du tapis. */
+function seatsInRow(width: number, height: number, opponents: number, insetTop: number): Seating {
   const usableW = Math.max(120, width - PAD * 2);
   const usableH = Math.max(160, height - PAD * 2 - STATUS_H - insetTop);
   const n = Math.max(1, opponents);
@@ -220,9 +219,89 @@ export function computeLayout(
     }
   }
 
-  // Ce qui reste entre le bas des sièges et la ligne d'état. Les sièges des
-  // bords descendent de `arc` : on part du plus bas d'entre eux.
-  const seatsBottom = opponents > 0 ? Math.max(...seats.map((s) => s.y)) + seatH / 2 : insetTop + PAD;
+  return { seats, seatW, seatH, avatar, showName, seatsBelowCorners };
+}
+
+/** À partir de cette largeur de tapis, on s'assied autour de la table. */
+const WIDE = 640;
+/** Demi-largeur de l'arc : au-delà, l'œil traverse l'écran pour relier un nom et une carte. */
+const ARC_RX = 380;
+const ARC_RY = 180;
+const SEAT_W_MAX = 110;
+/** Ouverture de l'arc, du siège du haut à celui du bout, selon le nombre d'adversaires. */
+const ARC_REACH = [0, 0, 45, 60, 72, 80];
+/** Place que les deux tas occupent de part et d'autre du milieu, une paire comprise. */
+const CENTRE_HALF = 230;
+
+/**
+ * Les sièges sur un grand écran : un arc autour des deux tas.
+ *
+ * La rangée s'étirait d'un bord à l'autre — mille cinquante pixels entre le
+ * premier et le dernier joueur sur un ordinateur portable —, les adversaires
+ * partaient dans les coins et le centre restait vide. Une table se lit d'un seul
+ * regard : on la garde à la taille d'une table, et l'écran autour reste du
+ * feutre.
+ */
+function seatsAround(width: number, height: number, opponents: number, insetTop: number): Seating {
+  const seatH = seatHeight(AVATAR_MAX, true);
+  const top = insetTop + PAD;
+  const ry = Math.max(0, Math.min(ARC_RY, (height - STATUS_H - top - seatH) * 0.45));
+  const reach = ARC_REACH[Math.min(opponents, ARC_REACH.length - 1)];
+  const angles = Array.from({ length: opponents }, (_, i) =>
+    opponents === 1 ? 0 : (((i / (opponents - 1)) * 2 - 1) * reach * Math.PI) / 180,
+  );
+  const last = angles[opponents - 1];
+
+  // Le siège du bout passe sous les boutons de coin, ou s'arrête avant eux.
+  const drop = ry * (1 - Math.cos(last));
+  const edge = PAD + drop >= CORNER_H ? PAD : CORNER_W;
+  const rx = Math.min(ARC_RX, (width / 2 - edge - SEAT_W_MAX / 2) / Math.max(0.5, Math.sin(last)));
+
+  const xs = angles.map((a) => Math.round(width / 2 + rx * Math.sin(a)));
+  const apart = Math.min(SEAT_W_MAX + GUTTER, ...xs.slice(1).map((x, i) => x - xs[i]));
+  const seats = angles.map((a, i) => ({ x: xs[i], y: Math.round(top + seatH / 2 + ry * (1 - Math.cos(a))) }));
+  return { seats, seatW: apart - GUTTER, seatH, avatar: AVATAR_MAX, showName: true, seatsBelowCorners: false };
+}
+
+/**
+ * La géométrie, pour une taille de tapis et un nombre d'adversaires donnés.
+ *
+ * Fonction pure : c'est ce qui permet de la balayer sur toutes les tailles
+ * d'écran plausibles dans un test unitaire, plutôt que de découvrir un
+ * chevauchement sur un téléphone qu'on n'a pas sous la main.
+ */
+export function computeLayout(
+  width: number,
+  height: number,
+  opponents: number,
+  /*
+   * Ce que l'encoche mange en haut du feutre.
+   *
+   * `viewport-fit=cover` fait monter le tapis jusqu'au bord physique de
+   * l'écran. Les sièges partaient donc de `PAD`, soit huit pixels du haut — et
+   * sur un téléphone à encoche, le siège du milieu se retrouvait derrière
+   * l'horloge, sa pastille de cartes coupée. Un décalage plutôt qu'une marge
+   * CSS : un élément en position absolue se place par rapport à la boîte de
+   * remplissage, une `padding-top` ne l'aurait pas déplacé d'un pixel.
+   */
+  insetTop = 0,
+  /** Sur grand écran, une carte du centre n'est jamais plus grande que celles de la main. */
+  cardCap = CARD_W_MAX,
+): FeltLayout {
+  const wide = width >= WIDE && opponents > 0;
+  const { seats, seatW, seatH, avatar, showName, seatsBelowCorners } = wide
+    ? seatsAround(width, height, opponents, insetTop)
+    : seatsInRow(width, height, opponents, insetTop);
+
+  /*
+   * Ce qui reste entre le bas des sièges et la ligne d'état.
+   *
+   * Seuls comptent les sièges **au-dessus** du centre. Sur un téléphone ils y
+   * sont tous ; autour d'une grande table, ceux des bouts encadrent les tas au
+   * lieu de les coiffer, et les compter repousserait le centre vers le bas.
+   */
+  const above = seats.filter((s) => !wide || Math.abs(s.x - width / 2) - seatW / 2 < CENTRE_HALF);
+  const seatsBottom = above.length > 0 ? Math.max(...above.map((s) => s.y)) + seatH / 2 : insetTop + PAD;
   const centreBand = Math.max(60, height - STATUS_H - PAD - seatsBottom);
 
   /*
@@ -271,7 +350,7 @@ export function computeLayout(
   const FAN_UNITS_2 = 1.68; // deux cartes chevauchées à 32 %
   const byWidth = (width / 2 - PAD / 2) / (FAN_UNITS_2 / 2 + 0.5 + 0.275);
   const byHeight = (centreBand * PILE_SHARE - labelsH - STACK_LIFT) / CARD_RATIO;
-  const cardW = Math.round(Math.min(CARD_W_MAX, Math.max(CARD_W_MIN, Math.min(byWidth, byHeight))));
+  const cardW = Math.round(Math.min(CARD_W_MAX, cardCap, Math.max(CARD_W_MIN, Math.min(byWidth, byHeight))));
   const gap = Math.max(24, Math.round(cardW * 0.55));
   const cardH = Math.round(cardW * CARD_RATIO);
   const pileH = cardH + STACK_LIFT + labelsH;
@@ -306,6 +385,10 @@ export function computeLayout(
       : Math.min(Math.max(seatsBottom + centreBand * 0.42, lowest), highest),
   );
 
+  // La défausse s'ouvre vers la droite : un siège qui se trouve à sa hauteur l'arrête.
+  const beside = seats.filter((s) => s.x > width / 2 && s.y + seatH / 2 > centreY - half && !above.includes(s));
+  const fanRight = Math.min(width - PAD, ...beside.map((s) => s.x - seatW / 2 - PAD));
+
   return {
     width,
     height,
@@ -313,6 +396,7 @@ export function computeLayout(
     seatW,
     seatH,
     seatsBelowCorners,
+    fanRight,
     avatar,
     showName,
     stock: { x: Math.round(width / 2 - cardW / 2 - gap / 2), y: centreY },
@@ -324,58 +408,352 @@ export function computeLayout(
   };
 }
 
-/** Mesure le tapis et recalcule la géométrie quand il change de taille. */
-export function useFeltLayout(
-  opponents: number,
-): [(node: HTMLDivElement | null) => void, FeltLayout] {
-  /*
-   * Une référence **rappelée**, pas une référence muette.
-   *
-   * L'effet ne dépendait de rien et lisait `ref.current` : au premier rendu, la
-   * table affiche « Connexion à la table… » et le feutre n'existe pas encore,
-   * donc l'effet trouvait `null` et abandonnait — pour ne plus jamais se
-   * relancer, faute de dépendance. La géométrie restait figée sur la taille par
-   * défaut de 360 × 420, quel que soit le téléphone.
-   *
-   * Sur un grand écran, le défaut est assez proche de la réalité pour que
-   * personne ne le remarque. Sur un iPhone SE, dont le feutre ne fait que
-   * 226 px de haut, les cartes étaient calculées pour 420 : le tas dépassait de
-   * quatre-vingt-huit pixels et le bandeau de tour le coupait en deux.
-   *
-   * Une référence rappelée redéclenche l'effet à l'apparition du nœud, ce
-   * qu'une `RefObject` ne peut pas faire.
-   */
-  const [node, setNode] = useState<HTMLDivElement | null>(null);
-  const [size, setSize] = useState({ width: 360, height: 420 });
+/** Un rectangle, en coordonnées du tapis. */
+export interface Rect {
+  left: number;
+  right: number;
+  top: number;
+  bottom: number;
+}
 
-  const [insetTop, setInsetTop] = useState(0);
+/** Le bas des cartes d'un tas. Sous lui, il n'y a plus que la légende. */
+function pileFloor(layout: FeltLayout): number {
+  return layout.stock.y + layout.pileH / 2 - LABELS_H / 2;
+}
+
+/** Ce que le talon occupe quand il est plein, donc au plus large. */
+export function stockRect(layout: FeltLayout): Rect {
+  const slant = STACK_LAYERS_MAX * stackStep(layout.cardW) * STACK_SLANT;
+  const half = (layout.cardW + slant) / 2;
+  const bottom = pileFloor(layout);
+  return {
+    left: layout.stock.x - half,
+    right: layout.stock.x + half,
+    top: bottom - layout.cardH - STACK_LIFT,
+    bottom,
+  };
+}
+
+/** Une carte de la défausse étalée : son centre et son inclinaison. */
+export interface FanCard {
+  x: number;
+  y: number;
+  angle: number;
+}
+
+export interface DiscardFan extends Rect {
+  /** Milieu de l'étalement : l'étiquette et la légende s'y accrochent. */
+  x: number;
+  cardW: number;
+  cardH: number;
+  cards: FanCard[];
+  /** De combien une carte prenable se soulève au-dessus des autres. */
+  lift: number;
+  /** Place laissée à l'étiquette avant de toucher celle du talon ou le bord. */
+  labelW: number;
+}
+
+/** Le minimum recommandé pour le doigt, et l'air qu'on garde autour du talon. */
+export const TOUCH = 44;
+const STOCK_CLEARANCE = 12;
+/** Part de carte visible qui suffit à lire un rang et l'amorce de son symbole. */
+const PEEK = 0.26;
+/** Recouvrement naturel d'une pose, tant que rien ne serre. */
+const FAN_STEP = 0.68;
+/**
+ * Dans une suite, la tête et la queue se soulèvent quand on peut les prendre.
+ *
+ * La place est réservée dès trois cartes, que ce soit à nous ou pas : sinon la
+ * pose changerait de taille au moment précis où on la regarde pour choisir.
+ */
+const TAKE_LIFT = 8;
+/** Inclinaison des cartes de bord : la pose se compte, et elle reste une ligne. */
+const FAN_ANGLE = 3.5;
+
+/** Boîte occupée par une carte inclinée autour de son centre. */
+function tilted(cardW: number, degrees: number): { w: number; h: number } {
+  const a = (Math.abs(degrees) * Math.PI) / 180;
+  const cardH = cardW * CARD_RATIO;
+  return {
+    w: cardW * Math.cos(a) + cardH * Math.sin(a),
+    h: cardW * Math.sin(a) + cardH * Math.cos(a),
+  };
+}
+
+/**
+ * L'étalement de la défausse, entre le talon et le bord du tapis.
+ *
+ * Il ne regardait que les bords : au-delà de deux cartes, il s'ouvrait donc
+ * par-dessus la pioche, et comme il est dessiné après elle, il lui prenait le
+ * doigt. Toucher le talon ramassait la tête de la suite — un coup irréversible,
+ * et une carte révélée à toute la table sans l'avoir voulu.
+ *
+ * Trois règles, dans l'ordre où elles cèdent :
+ *
+ *  1. le talon garde douze pixels d'air et le bord du tapis sa marge — jamais
+ *     négociable ;
+ *  2. la tête et la queue sont les seules cartes qu'on puisse prendre dans une
+ *     suite : elles gardent chacune la place d'un doigt ;
+ *  3. les cartes du milieu se resserrent d'abord, jusqu'à ne montrer que leur
+ *     rang ; c'est seulement ensuite que toute la pose rapetisse.
+ */
+export function discardFan(layout: FeltLayout, count: number): DiscardFan {
+  const n = Math.max(1, count);
+  const minX = stockRect(layout).right + STOCK_CLEARANCE;
+  const maxX = layout.fanRight;
+  const room = maxX - minX;
+  const slotH = layout.cardH + STACK_LIFT;
+  const edge = n > 1 ? FAN_ANGLE : 0;
+  const lift = n > 2 ? TAKE_LIFT : 0;
+  // Un cheveu de plus que le doigt : la voisine, inclinée, mord sur la tête.
+  const headMin = TOUCH + 2;
+
+  let cardW = Math.max(TOUCH, layout.cardW);
+  let head = 0;
+  let mid = 0;
+  for (; n > 1; cardW--) {
+    const box = tilted(cardW, edge);
+    // Ce qu'il reste à répartir une fois la dernière carte posée en entier.
+    const steps = room - box.w;
+    const natural = cardW * FAN_STEP;
+    const even = Math.min(natural, steps / (n - 1));
+    head = Math.max(even, headMin);
+    mid = even >= headMin ? even : Math.min(natural, Math.max(0, steps - head) / Math.max(1, n - 2));
+    const fits = head <= steps && (n === 2 || mid >= Math.min(headMin, cardW * PEEK));
+    if (cardW <= TOUCH || (fits && box.h + lift <= slotH)) break;
+  }
+
+  const box = tilted(cardW, edge);
+  const width = box.w + (n > 1 ? head + mid * (n - 2) : 0);
+  // Centré sur sa place tant qu'elle suffit, décalé vers la droite ensuite.
+  const left = Math.max(minX, Math.min(layout.discard.x - width / 2, maxX - width));
+  const bottom = pileFloor(layout);
+
+  const cards = Array.from({ length: n }, (_, i): FanCard => {
+    const angle = n > 1 ? (i / (n - 1) - 0.5) * 2 * edge : 0;
+    return {
+      x: left + box.w / 2 + (i === 0 ? 0 : head + mid * (i - 1)),
+      y: bottom - tilted(cardW, angle).h / 2,
+      angle,
+    };
+  });
+
+  const x = left + width / 2;
+  return {
+    left,
+    right: left + width,
+    top: bottom - box.h - lift,
+    bottom,
+    x,
+    cardW,
+    cardH: cardW * CARD_RATIO,
+    cards,
+    lift,
+    labelW: Math.max(TOUCH, 2 * Math.min(x - minX + STOCK_CLEARANCE / 2, maxX + PAD / 2 - x)),
+  };
+}
+
+/* ------------------------------------------------------------------ */
+/* L'écran entier : où va le tapis, où va la main                       */
+/* ------------------------------------------------------------------ */
+
+export interface TableFrame {
+  /**
+   * Tapis à gauche, main à droite.
+   *
+   * La main garde sa hauteur quoi qu'il arrive. Sur un écran couché, elle ne
+   * laissait donc que 48 px au tapis : les deux tas passaient sous la barre
+   * d'état, et piocher devenait impossible au doigt comme à la souris. Un
+   * téléphone tourné n'est pas le seul cas — un ordinateur portable zoomé à
+   * 200 % ne dispose que de 640 × 400.
+   */
+  side: boolean;
+  /** Largeur du panneau de la main. */
+  panelW: number;
+  /** Largeur donnée à l'éventail, au milieu de ce panneau. */
+  handW: number;
+  /** Largeur de carte au-delà de laquelle la main mangerait le tapis. */
+  cardMax: number;
+  /** Plus grande carte du centre : sur grand écran, jamais plus que la main. */
+  centreMax: number;
+}
+
+/** Le tapis ne s'étire pas plus que ça : au-delà, l'écran n'est plus que du feutre. */
+export const FELT_MAX_W = 960;
+const HAND_MAX_W = 640;
+/** Sous cette hauteur, un tapis au-dessus d'une main ne tient plus les deux tas. */
+const SIDE_BELOW = 560;
+/** Un ordinateur portable a de la largeur à revendre et peu de hauteur : même remède. */
+const SIDE_BELOW_WIDE = 780;
+/** Tout ce que le panneau porte en plus de l'éventail, dans chaque disposition. */
+const PANEL_CHROME = 164;
+const PANEL_CHROME_SIDE = 156;
+const HAND_W_MIN = 52;
+const HAND_W_MAX = 82;
+/** Couché, la main a sa colonne pour elle : elle ne prend rien au tapis. */
+const HAND_W_MAX_SIDE = 96;
+const HAND_W_MAX_WIDE = 116;
+/** Hauteur d'éventail par pixel de largeur de carte : ratio, creux et sélection. */
+const FAN_H_PER_W = CARD_RATIO * 1.36;
+
+export function tableFrame(width: number, height: number): TableFrame {
+  const laptop = width >= FELT_MAX_W && width >= height * 1.3 && height < SIDE_BELOW_WIDE && height >= SIDE_BELOW;
+  const side = laptop || (height < SIDE_BELOW && width >= height * 1.15);
+  const wide = laptop || (!side && width >= WIDE);
+  const fanH = side ? height - PANEL_CHROME_SIDE : height * (wide ? 0.5 : 0.6) - PANEL_CHROME;
+  const largest = wide ? HAND_W_MAX_WIDE : side ? HAND_W_MAX_SIDE : HAND_W_MAX;
+  const cardMax = Math.round(Math.max(HAND_W_MIN, Math.min(largest, fanH / FAN_H_PER_W)));
+  // Jamais plus de la moitié : à 640 px, le tapis doit garder ses deux tas.
+  const panelMax = laptop ? 480 : 440;
+  const panelW = side ? Math.round(Math.min(width / 2, Math.max(300, Math.min(panelMax, width * 0.45)))) : width;
+  return {
+    side,
+    panelW,
+    handW: Math.min(panelW, HAND_MAX_W),
+    cardMax,
+    centreMax: wide ? cardMax : CARD_W_MAX,
+  };
+}
+
+export interface HandLayout {
+  cardW: number;
+  cardH: number;
+  /** Décalage d'une carte à la suivante. */
+  step: number;
+  /** Inclinaison des cartes de bord, en degrés. */
+  angle: number;
+  /** De la première à la dernière carte, inclinaison non comprise. */
+  width: number;
+  /** Encombrement réel, coins inclinés compris. */
+  span: number;
+}
+
+/** Air gardé entre l'éventail et chaque bord de son panneau. */
+const HAND_MARGIN = 6;
+
+/** Ce qu'une carte inclinée autour de son pied occupe, d'un côté de son axe. */
+function fanEdge(cardW: number, degrees: number): number {
+  const a = (degrees * Math.PI) / 180;
+  return cardW * CARD_RATIO * Math.sin(a) + (cardW / 2) * Math.cos(a);
+}
+
+/**
+ * L'éventail de la main, coins compris.
+ *
+ * Il se calculait sur des cartes droites. Or celles des bords sont inclinées, et
+ * leur coin haut sort de la boîte : à sept cartes, l'index de la première était
+ * rogné sur un iPhone SE et la page s'élargissait de vingt pixels. On cède
+ * l'inclinaison d'abord — jusqu'à la moitié —, puis la taille, et l'écart entre
+ * deux cartes en tout dernier : c'est lui que vise le doigt.
+ */
+export function handLayout(panelW: number, cardMax: number, count: number): HandLayout {
+  const n = Math.max(1, count);
+  const room = panelW - HAND_MARGIN * 2;
+  // 4° par carte, plafonné : au-delà de 26° l'éventail mange trop de hauteur
+  // sur un téléphone, et les cartes des extrémités se couchent.
+  const open = n > 1 ? Math.min(26, n * 4) / 2 : 0;
+  const share = n > 5 ? 0.44 : n > 3 ? 0.58 : 0.72;
+
+  let cardW = cardMax;
+  let step = 0;
+  let angle = open;
+  for (; ; cardW--) {
+    step = Math.max(TOUCH, Math.round(cardW * share));
+    angle = open;
+    const span = () => (n - 1) * step + 2 * fanEdge(cardW, angle);
+    while (span() > room && angle > open / 2) angle -= 0.5;
+    if (span() <= room) break;
+    if (cardW <= HAND_W_MIN) {
+      // Plus rien d'autre à céder : sept cartes sur un écran de 320 px.
+      step = Math.max(0, (room - 2 * fanEdge(cardW, angle)) / Math.max(1, n - 1));
+      break;
+    }
+  }
+
+  return {
+    cardW,
+    cardH: cardW * CARD_RATIO,
+    step,
+    angle,
+    width: (n - 1) * step + cardW,
+    span: (n - 1) * step + 2 * fanEdge(cardW, angle),
+  };
+}
+
+export interface Size {
+  width: number;
+  height: number;
+}
+
+/**
+ * La taille réelle d'un élément, suivie en continu.
+ *
+ * Une référence **rappelée**, pas une référence muette. L'effet ne dépendait de
+ * rien et lisait `ref.current` : au premier rendu, la table affiche « Connexion
+ * à la table… » et le feutre n'existe pas encore, donc l'effet trouvait `null`
+ * et abandonnait — pour ne plus jamais se relancer, faute de dépendance. La
+ * géométrie restait figée sur la taille par défaut de 360 × 420, quel que soit
+ * le téléphone.
+ *
+ * Sur un grand écran, le défaut est assez proche de la réalité pour que personne
+ * ne le remarque. Sur un iPhone SE, dont le feutre ne fait que 226 px de haut,
+ * les cartes étaient calculées pour 420 : le tas dépassait de quatre-vingt-huit
+ * pixels et le bandeau de tour le coupait en deux.
+ *
+ * Une référence rappelée redéclenche l'effet à l'apparition du nœud, ce qu'une
+ * `RefObject` ne peut pas faire.
+ */
+export function useElementSize(
+  initial: Size,
+  onMeasure?: () => void,
+): [(node: HTMLDivElement | null) => void, Size] {
+  const [node, setNode] = useState<HTMLDivElement | null>(null);
+  const [size, setSize] = useState(initial);
 
   useLayoutEffect(() => {
     if (!node) return;
     const measure = () => {
-      setSize({ width: node.clientWidth, height: node.clientHeight });
-      /*
-       * L'encoche se lit sur le document, pas sur le feutre.
-       *
-       * `env()` n'est utilisable qu'en CSS ; on la fait donc calculer par le
-       * navigateur dans une variable, qu'on relit ici en pixels. Mesurée à
-       * chaque redimensionnement parce qu'elle change à la rotation — le creux
-       * passe du haut au côté.
-       */
-      const raw = getComputedStyle(document.documentElement).getPropertyValue('--zz-inset-top');
-      setInsetTop(Number.parseFloat(raw) || 0);
+      // Marges de sécurité déduites : ce qui compte est la place utile.
+      const box = getComputedStyle(node);
+      const width = node.clientWidth - Number.parseFloat(box.paddingLeft) - Number.parseFloat(box.paddingRight);
+      const height = node.clientHeight - Number.parseFloat(box.paddingTop) - Number.parseFloat(box.paddingBottom);
+      setSize((s) => (s.width === width && s.height === height ? s : { width, height }));
+      onMeasure?.();
     };
     measure();
     const observer = new ResizeObserver(measure);
     observer.observe(node);
     return () => observer.disconnect();
-  }, [node]);
+  }, [node, onMeasure]);
+
+  return [setNode, size];
+}
+
+/** Mesure le tapis et recalcule la géométrie quand il change de taille. */
+export function useFeltLayout(
+  opponents: number,
+  cardCap: number,
+): [(node: HTMLDivElement | null) => void, FeltLayout] {
+  const [insetTop, setInsetTop] = useState(0);
+  /*
+   * L'encoche se lit sur le document, pas sur le feutre.
+   *
+   * `env()` n'est utilisable qu'en CSS ; on la fait donc calculer par le
+   * navigateur dans une variable, qu'on relit ici en pixels. Mesurée à
+   * chaque redimensionnement parce qu'elle change à la rotation — le creux
+   * passe du haut au côté.
+   */
+  const readInset = useCallback(() => {
+    const raw = getComputedStyle(document.documentElement).getPropertyValue('--zz-inset-top');
+    setInsetTop(Number.parseFloat(raw) || 0);
+  }, []);
+  const [setNode, size] = useElementSize({ width: 360, height: 420 }, readInset);
 
   // Mémoïsée : la géométrie ne dépend que de la taille et du nombre de joueurs,
   // alors que le composant se rend à chaque coup joué.
   const layout = useMemo(
-    () => computeLayout(size.width, size.height, opponents, insetTop),
-    [size.width, size.height, opponents, insetTop],
+    () => computeLayout(size.width, size.height, opponents, insetTop, cardCap),
+    [size.width, size.height, opponents, insetTop, cardCap],
   );
   return [setNode, layout];
 }

@@ -16,7 +16,13 @@ export function useWakeLock(active: boolean): void {
 
     const acquire = async () => {
       try {
-        lock = await navigator.wakeLock.request('screen');
+        const granted = await navigator.wakeLock.request('screen');
+        // L'accord met parfois du temps : on peut avoir quitté la table, ou en
+        // avoir redemandé un entre-temps. Celui qui ne sert pas se rend tout de
+        // suite, sinon l'écran reste allumé sans personne pour l'éteindre.
+        const unused = alive ? lock : granted;
+        if (alive) lock = granted;
+        void unused?.release().catch(() => {});
       } catch {
         // Batterie faible ou permission refusée : le jeu continue, l'écran
         // suivra le réglage du téléphone.

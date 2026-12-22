@@ -156,6 +156,10 @@ export const fi: Messages = {
     isEliminated: ', ulkona',
   },
 
+  felt: {
+    onlyEnds: 'Suorasta voit ottaa vain ensimmäisen tai viimeisen kortin.',
+  },
+
   hand: {
     bySuit: 'Maat',
     byRank: 'Arvot',

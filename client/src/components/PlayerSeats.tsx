@@ -1,6 +1,8 @@
-import { useEffect, useState } from 'react';
+import { useMemo } from 'react';
 import { ELIMINATION_SCORE, isBotId, type EmoteId, type GameView, type Player } from '@zapzap/shared';
+import { lengthOf, useLastSeconds } from '../hooks/useTurnClock';
 import { useT } from '../i18n';
+import { Avatar } from './Avatar';
 import { MiniCards } from './CardFace';
 import { EMOTE_GLYPHS } from './LiveFeedback';
 import type { FeltLayout } from './tableLayout';
@@ -83,51 +85,38 @@ export function orderedOpponents(view: GameView): Player[] {
  * quand la table joue sans minuteur — la même pièce sert aux deux rythmes.
  */
 function TurnRing({ size, deadline }: { size: number; deadline: number | null }) {
-  const [now, setNow] = useState(() => Date.now());
-  const [total, setTotal] = useState(0);
-
-  useEffect(() => {
-    if (deadline == null) return;
-    setTotal(Math.max(1, deadline - Date.now()));
-    setNow(Date.now());
-    const timer = setInterval(() => setNow(Date.now()), 250);
-    return () => clearInterval(timer);
-  }, [deadline]);
-
-  const remaining = deadline == null ? 1 : Math.max(0, deadline - now);
-  const ratio = deadline == null ? 1 : total > 0 ? Math.min(1, remaining / total) : 0;
-  const urgent = deadline != null && remaining <= 10_000;
+  const urgent = useLastSeconds(deadline) !== null;
+  const length = useMemo(() => (deadline === null ? 0 : lengthOf(deadline)), [deadline]);
   const stroke = Math.max(2.5, size * 0.07);
-  const r = (size - stroke) / 2 + stroke;
-  const circumference = 2 * Math.PI * r;
 
+  /*
+   * Deux demi-anneaux qui tournent derrière leur moitié de fenêtre.
+   *
+   * Un tracé SVG qu'on raccourcit se repeint à chaque image ; une rotation, le
+   * compositeur s'en charge seul. L'anneau peut donc se vider pendant tout le
+   * tour sans réveiller le reste de la page.
+   */
   return (
-    <svg
-      className="pointer-events-none absolute -inset-[6px] -rotate-90"
-      viewBox={`0 0 ${(r + stroke) * 2} ${(r + stroke) * 2}`}
+    <span
+      key={deadline}
+      className="pointer-events-none absolute -inset-1"
+      style={{ '--zz-length': `${length}ms`, '--zz-stroke': `${stroke}px` } as React.CSSProperties}
       aria-hidden="true"
     >
-      <circle
-        cx={r + stroke}
-        cy={r + stroke}
-        r={r}
-        fill="none"
-        stroke="var(--color-storm-600)"
-        strokeWidth={stroke}
-      />
-      <circle
-        cx={r + stroke}
-        cy={r + stroke}
-        r={r}
-        fill="none"
-        stroke={urgent ? 'var(--color-flash-400)' : 'var(--color-volt-400)'}
-        strokeWidth={stroke}
-        strokeLinecap="round"
-        strokeDasharray={circumference}
-        strokeDashoffset={circumference * (1 - ratio)}
-        className="transition-[stroke-dashoffset] duration-300 ease-linear"
-      />
-    </svg>
+      <span className="absolute inset-0 rounded-full border-[length:var(--zz-stroke)] border-storm-600" />
+      {(['left', 'right'] as const).map((side) => (
+        <span
+          key={side}
+          className={`absolute inset-y-0 w-1/2 overflow-hidden ${side === 'left' ? 'left-0' : 'right-0'}`}
+        >
+          <span
+            className={`block h-full border-[length:var(--zz-stroke)] ${
+              side === 'left' ? 'origin-right rounded-l-full border-r-0' : 'origin-left rounded-r-full border-l-0'
+            } ${urgent ? 'border-flash-400' : 'border-volt-400'} ${deadline === null ? '' : `zz-ring-${side}`}`}
+          />
+        </span>
+      ))}
+    </span>
   );
 }
 
@@ -182,19 +171,16 @@ function Seat({
             {EMOTE_GLYPHS[bubble]}
           </span>
         )}
+        {/* La lueur vit sur une enveloppe : `Avatar` rogne ce qui dépasse de sa pastille. */}
         <div
-          className={`flex items-center justify-center rounded-full bg-storm-700 ${isPending ? 'zz-turn' : ''}`}
+          className={`flex rounded-full ${isPending ? 'zz-turn' : ''}`}
           style={{
-            width: layout.avatar,
-            height: layout.avatar,
-            fontSize: layout.avatar * 0.5,
             // Un joueur absent est estompé : la table doit voir qu'on l'attend
             // pour rien plutôt que de croire qu'il réfléchit.
             opacity: player.away || (!player.connected && !isBotId(player.id)) ? 0.45 : 1,
           }}
-          aria-hidden="true"
         >
-          {player.avatar}
+          <Avatar emoji={player.avatar} photo={player.photo} size={layout.avatar} />
         </div>
 
         {/*

@@ -19,12 +19,12 @@
  *   BASE_URL=http://localhost:3111 SHOTS_DIR=/tmp/ecrans node scripts/screens.mjs
  */
 
-import { existsSync, mkdirSync } from 'node:fs';
-import { chromium, devices } from 'playwright';
+import { mkdirSync } from 'node:fs';
+import { devices } from 'playwright';
+import { launchBrowser } from './browser.mjs';
 
 const BASE_URL = process.env.BASE_URL ?? 'http://localhost:3111';
 const SHOTS_DIR = process.env.SHOTS_DIR ?? '/tmp/ecrans';
-const PRESET_CHROME = '/opt/pw-browsers/chromium-1194/chrome-linux/chrome';
 
 const FORMATS = [
   { name: 'se', width: 375, height: 667 },
@@ -33,7 +33,7 @@ const FORMATS = [
 ];
 
 mkdirSync(SHOTS_DIR, { recursive: true });
-const browser = await chromium.launch(existsSync(PRESET_CHROME) ? { executablePath: PRESET_CHROME } : {});
+const browser = await launchBrowser();
 
 async function shoot(page, format, name) {
   await page.waitForTimeout(350);

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { TransientEvent } from '@zapzap/shared';
+import { useTimers } from '../hooks/useTimers';
 import { useT } from '../i18n';
 import { IconBolt } from './icons';
 
@@ -18,11 +19,12 @@ import { IconBolt } from './icons';
  * façon d'avoir un jeu qui se joue en silence dans le train.
  */
 
-const VERDICT_AT = 950;
+export const VERDICT_AT = 950;
 const GONE_AT = 2_400;
 
 export function ZapCallout({ event, nameOf }: { event: TransientEvent | null; nameOf: (id: string) => string }) {
   const t = useT();
+  const timers = useTimers();
   const [call, setCall] = useState<{ pseudo: string; success: boolean; key: number } | null>(null);
   const [verdict, setVerdict] = useState(false);
 
@@ -36,12 +38,8 @@ export function ZapCallout({ event, nameOf }: { event: TransientEvent | null; na
     // La clé rend l'animation rejouable : deux annonces d'affilée — ce qui
     // arrive à chaque manche — doivent chacune avoir leur entrée.
     setCall({ pseudo: nameOf(playerId), success, key: Date.now() });
-    const toVerdict = setTimeout(() => setVerdict(true), VERDICT_AT);
-    const toGone = setTimeout(() => setCall(null), GONE_AT);
-    return () => {
-      clearTimeout(toVerdict);
-      clearTimeout(toGone);
-    };
+    timers.set('verdict', VERDICT_AT, () => setVerdict(true));
+    timers.set('gone', GONE_AT, () => setCall(null));
     // Sur l'événement seul : la vue change à chaque coup, pas l'annonce.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [playerId, success, event]);
@@ -51,7 +49,7 @@ export function ZapCallout({ event, nameOf }: { event: TransientEvent | null; na
   return (
     <div
       key={call.key}
-      className="zz-fade-up zz-strike pointer-events-none absolute inset-0 z-30 flex flex-col items-center justify-center gap-2 overflow-hidden bg-storm-950/55"
+      className="zz-fade-up zz-strike pointer-events-none absolute inset-0 z-30 flex flex-col items-center justify-center gap-2 overflow-hidden bg-storm-950/75"
       // `status` et non `alert` : c'est un compte rendu de ce qui vient de se
       // passer, pas une erreur à corriger. Le lecteur d'écran l'annonce sans
       // couper ce qu'il est en train de lire.

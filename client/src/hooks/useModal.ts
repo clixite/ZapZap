@@ -18,9 +18,21 @@ import { useEffect, useRef } from 'react';
  *  - **il y reste** : la tabulation boucle sur les éléments du panneau ;
  *  - **Échap ferme**, et le focus revient d'où il venait — c'est ce qui rend la
  *    fermeture réversible plutôt que désorientante.
+ *
+ * Tout cela se fait **une fois**, à l'ouverture. L'effet dépendait de `onClose`,
+ * que les appelants recréent à chaque rendu : à chaque coup joué à la table, le
+ * focus repartait au premier bouton, qui fermait le panneau.
+ *
+ * Le focus se pose sur l'élément marqué `data-autofocus` s'il y en a un, sinon
+ * sur le panneau lui-même — jamais d'office sur le premier bouton : dans nos
+ * feuilles, c'est la zone de fond, et Entrée refermait ce qu'on venait d'ouvrir.
  */
 export function useModal<T extends HTMLElement>(onClose: () => void) {
   const ref = useRef<T>(null);
+  const close = useRef(onClose);
+  useEffect(() => {
+    close.current = onClose;
+  });
 
   useEffect(() => {
     const panel = ref.current;
@@ -35,10 +47,8 @@ export function useModal<T extends HTMLElement>(onClose: () => void) {
         ),
       ].filter((el) => el.offsetWidth > 0 || el.offsetHeight > 0);
 
-    // Le panneau lui-même en dernier recours : un panneau sans bouton — le
-    // temps d'un rendu, ou par conception — ne doit pas laisser le focus dehors.
-    const first = focusables()[0];
-    if (first) first.focus();
+    const chosen = panel.querySelector<HTMLElement>('[data-autofocus]');
+    if (chosen) chosen.focus();
     else {
       panel.tabIndex = -1;
       panel.focus();
@@ -47,7 +57,7 @@ export function useModal<T extends HTMLElement>(onClose: () => void) {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         event.preventDefault();
-        onClose();
+        close.current();
         return;
       }
       if (event.key !== 'Tab') return;
@@ -59,7 +69,8 @@ export function useModal<T extends HTMLElement>(onClose: () => void) {
       const edge = event.shiftKey ? items[0] : items[items.length - 1];
       // Seulement au bord : partout ailleurs, la tabulation native fait très
       // bien son travail, et la lui reprendre casserait l'ordre du document.
-      if (document.activeElement === edge || !panel.contains(document.activeElement)) {
+      const at = document.activeElement;
+      if (at === edge || !panel.contains(at) || (at === panel && event.shiftKey)) {
         event.preventDefault();
         (event.shiftKey ? items[items.length - 1] : items[0]).focus();
       }
@@ -72,7 +83,7 @@ export function useModal<T extends HTMLElement>(onClose: () => void) {
       // plus dans le document et lui rendre le focus ne ferait rien de bon.
       if (previous?.isConnected) previous.focus();
     };
-  }, [onClose]);
+  }, []);
 
   return ref;
 }

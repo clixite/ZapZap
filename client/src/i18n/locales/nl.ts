@@ -157,6 +157,10 @@ export const nl: Messages = {
     isEliminated: ', uit',
   },
 
+  felt: {
+    onlyEnds: 'Uit een reeks neem je alleen de eerste of de laatste kaart.',
+  },
+
   hand: {
     bySuit: 'Kleuren',
     byRank: 'Waardes',

@@ -180,6 +180,12 @@ export const fr = {
     isEliminated: ', éliminé',
   },
 
+  /* Le tapis --------------------------------------------------------- */
+  felt: {
+    // Pourquoi la carte du milieu ne se prend pas : dit au moment où on la touche.
+    onlyEnds: 'Dans une suite, on ne prend que la première ou la dernière carte.',
+  },
+
   /* La main et ses combinaisons ------------------------------------ */
   hand: {
     bySuit: 'Couleurs',

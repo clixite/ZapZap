@@ -157,6 +157,10 @@ export const es: Messages = {
     isEliminated: ', fuera',
   },
 
+  felt: {
+    onlyEnds: 'De una escalera solo puedes llevarte la primera o la última carta.',
+  },
+
   hand: {
     bySuit: 'Palos',
     byRank: 'Valores',

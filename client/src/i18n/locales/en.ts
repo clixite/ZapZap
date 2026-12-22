@@ -157,6 +157,10 @@ export const en: Messages = {
     isEliminated: ', out',
   },
 
+  felt: {
+    onlyEnds: 'From a run, you can only take the first or the last card.',
+  },
+
   hand: {
     bySuit: 'Suits',
     byRank: 'Ranks',
