@@ -311,8 +311,8 @@ export const ro: Messages = {
     roundsPlayed: plural({ one: '# rundă jucată', few: '# runde jucate', other: '# de runde jucate' }),
     you: 'tu',
     points: (n) => `${n} p`,
-    outSuffix: ' · eliminat',
-    expelledSuffix: ' · exclus pentru absență',
+    out: 'eliminat',
+    expelled: 'exclus pentru absență',
   },
 
   passed: {

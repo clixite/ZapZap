@@ -356,8 +356,8 @@ export const fr = {
     roundsPlayed: plural({ one: '# manche jouée', other: '# manches jouées' }),
     you: 'vous',
     points: (n: number) => `${n} pt`,
-    outSuffix: ' · éliminé',
-    expelledSuffix: ' · exclu pour absence',
+    out: 'éliminé',
+    expelled: 'exclu pour absence',
   },
 
   /* Cartes passées -------------------------------------------------- */

@@ -312,8 +312,8 @@ export const sv: Messages = {
     roundsPlayed: plural({ one: '# spelad omgång', other: '# spelade omgångar' }),
     you: 'du',
     points: (n) => `${n} p`,
-    outSuffix: ' · utslagen',
-    expelledSuffix: ' · utesluten på grund av frånvaro',
+    out: 'utslagen',
+    expelled: 'utesluten på grund av frånvaro',
   },
 
   passed: {

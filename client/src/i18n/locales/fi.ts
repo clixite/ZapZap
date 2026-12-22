@@ -316,8 +316,8 @@ export const fi: Messages = {
     roundsPlayed: plural({ one: '# pelattu kierros', other: '# pelattua kierrosta' }),
     you: 'sinä',
     points: (n) => `${n} p`,
-    outSuffix: ' · pudonnut',
-    expelledSuffix: ' · poistettu poissaolon vuoksi',
+    out: 'pudonnut',
+    expelled: 'poistettu poissaolon vuoksi',
   },
 
   passed: {

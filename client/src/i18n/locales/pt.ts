@@ -315,8 +315,8 @@ export const pt: Messages = {
     roundsPlayed: plural({ one: '# ronda jogada', other: '# rondas jogadas' }),
     you: 'você',
     points: (n) => `${n} pts`,
-    outSuffix: ' · eliminado',
-    expelledSuffix: ' · excluído por ausência',
+    out: 'eliminado',
+    expelled: 'excluído por ausência',
   },
 
   passed: {

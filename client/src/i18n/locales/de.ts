@@ -315,8 +315,8 @@ export const de: Messages = {
     roundsPlayed: (n) => `${count.round(n)} gespielt`,
     you: 'du',
     points: (n) => `${n} Pkt`,
-    outSuffix: ' · ausgeschieden',
-    expelledSuffix: ' · wegen Abwesenheit ausgeschlossen',
+    out: 'ausgeschieden',
+    expelled: 'wegen Abwesenheit ausgeschlossen',
   },
 
   passed: {

@@ -315,8 +315,8 @@ export const en: Messages = {
     roundsPlayed: (n) => `${count.round(n)} played`,
     you: 'you',
     points: (n) => `${n} pt`,
-    outSuffix: ' · out',
-    expelledSuffix: ' · removed for not playing',
+    out: 'out',
+    expelled: 'removed for not playing',
   },
 
   passed: {

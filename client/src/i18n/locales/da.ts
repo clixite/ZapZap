@@ -313,8 +313,8 @@ export const da: Messages = {
     roundsPlayed: plural({ one: '# spillet runde', other: '# spillede runder' }),
     you: 'dig',
     points: (n) => `${n} p`,
-    outSuffix: ' · ude',
-    expelledSuffix: ' · udelukket på grund af fravær',
+    out: 'ude',
+    expelled: 'udelukket på grund af fravær',
   },
 
   passed: {

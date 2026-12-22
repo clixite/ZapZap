@@ -328,8 +328,8 @@ export const cs: Messages = {
     roundsPlayed: (n) => `odehraná kola: ${n}`,
     you: 'ty',
     points: (n) => `${n} b`,
-    outSuffix: ' · vyřazen',
-    expelledSuffix: ' · vyloučen pro nepřítomnost',
+    out: 'vyřazen',
+    expelled: 'vyloučen pro nepřítomnost',
   },
 
   passed: {

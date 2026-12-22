@@ -313,8 +313,8 @@ export const pl: Messages = {
     roundsPlayed: (n) => `rozegrane rundy: ${n}`,
     you: 'Ty',
     points: (n) => `${n} pkt`,
-    outSuffix: ' · odpadł',
-    expelledSuffix: ' · wykluczony za nieobecność',
+    out: 'odpadł',
+    expelled: 'wykluczony za nieobecność',
   },
 
   passed: {
