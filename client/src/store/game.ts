@@ -49,19 +49,21 @@ interface GameStore {
   clear: () => void;
 }
 
-/** L'instant de la partie : deux vues de même empreinte montrent la même situation. */
-function moment(view: GameView | null): string {
-  const me = view?.players.find((p) => p.id === view.you);
-  const round = view?.round;
-  return JSON.stringify([
-    view?.phase,
-    view?.roundIndex,
-    round?.turnsPlayed,
-    round?.currentSeat,
-    round?.turnStep,
-    me?.away,
-    me?.eliminated,
-  ]);
+/**
+ * La vue d'après montre-t-elle l'effet de la demande ?
+ *
+ * Pour un coup, il suffit que le tour ait bougé : c'était le nôtre, nul autre ne
+ * pouvait le faire avancer. Le départ et la pause se demandent à tout moment ;
+ * là, seul notre propre siège répond.
+ */
+function tookEffect(event: string, before: GameView, after: GameView | null): boolean {
+  if (!after) return false;
+  const seat = (view: GameView) => view.players.find((p) => p.id === view.you);
+  if (event === 'room:forfeit') return seat(after)?.eliminated ?? true;
+  if (event === 'game:away') return seat(after)?.away !== seat(before)?.away;
+  const moment = ({ phase, roundIndex, round }: GameView) =>
+    [phase, roundIndex, round?.turnsPlayed, round?.currentSeat, round?.turnStep].join();
+  return moment(after) !== moment(before);
 }
 
 /** Ce que le serveur répond à « me revoilà » quand la table n'existe plus pour nous. */
@@ -103,7 +105,7 @@ async function ask(
   if (!(code === 'TIMEOUT' || code === 'NOT_IN_ROOM') || !inGame || !before) return refused;
 
   const resync = await request('room:join', { code: before.code }, 4_000);
-  if (resync.ok) return moment(view()) === moment(before) ? refused : null;
+  if (resync.ok) return tookEffect(event, before, view()) ? null : refused;
   if (resync.error.code !== 'TIMEOUT') return { code: resync.error.code, gone: GONE.has(resync.error.code) };
   dropConnection();
   return { code: 'OFFLINE', gone: false };

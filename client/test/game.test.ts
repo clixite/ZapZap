@@ -103,3 +103,39 @@ it('changer de compte efface la partie de l’ancien, même à la même table', 
   expect(sockets).toHaveLength(1);
   expect(sockets[0].attempts.at(-1)).toBe('autre-jeton');
 });
+
+/**
+ * Pendant qu'on attend une réponse perdue, la table continue de jouer.
+ *
+ * Le coup d'un autre ne prouve rien du nôtre : quitter l'écran là-dessus
+ * laisserait le joueur assis à une partie qu'il croit avoir abandonnée.
+ */
+describe('une demande sans réponse, à une table qui avance', () => {
+  const at = (turnsPlayed: number, me: object = {}) =>
+    ({
+      ...view('playing'),
+      players: [{ id: 'moi', seat: 0, away: false, eliminated: false, ...me }],
+      round: { turnsPlayed, currentSeat: 1, turnStep: 'discard' },
+    }) as unknown as GameView;
+
+  const unanswered = async (event: 'room:forfeit' | 'game:away', after: GameView) => {
+    const { game, socket } = await seated();
+    socket.receive('game:view', at(4));
+    const asking = game.getState().send(event, event === 'game:away' ? { away: true } : undefined);
+    socket.sent[0].ack(new Error('operation has timed out'));
+    await vi.waitFor(() => expect(socket.sent).toHaveLength(2));
+    socket.receive('game:view', after);
+    socket.sent[1].ack(null, { ok: true, code: 'ABCD' });
+    return asking;
+  };
+
+  it('le départ définitif n’est acquis que si le serveur nous a sorti', async () => {
+    expect(await unanswered('room:forfeit', at(6))).toBe(false);
+  });
+  it('… et il l’est quand la vue le montre', async () => {
+    expect(await unanswered('room:forfeit', at(4, { eliminated: true }))).toBe(true);
+  });
+  it('la pause non plus ne se suppose pas', async () => {
+    expect(await unanswered('game:away', at(6))).toBe(false);
+  });
+});
