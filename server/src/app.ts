@@ -128,8 +128,14 @@ export function createApp(
 
   app.post('/api/push/subscribe', (req, res) => {
     const userId = bearerUserId(req);
-    if (!userId || !push) {
-      res.status(userId ? 503 : 401).json({ error: userId ? 'PUSH_UNAVAILABLE' : 'INVALID_TOKEN' });
+    // Le compte, pas seulement le jeton : un jeton survit au compte supprimé, et
+    // l'abonnement d'un compte absent ferait échouer l'écriture.
+    if (!userId || !users.get(userId)) {
+      res.status(401).json({ error: 'INVALID_TOKEN' });
+      return;
+    }
+    if (!push) {
+      res.status(503).json({ error: 'PUSH_UNAVAILABLE' });
       return;
     }
     const parsed = subscriptionSchema.safeParse(req.body);
@@ -137,7 +143,10 @@ export function createApp(
       res.status(400).json({ error: 'INVALID_PAYLOAD' });
       return;
     }
-    push.subscribe(userId, parsed.data.subscription, parsed.data.locale ?? 'fr');
+    if (!push.subscribe(userId, parsed.data.subscription, parsed.data.locale ?? 'fr')) {
+      res.status(400).json({ error: 'INVALID_PAYLOAD' });
+      return;
+    }
     res.json({ ok: true });
   });
 
@@ -152,7 +161,7 @@ export function createApp(
       res.status(400).json({ error: 'INVALID_PAYLOAD' });
       return;
     }
-    push.unsubscribe(endpoint);
+    push.unsubscribe(userId, endpoint);
     res.json({ ok: true });
   });
 

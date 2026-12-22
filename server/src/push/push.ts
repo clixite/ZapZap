@@ -1,6 +1,7 @@
 import webpush from 'web-push';
 import type { Db } from '../db/db';
 import { config } from '../config';
+import { pushServiceUrl } from './endpoint';
 
 /**
  * Les notifications « c'est ton tour ».
@@ -31,10 +32,28 @@ import { config } from '../config';
 const KEY_SETTING = 'vapid';
 /** Silence minimal entre deux notifications au même appareil. */
 export const PUSH_COOLDOWN_MS = 15 * 60_000;
+/**
+ * Appareils abonnés par compte.
+ *
+ * Un téléphone, une tablette, un ordinateur et deux navigateurs sur chacun : on
+ * est encore en dessous. Au-delà, ce sont des abonnements renouvelés dont
+ * l'ancien n'a pas encore été déclaré mort — et chaque ligne est une connexion
+ * sortante à ouvrir quand vient le tour du joueur.
+ */
+export const MAX_SUBSCRIPTIONS_PER_USER = 10;
+/** Silence du service de push au-delà duquel on abandonne l'envoi. */
+const SEND_TIMEOUT_MS = 10_000;
 
 export interface PushKeys {
   publicKey: string;
   privateKey: string;
+}
+
+/** Ce que lit le service worker — voir client/public/push-sw.js. */
+export interface PushPayload {
+  title: string;
+  body: string;
+  url: string;
 }
 
 export interface PushSubscription {
@@ -75,8 +94,18 @@ export class PushService {
     return this.keys.publicKey;
   }
 
-  subscribe(userId: string, sub: PushSubscription, locale: string): void {
-    this.db
+  /**
+   * Enregistre un appareil. `false` = refusé, rien n'a été écrit.
+   *
+   * Deux refus. L'adresse ne mène à aucun service de push connu — voir
+   * endpoint.ts. Ou l'appareil appartient à un autre compte et l'on n'en
+   * présente pas les clés : le même navigateur, passé d'un compte à l'autre,
+   * présente toujours les mêmes, donc l'abonnement le suit ; qui ne connaît que
+   * l'adresse ne peut pas détourner les notifications de quelqu'un.
+   */
+  subscribe(userId: string, sub: PushSubscription, locale: string): boolean {
+    if (!pushServiceUrl(sub.endpoint)) return false;
+    const { changes } = this.db
       .prepare(
         `INSERT INTO push_subscriptions (endpoint, user_id, p256dh, auth, locale, created_at)
          VALUES (?, ?, ?, ?, ?, ?)
@@ -84,13 +113,31 @@ export class PushService {
            user_id = excluded.user_id,
            p256dh = excluded.p256dh,
            auth = excluded.auth,
-           locale = excluded.locale`,
+           locale = excluded.locale,
+           created_at = excluded.created_at
+         WHERE user_id = excluded.user_id
+            OR (p256dh = excluded.p256dh AND auth = excluded.auth)`,
       )
       .run(sub.endpoint, userId, sub.keys.p256dh, sub.keys.auth, locale, Date.now());
+    if (changes === 0) return false;
+
+    // Au-delà du plafond on oublie les plus anciens plutôt que de refuser : le
+    // joueur a son téléphone neuf en main, pas celui de l'an dernier.
+    this.db
+      .prepare(
+        `DELETE FROM push_subscriptions
+         WHERE user_id = @userId AND endpoint NOT IN (
+           SELECT endpoint FROM push_subscriptions WHERE user_id = @userId
+           ORDER BY created_at DESC, rowid DESC LIMIT @max
+         )`,
+      )
+      .run({ userId, max: MAX_SUBSCRIPTIONS_PER_USER });
+    return true;
   }
 
-  unsubscribe(endpoint: string): void {
-    this.db.prepare('DELETE FROM push_subscriptions WHERE endpoint = ?').run(endpoint);
+  /** Retire un appareil — le sien seulement. Sans effet s'il est à un autre. */
+  unsubscribe(userId: string, endpoint: string): void {
+    this.db.prepare('DELETE FROM push_subscriptions WHERE endpoint = ? AND user_id = ?').run(endpoint, userId);
   }
 
   /** Le joueur a-t-il au moins un appareil abonné ? */
@@ -107,7 +154,7 @@ export class PushService {
    * Rend le nombre d'appareils réellement notifiés — zéro quand le silence est
    * encore en cours, ce qui permet à l'appelant de ne pas s'inquiéter.
    */
-  async notify(userId: string, payload: { title: string; body: string; url: string }): Promise<number> {
+  async notify(userId: string, payload: PushPayload): Promise<number> {
     const now = Date.now();
     const rows = this.db
       .prepare(
@@ -118,10 +165,16 @@ export class PushService {
 
     let sent = 0;
     for (const row of rows) {
+      // Vérifiée ici aussi : la base peut contenir des lignes antérieures au
+      // contrôle d'enregistrement. On les ignore sans les effacer — si un
+      // navigateur manquait à la liste, l'y ajouter suffira à les réveiller.
+      const endpoint = pushServiceUrl(row.endpoint);
+      if (!endpoint) continue;
       try {
         await webpush.sendNotification(
-          { endpoint: row.endpoint, keys: { p256dh: row.p256dh, auth: row.auth } },
+          { endpoint, keys: { p256dh: row.p256dh, auth: row.auth } },
           JSON.stringify(payload),
+          { timeout: SEND_TIMEOUT_MS },
         );
         this.db
           .prepare('UPDATE push_subscriptions SET notified_at = ? WHERE endpoint = ?')
@@ -132,7 +185,7 @@ export class PushService {
         // de push. Toute autre erreur est passagère — réseau, quota — et
         // l'abonnement mérite qu'on réessaie plus tard.
         const status = (error as { statusCode?: number }).statusCode;
-        if (status === 404 || status === 410) this.unsubscribe(row.endpoint);
+        if (status === 404 || status === 410) this.unsubscribe(userId, row.endpoint);
       }
     }
     return sent;
