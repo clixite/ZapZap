@@ -266,7 +266,7 @@ export const fr = {
 
   push: {
     title: 'Notifications',
-    detail: 'Un mot quand c’est à vous ou que la partie se termine, uniquement dans les parties «\u00a0chacun son heure\u00a0». Jamais pendant une partie en direct.',
+    detail: 'Un mot quand c’est à vous, quand vous allez être exclu ou que la partie se termine, uniquement dans les parties «\u00a0chacun son heure\u00a0». Jamais pendant une partie en direct.',
     on: 'Activer les notifications',
     off: 'Désactiver',
     blocked: 'Votre navigateur les a bloquées pour ce site. Réactivez-les dans ses réglages.',
@@ -408,9 +408,6 @@ export const fr = {
     photo: 'Choisir une photo',
     save: 'Enregistrer',
     saved: 'Enregistré ✓',
-    keepAccount: 'Garder mon compte',
-    keepDetail:
-      'Votre compte vit sur cet appareil. Laissez une adresse e-mail pour le retrouver ailleurs, ou après une réinstallation.',
     email: 'Votre e-mail',
     sendLink: 'M’envoyer un lien',
     sending: 'Envoi…',
@@ -434,14 +431,14 @@ export const fr = {
     linkedTo: 'Compte rattaché à',
     linkedDetail: 'Vos parties vous suivent sur tous vos appareils.',
     noEmail:
-      'Sans e-mail, ce compte vit dans ce navigateur. Un lien magique — pas de mot de passe — le rend récupérable partout.',
+      'Sans e-mail, ce compte ne s’ouvre que depuis un appareil où il est déjà ouvert. Un lien magique — pas de mot de passe — le rend récupérable partout.',
     emailPlaceholder: 'vous@exemple.be',
     emailLabel: 'Votre adresse e-mail',
     send: 'Envoyer',
     linkSent: 'Lien envoyé\u00a0! Ouvrez votre boîte mail sur cet appareil.',
     redZone: 'Zone rouge',
     deleteWarning:
-      'Nous effaçons votre photo, votre e-mail, vos notifications, vos statistiques et votre historique. Vos parties en cours sont abandonnées, et votre nom disparaît chez vos adversaires. C’est définitif.',
+      'Nous effaçons votre photo, votre e-mail, vos notifications, vos statistiques et votre historique. Vos parties en cours sont abandonnées, et votre nom disparaît chez vos adversaires. C’est définitif. Nos copies de secours peuvent encore contenir ces données.',
     confirmDeleteFinal: 'Confirmer la suppression définitive',
     keepMyAccount: 'Non, je garde mon compte',
   },
@@ -600,7 +597,7 @@ export const fr = {
   session: {
     recovering: 'On retrouve votre compte',
     recoveringDetail:
-      'Le serveur ne répond pas pour l’instant, ou vous êtes hors connexion. Votre compte est bien gardé sur cet appareil, et on réessaie tout seul.',
+      'Le serveur ne répond pas pour l’instant, ou vous êtes hors connexion. Votre compte n’est pas perdu, et on réessaie tout seul.',
     notKept:
       'Ce navigateur n’enregistre rien. Vous pouvez jouer, mais votre compte sera perdu dès que vous fermerez ou rechargerez cette page.',
     leftInSafari:
@@ -650,6 +647,8 @@ export const fr = {
     kept: (email: string) => `Le compte de cet appareil est rattaché à ${email}\u00a0: un lien envoyé à cette adresse peut le rouvrir.`,
     keep: (name: string) => `Garder ${name}`,
     replace: (name: string) => `Remplacer par ${name}`,
+    erase: (name: string) => `Supprimer aussi le compte ${name}`,
+    eraseAndOpen: (mine: string, theirs: string) => `Supprimer ${mine} et ouvrir ${theirs}`,
   },
 
   devices: {
@@ -762,7 +761,7 @@ export const fr = {
     iosAdd: 'Choisissez «\u00a0Sur l’écran d’accueil\u00a0», puis «\u00a0Ajouter\u00a0».',
     iosOpen: 'Ouvrez ZapZap par sa nouvelle icône\u00a0: ce même bouton, dans votre profil, activera les notifications.',
     // Sous le bouton photo du profil : qui la verra, avant de la choisir.
-    photoSeen: 'Votre photo se voit aux tables sur code, par ceux qui y jouent avec vous. À une table ouverte à tout le monde, c’est votre avatar dessiné qui s’affiche.',
+    photoSeen: 'Votre photo se voit aux tables sur code, par ceux qui y jouent avec vous, puis dans leur classement. À une table ouverte à tout le monde, c’est votre avatar dessiné qui s’affiche.',
     // Celui qu’on a masqué, partout où son nom s’afficherait ; à deux, le second est « Masqué 2 ».
     hiddenPlayer: 'Masqué',
     // Masquer ou signaler quelqu’un : depuis le salon, la table, son menu ou la fin de partie.

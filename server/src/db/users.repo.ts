@@ -1,7 +1,9 @@
 import { BOT_AVATARS, shownAvatar, type GameHistoryEntry, type LeaderboardRow, type PublicUser, type UserStats } from '@zapzap/shared';
 import { newUserId, type TokenPayload } from '../auth/tokens';
+import { describeError, log } from '../log';
 import type { Db } from './db';
-import { eraseFromGame, eraseFromStandings, lineOf, type Seat } from './erase';
+import { listDeletion } from './deletions';
+import { eraseFromGame, eraseFromStandings, lineOf, linesOf, type Seat } from './erase';
 import { HIDDEN_NAME, ModerationRepo } from './moderation.repo';
 import { jpegFromDataUrl, photoAddress, photoHash } from './photos';
 
@@ -22,6 +24,22 @@ export interface UserRow {
 /** Une ligne d'une partie finie. Un robot a les siens, et qui a supprimé son compte garde sa silhouette. */
 function avatarOf({ avatar, deleted }: GameHistoryEntry['standings'][number]): string {
   return deleted || (BOT_AVATARS as readonly string[]).includes(avatar) ? avatar : shownAvatar(avatar);
+}
+
+type Sitter = Seat & { userId: string };
+
+/** Un classement final, sous les noms d'aujourd'hui, sauf ceux que ce joueur a masqués. */
+function named(
+  standings: GameHistoryEntry['standings'],
+  seats: readonly Sitter[],
+  hidden: ReadonlySet<string>,
+): GameHistoryEntry['standings'] {
+  const lines = linesOf(standings, seats);
+  return standings.map((entry, i) => {
+    const seat = seats[lines.indexOf(i)];
+    if (seat && hidden.has(seat.userId)) return { ...HIDDEN_NAME, score: entry.score };
+    return { ...entry, avatar: avatarOf(entry), ...(seat && { pseudo: seat.pseudo }) };
+  });
 }
 
 export class UsersRepo {
@@ -201,13 +219,19 @@ export class UsersRepo {
     } catch (error) {
       // Une lecture n'échoue pas parce que le disque refuse une écriture : le
       // compte s'affiche sans photo, et sera rangé à une prochaine lecture.
-      console.error('Photo non rangée :', String(error));
+      log('error', 'photo.store_failed', describeError(error));
       return null;
     }
   }
 
+  /** Supprime le compte, et retient de le refaire si une sauvegarde le ramène : voir deletions.ts. */
+  deleteAccount(id: string): void {
+    this.erase(id);
+    listDeletion(this.db, id);
+  }
+
   /**
-   * Suppression complète, tout ou rien.
+   * L'effacement complet, tout ou rien.
    *
    * Photo, statistiques, historique et abonnements suivent le compte par
    * ON DELETE CASCADE. Le reste n'y est pas rattaché et se retire à la main : son
@@ -215,7 +239,7 @@ export class UsersRepo {
    * dans les parties enregistrées. Celles qui sont ouvertes en ce moment sont
    * l'affaire de `RoomManager.forgetPlayer`.
    */
-  deleteAccount(id: string): void {
+  erase(id: string): void {
     this.db.transaction(() => {
       this.dropLinks(id);
       this.rewriteHistory(id, eraseFromStandings);
@@ -405,6 +429,12 @@ export class UsersRepo {
     }));
   }
 
+  /**
+   * Ses dernières parties, chacun sous le nom qu'il porte aujourd'hui.
+   *
+   * Le nom se lit au compte au moment d'afficher : le réécrire dans toutes ses
+   * parties à chaque changement figerait les tables pour un joueur assidu.
+   */
   getHistory(userId: string, limit = 20): GameHistoryEntry[] {
     const rows = this.db
       .prepare('SELECT * FROM game_history WHERE user_id = ? ORDER BY played_at DESC LIMIT ?')
@@ -418,6 +448,12 @@ export class UsersRepo {
       won: number;
       standings: string;
     }[];
+    const seatsAt = this.db.prepare(
+      `SELECT user_id AS userId, my_line AS line, my_rank AS rank, my_score AS score, users.pseudo AS pseudo
+       FROM game_history JOIN users ON users.id = user_id
+       WHERE game_id = ? ORDER BY my_rank, user_id`,
+    );
+    const hidden = this.moderation.hiddenBy(userId);
     return rows.map((row) => ({
       code: row.code,
       playedAt: row.played_at,
@@ -425,24 +461,7 @@ export class UsersRepo {
       myScore: row.my_score,
       myRank: row.my_rank,
       won: row.won === 1,
-      standings: this.hideNames(userId, row.game_id, JSON.parse(row.standings) as GameHistoryEntry['standings']),
+      standings: named(JSON.parse(row.standings) as GameHistoryEntry['standings'], seatsAt.all(row.game_id) as Sitter[], hidden),
     }));
-  }
-
-  /** Une partie passée, sans le nom de ceux que ce joueur a masqués. */
-  private hideNames(userId: string, gameId: string, standings: GameHistoryEntry['standings']): GameHistoryEntry['standings'] {
-    const seats = this.db
-      .prepare(
-        `SELECT my_line AS line, my_rank AS rank, my_score AS score, users.pseudo AS pseudo
-         FROM hidden_players
-         JOIN game_history ON game_id = ? AND game_history.user_id = hidden_id
-         JOIN users ON users.id = hidden_id
-         WHERE hidden_players.user_id = ?`,
-      )
-      .all(gameId, userId) as Seat[];
-    const hidden = new Set(seats.map((seat) => lineOf(standings, seat)));
-    return standings.map((entry, i) =>
-      hidden.has(i) ? { ...HIDDEN_NAME, score: entry.score } : { ...entry, avatar: avatarOf(entry) },
-    );
   }
 }

@@ -1,5 +1,6 @@
 import nodemailer from 'nodemailer';
 import type { Config } from '../config';
+import { log } from '../log';
 
 /**
  * Fournisseur d'envoi actif.
@@ -100,7 +101,7 @@ async function postJson(url: string, headers: Record<string, string>, body: unkn
 }
 
 function disabled(reason: string): Mailer {
-  console.warn(`[mail] envoi désactivé — ${reason}`);
+  log('warn', 'mail.disabled', { reason });
   return {
     enabled: false,
     provider: 'none',
@@ -122,11 +123,11 @@ export function createMailer(config: Config): Mailer {
       // Sans domaine vérifié chez Resend, seul l'expéditeur bac à sable passe.
       const sender = from ?? RESEND_SANDBOX_FROM;
       if (!from) {
-        console.warn(
-          `[mail] MAIL_FROM absent — expéditeur ${RESEND_SANDBOX_FROM} : Resend ne livrera qu'à l'adresse du titulaire du compte`,
-        );
+        log('warn', 'mail.sandbox', {
+          hint: `MAIL_FROM absent, expéditeur ${RESEND_SANDBOX_FROM} : Resend ne livrera qu'à l'adresse du titulaire du compte`,
+        });
       }
-      console.log(`[mail] fournisseur : Resend (API HTTPS), expéditeur ${sender}`);
+      log('info', 'mail.ready', { provider, sender });
       return {
         enabled: true,
         provider,
@@ -149,7 +150,7 @@ export function createMailer(config: Config): Mailer {
         return disabled('MAIL_FROM est requis avec Brevo (adresse d’expéditeur validée dans le compte)');
       }
       const sender = parseAddress(from);
-      console.log(`[mail] fournisseur : Brevo (API HTTPS), expéditeur ${from}`);
+      log('info', 'mail.ready', { provider, sender: from });
       return {
         enabled: true,
         provider,
@@ -175,7 +176,7 @@ export function createMailer(config: Config): Mailer {
         auth: { user: config.smtpUser, pass: config.smtpPass },
       });
       const sender = from ?? config.smtpUser;
-      console.log(`[mail] fournisseur : SMTP ${config.smtpHost}:${config.smtpPort}, expéditeur ${sender}`);
+      log('info', 'mail.ready', { provider, server: `${config.smtpHost}:${config.smtpPort}`, sender });
       return {
         enabled: true,
         provider,
@@ -187,12 +188,14 @@ export function createMailer(config: Config): Mailer {
     }
 
     case 'console': {
-      console.log('[mail] fournisseur : console — les liens magiques sont écrits dans ces journaux, jamais envoyés');
+      // Un lien ouvre le compte de celui qui l'a demandé : il n'a rien à faire dans un journal gardé.
+      if (config.isProduction) return disabled('MAIL_PROVIDER=console ne sert qu’en développement');
+      log('info', 'mail.ready', { provider });
       return {
         enabled: true,
         provider,
         sendMagicLink: async (email, url) => {
-          console.log(`\n[mail] lien magique pour ${email} :\n  ${url}\n`);
+          process.stdout.write(`\nLien magique pour ${email} :\n  ${url}\n\n`);
         },
       };
     }

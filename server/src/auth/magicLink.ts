@@ -7,6 +7,7 @@ import type { Db } from '../db/db';
 import type { UsersRepo } from '../db/users.repo';
 import { describeError, log } from '../log';
 import type { Mailer } from '../mail/mailer';
+import { neutralPseudo } from '../profile';
 import { bearerUser } from './bearer';
 import { heldUntil, refuseHeld } from './hold';
 import { newUserId, signToken } from './tokens';
@@ -69,7 +70,7 @@ export function magicLinkRoutes(db: Db, users: UsersRepo, mailer: Mailer): Route
    * `expires_at` devient la fin du délai de reprise, que le ménage horaire
    * respecte donc de lui-même.
    */
-  const consume = db.transaction((link: LinkRow, proof: string | null): PublicUser | null => {
+  const consume = db.transaction((link: LinkRow, proof: string | null, pseudo: string): PublicUser | null => {
     const now = Date.now();
     db.prepare('UPDATE magic_links SET used_at = ?, expires_at = ?, proof_hash = ? WHERE token_hash = ?').run(
       now,
@@ -86,8 +87,7 @@ export function magicLinkRoutes(db: Db, users: UsersRepo, mailer: Mailer): Route
       users.attachEmail(requester.id, link.email);
       return users.get(requester.id);
     }
-    // 3. Nouveau compte, pseudo tiré de l'adresse.
-    const pseudo = link.email.split('@')[0].slice(0, 20) || 'Joueur';
+    // 3. Nouveau compte. Rien de l'adresse dans son nom : toute la table le lit.
     return users.createWithEmail(newUserId(), pseudo, DEFAULT_AVATAR, link.email);
   });
 
@@ -169,7 +169,7 @@ export function magicLinkRoutes(db: Db, users: UsersRepo, mailer: Mailer): Route
     const row = db.prepare('SELECT * FROM magic_links WHERE token_hash = ?').get(hashToken(token)) as LinkRow | undefined;
     let user: PublicUser | null = null;
     if (row && row.expires_at >= Date.now()) {
-      if (row.used_at === null) user = consume(row, proof);
+      if (row.used_at === null) user = consume(row, proof, neutralPseudo(req));
       // Déjà servi : au même appareil, le compte que ce lien a ouvert — il porte
       // l'adresse depuis. Supprimé entre-temps, il ne se recrée pas.
       else if (proof !== null && proof === row.proof_hash) user = users.getByEmail(row.email);

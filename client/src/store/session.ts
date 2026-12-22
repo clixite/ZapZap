@@ -6,6 +6,7 @@ import {
   claimHandoff,
   clearToken,
   createGuest,
+  deleteAccount,
   fetchMe,
   freshToken,
   openAccountCode,
@@ -45,9 +46,9 @@ interface SessionState {
   signIn: (pseudo: string, avatar: string) => Promise<void>;
   /**
    * Le code recopié d'un autre appareil. `replace` : il y a déjà un compte ici, et
-   * le joueur vient d'accepter de le quitter.
+   * le joueur vient d'accepter de le quitter. `erase` : et de le supprimer.
    */
-  openCode: (code: string, how?: { replace: boolean }) => Promise<void>;
+  openCode: (code: string, how?: { replace: true; erase: boolean }) => Promise<void>;
   /**
    * Fermer le compte partout sauf ici. Lève un `ApiFailure` si ce n'est pas fait :
    * recommencer est sans danger.
@@ -112,6 +113,8 @@ export const useSession = create<SessionState>((set, get) => ({
     // Un autre onglet a pu créer un compte entre-temps : personne n'a choisi de le quitter.
     if (!how?.replace && storedToken()) return get().restore();
     const { token, user } = await openAccountCode(code);
+    // L'autre est ouvert : c'est le dernier moment où l'on tient encore la clé de celui-ci.
+    if (how?.erase && !(await eraseMine())) return;
     get().adopt(token, user);
   },
 
@@ -160,6 +163,31 @@ export const useSession = create<SessionState>((set, get) => ({
     set({ user });
   },
 }));
+
+/**
+ * Supprimer le compte d'ici, juste avant d'en adopter un autre. Lève si ce n'est
+ * pas fait : on garde alors sa clé, et le même code se redemande.
+ *
+ * Faux si un autre onglet a changé de compte entre-temps : le sien reste.
+ */
+async function eraseMine(): Promise<boolean> {
+  const { user, restore } = useSession.getState();
+  const mine = storedToken();
+  const kept = mine && storedProfile(mine);
+  if (!mine || (kept && kept.id !== user?.id)) {
+    restore();
+    return false;
+  }
+  // Le serveur va fermer cette connexion : on y lirait que le compte est refusé.
+  checking?.stop();
+  closeSocket();
+  const error = await deleteAccount();
+  if (!error) return true;
+  attach(mine);
+  // La réponse a pu se perdre après coup : l'API dira si le compte existe encore.
+  check(mine);
+  throw new ApiFailure(error);
+}
 
 /** Demander à l'API qui l'on est, jusqu'à ce qu'elle réponde. */
 function check(token: string, delayMs = 0): void {

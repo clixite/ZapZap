@@ -101,7 +101,7 @@ describe('ménage des comptes jamais utilisés', () => {
 
   it('passe après le démarrage puis chaque jour, et s’arrête avec le serveur', async () => {
     vi.useFakeTimers({ now: NOW });
-    vi.spyOn(console, 'log').mockImplementation(() => {});
+    vi.spyOn(console, 'info').mockImplementation(() => {});
     const job = purge();
     guest('u_1', 400);
     job.start();
@@ -122,7 +122,7 @@ describe('ménage des comptes jamais utilisés', () => {
 
   it('se relève d’une base occupée', async () => {
     vi.useFakeTimers({ now: NOW });
-    vi.spyOn(console, 'log').mockImplementation(() => {});
+    vi.spyOn(console, 'info').mockImplementation(() => {});
     const journal = vi.spyOn(console, 'error').mockImplementation(() => {});
     const job = purge();
     guest('u_1', 400);

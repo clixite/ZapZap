@@ -1,6 +1,7 @@
 import webpush from 'web-push';
 import type { Db } from '../db/db';
 import { config } from '../config';
+import { describeError, log } from '../log';
 import { RateLimiter } from '../rateLimit';
 import { pushServiceUrl } from './endpoint';
 import { Reminders, type Recall } from './reminders';
@@ -98,7 +99,7 @@ function keyRefused(status: number | undefined, body: string): boolean {
 export class PushService {
   private keys: PushKeys;
   private reminders = new Reminders((userId, compose) => {
-    this.deliver(userId, compose).catch((error) => console.error('[push] rappel impossible :', error));
+    this.deliver(userId, compose).catch((error) => log('error', 'push.failed', describeError(error)));
   });
   /** Vingt lignes, puis six par minute : une panne du service entier se lit aussi bien. */
   private journal = new RateLimiter(20, 1 / 10);
@@ -297,12 +298,13 @@ export class PushService {
 
     const refused = keyRefused(status, String(failure.body ?? ''));
     if (this.journal.allow('push')) {
-      const reason = status ? `statut ${status}` : (failure.code ?? failure.message ?? 'sans réponse');
-      const others = this.unlogged > 0 ? ` (${this.unlogged} autres échecs non détaillés)` : '';
+      log('error', 'push.refused', {
+        service: new URL(url).hostname,
+        reason: status ?? failure.code ?? failure.message ?? 'sans réponse',
+        unsubscribed: refused,
+        unlogged: this.unlogged,
+      });
       this.unlogged = 0;
-      console.error(
-        `[push] envoi refusé par ${new URL(url).hostname} : ${reason}${refused ? ', abonnement retiré' : ''}${others}`,
-      );
     } else {
       this.unlogged += 1;
     }

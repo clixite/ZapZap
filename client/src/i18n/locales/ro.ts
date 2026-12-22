@@ -228,7 +228,7 @@ export const ro: Messages = {
 
   push: {
     title: 'Notificări',
-    detail: 'Un semn când e rândul tău sau se termină partida, doar în partidele „fiecare când poate”. Niciodată într-o partidă în direct.',
+    detail: 'Un semn când e rândul tău, când ești pe cale să fii exclus sau se termină partida, doar în partidele „fiecare când poate”. Niciodată într-o partidă în direct.',
     on: 'Activează notificările',
     off: 'Dezactivează',
     blocked: 'Browserul le-a blocat pentru acest site. Reactivează-le din setările lui.',
@@ -360,9 +360,6 @@ export const ro: Messages = {
     photo: 'Alege o fotografie',
     save: 'Salvează',
     saved: 'Salvat ✓',
-    keepAccount: 'Păstrează-mi contul',
-    keepDetail:
-      'Contul tău trăiește pe acest aparat. Lasă o adresă de e-mail ca să-l regăsești în altă parte, sau după o reinstalare.',
     email: 'E-mailul tău',
     sendLink: 'Trimite-mi un link',
     sending: 'Se trimite…',
@@ -386,14 +383,14 @@ export const ro: Messages = {
     linkedTo: 'Cont legat de',
     linkedDetail: 'Partidele tale te urmează pe toate dispozitivele.',
     noEmail:
-      'Fără e-mail, contul acesta trăiește doar în browserul acesta. Un link magic — fără parolă — îl face recuperabil oriunde.',
+      'Fără e-mail, contul acesta se deschide doar de pe un dispozitiv unde este deja deschis. Un link magic — fără parolă — îl face recuperabil oriunde.',
     emailPlaceholder: 'tu@exemplu.ro',
     emailLabel: 'Adresa ta de e-mail',
     send: 'Trimite',
     linkSent: 'Link trimis! Deschide-ți e-mailul pe dispozitivul acesta.',
     redZone: 'Zonă roșie',
     deleteWarning:
-      'Îți ștergem fotografia, e-mailul, notificările, statisticile și istoricul. Partidele în curs sunt abandonate, iar numele tău dispare la adversari. Fără cale de întoarcere.',
+      'Îți ștergem fotografia, e-mailul, notificările, statisticile și istoricul. Partidele în curs sunt abandonate, iar numele tău dispare la adversari. Fără cale de întoarcere. Copiile noastre de rezervă pot conține încă aceste date.',
     confirmDeleteFinal: 'Confirmă ștergerea definitivă',
     keepMyAccount: 'Nu, îmi păstrez contul',
   },
@@ -523,7 +520,7 @@ export const ro: Messages = {
   session: {
     recovering: 'Îți regăsim contul',
     recoveringDetail:
-      'Serverul nu răspunde momentan sau nu ai conexiune. Contul tău e păstrat pe acest dispozitiv, iar noi încercăm singuri în continuare.',
+      'Serverul nu răspunde momentan sau nu ai conexiune. Contul tău nu e pierdut, iar noi încercăm singuri în continuare.',
     notKept:
       'Acest browser nu salvează nimic. Poți juca, dar îți pierzi contul imediat ce închizi sau reîncarci pagina.',
     leftInSafari:
@@ -568,6 +565,8 @@ export const ro: Messages = {
     kept: (email) => `Contul de pe acest dispozitiv este legat de ${email}: un link trimis la această adresă îl poate deschide din nou.`,
     keep: (name) => `Păstrează ${name}`,
     replace: (name) => `Înlocuiește cu ${name}`,
+    erase: (name) => `Șterge și contul ${name}`,
+    eraseAndOpen: (mine, theirs) => `Șterge ${mine} și deschide ${theirs}`,
   },
 
   devices: {
@@ -664,7 +663,7 @@ export const ro: Messages = {
     iosShare: 'Atinge ◻ „Partajați”, în bara Safari sau sub „•••”.',
     iosAdd: 'Alege „Adăugați la ecranul principal”, apoi „Adăugați”.',
     iosOpen: 'Deschide ZapZap din noua pictogramă: același buton, în profilul tău, va activa notificările.',
-    photoSeen: 'Poza ta o văd cei care joacă cu tine la o masă cu cod. La o masă deschisă oricui apare avatarul tău desenat.',
+    photoSeen: 'Poza ta o văd cei care joacă cu tine la o masă cu cod, apoi în clasamentul lor. La o masă deschisă oricui apare avatarul tău desenat.',
     hiddenPlayer: 'Ascuns',
     aboutPlayer: (pseudo) => `Ascunde sau raportează: ${pseudo}`,
     aboutPlayers: 'Ascunde sau raportează',

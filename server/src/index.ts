@@ -2,10 +2,11 @@ import { createServer } from 'node:http';
 import { Server } from 'socket.io';
 import { openAdminDoor, runAdminCommand } from './admin';
 import { magicLinkRoutes } from './auth/magicLink';
-import { createApp } from './app';
+import { createApp, requestFailed } from './app';
 import { config } from './config';
 import { startDailyBackups } from './db/backup';
 import { openDatabase } from './db/db';
+import { replayDeletions } from './db/deletions';
 import { GuestPurge } from './db/guestPurge';
 import { startHousekeeping } from './db/housekeeping';
 import { UsersRepo } from './db/users.repo';
@@ -46,6 +47,7 @@ let rooms: RoomManager | null = null;
 const push = new PushService(db, (userId) => waitingTables(rooms, userId));
 const app = createApp(db, () => rooms, push);
 app.use('/api', magicLinkRoutes(db, users, createMailer(config)));
+app.use(requestFailed);
 const http = createServer(app);
 
 /**
@@ -93,6 +95,11 @@ function onGameOver(room: Room): void {
 }
 
 rooms = new RoomManager(io, db, {}, onGameOver, notifyAwaited, (...args) => warnExpulsion(push, ...args));
+// Les tables d'abord : celles d'une sauvegarde ont encore leur joueur, qui doit les quitter.
+replayDeletions(db, (userId) => {
+  users.erase(userId);
+  rooms?.forgetPlayer(userId);
+});
 observeSockets(io);
 registerHandlers({ io, rooms, users });
 metrics.gauge('rooms', () => rooms?.size ?? 0);

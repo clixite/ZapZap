@@ -2,7 +2,7 @@ import { existsSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import compression from 'compression';
-import express, { type Express } from 'express';
+import express, { type ErrorRequestHandler, type Express } from 'express';
 import { z } from 'zod';
 import type { ActiveGame, ExpulsionNotice, PublicUser } from '@zapzap/shared';
 import { accountCodeRoutes } from './auth/accountCode';
@@ -17,7 +17,8 @@ import { UsersRepo } from './db/users.repo';
 import { healthRoutes } from './health';
 import { inviteRoutes, type InvitePort } from './invitePreview';
 import { accessGate } from './instance';
-import { countHttp } from './metrics';
+import { describeError, log } from './log';
+import { countHttp, metrics } from './metrics';
 import { profileSchema } from './profile';
 import type { PushService } from './push/push';
 import { GuestQuota, PhotoQuota, RateLimiter } from './rateLimit';
@@ -48,6 +49,23 @@ const subscriptionSchema = z.object({
  * photos d'affilée ; une boucle, si, et c'est la tablée qui la recevrait.
  */
 const profileLimiter = new RateLimiter(20, 1 / 3);
+
+/**
+ * Ce qu'aucune route n'a rattrapé, à poser après la dernière.
+ *
+ * Sans lui, Express recopie l'erreur entière sur la sortie : pour un corps
+ * illisible, des bouts de ce corps.
+ */
+export const requestFailed: ErrorRequestHandler = (error: { status?: number; type?: string }, _req, res, _next) => {
+  const status = error.status && error.status >= 400 ? error.status : 500;
+  if (status < 500) log('warn', 'http.refused', { status, reason: error.type });
+  else {
+    metrics.count('exceptions');
+    log('error', 'http.failed', describeError(error));
+  }
+  if (res.headersSent) res.destroy();
+  else res.status(status).json({ error: status < 500 ? 'INVALID_PAYLOAD' : 'INTERNAL' });
+};
 
 /**
  * L'API.
@@ -121,7 +139,7 @@ export function createApp(
     if (blockedBy) {
       // Le plafond commun ne se touche pas en temps normal : que cela se voie.
       if (blockedBy === 'plafond' && quotaJournal.allow('plafond')) {
-        console.error('[comptes] plafond de création atteint, toutes adresses confondues');
+        log('error', 'guests.quota_reached');
       }
       res.status(429).json({ error: 'RATE_LIMITED' });
       return;
@@ -298,8 +316,9 @@ export function createApp(
    *
    * Immuable parce que l'adresse est l'empreinte du contenu, et `private` pour
    * qu'aucun cache partagé ne la garde : une photo retirée doit cesser d'être
-   * servie, et nous ne pourrions pas la lui faire oublier. Un refus de débit,
-   * lui, ne se garde pas (voir `/api` plus haut) : l'image reviendra.
+   * servie, et nous ne pourrions pas la lui faire oublier. Pour la même raison,
+   * les navigateurs qui l'ont vue ne la gardent qu'une semaine. Un refus de
+   * débit, lui, ne se garde pas (voir `/api` plus haut) : l'image reviendra.
    */
   app.get('/api/photo/:name', (req, res) => {
     if (!photoQuota.mayDownload(req.ip)) {
@@ -313,7 +332,7 @@ export function createApp(
       return;
     }
     res
-      .set({ 'Cache-Control': 'private, max-age=31536000, immutable', 'X-Content-Type-Options': 'nosniff' })
+      .set({ 'Cache-Control': 'private, max-age=604800, immutable', 'X-Content-Type-Options': 'nosniff' })
       .type('jpg')
       .send(jpeg);
   });

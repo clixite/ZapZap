@@ -15,6 +15,7 @@ import type { Db } from '../db/db';
 import { eraseFromGame } from '../db/erase';
 import { HIDDEN_NAME } from '../db/moderation.repo';
 import { UsersRepo } from '../db/users.repo';
+import { describeError, log } from '../log';
 import { metrics } from '../metrics';
 import type { Broadcaster, OpenTabs } from '../sockets/contract';
 import { Room, type RoomOptions } from './Room';
@@ -222,7 +223,7 @@ export class RoomManager {
       try {
         this.write(room);
         this.dirty.delete(room.code);
-        if (this.unsaved.delete(room.code)) console.log(`[room ${room.code}] enregistrée de nouveau.`);
+        if (this.unsaved.delete(room.code)) log('info', 'room.saved_again', { table: room.code });
       } catch (error) {
         this.dirty.delete(room.code);
         this.dirty.set(room.code, { room, since: performance.now() });
@@ -232,8 +233,7 @@ export class RoomManager {
       }
     }
     if (refused.length === 0) return;
-    const some = refused.slice(0, 10).join(', ') + (refused.length > 10 ? '…' : '');
-    console.error(`${refused.length} table(s) non sauvegardée(s), ${some} :`, String(reason));
+    log('error', 'room.save_failed', { count: refused.length, tables: refused.slice(0, 10), ...describeError(reason) });
   }
 
   private write(room: Room): void {
@@ -253,7 +253,7 @@ export class RoomManager {
       this.db?.prepare('DELETE FROM live_rooms WHERE code = ?').run(code);
     } catch (error) {
       // Elle reviendra au prochain démarrage, et sera balayée à nouveau.
-      console.error(`Table ${code} non effacée :`, String(error));
+      log('error', 'room.delete_failed', { table: code, ...describeError(error) });
     }
   }
 
@@ -291,14 +291,16 @@ export class RoomManager {
           this.index.delete(room);
           this.dirty.delete(room.code);
         }
-        this.setAside(row, error instanceof Error ? error.message : String(error));
+        this.setAside(row, error);
       }
     }
   }
 
   /** Range une partie illisible hors du chemin, sans rien en perdre. */
-  private setAside(row: SavedRow, reason: string): void {
-    console.error(`Table ${row.code} illisible, mise de côté : ${reason}`);
+  private setAside(row: SavedRow, cause: unknown): void {
+    log('error', 'room.unreadable', { table: row.code, ...describeError(cause) });
+    // En entier dans la base, à côté de la partie : c'est là qu'on ira la réparer.
+    const reason = cause instanceof Error ? cause.message : String(cause);
     try {
       this.db?.transaction(() => {
         this.db
@@ -308,7 +310,7 @@ export class RoomManager {
       })();
     } catch (error) {
       // Elle reste où elle est : on la retrouvera au prochain démarrage.
-      console.error(`Table ${row.code} non rangée :`, String(error));
+      log('error', 'room.set_aside_failed', { table: row.code, ...describeError(error) });
     }
   }
 
@@ -327,7 +329,7 @@ export class RoomManager {
         } catch (error) {
           // L'enregistrement des statistiques ne doit jamais faire tomber la
           // table : la partie est finie, les joueurs regardent le classement.
-          console.error('onGameOver a échoué :', error);
+          log('error', 'room.game_over_failed', { table: room.code, ...describeError(error) });
         }
       },
       onEmpty: (room: Room) => {
@@ -346,14 +348,14 @@ export class RoomManager {
         } catch (error) {
           // Une notification qui échoue ne doit jamais bloquer la partie : le
           // joueur rouvrira l'application de lui-même, c'est le pire des cas.
-          console.error('onTurnAwaited a échoué :', error);
+          log('error', 'room.turn_notice_failed', { table: room.code, ...describeError(error) });
         }
       },
       onExpulsionNear: async (room: Room, playerId: string, leftMs: number) => {
         try {
           return (await this.onExpulsionNear?.(room, playerId, leftMs)) ?? true;
         } catch (error) {
-          console.error('onExpulsionNear a échoué :', error);
+          log('error', 'room.expulsion_notice_failed', { table: room.code, ...describeError(error) });
           return false;
         }
       },

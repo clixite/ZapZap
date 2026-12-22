@@ -1,3 +1,4 @@
+import { describeError, log } from '../log';
 import type { Db } from './db';
 
 /**
@@ -49,7 +50,7 @@ export class GuestPurge {
         next();
       } catch (error) {
         // Base occupée, disque plein : le ménage attendra demain.
-        console.error('[comptes] ménage interrompu :', error);
+        log('error', 'guests.purge_failed', describeError(error));
         this.plan(DAY_MS, () => this.run(0, 0));
       }
     }, delayMs);
@@ -63,7 +64,7 @@ export class GuestPurge {
       this.plan(PAUSE_MS, () => this.run(page.next!, total));
       return;
     }
-    if (total > 0) console.log(`[comptes] ${total} comptes invités jamais utilisés retirés`);
+    if (total > 0) log('info', 'guests.purged', { removed: total });
     this.plan(DAY_MS, () => this.run(0, 0));
   }
 

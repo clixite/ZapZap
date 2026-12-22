@@ -28,7 +28,7 @@ df -h / ; docker stats --no-stream zapzap
 | le même, avec de la place | base abîmée, ou volume en lecture seule | 5 |
 | Cassé depuis un déploiement | la nouvelle version | 4 |
 | `event-loop-busy`, `event-loop-lag`, `many-connections` | un seuil de capacité est franchi | 6 |
-| `stalledTables` monte | des tables figées, relancées par le chien de garde : un défaut du jeu | journal : `grep figée`, puis un ticket |
+| `stalledTables` monte | des tables figées, relancées par le chien de garde : un défaut du jeu | journal : `grep table.stalled`, puis un ticket |
 | « Un signalement à traiter » sur votre téléphone, ou `openReports` monte | des joueurs en signalent d'autres | `docker exec zapzap node deploy/moderation.mjs signalements` ; `ecarter <joueur>` pour qui recommence. La suite dans DEPLOY.md, « Les signalements des joueurs » |
 | `openReports` monte, et aucune notification | personne n'est désigné, ou ce compte n'a plus d'appareil abonné | la dernière ligne de `signalements` le dit ; `prevenir <compte>`, même commande |
 | Redémarre en boucle | mémoire, ou réglage refusé | `docker container inspect zapzap --format '{{.State.OOMKilled}} {{.State.Error}}'` |
@@ -113,12 +113,13 @@ S'il ne reste aucune version sur la machine, l'annulation est la seule voie :
 ### Et la base, que la nouvelle version a déjà transformée ?
 
 **N'y touchez pas : l'ancienne version sait la lire.** Comptes, parties en cours
-et historique sont là, y compris ce qui a été joué entre-temps. Quatre détails :
+et historique sont là, y compris ce qui a été joué entre-temps. Cinq détails :
 les photos de profil des joueurs passés par la nouvelle version laissent un rond
 vide, l'historique d'une partie jouée sous un code déjà servi peut s'ajouter au
 lieu de remplacer, et, tant que l'ancienne version tourne, un appareil déconnecté
-depuis un autre retrouve son compte et un appareil entré par un code n'attend plus
-ses trois jours. Rien n'est perdu : les photos reviennent avec la nouvelle version.
+depuis un autre retrouve son compte, un appareil entré par un code n'attend plus
+ses trois jours, et une suppression de compte n'est pas notée : elle serait à refaire
+après une restauration (point 5). Rien n'est perdu : les photos reviennent avec la nouvelle version.
 
 La copie d'avant la transformation, `avant-mise-a-jour-<date>.db`, ne sert que si
 la transformation elle-même a abîmé quelque chose. La remettre **efface tout ce
@@ -142,6 +143,11 @@ bash deploy/restore.sh <fichier>
 `ACTION: restaurer` énumère les sauvegardes dans son journal. Recréez-le avec, en
 plus, `FICHIER: <celui choisi>` (chemin complet pour ceux de
 `/var/backups/zapzap`), puis supprimez-le.
+
+Les comptes supprimés depuis la sauvegarde sont supprimés de nouveau au démarrage :
+le journal dit `deletions.replayed`. Le serveur les lit dans
+`comptes-supprimes.txt`, à côté de la base. Ne l'effacez pas, et emportez-le si
+vous restaurez sur une autre machine.
 
 Tout ce qui a été joué depuis la sauvegarde est perdu. Vérifiez ensuite avec un
 vrai téléphone qui avait un compte avant la panne.

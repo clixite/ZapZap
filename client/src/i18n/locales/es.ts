@@ -232,7 +232,7 @@ export const es: Messages = {
 
   push: {
     title: 'Notificaciones',
-    detail: 'Un aviso cuando te toca o termina la partida, solo en partidas «cada uno a su ritmo». Nunca durante una partida en directo.',
+    detail: 'Un aviso cuando te toca, cuando estás a punto de quedar expulsado o termina la partida, solo en partidas «cada uno a su ritmo». Nunca durante una partida en directo.',
     on: 'Activar las notificaciones',
     off: 'Desactivar',
     blocked: 'Tu navegador las ha bloqueado para este sitio. Vuelve a activarlas en sus ajustes.',
@@ -364,9 +364,6 @@ export const es: Messages = {
     photo: 'Elegir una foto',
     save: 'Guardar',
     saved: 'Guardado ✓',
-    keepAccount: 'Conservar mi cuenta',
-    keepDetail:
-      'Tu cuenta vive en este aparato. Deja un correo para recuperarla en otro sitio, o tras una reinstalación.',
     email: 'Tu correo',
     sendLink: 'Enviarme un enlace',
     sending: 'Enviando…',
@@ -390,14 +387,14 @@ export const es: Messages = {
     linkedTo: 'Cuenta vinculada a',
     linkedDetail: 'Tus partidas te siguen en todos tus dispositivos.',
     noEmail:
-      'Sin correo, esta cuenta solo vive en este navegador. Un enlace mágico — sin contraseña — la hace recuperable en cualquier sitio.',
+      'Sin correo, esta cuenta solo se abre desde un dispositivo donde ya esté abierta. Un enlace mágico — sin contraseña — la hace recuperable en cualquier sitio.',
     emailPlaceholder: 'tu@ejemplo.es',
     emailLabel: 'Tu dirección de correo',
     send: 'Enviar',
     linkSent: '¡Enlace enviado! Abre tu correo en este dispositivo.',
     redZone: 'Zona roja',
     deleteWarning:
-      'Borramos tu foto, tu correo, tus notificaciones, tus estadísticas y tu historial. Abandonas tus partidas en curso y tu nombre desaparece para tus rivales. No tiene vuelta atrás.',
+      'Borramos tu foto, tu correo, tus notificaciones, tus estadísticas y tu historial. Abandonas tus partidas en curso y tu nombre desaparece para tus rivales. No tiene vuelta atrás. Nuestras copias de seguridad pueden contener todavía estos datos.',
     confirmDeleteFinal: 'Confirmar el borrado definitivo',
     keepMyAccount: 'No, me quedo con mi cuenta',
   },
@@ -527,7 +524,7 @@ export const es: Messages = {
   session: {
     recovering: 'Recuperando tu cuenta',
     recoveringDetail:
-      'El servidor no responde por ahora, o no tienes conexión. Tu cuenta está guardada en este dispositivo y seguimos intentándolo solos.',
+      'El servidor no responde por ahora, o no tienes conexión. Tu cuenta no se ha perdido y seguimos intentándolo solos.',
     notKept:
       'Este navegador no guarda nada. Puedes jugar, pero perderás tu cuenta en cuanto cierres o recargues esta página.',
     leftInSafari:
@@ -573,6 +570,8 @@ export const es: Messages = {
     kept: (email) => `La cuenta de este dispositivo está vinculada a ${email}: un enlace enviado a esa dirección puede volver a abrirla.`,
     keep: (name) => `Conservar ${name}`,
     replace: (name) => `Cambiar a ${name}`,
+    erase: (name) => `Borrar también la cuenta ${name}`,
+    eraseAndOpen: (mine, theirs) => `Borrar ${mine} y abrir ${theirs}`,
   },
 
   devices: {
@@ -669,7 +668,7 @@ export const es: Messages = {
     iosShare: 'Toca ◻ «Compartir», en la barra de Safari o dentro de «•••».',
     iosAdd: 'Elige «Añadir a pantalla de inicio» y luego «Añadir».',
     iosOpen: 'Abre ZapZap desde su nuevo icono: este mismo botón, en tu perfil, activará las notificaciones.',
-    photoSeen: 'Tu foto la ven quienes juegan contigo en una mesa con código. En una mesa abierta a todo el mundo se muestra tu avatar dibujado.',
+    photoSeen: 'Tu foto la ven quienes juegan contigo en una mesa con código, y después en su clasificación. En una mesa abierta a todo el mundo se muestra tu avatar dibujado.',
     hiddenPlayer: 'Oculto',
     aboutPlayer: (pseudo) => `Ocultar o denunciar a ${pseudo}`,
     aboutPlayers: 'Ocultar o denunciar',

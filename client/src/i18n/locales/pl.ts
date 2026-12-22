@@ -231,7 +231,7 @@ export const pl: Messages = {
 
   push: {
     title: 'Powiadomienia',
-    detail: 'Sygnał, gdy Twoja kolej lub gdy partia się skończy — tylko w grach „każdy w swoim czasie”. Nigdy podczas gry na żywo.',
+    detail: 'Sygnał, gdy Twoja kolej, gdy grozi Ci wykluczenie lub gdy partia się skończy — tylko w grach „każdy w swoim czasie”. Nigdy podczas gry na żywo.',
     on: 'Włącz powiadomienia',
     off: 'Wyłącz',
     blocked: 'Przeglądarka zablokowała je dla tej strony. Włącz je ponownie w jej ustawieniach.',
@@ -362,9 +362,6 @@ export const pl: Messages = {
     photo: 'Wybierz zdjęcie',
     save: 'Zapisz',
     saved: 'Zapisano ✓',
-    keepAccount: 'Zachowaj moje konto',
-    keepDetail:
-      'Twoje konto żyje na tym urządzeniu. Zostaw adres e-mail, żeby odzyskać je gdzie indziej albo po ponownej instalacji.',
     email: 'Twój e-mail',
     sendLink: 'Wyślij mi link',
     sending: 'Wysyłanie…',
@@ -388,14 +385,14 @@ export const pl: Messages = {
     linkedTo: 'Konto powiązane z',
     linkedDetail: 'Twoje partie są z tobą na każdym urządzeniu.',
     noEmail:
-      'Bez adresu e-mail to konto żyje tylko w tej przeglądarce. Magiczny link — bez hasła — pozwala odzyskać je wszędzie.',
+      'Bez adresu e-mail to konto otworzysz tylko z urządzenia, na którym jest już otwarte. Magiczny link — bez hasła — pozwala odzyskać je wszędzie.',
     emailPlaceholder: 'ty@przyklad.pl',
     emailLabel: 'Twój adres e-mail',
     send: 'Wyślij',
     linkSent: 'Link wysłany! Otwórz skrzynkę na tym urządzeniu.',
     redZone: 'Czerwona strefa',
     deleteWarning:
-      'Usuwamy Twoje zdjęcie, adres e-mail, powiadomienia, statystyki i historię. Rezygnujesz z trwających gier, a Twoja nazwa znika u przeciwników. Bez odwrotu.',
+      'Usuwamy Twoje zdjęcie, adres e-mail, powiadomienia, statystyki i historię. Rezygnujesz z trwających gier, a Twoja nazwa znika u przeciwników. Bez odwrotu. Nasze kopie zapasowe mogą jeszcze zawierać te dane.',
     confirmDeleteFinal: 'Potwierdź trwałe usunięcie',
     keepMyAccount: 'Nie, zostawiam swoje konto',
   },
@@ -525,7 +522,7 @@ export const pl: Messages = {
   session: {
     recovering: 'Odzyskujemy Twoje konto',
     recoveringDetail:
-      'Serwer na razie nie odpowiada albo jesteś offline. Twoje konto jest zapisane na tym urządzeniu, a my sami próbujemy dalej.',
+      'Serwer na razie nie odpowiada albo jesteś offline. Twoje konto nie przepadło, a my sami próbujemy dalej.',
     notKept:
       'Ta przeglądarka niczego nie zapisuje. Możesz grać, ale stracisz konto, gdy tylko zamkniesz lub odświeżysz tę stronę.',
     leftInSafari:
@@ -569,6 +566,8 @@ export const pl: Messages = {
     kept: (email) => `Konto na tym urządzeniu jest powiązane z ${email}: link wysłany na ten adres może je znowu otworzyć.`,
     keep: (name) => `Zostaw konto ${name}`,
     replace: (name) => `Zamień na konto ${name}`,
+    erase: (name) => `Usuń też konto ${name}`,
+    eraseAndOpen: (mine, theirs) => `Usuń konto ${mine} i otwórz ${theirs}`,
   },
 
   devices: {
@@ -665,7 +664,7 @@ export const pl: Messages = {
     iosShare: 'Dotknij ◻ „Udostępnij”, na pasku Safari albo pod „•••”.',
     iosAdd: 'Wybierz „Do ekranu głównego”, a potem „Dodaj”.',
     iosOpen: 'Otwórz ZapZap nową ikoną: ten sam przycisk, w twoim profilu, włączy powiadomienia.',
-    photoSeen: 'Twoje zdjęcie widzą osoby, które grają z Tobą przy stole z kodem. Przy stole otwartym dla każdego widać Twój rysowany awatar.',
+    photoSeen: 'Twoje zdjęcie widzą osoby, które grają z Tobą przy stole z kodem, a potem także w swoim rankingu. Przy stole otwartym dla każdego widać Twój rysowany awatar.',
     hiddenPlayer: 'Ukryty',
     aboutPlayer: (pseudo) => `Ukryj lub zgłoś: ${pseudo}`,
     aboutPlayers: 'Ukryj lub zgłoś',
