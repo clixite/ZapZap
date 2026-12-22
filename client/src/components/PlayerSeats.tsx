@@ -232,7 +232,10 @@ function Seat({
 
         {isDealer && (
           <span
-            className="absolute -top-1 -left-1 flex h-4 w-4 items-center justify-center rounded-full bg-flash-400 text-[9px] font-bold text-storm-950"
+            // En pause, le haut du siège est pris par l'étiquette qui le dit.
+            className={`absolute -left-1 flex h-4 w-4 items-center justify-center rounded-full bg-flash-400 text-[9px] font-bold text-storm-950 ${
+              player.away ? '-bottom-1' : '-top-1'
+            }`}
             title={t.table.dealer}
             aria-hidden="true"
           >

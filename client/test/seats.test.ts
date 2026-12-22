@@ -5,7 +5,7 @@ import { expect, it } from 'vitest';
 import { PlayerSeats } from '../src/components/PlayerSeats';
 import { computeLayout } from '../src/components/tableLayout';
 
-const seat = (lea: object, currentSeat = 0) => {
+const seat = (lea: object, currentSeat = 0, dealerSeat = 0) => {
   const player = { pseudo: 'Léa', avatar: '🌊', connected: true, totalScore: 12, eliminated: false, away: false };
   const view = {
     you: 'moi',
@@ -14,7 +14,7 @@ const seat = (lea: object, currentSeat = 0) => {
       { ...player, id: 'moi', seat: 0 },
       { ...player, id: 'lea', seat: 1, ...lea },
     ],
-    round: { dealerSeat: 0, currentSeat, handCounts: { lea: 4 }, pendingDiscard: null },
+    round: { dealerSeat, currentSeat, handCounts: { lea: 4 }, pendingDiscard: null },
   } as unknown as GameView;
   return renderToStaticMarkup(createElement(PlayerSeats, { view, layout: computeLayout(390, 460, 1) }));
 };
@@ -29,4 +29,9 @@ it('distingue un absent autrement que par la couleur', () => {
   expect(seat({})).not.toContain('outline-dashed');
   expect(seat({ connected: false })).toContain('outline-dashed');
   expect(seat({ away: true })).toContain('outline-dashed');
+});
+
+it('ne pose pas la pastille du donneur sur l’étiquette « en pause »', () => {
+  expect(seat({}, 0, 1)).toMatch(/-top-1"[^>]*>D</);
+  expect(seat({ away: true }, 0, 1)).toMatch(/-bottom-1"[^>]*>D</);
 });
