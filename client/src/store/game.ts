@@ -64,6 +64,15 @@ function moment(view: GameView | null): string {
   ]);
 }
 
+/** Ce que le serveur répond à « me revoilà » quand la table n'existe plus pour nous. */
+const GONE: ReadonlySet<ErrorCode> = new Set(['ROOM_NOT_FOUND', 'GAME_ALREADY_STARTED']);
+
+interface Failure {
+  code: ErrorCode;
+  /** La table n'est plus là, ou plus pour nous : inutile d'y rester. */
+  gone: boolean;
+}
+
 /**
  * Demander, et savoir.
  *
@@ -75,24 +84,49 @@ function moment(view: GameView | null): string {
  *
  * Muet encore, le lien est mort : on le referme, et la reconnexion ramène la vue.
  *
- * Rend le code de l'échec, ou `null`.
+ * Rend l'échec, ou `null`.
  */
 async function ask(
   view: () => GameView | null,
   event: Parameters<typeof request>[0],
   payload: unknown,
-): Promise<ErrorCode | null> {
+): Promise<Failure | null> {
   const before = view();
   const ack = await request(event, payload);
   if (ack.ok) return null;
+  const { code } = ack.error;
+  const refused = { code, gone: event === 'room:join' && GONE.has(code) };
   // Redemander la table d'un salon qu'on quitte nous y rassoirait.
   const inGame = event.startsWith('game:') || event === 'room:forfeit';
-  if (ack.error.code !== 'TIMEOUT' || !inGame || !before) return ack.error.code;
+  // `NOT_IN_ROOM` mérite la même question : le serveur a redémarré et ne sait
+  // plus quelle table on regarde, ou bien elle a disparu.
+  if (!(code === 'TIMEOUT' || code === 'NOT_IN_ROOM') || !inGame || !before) return refused;
 
   const resync = await request('room:join', { code: before.code }, 4_000);
-  if (resync.ok) return moment(view()) === moment(before) ? 'TIMEOUT' : null;
-  if (resync.error.code === 'TIMEOUT') dropConnection();
-  return resync.error.code === 'TIMEOUT' ? 'OFFLINE' : resync.error.code;
+  if (resync.ok) return moment(view()) === moment(before) ? refused : null;
+  if (resync.error.code !== 'TIMEOUT') return { code: resync.error.code, gone: GONE.has(resync.error.code) };
+  dropConnection();
+  return { code: 'OFFLINE', gone: false };
+}
+
+/**
+ * Ce que l'échec change à l'écran.
+ *
+ * Une table disparue ne se garde pas : « À vous », la main et le compte à
+ * rebours y restaient affichés, et plus rien ne répondait. L'écran voit
+ * `denied` et ramène à l'accueil, qui dit pourquoi. Seule exception, une partie
+ * finie : le serveur l'efface vite, et ses scores ne changeront plus.
+ */
+function afterFailure({ serverView, wantedCode }: GameStore, { code, gone }: Failure): Partial<GameStore> {
+  if (!gone) return { error: errorText(code) };
+  if (serverView?.phase === 'game-over') return { pending: null, wantedCode: null };
+  return {
+    serverView: null,
+    pending: null,
+    error: errorText(code),
+    wantedCode: null,
+    denied: wantedCode ?? serverView?.code ?? null,
+  };
 }
 
 /**
@@ -209,7 +243,7 @@ export const useGame = create<GameStore>((set, get) => ({
       // Un refus se sent : le bandeau est en bas de l'écran, sous le pouce, et
       // le joueur qui regarde sa main ne le voyait pas passer.
       vibrate('failure');
-      set({ error: errorText(failure) });
+      set(afterFailure(get(), failure));
       return false;
     }
     return true;
@@ -225,7 +259,7 @@ export const useGame = create<GameStore>((set, get) => ({
       // Le cas est rare — le coup venait de la liste des coups légaux — mais il
       // existe : minuteur expiré, tour passé entre-temps.
       vibrate('failure');
-      set({ pending: null, error: errorText(failure) });
+      set({ pending: null, ...afterFailure(get(), failure) });
       return false;
     }
     // On ne vide pas `pending` ici : la vue serveur qui suit s'en charge, et

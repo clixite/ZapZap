@@ -989,7 +989,7 @@ story('reconnexion en pleine partie', async () => {
  * que le serveur ne sait plus quelle table on regardait.
  */
 async function controlledNetwork(page) {
-  const network = { down: false, deaf: false, sockets: new Set() };
+  const network = { down: false, deaf: false, rewrite: (message) => message, sockets: new Set() };
   await page.routeWebSocket(/socket\.io/, (ws) => {
     // Un paquet illisible, et non une fermeture : fermer un WebSocket simulé
     // avant son ouverture ne prévient pas la page, qui attendrait vingt
@@ -1003,7 +1003,7 @@ async function controlledNetwork(page) {
         const { pid, offset, ...hello } = JSON.parse(message.slice(2));
         message = `40${JSON.stringify(hello)}`;
       }
-      server.send(message);
+      server.send(network.rewrite(message));
     });
     server.onMessage((message) => {
       // `42` et `43` : les vues et les accusés. Les battements passent toujours.
@@ -1098,6 +1098,36 @@ story('les gestes faits pendant une coupure', async () => {
   check((await hand()).split(' ').length === held - 1, 'réponse perdue : la carte est posée une fois, pas deux');
   check(!(await page.getByText('Le serveur ne répond pas.').isVisible()), 'réponse perdue : aucun échec annoncé à tort');
 
+  await closePlayer(player);
+});
+
+/**
+ * On revient, et la table n'est plus là.
+ *
+ * Téléphone verrouillé pendant que la partie se terminait : le serveur efface
+ * vite une table finie et vide. L'écran gardait la dernière vue, « À vous »
+ * compris, et plus rien n'y répondait.
+ */
+story('la table a disparu pendant l’absence', async () => {
+  const player = await newPlayer('Absent');
+  const { page } = player;
+  const network = await controlledNetwork(page);
+  await page.goto('/');
+  const code = await openTable(page);
+  await passDealing(page);
+
+  await network.cut();
+  // La table existe encore sur ce serveur : on lui en demande une qui n'existe pas.
+  network.rewrite = (message) => String(message).replace(`"code":"${code}"`, '"code":"ZZZZ"');
+  network.down = false;
+  check(
+    await eventuallyVisible(page.getByRole('button', { name: /Jouer maintenant/ }), 15_000),
+    'on se retrouve à l’accueil, pas devant une table morte',
+  );
+  check(
+    await eventuallyVisible(page.getByText('Cette partie n’existe pas ou est terminée.')),
+    'l’accueil dit ce qui s’est passé',
+  );
   await closePlayer(player);
 });
 
