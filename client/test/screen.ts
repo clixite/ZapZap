@@ -61,8 +61,10 @@ export function openScreen(screen: Component | (() => unknown), props: Props = {
       return node.map((child, i) => expand(child, `${path}/${isElement(child) ? (child.key ?? i) : i}`, alive));
     }
     if (!isElement(node)) return node;
-    // Un composant mémorisé se rend comme un autre ; un écran chargé à la demande, pas du tout.
-    const type = (node.type as { type?: Component }).type ?? node.type;
+    // Un composant mémorisé se rend comme un autre, un composant qui transmet sa
+    // référence aussi ; un écran chargé à la demande, pas du tout.
+    const special = node.type as { type?: Component; render?: Component };
+    const type = special.type ?? special.render ?? node.type;
     if (typeof type !== 'function') {
       if (typeof type === 'object') return null;
       return { ...node, props: { ...node.props, children: expand(node.props.children, path, alive) } };
@@ -139,8 +141,9 @@ export function openScreen(screen: Component | (() => unknown), props: Props = {
     rows: () => all('li').map((node) => tidy(mini.textOf(node))),
     /** Touche un bouton. Éteint, il ne reçoit rien, comme dans un navigateur : c'est une erreur du test. */
     press: async (name: string | RegExp) => {
-      const { disabled, onClick } = named('button', name).props as { disabled?: boolean; onClick: () => void };
-      if (disabled) throw new Error(`« ${name} » est éteint`);
+      const { props } = named('button', name);
+      const { disabled, onClick } = props as { disabled?: boolean; onClick: () => void };
+      if (disabled || props['aria-disabled']) throw new Error(`« ${name} » est éteint`);
       onClick();
       await settle();
     },

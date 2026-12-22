@@ -6,6 +6,7 @@ import { useFocusFollow } from '../hooks/useFocusFollow';
 import { useTitle } from '../hooks/useTitle';
 import { useT } from '../i18n';
 import { Avatar } from '../components/Avatar';
+import { Button } from '../components/Button';
 import { Centered } from '../components/Centered';
 import { Confetti } from '../components/Confetti';
 import { IconShare } from '../components/icons';
@@ -143,10 +144,7 @@ export function GameOver() {
           premier, et les autres restaient alors sans aucun moyen de rejouer
           ensemble. Le serveur garantit qu'il n'en sort qu'une seule table.
         */}
-        <button
-          type="button"
-          onClick={() => void rematch()}
-          disabled={busy}
+        <Button
           /*
             Une seule action pleine, et c'est celle qu'on veut faire.
 
@@ -159,10 +157,13 @@ export function GameOver() {
             La revanche prend l'accent, le retour à l'accueil devient une sortie
             discrète — ce qu'il est.
           */
-          className="rounded-xl bg-volt-500 py-3.5 font-display text-lg font-bold text-storm-950 disabled:opacity-50"
+          tone="primary"
+          size="lg"
+          onClick={() => void rematch()}
+          busy={busy}
         >
           {t.gameOver.rematch}
-        </button>
+        </Button>
         <button
           type="button"
           onClick={() => {

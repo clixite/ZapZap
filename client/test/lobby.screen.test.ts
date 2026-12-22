@@ -197,7 +197,8 @@ describe('jouer maintenant, quand personne n’est là', () => {
     await screen.press('Commencer avec deux robots');
     expect(asked()).toEqual([['room:addBot'], ['room:addBot']]);
     expect(screen.alerts()).toHaveLength(1);
-    expect(screen.button('Commencer avec deux robots').disabled).toBe(false);
+    const { disabled, 'aria-busy': busy } = screen.button('Commencer avec deux robots');
+    expect([disabled, busy]).toEqual([undefined, undefined]);
   });
 
   it('quelqu’un s’assoit : c’est un salon comme les autres', () => {

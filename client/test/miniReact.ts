@@ -15,7 +15,7 @@ import { createRequire } from 'node:module';
  */
 // Le vrai React par `require` : l'importer d'ici reviendrait au bouchon lui-même.
 const real = createRequire(import.meta.url)('react') as typeof import('react');
-export const { createElement, isValidElement, memo, lazy, Suspense, Fragment } = real;
+export const { createElement, isValidElement, memo, lazy, forwardRef, Suspense, Fragment } = real;
 
 type Cleanup = (() => void) | void;
 export interface Cell {

@@ -1,5 +1,6 @@
 import { Component, type ReactNode } from 'react';
 import { useT } from '../i18n';
+import { Button } from './Button';
 import { IconBolt } from './icons';
 
 interface Props {
@@ -54,13 +55,9 @@ function Crashed() {
         <h1 className="font-display text-xl font-bold">{t.session.crashed}</h1>
         <p className="text-sm text-paper-300">{t.session.crashedDetail}</p>
       </div>
-      <button
-        type="button"
-        onClick={() => window.location.reload()}
-        className="mt-2 min-h-11 w-full rounded-xl bg-volt-500 py-3 font-display text-base font-bold text-storm-950 transition-transform active:scale-[0.99]"
-      >
+      <Button tone="primary" onClick={() => window.location.reload()} className="mt-2 w-full">
         {t.session.reload}
-      </button>
+      </Button>
       {/* Un vrai chargement, pas une navigation : si l'erreur tient à cet écran, on en sort. */}
       <a href="/" className="flex min-h-11 items-center text-sm text-paper-300 underline underline-offset-4">
         {t.history.home}

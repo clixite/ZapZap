@@ -3,6 +3,7 @@ import { handValue, type GameView, type Player } from '@zapzap/shared';
 import { useT } from '../i18n';
 import { useGame } from '../store/game';
 import { Avatar } from './Avatar';
+import { Button } from './Button';
 import { MiniCards } from './CardFace';
 import { HandFan, HINT_ID } from './HandFan';
 import type { TableFrame } from './tableLayout';
@@ -162,15 +163,17 @@ function HandArea({
           visible de l'écran alors qu'il n'y avait rien à défausser.
         */}
         {view.phase === 'playing' && (
-          <button
-            type="button"
+          <Button
+            tone="primary"
+            size="lg"
             onClick={onDiscard}
-            disabled={!interactive || selected.length === 0 || busy}
+            disabled={!interactive || selected.length === 0}
+            busy={busy}
             aria-describedby={selected.length > 0 ? HINT_ID : undefined}
-            className="flex-1 rounded-xl bg-volt-500 font-display text-lg font-bold text-storm-950 transition-transform active:scale-[0.98] disabled:opacity-40"
+            className="flex-1"
           >
             {t.table.discardAction}
-          </button>
+          </Button>
         )}
       </div>
     </div>

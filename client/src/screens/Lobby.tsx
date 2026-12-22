@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { MAX_PLAYERS, MIN_PLAYERS, isBotId, type ZapVariants } from '@zapzap/shared';
 import { Avatar } from '../components/Avatar';
+import { Button } from '../components/Button';
 import { FirstTimeTutorial, tutorialSeen } from '../components/FirstTimeTutorial';
 import { Centered } from '../components/Centered';
 import { DeadInvite } from '../components/DeadInvite';
@@ -446,23 +447,13 @@ export function Lobby() {
               {t.lobby.waitingHost}
             </p>
           ) : alone || starting ? (
-            <button
-              type="button"
-              onClick={() => void startWithBots()}
-              disabled={busy || starting}
-              className="rounded-xl bg-volt-500 py-3.5 font-display text-lg font-bold text-storm-950 disabled:opacity-40"
-            >
+            <Button tone="primary" size="lg" onClick={() => void startWithBots()} busy={busy || starting}>
               {t.parcours.startWithBots}
-            </button>
+            </Button>
           ) : (
-            <button
-              type="button"
-              onClick={() => void send('game:start')}
-              disabled={!enough || busy}
-              className="rounded-xl bg-volt-500 py-3.5 font-display text-lg font-bold text-storm-950 disabled:opacity-40"
-            >
+            <Button tone="primary" size="lg" onClick={() => void send('game:start')} disabled={!enough} busy={busy}>
               {enough ? t.lobby.start : t.lobby.needPlayers(MIN_PLAYERS)}
-            </button>
+            </Button>
           )}
         </div>
       </footer>

@@ -7,6 +7,7 @@ import { useHeldUntil } from '../hooks/useHeldUntil';
 import { useT } from '../i18n';
 import { errorText, type ErrorKey } from '../i18n/errors';
 import { useSession } from '../store/session';
+import { Button } from './Button';
 import { CodeForm } from './CodeForm';
 import { CodeUsed } from './CodeUsed';
 import { focusOnce } from './focusOnce';
@@ -110,9 +111,9 @@ function Show({ userId }: { userId: string }) {
   }
   return (
     <>
-      <button
-        type="button"
-        disabled={busy}
+      <Button
+        tone="primary"
+        busy={busy}
         onClick={async () => {
           setBusy(true);
           setError(null);
@@ -128,10 +129,9 @@ function Show({ userId }: { userId: string }) {
             setBusy(false);
           }
         }}
-        className="rounded-xl bg-volt-500 py-3 font-display font-bold text-storm-950 disabled:opacity-40"
       >
         {t.accountCode.show}
-      </button>
+      </Button>
       {error && (
         <p role="alert" className="text-center text-sm text-danger">
           {errorText(error)}
@@ -171,15 +171,15 @@ function Replace({
         {here.playing && <p className="text-danger">{t.accountCode.playing}</p>}
         {reopens && <p className="text-paper-300">{t.accountCode.kept(user.email!)}</p>}
       </div>
-      <button
-        type="button"
+      <Button
+        tone="primary"
         autoFocus
         aria-describedby="code-replace code-lost"
         onClick={onKeep}
-        className="rounded-xl bg-volt-500 px-3 py-3 font-display font-bold wrap-anywhere text-storm-950"
+        className="wrap-anywhere"
       >
         {t.accountCode.keep(user.pseudo)}
-      </button>
+      </Button>
       {/* Après ce geste, plus personne n'aura sa clé : pas même pour le supprimer. */}
       {!reopens && held === null && (
         <label className="flex min-h-11 items-center gap-3 text-sm wrap-anywhere">

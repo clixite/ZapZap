@@ -7,6 +7,7 @@ import { useT } from '../i18n';
 import { errorText, type ErrorKey } from '../i18n/errors';
 import { useInviteStatus } from '../invite';
 import { AvatarPicker } from './AvatarPicker';
+import { Button } from './Button';
 import { CodeForm } from './CodeForm';
 import { DeadInvite } from './DeadInvite';
 import { LocalePicker } from './LocalePicker';
@@ -132,13 +133,9 @@ export function SignIn({
         </p>
       )}
 
-      <button
-        type="submit"
-        disabled={busy || !pseudo.trim()}
-        className="rounded-xl bg-volt-500 py-3 font-display text-lg font-bold text-storm-950 disabled:opacity-40"
-      >
+      <Button tone="primary" size="lg" type="submit" disabled={!pseudo.trim()} busy={busy}>
         {t.signIn.go}
-      </button>
+      </Button>
       <button type="button" onClick={() => setReturning(true)} className={linkClass}>
         {t.accountCode.haveAccount}
       </button>

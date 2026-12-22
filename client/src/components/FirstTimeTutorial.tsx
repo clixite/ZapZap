@@ -2,6 +2,7 @@ import { useState } from 'react';
 import type { ZapVariants } from '@zapzap/shared';
 import { useModal } from '../hooks/useModal';
 import { useT } from '../i18n';
+import { Button } from './Button';
 import { CardFace } from './CardFace';
 import { SheetVoice } from './Narrator';
 
@@ -164,14 +165,14 @@ export function FirstTimeTutorial({
               />
             ))}
           </div>
-          <button
-            type="button"
+          <Button
+            tone="primary"
             data-autofocus
             onClick={() => (last ? finish() : setStep((s) => s + 1))}
-            className="min-h-11 shrink-0 rounded-xl bg-volt-500 px-5 font-display font-bold text-storm-950"
+            className="shrink-0"
           >
             {last ? (lastLabel ?? t.tutorial.play) : t.tutorial.next}
-          </button>
+          </Button>
         </div>
       </div>
       <SheetVoice />

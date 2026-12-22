@@ -61,8 +61,8 @@ export default defineConfig(
     files: ['client/src/**/*.{ts,tsx}'],
     extends: [reactHooks.configs.flat.recommended, jsxA11y.flatConfigs.recommended],
     languageOptions: { globals: globals.browser },
-    // Un lien du routeur est un lien : sans cela, aucune règle ne le regarde.
-    settings: { 'jsx-a11y': { components: { Link: 'a' } } },
+    // Un lien du routeur est un lien, et notre bouton un bouton : sans cela, aucune règle ne les regarde.
+    settings: { 'jsx-a11y': { components: { Link: 'a', Button: 'button' } } },
     rules: {
       'react-hooks/exhaustive-deps': 'error',
       // Lire ou écrire une référence pendant le rendu : juste tant que React rend

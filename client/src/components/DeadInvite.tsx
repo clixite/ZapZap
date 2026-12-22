@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom';
 import { useT } from '../i18n';
 import type { InviteStatus } from '../invite';
+import { buttonClass } from './Button';
 
 /**
  * Une invitation qui ne mène pas à une chaise — et quoi faire à la place.
@@ -45,7 +46,7 @@ export function DeadInvite({
           {p.retry}
         </button>
       )}
-      <Link to="/?creer=1" className={`${ACTION} bg-volt-500 text-storm-950`}>
+      <Link to="/?creer=1" className={buttonClass({ tone: 'primary' })}>
         {t.home.createTable}
       </Link>
       <Link to="/?rapide=1" className={`${ACTION} bg-storm-700`}>
