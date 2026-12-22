@@ -109,6 +109,21 @@ describe.skipIf(!usable)('deux instances côte à côte', () => {
     expect(environment).toMatchObject({ INSTANCE: 'preprod', ACCESS_PASSWORD: 'porte', JWT_SECRET: 'secret-d-essai' });
   });
 
+  it('le routeur porte les noms de l’instance, et rien que Traefik prendrait pour un gabarit', () => {
+    const router = (instance: string) =>
+      spawnSync(
+        'bash',
+        ['-c', 'source deploy/instance.sh; APP_DIR=.; eval "$(sed -n "/^router_file()/,/^}/p" deploy/install.sh)"; router_file'],
+        { cwd: app, env: { PATH: process.env.PATH, INSTANCE: instance }, encoding: 'utf8' },
+      ).stdout;
+    expect(router('')).toBe(readFileSync('deploy/traefik-zapzap.yml', 'utf8'));
+    expect(router('preprod')).toContain('Host(`zapzap-preprod.clixite-prod.cloud`)');
+    expect(router('preprod')).toContain('- url: http://zapzap-preprod:3000');
+    expect(router('preprod')).not.toMatch(/^ {4}zapzap:|service: zapzap$/m);
+    // Une seule erreur, même en commentaire, et Traefik ignore tout son dossier.
+    for (const instance of ['', 'preprod']) expect(router(instance)).not.toContain('{{');
+  });
+
   it('une commande tapée à la main ne les mélange pas', () => {
     // Le bon fichier sous le projet de production : ni leur volume, ni leur service.
     const { config } = resolved(['-p', 'deploy', ...PREPROD], { JWT_SECRET: 'remplace' });
