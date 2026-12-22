@@ -22,7 +22,9 @@ export function connectSocket(token: string, restart = false): GameSocket {
   if (socket) {
     socket.auth = { token };
     if (restart) socket.disconnect();
-    if (!socket.connected) socket.connect();
+    // `active` : ouverte ou en train de s'ouvrir. Insister pendant l'ouverture
+    // présente le jeton deux fois, et le serveur raccroche au nez du second.
+    if (!socket.active) socket.connect();
     return socket;
   }
   const created: GameSocket = io({

@@ -63,8 +63,9 @@ export class FakeSocket {
     return this;
   }
 
+  /** Comme le vrai : pendant l'ouverture, un second appel présente le jeton une seconde fois. */
   connect(): this {
-    if (this.connected || this.active) return this;
+    if (this.connected) return this;
     this.active = true;
     this.attempts.push(this.auth.token);
     return this;

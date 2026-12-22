@@ -145,6 +145,24 @@ describe('un geste fait hors connexion', () => {
   });
 });
 
+describe('l’ouverture de l’application', () => {
+  it('ne présente le jeton qu’une fois, même si l’API le confirme entre-temps', async () => {
+    const { connectSocket } = await import('../src/socket');
+    const socket = connectSocket('jeton');
+    const hellos = vi.fn();
+    const drops = vi.fn();
+    socket.on('connect', hellos).on('disconnect', drops);
+    // L'instant où le transport est ouvert et le serveur n'a pas encore répondu.
+    await new Promise<void>((done) => socket.io.once('open', () => done()));
+    expect(socket.connected).toBe(false);
+    connectSocket('jeton');
+    await vi.waitFor(() => expect(hellos).toHaveBeenCalled());
+    await pause(300);
+    expect(hellos).toHaveBeenCalledTimes(1);
+    expect(drops).not.toHaveBeenCalled();
+  });
+});
+
 describe('un geste fait pendant que l’application s’ouvre', () => {
   it('attend que la connexion aboutisse', async () => {
     const { connectSocket, request } = await import('../src/socket');
