@@ -228,6 +228,31 @@ export function openDatabase(path = config.dbPath): Database.Database {
     CREATE INDEX IF NOT EXISTS idx_reports_open ON reports(reported_id) WHERE handled_at IS NULL;
 
     /*
+     * Qui prévenir d'un signalement : une ligne, ou aucune.
+     *
+     * Une table et non un réglage de plus dans settings : attachée au compte, la
+     * ligne tombe avec lui, quel que soit ce qui le supprime.
+     */
+    CREATE TABLE IF NOT EXISTS report_editor (
+      only_row    INTEGER PRIMARY KEY CHECK (only_row = 1),
+      user_id     TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      /* Il connaît déjà les signalements arrivés avant cette date. */
+      knows_until INTEGER NOT NULL,
+      told_at     INTEGER NOT NULL DEFAULT 0
+    );
+
+    /*
+     * Qui ne joue plus aux tables ouvertes à tous, et jusqu'à quand.
+     *
+     * Le compte, et lui seul : ni appareil, ni adresse. Passé la date, la ligne
+     * ne compte plus et s'efface (voir housekeeping.ts).
+     */
+    CREATE TABLE IF NOT EXISTS open_table_pauses (
+      user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+      until   INTEGER NOT NULL
+    );
+
+    /*
      * Réglages du serveur qui doivent survivre à un redémarrage.
      *
      * Une seule entrée pour l'instant : la paire de clés VAPID. Elle pourrait

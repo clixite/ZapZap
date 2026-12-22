@@ -89,6 +89,62 @@ describe('le refus d’une demande', () => {
   });
 });
 
+/** Un joueur écarté des tables ouvertes à tous lit jusqu'à quand, et ce qui lui reste. */
+describe('les tables ouvertes à tous, fermées pour un temps', () => {
+  const until = new Date(2026, 11, 29, 20, 10, 30).getTime();
+  const refusal = { ok: false, error: { code: 'OPEN_TABLES_PAUSED', message: FRENCH, until } };
+  beforeEach(() => void vi.useFakeTimers({ now: new Date(2026, 11, 22), toFake: ['Date'] }));
+  afterEach(() => void vi.useRealTimers());
+
+  it('la date traverse le socket, et se lit à la minute où tout se rouvre vraiment', async () => {
+    const { game } = await dutchApp();
+    const sending = game.getState().send('room:setVisibility', { visibility: 'public' });
+    sockets[0].sent[0].ack(null, refusal);
+    await sending;
+    expect(game.getState().error).toMatch(/29 december.*20:11.*tafel met code/);
+  });
+
+  it('retiré d’un salon ouvert, il lit la même phrase', async () => {
+    const { game } = await dutchApp();
+    game.getState().listen();
+    sockets[0].receive('room:closed', { reason: FRENCH, code: 'PAUSED', until });
+    expect(game.getState().error).toMatch(/29 december.*20:11/);
+  });
+
+  it('l’année se dit quand ce n’est pas celle-ci : dans un an tombe le même jour', async () => {
+    await dutchApp();
+    const { errorText } = await import('../src/i18n/errors');
+    expect(errorText('OPEN_TABLES_PAUSED', until)).not.toContain('2026');
+    expect(errorText('OPEN_TABLES_PAUSED', until + 365 * 86_400_000)).toContain('2027');
+  });
+
+  it('un lien vers une table ouverte ramène à l’accueil, qui le dit', async () => {
+    const { game } = await dutchApp();
+    const joining = game.getState().join('ABCD');
+    sockets[0].sent[0].ack(null, refusal);
+    expect(await joining).toBe(false);
+    expect(game.getState()).toMatchObject({ denied: 'ABCD', wantedCode: null });
+    expect(game.getState().error).toMatch(/29 december/);
+  });
+
+  it('se dit dans les treize langues, date comprise, sans parler de signalement', async () => {
+    const i18n = await import('../src/i18n');
+    const { errorText } = await import('../src/i18n/errors');
+    const said = new Set<string>();
+    for (const code of i18n.LOCALES) {
+      await i18n.setLocale(code);
+      const text = errorText('OPEN_TABLES_PAUSED', until);
+      const day = new Intl.DateTimeFormat(code, { day: 'numeric', month: 'long' }).format(until);
+      expect(text, code).toContain(day);
+      expect(text, code).toContain('ZapZap');
+      const { report } = i18n.t().parcours;
+      expect(text.toLowerCase(), code).not.toContain(report.toLowerCase().slice(0, 5));
+      said.add(text);
+    }
+    expect(said.size).toBe(13);
+  });
+});
+
 describe('la fermeture d’une table', () => {
   it('traduit le code, jamais la phrase', async () => {
     const { game, nl } = await dutchApp();

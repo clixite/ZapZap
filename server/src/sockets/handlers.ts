@@ -64,6 +64,7 @@ const MESSAGES: Record<ErrorCode, string> = {
   NO_OPEN_TABLE: 'Aucune table ouverte pour le moment.',
   TOO_MANY_ROOMS: 'Vous avez déjà plusieurs parties en cours. Finissez-en une d’abord.',
   SERVER_FULL: 'Toutes les tables sont prises. Réessayez dans quelques minutes.',
+  OPEN_TABLES_PAUSED: 'Les tables ouvertes à tous vous sont fermées pour un temps. Une table sur code reste possible.',
   RATE_LIMITED: 'Doucement ! Réessayez dans un instant.',
   INVALID_TOKEN: 'Session expirée, rechargez la page.',
   INVALID_PAYLOAD: 'Requête invalide.',
@@ -84,8 +85,8 @@ function split(args: unknown[]): { payload: unknown; ack: Reply } {
   return { payload: args[0] === ack ? undefined : args[0], ack };
 }
 
-function fail(code: ErrorCode): Ack<never> {
-  return { ok: false, error: { code, message: MESSAGES[code] } };
+function fail(code: ErrorCode, until?: number): Ack<never> {
+  return { ok: false, error: { code, message: MESSAGES[code], ...(until && { until }) } };
 }
 
 /**
@@ -321,6 +322,12 @@ export function registerHandlers({ io, rooms, users }: HandlerDeps): void {
       return player && !player.deleted && users.get(playerId) ? { room, player } : 'PLAYER_NOT_FOUND';
     };
 
+    /** Le refus d'une table ouverte à tous, s'il en est écarté. Lu en base à l'entrée seulement, jamais à un coup. */
+    const pausedHere = (): Ack<never> | null => {
+      const until = users.moderation.pausedUntil(userId);
+      return until === null ? null : fail('OPEN_TABLES_PAUSED', until);
+    };
+
     const profile = (): Pick<Player, 'id' | 'pseudo' | 'avatar'> & { photo?: string | null } => {
       const user = users.get(userId)!;
       return { id: user.id, pseudo: user.pseudo, avatar: user.avatar, photo: user.photo };
@@ -353,6 +360,8 @@ export function registerHandlers({ io, rooms, users }: HandlerDeps): void {
           if (!room.isMember(userId)) {
             if (room.hasExpelled(userId)) return fail('EXPELLED');
             if (room.state.phase !== 'lobby') return fail('GAME_ALREADY_STARTED');
+            const refused = amongStrangers(room.state) && pausedHere();
+            if (refused) return refused;
             const result = room.apply({ type: 'ADD_PLAYER', player: profile() });
             if (!result.ok) return fail(result.error);
             room.emitEvent({ type: 'player-joined', playerId: userId, pseudo: profile().pseudo });
@@ -375,6 +384,8 @@ export function registerHandlers({ io, rooms, users }: HandlerDeps): void {
             focusOn(existing).attach(userId, socket);
             return { ok: true, code: existing.code, created: false };
           }
+          const refused = pausedHere();
+          if (refused) return refused;
           if (rooms.gamesOf(userId).length >= MAX_ACTIVE_ROOMS) return fail('TOO_MANY_ROOMS');
           const { room, created } = rooms.quickMatch(profile());
           if (!created) room.emitEvent({ type: 'player-joined', playerId: userId, pseudo: profile().pseudo });
@@ -456,6 +467,8 @@ export function registerHandlers({ io, rooms, users }: HandlerDeps): void {
           if (!room) return fail('NOT_IN_ROOM');
           if (!room.isMember(userId)) return fail('NOT_IN_ROOM');
           if (room.state.phase !== 'game-over') return fail('BAD_PHASE');
+          const refused = amongStrangers(room.state) && pausedHere();
+          if (refused) return refused;
 
           /*
            * La revanche n'appartient pas à l'hôte.
@@ -526,8 +539,17 @@ export function registerHandlers({ io, rooms, users }: HandlerDeps): void {
           if (!room) return fail('NOT_IN_ROOM');
           const visibility = (payload as { visibility?: unknown } | undefined)?.visibility;
           if (!isVisibility(visibility)) return fail('ILLEGAL_VARIANT');
+          const opening = visibility === 'public' && room.state.visibility !== 'public';
+          const refused = opening && room.state.hostId === userId && pausedHere();
+          if (refused) return refused;
           const result = room.apply({ type: 'SET_VISIBILITY', playerId: userId, visibility });
-          return result.ok ? { ok: true } : fail(result.error);
+          if (!result.ok) return fail(result.error);
+          // Un invité écarté était là sur invitation ; des inconnus vont entrer.
+          for (const { id } of opening ? [...room.state.players] : []) {
+            const until = isBotId(id) ? null : users.moderation.pausedUntil(id);
+            if (until !== null) room.removePlayer(id, until);
+          }
+          return { ok: true };
         }),
 
       /* -------------------------------------------------------------- */

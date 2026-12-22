@@ -535,6 +535,8 @@ export const da: Messages = {
       'Serveren svarer ikke lige nu, eller også er du offline. Lad siden være åben, vi prøver selv igen.',
     removed: 'Du er blevet fjernet fra bordet.',
     closed: 'Dette bord er lukket.',
+    openTablesPaused: (date) =>
+      `ZapZap har besluttet, at borde, der er åbne for alle, er lukket for dig indtil den ${date}. Du kan stadig spille med dine venner, ved et bord med kode.`,
     unknownError: 'Noget gik galt. Prøv igen.',
     invalidEmail: 'Denne e-mailadresse er ikke gyldig.',
     mailDisabled: 'Det er ikke muligt at sende e-mails lige nu.',

@@ -26,6 +26,8 @@ export type ErrorCode =
   | 'TOO_MANY_ROOMS'
   /** Le plafond du serveur, pas celui du joueur : plus aucune table à ouvrir. */
   | 'SERVER_FULL'
+  /** Écarté pour un temps des tables ouvertes à tous ; `until` dit jusqu'à quand. */
+  | 'OPEN_TABLES_PAUSED'
   | 'RATE_LIMITED'
   | 'INVALID_TOKEN'
   | 'INVALID_PAYLOAD'
@@ -45,10 +47,15 @@ export interface ProtocolError {
   code: ErrorCode;
   /** Phrase française, pour les clients d'avant : ceux d'aujourd'hui traduisent le code. */
   message: string;
+  /** Pour un refus qui a une fin : l'heure du serveur, en millisecondes. */
+  until?: number;
 }
 
-/** Pourquoi l'on n'est plus à cette table : retiré, exclu pour absence, ou table fermée pour tous. */
-export type RoomClosedCode = 'REMOVED' | 'EXPELLED' | 'CLOSED';
+/**
+ * Pourquoi l'on n'est plus à cette table : retiré, exclu pour absence, écarté des
+ * tables ouvertes à tous, ou table fermée pour tous.
+ */
+export type RoomClosedCode = 'REMOVED' | 'EXPELLED' | 'PAUSED' | 'CLOSED';
 
 export type Ack<T = unknown> = ({ ok: true } & T) | { ok: false; error: ProtocolError };
 
@@ -196,8 +203,9 @@ export interface ServerToClientEvents {
   /**
    * `reason` : phrase française, pour les clients d'avant. `code` : ce que ceux
    * d'aujourd'hui traduisent ; absent, il vaut `REMOVED`, seul cas émis jusqu'ici.
+   * `until` accompagne `PAUSED`.
    */
-  'room:closed': (payload: { reason: string; code?: RoomClosedCode }) => void;
+  'room:closed': (payload: { reason: string; code?: RoomClosedCode; until?: number }) => void;
   /**
    * Ceux que ce compte a masqués, une fois par connexion et avant toute vue.
    *

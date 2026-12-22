@@ -21,7 +21,12 @@ describe('les commandes', () => {
   let server: TestServer;
   const NOW = Date.UTC(2026, 11, 22, 20, 11);
   const run = (...args: string[]) =>
-    runAdminCommand(args, { users: server.users, rooms: server.rooms, publicUrl: 'https://jeu.test' });
+    runAdminCommand(args, {
+      users: server.users,
+      rooms: server.rooms,
+      push: { hasSubscription: () => true },
+      publicUrl: 'https://jeu.test',
+    });
 
   beforeEach(async () => {
     vi.spyOn(console, 'warn').mockImplementation(() => {});
@@ -42,7 +47,7 @@ describe('les commandes', () => {
 
   it('liste ce qui attend, par joueur, du plus signalé au moins signalé', async () => {
     await seat(server, 'alice', 'bob', 'carl');
-    expect(run('signalements')).toBe('Aucun signalement à traiter.');
+    expect(run('signalements')).toMatch(/^Aucun signalement à traiter\.\n/);
     report('u_alice', 'behaviour', { reportedId: 'u_carl', pseudo: 'carl' });
     report('u_alice', 'name');
     report('u_carl', 'name', { code: 'ABCD' });
@@ -102,7 +107,7 @@ describe('les commandes', () => {
     expect(game.standings.map((line) => line.pseudo)).toEqual(['alice', 'Joueur 12']);
     expect(server.users.moderation.listOpen().map((r) => r.reason)).toEqual(['behaviour']);
     expect(run('classer', 'u_bob')).toContain('1 signalement');
-    expect(run('signalements')).toBe('Aucun signalement à traiter.');
+    expect(run('signalements')).toMatch(/^Aucun signalement à traiter\.\n/);
   });
 
   it('refuse sans rien faire ce qu’elle ne comprend pas', async () => {
@@ -149,7 +154,10 @@ describe('la commande, lancée à côté du serveur en marche', () => {
     const door = path(dir, 'admin.sock');
     expect(statSync(door).mode & 0o777).toBe(0o600);
 
-    expect(await command('signalements')).toEqual({ status: 0, out: 'Aucun signalement à traiter.\n', err: '' });
+    const listed = await command('signalements');
+    expect(listed).toMatchObject({ status: 0, err: '' });
+    expect(listed.out).toMatch(/^Aucun signalement à traiter\.\n\nPersonne n’est prévenu/);
+    expect((await command('prevenir', 'GrosMot')).out).toMatch(/« GrosMot ».*\n.*aucun de ses appareils/);
     expect(await command('pseudo', user.id, 'Joueur 12')).toMatchObject({ status: 0 });
     const me = await fetch(`${server.url}/api/me`, { headers: { authorization: `Bearer ${token}` } });
     expect(await me.json()).toMatchObject({ user: { pseudo: 'Joueur 12' } });

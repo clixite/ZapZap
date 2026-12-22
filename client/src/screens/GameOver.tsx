@@ -25,6 +25,8 @@ export function GameOver() {
   const navigate = useNavigate();
   const [shared, setShared] = useState(false);
   const [problem, setProblem] = useState(false);
+  /** Le refus de la revanche, et lui seul : le magasin garde aussi celui du dernier coup. */
+  const [refused, setRefused] = useState<string | null>(null);
 
   useGameChannel();
   useTitle(t.gameOver.title);
@@ -78,6 +80,11 @@ export function GameOver() {
     }
   };
 
+  const rematch = async () => {
+    setRefused(null);
+    if (!(await send('room:rematch'))) setRefused(useGame.getState().error);
+  };
+
   return (
     <div className="zz-safe mx-auto flex min-h-full w-full max-w-md flex-col gap-5 pb-8">
       {iWon && <Confetti />}
@@ -126,6 +133,11 @@ export function GameOver() {
       </button>
 
       <div className="mt-auto flex flex-col gap-2">
+        {refused && (
+          <p role="alert" className="rounded-xl bg-danger/20 px-4 py-2 text-sm text-paper-50">
+            {refused}
+          </p>
+        )}
         {/*
           À tout le monde, pas au seul hôte : c'est lui qui ferme son onglet en
           premier, et les autres restaient alors sans aucun moyen de rejouer
@@ -133,7 +145,7 @@ export function GameOver() {
         */}
         <button
           type="button"
-          onClick={() => void send('room:rematch')}
+          onClick={() => void rematch()}
           disabled={busy}
           /*
             Une seule action pleine, et c'est celle qu'on veut faire.

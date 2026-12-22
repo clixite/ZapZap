@@ -73,10 +73,17 @@ function tookEffect(event: string, before: GameView, after: GameView | null): bo
 }
 
 /** Ce que le serveur répond à « me revoilà » quand la table n'existe plus pour nous. */
-const GONE: ReadonlySet<ErrorCode> = new Set(['ROOM_NOT_FOUND', 'GAME_ALREADY_STARTED', 'EXPELLED']);
+const GONE: ReadonlySet<ErrorCode> = new Set([
+  'ROOM_NOT_FOUND',
+  'GAME_ALREADY_STARTED',
+  'EXPELLED',
+  'OPEN_TABLES_PAUSED',
+]);
 
 interface Failure {
   code: ErrorCode;
+  /** Jusqu'à quand, pour un refus qui a une fin. */
+  until?: number;
   /** La table n'est plus là, ou plus pour nous : inutile d'y rester. */
   gone: boolean;
 }
@@ -115,8 +122,8 @@ async function ask(
   const before = view();
   const ack = await request(event, addressed(event, payload, before));
   if (ack.ok) return null;
-  const { code } = ack.error;
-  const refused = { code, gone: event === 'room:join' && GONE.has(code) };
+  const { code, until } = ack.error;
+  const refused = { code, until, gone: event === 'room:join' && GONE.has(code) };
   // Redemander la table d'un salon qu'on quitte nous y rassoirait.
   const inGame = event.startsWith('game:') || event === 'room:forfeit';
   // `NOT_IN_ROOM` mérite la même question : le serveur a redémarré et ne sait
@@ -138,13 +145,13 @@ async function ask(
  * `denied` et ramène à l'accueil, qui dit pourquoi. Seule exception, une partie
  * finie : le serveur l'efface vite, et ses scores ne changeront plus.
  */
-function afterFailure({ serverView, wantedCode }: GameStore, { code, gone }: Failure): Partial<GameStore> {
-  if (!gone) return { error: errorText(code) };
+function afterFailure({ serverView, wantedCode }: GameStore, { code, until, gone }: Failure): Partial<GameStore> {
+  if (!gone) return { error: errorText(code, until) };
   if (serverView?.phase === 'game-over') return { pending: null, wantedCode: null };
   return {
     serverView: null,
     pending: null,
-    error: errorText(code),
+    error: errorText(code, until),
     wantedCode: null,
     denied: wantedCode ?? serverView?.code ?? null,
   };
@@ -213,10 +220,10 @@ export const useGame = create<GameStore>((set, get) => ({
        */
       if (event.type === 'rematch') void get().join(event.code);
     };
-    const onClosed = ({ code }: { code?: RoomClosedCode }) => {
+    const onClosed = ({ code, until }: { code?: RoomClosedCode; until?: number }) => {
       const table = get().serverView?.code ?? get().wantedCode ?? null;
       if (code === 'EXPELLED' && table) markExpulsionSeen(table);
-      set({ serverView: null, pending: null, error: roomClosedText(code), wantedCode: null, denied: table });
+      set({ serverView: null, pending: null, error: roomClosedText(code, until), wantedCode: null, denied: table });
     };
     /**
      * Connexion établie : on se rassoit d'office à la table.

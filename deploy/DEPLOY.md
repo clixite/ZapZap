@@ -238,16 +238,33 @@ pseudo, ni adresse, ni jeton.
 ## Les signalements des joueurs
 
 Un joueur peut en signaler un autre depuis la table ou le salon, pour l'un de
-trois motifs : nom, photo, comportement. Rien ne vous est envoyé : `openReports`,
-dans les mesures, dit combien attendent, et chaque signalement écrit une ligne
-`report.received` au journal, sans nom ni motif. C'est là qu'une alerte se
-branche.
+trois motifs : nom, photo, comportement.
+
+**Être prévenu.** Désignez votre propre compte de joueur, une fois :
+
+```bash
+docker exec zapzap node deploy/moderation.mjs prevenir vous@exemple.fr      # ou son identifiant, ou son pseudo
+docker exec zapzap node deploy/moderation.mjs prevenir --personne           # plus personne
+```
+
+Ses appareils reçoivent « Un signalement à traiter », sans nom ni détail, dans la
+minute qui suit et au plus une fois par heure ; aucun autre joueur ne reçoit rien.
+Il faut que les notifications soient activées dans le jeu, depuis le profil de ce
+compte : la commande dit sur-le-champ si aucun appareil n'est abonné, et
+`signalements` rappelle à chaque fois qui est prévenu. Si ce compte est supprimé,
+le réglage tombe avec lui. `openReports`, dans les mesures, dit toujours combien
+attendent, et chaque signalement écrit une ligne `report.received` au journal,
+sans nom ni motif.
+
+**Les traiter.**
 
 ```bash
 docker exec zapzap node deploy/moderation.mjs signalements
 docker exec zapzap node deploy/moderation.mjs photo   u_5d0e…               # retire sa photo
 docker exec zapzap node deploy/moderation.mjs pseudo  u_5d0e… Joueur 12     # remplace son pseudo
 docker exec zapzap node deploy/moderation.mjs classer u_5d0e…               # rien à changer, dossier clos
+docker exec zapzap node deploy/moderation.mjs ecarter u_5d0e… 14            # plus de table ouverte à tous, 14 jours
+docker exec zapzap node deploy/moderation.mjs reintegrer u_5d0e…            # y met fin tout de suite
 ```
 
 La première donne l'identifiant de chaque joueur signalé, ce qu'il affichait et
@@ -255,6 +272,26 @@ ce qu'il affiche aujourd'hui. L'effet des deux suivantes est immédiat, tables
 ouvertes comprises. `photo` retire aussi la même image des autres comptes ;
 `pseudo` change aussi le nom dans les parties passées de ses adversaires.
 Chacune classe les signalements de son motif : `classer` sert au reste.
+
+**Écarter quelqu'un qui recommence.** La liste dit combien de signalements ont
+déjà été traités à son sujet. `ecarter` lui ferme les tables ouvertes à tous
+pendant le nombre de jours donné, 7 sinon, 365 au plus : il ne peut plus en
+ouvrir, en rejoindre, ni y prendre une revanche. Il joue toujours sur code, avec
+ses amis, et finit ses parties commencées ; s'il attendait dans un salon ouvert, ou
+chez un ami qui ouvre le sien à tous, il en sort. À chaque essai il lit que c'est
+une décision de ZapZap, jusqu'à quand, et ce qui lui reste possible, sans un mot
+des signalements. La commande classe ceux du motif « comportement » ; la refaire
+remplace la date.
+
+**Sa limite, à connaître avant de s'y fier.** C'est un compte qui est écarté, pas
+une personne. Un compte invité se recrée en cinq secondes, et le nouveau n'est
+écarté de rien. La mesure ne tient donc que pour qui tient à son compte, à son
+historique et à son classement. Pour les autres, elle ne fait que ralentir. Le
+jeu ne cherche ni l'appareil ni l'adresse IP pour y remédier, et c'est voulu : ce
+serait pister tous les joueurs pour en gêner quelques-uns, et fermer la porte à
+toute une famille ou une école derrière la même adresse. Contre un nouveau venu,
+ce qui protège reste ce que chacun a sous la main : masquer, signaler, jouer sur
+code.
 
 Il n'existe **aucune adresse web** pour cela. La commande parle au serveur en
 marche par `admin.sock`, un fichier posé à côté de la base et réservé au compte
@@ -264,12 +301,13 @@ du serveur. Si elle répond que le jeu ne répond pas, cherchez
 **Ce qui est gardé.** Le pseudo et l'empreinte de la photo au moment des faits,
 le code de la table, le motif et la date, pendant 90 jours, traité ou non. Tout
 part avec le compte signalé. Si c'est l'auteur du signalement qui supprime le
-sien, la trace reste, mais plus rien ne dit de qui elle vient.
+sien, la trace reste, mais plus rien ne dit de qui elle vient. De qui est écarté,
+la base ne garde que la date de fin, effacée dès qu'elle est passée.
 
 **Ce que cela ne fait pas.** Aucun compte n'est bloqué : le joueur peut remettre
-un nom ou une autre photo. Les sauvegardes déjà faites gardent les anciens
-jusqu'à leur remplacement. Ne copiez pas la liste dans un ticket : elle contient
-des pseudos.
+un nom ou une autre photo, écarté ou non. Les sauvegardes déjà faites gardent les
+anciens jusqu'à leur remplacement. Ne copiez pas la liste dans un ticket : elle
+contient des pseudos.
 
 ## Abandonner les droits de root
 

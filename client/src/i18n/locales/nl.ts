@@ -538,6 +538,8 @@ export const nl: Messages = {
       'De server antwoordt even niet, of je bent offline. Laat deze pagina open, we blijven het zelf proberen.',
     removed: 'Je bent van de tafel verwijderd.',
     closed: 'Deze tafel is gesloten.',
+    openTablesPaused: (date) =>
+      `ZapZap heeft besloten dat tafels die openstaan voor iedereen voor jou gesloten zijn tot ${date}. Met je vrienden kun je blijven spelen, aan een tafel met code.`,
     unknownError: 'Er ging iets mis. Probeer het opnieuw.',
     invalidEmail: 'Dit e-mailadres is niet geldig.',
     mailDisabled: 'E-mails versturen kan op dit moment niet.',

@@ -4,6 +4,7 @@ import {
   type Ack,
   type ClientToServerEvents,
   type ErrorCode,
+  type ProtocolError,
   type ServerToClientEvents,
 } from '@zapzap/shared';
 
@@ -98,7 +99,7 @@ export function dropConnection(): void {
  * Elle s'arrête ici : absente du type comme de l'objet, elle ne peut plus
  * atteindre l'écran d'un joueur qui lit une autre langue. Voir `errorText`.
  */
-export type Reply<T = unknown> = ({ ok: true } & T) | { ok: false; error: { code: ErrorCode } };
+export type Reply<T = unknown> = ({ ok: true } & T) | { ok: false; error: Omit<ProtocolError, 'message'> };
 
 /**
  * Un appel avec accusé de réception, en promesse.
@@ -121,8 +122,8 @@ export function request<T>(event: keyof ClientToServerEvents, payload?: unknown,
   );
 }
 
-function failed(code: ErrorCode): Reply<never> {
-  return { ok: false, error: { code } };
+function failed(code: ErrorCode, until?: number): Reply<never> {
+  return { ok: false, error: { code, ...(until && { until }) } };
 }
 
 /** L'issue de la première connexion : aboutie, ou non. */
@@ -151,7 +152,7 @@ function deliver<T>(
   return new Promise((resolve) => {
     const done = (lost: Error | null, res: Ack<T>) => {
       if (lost) resolve(failed(current.connected ? 'TIMEOUT' : 'OFFLINE'));
-      else resolve(res.ok ? res : failed(res.error.code));
+      else resolve(res.ok ? res : failed(res.error.code, res.error.until));
     };
     const emitter = current.timeout(timeoutMs) as unknown as { emit: (event: string, ...args: unknown[]) => void };
     if (payload === undefined) emitter.emit(event, done);

@@ -66,8 +66,11 @@ export function Home() {
   /** Le refus porte sur le code tapé : il se dit sous le champ, et le désigne. */
   const [codeRefused, setCodeRefused] = useState(false);
   const codeField = useRef<HTMLInputElement>(null);
+  const refusal = useRef<HTMLParagraphElement>(null);
   useEffect(() => {
-    if (!error || !codeRefused) return;
+    if (!error) return;
+    // La liste des tables ouvertes est en bas de page, le refus s'écrit en haut.
+    if (!codeRefused) return refusal.current?.scrollIntoView({ block: 'nearest' });
     codeField.current?.focus();
     // Le champ seul reviendrait à l'écran, pas la raison écrite dessous.
     codeField.current?.form?.scrollIntoView({ block: 'nearest' });
@@ -157,7 +160,7 @@ export function Home() {
       setError(null);
       const ack = await request<{ code: string; created?: boolean }>(event);
       setBusy(false);
-      if (!ack.ok) return setError(errorText(ack.error.code));
+      if (!ack.ok) return setError(errorText(ack.error.code, ack.error.until));
       /*
        * « Jouer maintenant » doit faire jouer.
        *
@@ -235,7 +238,7 @@ export function Home() {
     setError(null);
     const ack = await request<{ code: string }>('room:join', { code: raw });
     setBusy(false);
-    if (!ack.ok) return setError(errorText(ack.error.code));
+    if (!ack.ok) return setError(errorText(ack.error.code, ack.error.until));
     navigate(`/salon/${ack.code}`);
   };
 
@@ -280,7 +283,7 @@ export function Home() {
 
       {/* En haut, où se trouvent les boutons qui la provoquent : en bas de page, elle passait sous la ligne de flottaison. */}
       {error && !codeRefused && (
-        <p role="alert" className="rounded-xl bg-danger/20 px-4 py-2 text-sm text-paper-50">
+        <p ref={refusal} role="alert" className="scroll-my-5 rounded-xl bg-danger/20 px-4 py-2 text-sm text-paper-50">
           {error}
         </p>
       )}
