@@ -3,7 +3,6 @@ import {
   applyAction,
   botMove,
   botProfile,
-  cardId,
   createGame,
   defaultDealChoice,
   defaultDiscard,
@@ -22,6 +21,8 @@ import { config } from '../config';
 import { describeError, log } from '../log';
 import type { Broadcaster, Tab } from '../sockets/contract';
 import { dealChoicesFor, viewFor } from '../sockets/views';
+import { moveEvent } from './moveEvent';
+import { addRoundStats, type SessionStats } from './roundStats';
 import { Tabs } from './tabs';
 import { KeyedTimer, PlayerTimers } from './timers';
 
@@ -122,29 +123,6 @@ interface Autoplay {
   play: () => void;
 }
 
-/** Ce que la table annonce d'un coup, ou rien si l'action n'en est pas un. */
-function moveEvent(before: GameState, action: GameAction, after: GameState): TransientEvent | null {
-  switch (action.type) {
-    case 'DEAL':
-      return { type: 'dealt', dealerId: action.playerId, handSize: action.handSize };
-    case 'DISCARD': {
-      const combo = after.round?.pendingDiscard?.combo;
-      return combo ? { type: 'discarded', playerId: action.playerId, combo } : null;
-    }
-    case 'DRAW': {
-      const { from, playerId } = action;
-      if (from.source === 'stock') return { type: 'drew-stock', playerId };
-      // La carte se lit dans l'état d'avant : ramassée, elle a quitté la défausse.
-      const card = before.round?.lastDiscard?.combo.cards.find((c) => cardId(c) === from.cardId);
-      return card ? { type: 'drew-discard', playerId, card } : { type: 'drew-stock', playerId };
-    }
-    case 'CALL_ZAP':
-      return { type: 'zap-called', playerId: action.playerId, success: after.round?.zapCall?.success ?? false };
-    default:
-      return null;
-  }
-}
-
 /**
  * Une table.
  *
@@ -179,17 +157,9 @@ export class Room {
   /** Table relue au démarrage : personne n'en est exclu avant cette heure. */
   private noExpulsionBefore = 0;
 
-  /**
-   * Statistiques de session, accumulées manche après manche.
-   *
-   * Le journal d'une manche est remis à zéro à la suivante : ce qui doit
-   * survivre à la partie — qui a annoncé, qui a réussi, la meilleure manche de
-   * chacun — s'accumule donc ici, au fil des passages en décompte. Jamais
-   * persisté : après un redémarrage serveur, une partie reprise repart avec des
-   * compteurs vides, ce qui ampute au pire une ligne de statistiques annexes.
-   */
-  readonly zapStats: Record<string, { called: number; won: number }> = {};
-  readonly bestRounds: Record<string, number> = {};
+  /** Voir `SessionStats`. */
+  readonly zapStats: SessionStats['zapStats'] = {};
+  readonly bestRounds: SessionStats['bestRounds'] = {};
 
   updatedAt: number;
 
@@ -265,8 +235,8 @@ export class Room {
     this.state = result.state;
     this.updatedAt = Date.now();
     this.autoplayFailures = 0;
-    if (before.phase !== 'round-scoring' && this.state.phase === 'round-scoring') {
-      this.accumulateRoundStats();
+    if (before.phase !== 'round-scoring' && this.state.phase === 'round-scoring' && this.state.round) {
+      addRoundStats(this, this.state.round);
     }
     this.afterChange();
     // Ici et pas dans les gestionnaires : une élimination peut sortir d'une
@@ -280,28 +250,6 @@ export class Room {
     const move = moveEvent(before, action, this.state);
     if (move) this.emitEvent(move);
     return result;
-  }
-
-  /** Au passage en décompte — le seul moment où la manche est à la fois finie et lisible. */
-  private accumulateRoundStats(): void {
-    const round = this.state.round;
-    if (!round) return;
-    if (round.zapCall) {
-      const stat = (this.zapStats[round.zapCall.playerId] ??= { called: 0, won: 0 });
-      stat.called += 1;
-      if (round.zapCall.success) stat.won += 1;
-    }
-    // La « meilleure manche » d'un jeu où l'on fuit les points est celle où
-    // l'on en prend le moins... mais 0 est banal. On retient la plus grosse
-    // annonce réussie n'aurait de sens que pour l'annonceur ; on garde donc le
-    // plus haut score infligé aux autres par une annonce réussie.
-    if (round.zapCall?.success && round.roundScores) {
-      const inflicted = Object.entries(round.roundScores)
-        .filter(([id]) => id !== round.zapCall!.playerId)
-        .reduce((sum, [, score]) => sum + score, 0);
-      const caller = round.zapCall.playerId;
-      this.bestRounds[caller] = Math.max(this.bestRounds[caller] ?? 0, inflicted);
-    }
   }
 
   /**
