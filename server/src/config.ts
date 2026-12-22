@@ -55,7 +55,7 @@ export const config = {
    * si notre serveur se met à mal se comporter. Elle n'est jamais montrée aux
    * joueurs.
    */
-  contactEmail: process.env.CONTACT_EMAIL ?? 'support@clixite.be',
+  contactEmail: str('CONTACT_EMAIL') ?? 'support@clixite.be',
 
   /**
    * Délai avant qu'un robot ne joue.
@@ -113,6 +113,9 @@ export const config = {
   smtpUser: str('SMTP_USER'),
   smtpPass: str('SMTP_PASS'),
   smtpFrom: str('SMTP_FROM'),
+
+  /** Donne accès à /api/metrics de l'extérieur ; absent, elle ne répond qu'en local. */
+  metricsToken: str('METRICS_TOKEN'),
 } as const;
 
 export type Config = typeof config;

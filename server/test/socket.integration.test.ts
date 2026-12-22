@@ -145,7 +145,8 @@ describe('identité', () => {
 
   it('répond à la surveillance', async () => {
     const res = await fetch(`${url}/api/health`);
-    expect(await res.json()).toEqual({ ok: true });
+    expect(res.status).toBe(200);
+    expect(await res.json()).toMatchObject({ ok: true });
   });
 });
 

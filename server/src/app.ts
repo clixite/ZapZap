@@ -8,6 +8,8 @@ import type { ActiveGame } from '@zapzap/shared';
 import { newUserId, signToken, verifyToken } from './auth/tokens';
 import type { Db } from './db/db';
 import { UsersRepo } from './db/users.repo';
+import { healthRoutes } from './health';
+import { countHttp } from './metrics';
 import type { PushService } from './push/push';
 import { RateLimiter } from './rateLimit';
 
@@ -77,6 +79,7 @@ export function createApp(
    * une quarantaine — sur un premier lancement en 4G, c'est une seconde et
    * demie rendue au joueur pour une ligne de code.
    */
+  app.use(countHttp);
   app.use(compression());
   app.use(express.json({ limit: '256kb' }));
   app.disable('x-powered-by');
@@ -84,9 +87,7 @@ export function createApp(
   // réglage, tout le monde partagerait l'IP du proxy — et son seau de jetons.
   app.set('trust proxy', 1);
 
-  app.get('/api/health', (_req, res) => {
-    res.json({ ok: true });
-  });
+  app.use('/api', healthRoutes(db));
 
   /**
    * Un compte en cinq secondes.

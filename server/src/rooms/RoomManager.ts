@@ -2,6 +2,7 @@ import type { Server } from 'socket.io';
 import { isBotId, type ActiveGame, type GameState, type OpenTable, type Player } from '@zapzap/shared';
 import { config } from '../config';
 import type { Db } from '../db/db';
+import { metrics } from '../metrics';
 import { Room, type RoomOptions } from './Room';
 import { generateCode } from './roomCodes';
 
@@ -291,6 +292,11 @@ export class RoomManager {
     return { room, created: true };
   }
 
+  /** Tables vivantes en mémoire — pour la sonde de santé. */
+  get size(): number {
+    return this.rooms.size;
+  }
+
   /* ---------------------------------------------------------------- */
   /* Balayage                                                          */
   /* ---------------------------------------------------------------- */
@@ -303,6 +309,7 @@ export class RoomManager {
       const idleMs = room.state.pace === 'async' ? config.asyncRoomIdleMs : config.roomIdleMs;
       const finished = room.state.phase === 'game-over';
       if (finished || now - room.updatedAt > idleMs) {
+        if (!finished && room.state.phase !== 'lobby') metrics.count('gamesAbandoned');
         room.dispose();
         this.rooms.delete(code);
         this.forget(code);

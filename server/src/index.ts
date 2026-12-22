@@ -6,11 +6,19 @@ import { createApp } from './app';
 import { config } from './config';
 import { openDatabase } from './db/db';
 import { UsersRepo } from './db/users.repo';
+import { describeError, log } from './log';
 import { createMailer } from './mail/mailer';
+import { metrics, observeSockets } from './metrics';
 import { PushService } from './push/push';
 import type { Room } from './rooms/Room';
 import { RoomManager } from './rooms/RoomManager';
 import { registerHandlers } from './sockets/handlers';
+import { buildId } from './version';
+
+/** Une ligne de compteurs au journal toutes les cinq minutes : l'historique qu'on relit après coup. */
+const REPORT_EVERY_MS = 5 * 60_000;
+/** Doit rester sous le `stop_grace_period` de docker-compose.yml, qui tue sans prévenir. */
+const SHUTDOWN_TIMEOUT_MS = 5_000;
 
 const db = openDatabase();
 const users = new UsersRepo(db);
@@ -27,6 +35,7 @@ const http = createServer(app);
  * de Volt.
  */
 function recordGameOver(room: Room): void {
+  metrics.count('gamesFinished');
   const state = room.state;
   const playedAt = Date.now();
   const ranked = [...state.players].sort(
@@ -87,22 +96,55 @@ function notifyAwaited(room: Room, playerId: string): void {
 }
 
 rooms = new RoomManager(io, db, {}, recordGameOver, notifyAwaited);
+observeSockets(io);
 registerHandlers({ io, rooms, users });
+metrics.gauge('rooms', () => rooms?.size ?? 0);
+metrics.gauge('connections', () => io.engine.clientsCount);
 
+setInterval(() => {
+  const { moveMs, loopLagMs, ...counters } = metrics.snapshot();
+  log('info', 'metrics', { ...counters, moveP95Ms: moveMs?.p95 ?? null, loopP99Ms: loopLagMs.p99 });
+}, REPORT_EVERY_MS).unref();
+
+// Sans port, il n'y a pas de service : le filet « le serveur continue » plus bas
+// laisserait un processus muet que Docker croit en marche.
+// Au démarrage seulement : une fois en service, une erreur réseau passagère ne
+// doit pas arrêter toutes les parties.
+const listenFailed = (error: Error): never => {
+  log('error', 'server.listen_failed', describeError(error));
+  process.exit(1);
+};
+http.once('error', listenFailed);
 http.listen(config.port, () => {
-  console.log(`ZapZap écoute sur le port ${config.port} — ${config.publicUrl}`);
+  http.off('error', listenFailed);
+  log('info', 'server.started', { port: config.port, url: config.publicUrl, version: buildId, rooms: rooms?.size ?? 0 });
 });
 
+let stopping = false;
+
+/** Écrire les parties d'abord, fermer les connexions ensuite. */
 function shutdown(signal: string): void {
-  console.log(`${signal} reçu, arrêt.`);
-  rooms?.stop();
-  io.close();
-  http.close(() => {
+  // Un second signal pendant l'arrêt ne doit pas recommencer sur une base fermée.
+  if (stopping) return;
+  stopping = true;
+  const startedAt = Date.now();
+  const saved = rooms?.size ?? 0;
+  try {
+    rooms?.stop();
+    log('info', 'server.stopping', { signal, rooms: saved, saveMs: Date.now() - startedAt });
+  } catch (error) {
+    // Disque plein, par exemple : l'arrêt doit aboutir quand même, mais se savoir.
+    log('error', 'server.save_failed', describeError(error));
+  }
+
+  const exit = (): never => {
     db.close();
     process.exit(0);
-  });
+  };
+  io.close();
+  http.close(exit);
   // Si une connexion traîne, on ne laisse pas le déploiement s'éterniser.
-  setTimeout(() => process.exit(0), 5_000).unref();
+  setTimeout(exit, SHUTDOWN_TIMEOUT_MS).unref();
 }
 
 process.on('SIGTERM', () => shutdown('SIGTERM'));
@@ -120,8 +162,10 @@ process.on('SIGINT', () => shutdown('SIGINT'));
  * interrompue pour tout le monde.
  */
 process.on('uncaughtException', (error) => {
-  console.error('Exception non rattrapée — le serveur continue.', error);
+  metrics.count('exceptions');
+  log('error', 'exception.uncaught', describeError(error));
 });
 process.on('unhandledRejection', (reason) => {
-  console.error('Promesse rejetée sans traitement — le serveur continue.', reason);
+  metrics.count('exceptions');
+  log('error', 'exception.unhandled_rejection', describeError(reason));
 });

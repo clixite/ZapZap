@@ -14,6 +14,8 @@ import {
   type Player,
 } from '@zapzap/shared';
 import type { UsersRepo } from '../db/users.repo';
+import { describeError, log } from '../log';
+import { metrics } from '../metrics';
 import { RateLimiter } from '../rateLimit';
 import { normalizeCode } from '../rooms/roomCodes';
 import type { RoomManager } from '../rooms/RoomManager';
@@ -73,7 +75,11 @@ function reply<T>(ack: unknown, produce: () => Ack<T>): void {
   const respond = typeof ack === 'function' ? (ack as (res: Ack<T>) => void) : () => {};
   try {
     respond(produce());
-  } catch {
+  } catch (error) {
+    // Le joueur n'apprend rien de plus, nous si : avalée sans trace, une panne
+    // de base ressemblait à une suite de requêtes mal formées.
+    metrics.count('exceptions');
+    log('error', 'socket.handler_failed', describeError(error));
     respond(fail('INVALID_PAYLOAD') as Ack<T>);
   }
 }
