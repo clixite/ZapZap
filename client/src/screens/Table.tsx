@@ -29,7 +29,7 @@ import { vibrate } from '../haptics';
 import { useStagedView } from '../hooks/useStagedView';
 import { useTableSounds } from '../hooks/useTableSounds';
 import { useWakeLock } from '../hooks/useWakeLock';
-import { useGame, useGameChannel, useView } from '../store/game';
+import { useGame, useGameChannel } from '../store/game';
 import { useSession } from '../store/session';
 
 /**
@@ -55,7 +55,10 @@ export function Table() {
   const denied = useGame((s) => s.denied);
   const lastEvent = useGame((s) => s.lastEvent);
   // Pendant une annonce, `view` retarde sur le serveur : voir `useStagedView`.
-  const { view, caller } = useStagedView(useView());
+  const { view, caller } = useStagedView(
+    useGame((s) => s.serverView),
+    useGame((s) => s.pending),
+  );
   const user = useSession((s) => s.user);
   const connected = useSession((s) => s.connected);
   const [selected, setSelected] = useState<string[]>([]);

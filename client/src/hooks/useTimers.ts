@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useState } from 'react';
 
 /**
  * Des minuteries qui portent un nom, et qui survivent à ce qui les a lancées.
@@ -45,9 +45,7 @@ export function createTimers(): Timers {
 }
 
 export function useTimers(): Timers {
-  const ref = useRef<Timers | null>(null);
-  ref.current ??= createTimers();
-  const timers = ref.current;
+  const [timers] = useState(createTimers);
   useEffect(() => () => timers.clearAll(), [timers]);
   return timers;
 }

@@ -64,6 +64,14 @@ describe('le suspense de l’annonce', () => {
     expect(table.output()).toBe('round-scoring 64 -');
   });
 
+  it('montre le coup en vol sans se rendre en boucle', () => {
+    const inFlight = { kind: 'zap' } as const;
+    let seen: GameView | null = null;
+    const Spy = ({ live }: { live: GameView }) => ((seen = useStagedView(live, inFlight).view), null);
+    mount(Spy, { live: playing });
+    expect(seen!.round?.canZap).toBe(false);
+  });
+
   it('laisse passer la donne suivante si elle arrive avant la fin', () => {
     const table = mount(Probe, { live: playing });
     table.update({ live: scoring });

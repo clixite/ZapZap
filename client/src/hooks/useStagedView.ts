@@ -1,6 +1,7 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type { GameView } from '@zapzap/shared';
 import { VERDICT_AT } from '../components/ZapCallout';
+import { applyPending, type Pending } from '../store/optimistic';
 import { useTimers } from './useTimers';
 
 /**
@@ -27,20 +28,21 @@ export interface StagedView {
 /** L'instant qui suit le tampon, pour que l'ordre se lise même sans animation. */
 export const REVEAL_AT = VERDICT_AT + 60;
 
-export function useStagedView(live: GameView | null): StagedView {
+export function useStagedView(server: GameView | null, pending: Pending = null): StagedView {
   const timers = useTimers();
-  const lastPlayed = useRef<GameView | null>(null);
+  const live = useMemo(() => server && applyPending(server, pending), [server, pending]);
+  const [before, setBefore] = useState<GameView | null>(null);
   const [revealed, setRevealed] = useState<string | null>(null);
+
+  // La vue du serveur, et pas celle qu'on affiche : `applyPending` en fabrique
+  // une neuve, et ranger pendant le rendu un objet qui change à chaque rendu ne
+  // s'arrêterait jamais. Rien ne se perd : la vue suivante efface le coup en vol.
+  if (server?.phase === 'playing' && server !== before) setBefore(server);
 
   const keyOf = (view: GameView) => `${view.code}:${view.round?.roundIndex}`;
   const call = live?.phase === 'round-scoring' ? (live.round?.zapCall ?? null) : null;
   const key = live && call ? keyOf(live) : null;
-  const before = lastPlayed.current;
   const held = key !== null && key !== revealed && before !== null && keyOf(before) === key;
-
-  useEffect(() => {
-    if (live?.phase === 'playing') lastPlayed.current = live;
-  }, [live]);
 
   useEffect(() => {
     if (key !== null) timers.set('reveal', REVEAL_AT, () => setRevealed(key));

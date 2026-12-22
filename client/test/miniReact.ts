@@ -80,9 +80,21 @@ export function mount<P>(component: (props: P) => unknown, props: P) {
   const own: Cell[] = [];
   let current = props;
   let output: unknown;
+  let rendering = false;
+  let again = false;
   const render = () => {
-    [cells, index, rerender] = [own, 0, render];
-    output = component(current);
+    // Un état changé pendant le rendu le recommence, comme React : avant les
+    // effets, et pas indéfiniment.
+    if (rendering) return void (again = true);
+    rendering = true;
+    let passes = 0;
+    do {
+      again = false;
+      if (++passes > 25) throw new Error('Trop de rendus d’affilée');
+      [cells, index, rerender] = [own, 0, render];
+      output = component(current);
+    } while (again);
+    rendering = false;
     for (const cell of own) {
       if (!cell.run) continue;
       const run = cell.run;
