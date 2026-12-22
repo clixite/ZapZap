@@ -58,6 +58,8 @@ export class Room {
   private sockets = new Map<string, Set<Socket>>();
   private graceTimers = new Map<string, ReturnType<typeof setTimeout>>();
   private autoplayTimer: ReturnType<typeof setTimeout> | null = null;
+  /** La phase pour laquelle il est armé : il n'a plus d'objet dans une autre. */
+  private autoplayPhase: GameState['phase'] | null = null;
   private turnTimer: ReturnType<typeof setTimeout> | null = null;
   private turnDeadline: number | null = null;
   /** Clé du tour courant : sert à ne pas réarmer le minuteur pour rien. */
@@ -370,7 +372,15 @@ export class Room {
   }
 
   private scheduleAutoplay(): void {
-    if (this.autoplayTimer) return;
+    /*
+     * Un hôte en pause peut tourner lui-même la page du décompte. L'attente de
+     * six secondes restait armée, retenait le premier robot de la manche, puis
+     * expirait sans relancer personne : la table était figée pour de bon.
+     */
+    if (this.autoplayTimer && this.autoplayPhase === this.state.phase) return;
+    if (this.autoplayTimer) clearTimeout(this.autoplayTimer);
+    this.autoplayTimer = null;
+    this.autoplayPhase = this.state.phase;
 
     /*
      * Le décompte s'enchaîne tout seul quand celui qui devrait le faire n'est
