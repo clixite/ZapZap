@@ -13,6 +13,7 @@ import { say } from '../store/narrator';
 export function InviteButtons({ code }: { code: string }) {
   const t = useT();
   const [copied, setCopied] = useState(false);
+  const [refused, setRefused] = useState(false);
   const url = inviteUrl(location.origin, code, useLocale());
   const text = t.invite.text(code);
   const message = `${text} — ${url}`;
@@ -24,12 +25,14 @@ export function InviteButtons({ code }: { code: string }) {
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(url);
+      setRefused(false);
       setCopied(true);
       say(t.invite.copied);
       setTimeout(() => setCopied(false), 2000);
     } catch {
-      // Presse-papiers refusé (contexte non sécurisé, permission) : le lien
-      // reste visible dans la bulle du code, rien n'est perdu.
+      // Le navigateur d'une messagerie refuse souvent le presse-papiers. On
+      // montre le lien, déjà sélectionné : il se copie alors à la main.
+      setRefused(true);
     }
   };
 
@@ -67,6 +70,16 @@ export function InviteButtons({ code }: { code: string }) {
       >
         {copied ? t.invite.copied : t.invite.copy}
       </button>
+      {refused && (
+        <input
+          readOnly
+          autoFocus
+          value={url}
+          aria-label={t.invite.copy}
+          onFocus={(e) => e.currentTarget.select()}
+          className="min-h-11 w-full rounded-xl bg-storm-950/60 px-3 text-center text-sm"
+        />
+      )}
     </div>
   );
 }

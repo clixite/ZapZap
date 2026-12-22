@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react';
 import { fr } from './locales/fr';
+import { pageAt } from './addresses';
 import { DEFAULT_LOCALE, isLocale, type Locale, type Messages } from './types';
 
 export { LOCALES, LOCALE_NAMES, DEFAULT_LOCALE, isLocale } from './types';
@@ -42,7 +43,11 @@ export function detectLocale(): Locale {
   return DEFAULT_LOCALE;
 }
 
-/** Langue retenue par l'utilisateur, sinon celle de son appareil. */
+/**
+ * Langue retenue par l'utilisateur, sinon celle de l'adresse, sinon celle de son
+ * appareil. Qui arrive d'un moteur de recherche sur `/nl/spelregels` a choisi un
+ * titre néerlandais : lui ouvrir l'anglais serait le perdre.
+ */
 export function initialLocale(): Locale {
   try {
     const saved = localStorage.getItem(STORAGE_KEY);
@@ -50,7 +55,7 @@ export function initialLocale(): Locale {
   } catch {
     // stockage indisponible : on retombe sur la détection
   }
-  return detectLocale();
+  return (typeof location !== 'undefined' && pageAt(location.pathname)?.lang) || detectLocale();
 }
 
 /** L'utilisateur a-t-il déjà choisi explicitement sa langue ? */

@@ -1,5 +1,7 @@
 import { join } from 'node:path';
 import express, { type Express, type Response } from 'express';
+import { config } from './config';
+import { sitePages } from './sitePages';
 
 /**
  * Le client compilé, et combien de temps chacun de ses fichiers reste vrai.
@@ -35,7 +37,16 @@ const setCache = (value: string) => (res: Response) => void res.setHeader('Cache
 const FILE =
   /^\/assets\/|\.(?:avif|css|gif|html|ico|jpe?g|js|json|map|mjs|mp3|ogg|png|svg|txt|wasm|wav|webmanifest|webp|woff2?|xml)$/i;
 
-export function serveClient(app: Express, dist: string): void {
+/**
+ * Les adresses qui mènent à un écran — celles de client/src/App.tsx, moins les
+ * pages à trouver, que `sitePages` sert avant.
+ *
+ * Une adresse inconnue reçoit la même application, qui ramène à l'accueil, mais
+ * en 404 : en 200, un moteur de recherche la garde comme une page de plus.
+ */
+const SCREEN = /^\/(?:(?:salon|table|fin|j)\/[^/]+|historique|profil|regles|verify)\/?$/i;
+
+export function serveClient(app: Express, dist: string, publicUrl = config.publicUrl): void {
   // Ni index ni redirection implicites : l'index a sa route, plus bas.
   const files = (path: string, cache: string) =>
     express.static(join(dist, path), { index: false, redirect: false, setHeaders: setCache(cache) });
@@ -44,12 +55,17 @@ export function serveClient(app: Express, dist: string): void {
   for (const folder of ['fonts', 'icons', 'sounds']) app.use(`/${folder}`, files(folder, WEEK));
   app.use(files('', REVALIDATE));
 
+  app.use(sitePages(dist, publicUrl));
+
   app.get(/^(?!\/api|\/socket\.io).*/, (req, res) => {
     if (FILE.test(req.path)) {
       res.status(404).set('Cache-Control', 'no-store').type('txt').send('Introuvable');
       return;
     }
-    setCache(REVALIDATE)(res);
+    // Une table ou un profil ne regarde que ceux qui y sont.
+    res.set('X-Robots-Tag', 'noindex');
+    if (!SCREEN.test(req.path)) res.status(404);
+    setCache(res.statusCode === 404 ? 'no-store' : REVALIDATE)(res);
     res.sendFile(join(dist, 'index.html'));
   });
 }

@@ -106,7 +106,7 @@ export const ro: Messages = {
     detail:
       'Jocul se deschide atunci pe tot ecranul, fără bară de adresă — și e la o atingere data viitoare.',
     iosBefore: 'Atinge ',
-    iosAfter: ' jos în Safari, apoi „Adaugă la ecran principal”. Jocul se va deschide pe tot ecranul.',
+    iosAfter: ' în Safari, la nevoie sub „•••”, apoi „Adăugați la ecranul principal”. Jocul se va deschide pe tot ecranul.',
     action: 'Adaugă',
     dismiss: 'Ascunde această sugestie',
   },
@@ -618,6 +618,10 @@ export const ro: Messages = {
     inviteStarted: (code) => `La masa ${code} partida a început deja`,
     inviteStartedDetail: 'Nu te poți așeza în timpul partidei. Cere codul următoarei sau joacă la altă masă.',
     retry: 'Încearcă din nou',
+    iosWhy: 'Pe iPhone, Safari te anunță doar dacă ZapZap este pe ecranul principal. Iată cum:',
+    iosShare: 'Atinge ◻ „Partajați”, în bara Safari sau sub „•••”.',
+    iosAdd: 'Alege „Adăugați la ecranul principal”, apoi „Adăugați”.',
+    iosOpen: 'Deschide ZapZap din noua pictogramă: același buton, în profilul tău, va activa notificările.',
   },
 };
 

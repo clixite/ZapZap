@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { useT } from '../i18n';
 import { dismissInstall, promptInstall, useInstall } from '../install';
 import { vibrate } from '../haptics';
-import { IconBolt } from './icons';
+import { IconBolt, IconIosShare } from './icons';
 
 /**
  * « Mettez ZapZap sur votre écran d'accueil. »
@@ -23,27 +23,6 @@ import { IconBolt } from './icons';
  * dans la première seconde. Quelqu'un qui vient d'ouvrir un lien d'invitation
  * veut rejoindre sa partie ; lui barrer l'écran à l'arrivée, c'est le perdre.
  */
-
-/** Le pictogramme « Partager » d'iOS — celui qu'il faut aller chercher. */
-function IosShareGlyph() {
-  return (
-    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" aria-hidden="true" className="inline-block align-[-3px]">
-      <path
-        d="M12 3v12M12 3 8.5 6.5M12 3l3.5 3.5"
-        stroke="currentColor"
-        strokeWidth="1.8"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <path
-        d="M6 11H5a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-8a1 1 0 0 0-1-1h-1"
-        stroke="currentColor"
-        strokeWidth="1.8"
-        strokeLinecap="round"
-      />
-    </svg>
-  );
-}
 
 const APPEAR_AFTER_MS = 2_500;
 
@@ -68,7 +47,7 @@ export function InstallPrompt() {
           {kind === 'ios' ? (
             <>
               {t.install.iosBefore}
-              <IosShareGlyph />
+              <IconIosShare size={18} className="inline-block align-[-3px]" />
               {t.install.iosAfter}
             </>
           ) : (
