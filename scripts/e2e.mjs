@@ -2408,6 +2408,8 @@ story('déconnecter les autres appareils', async () => {
   const alice = await newPlayer('Alice');
   const account = await idOf(alice.page);
   const code = await openTable(alice.page);
+  // Une fois sur trois, c'est à elle de donner : partie avant, personne n'aurait de cartes.
+  await passDealing(alice.page);
   await alice.page.goto('/profil');
   const openElsewhere = async () => {
     await alice.page.getByRole('button', { name: 'Afficher un code' }).click();
