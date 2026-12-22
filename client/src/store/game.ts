@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { create } from 'zustand';
 import type { CardId, ErrorCode, GameView, RoomClosedCode, TransientEvent } from '@zapzap/shared';
+import { nameDeletedPlayers, nameLeaver } from '../deletedPlayer';
 import { vibrate } from '../haptics';
 import { errorText, roomClosedText } from '../i18n/errors';
 import { dropConnection, getSocket, request } from '../socket';
@@ -174,10 +175,10 @@ export const useGame = create<GameStore>((set, get) => ({
     const onView = (view: GameView) => {
       const wanted = get().wantedCode;
       if (wanted && view.code !== wanted) return;
-      set({ serverView: view, pending: null });
+      set({ serverView: nameDeletedPlayers(view), pending: null });
     };
     const onEvent = (event: TransientEvent) => {
-      set({ lastEvent: event });
+      set({ lastEvent: nameLeaver(event, get().serverView) });
       /*
        * La revanche bascule toute la table : l'hôte a ouvert une nouvelle
        * partie, chacun la rejoint de lui-même en entendant l'événement.

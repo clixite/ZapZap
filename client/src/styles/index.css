@@ -71,6 +71,8 @@
   --color-paper-50: #fbfcff;
   --color-paper-100: #eef1f8;
   --color-paper-300: #cbd2e2;
+  /* Le même carton, hors jeu : l'indigo du feutre l'a rejoint, sans transparence. */
+  --color-paper-muted: #9490b4;
 
   /* Sémantique */
   --color-ink: #12111c;
@@ -339,14 +341,45 @@ a[role='button'] {
 @keyframes zz-glow {
   0%,
   100% {
-    box-shadow:
-      0 0 0 1.5px var(--zz-glow-ring, var(--color-volt-400)),
-      0 0 0 transparent;
+    opacity: 0;
   }
   50% {
-    box-shadow:
-      0 0 0 1.5px var(--zz-glow-ring, var(--color-volt-300)),
-      0 0 18px 2px var(--zz-glow-halo, rgb(63 217 245 / 0.5));
+    opacity: 1;
+  }
+}
+
+/*
+ * Le temps du tour, sans minuterie.
+ *
+ * Une largeur ou une ombre qu'on anime oblige le navigateur à recalculer la page
+ * à chaque image. Le compte à rebours durant tout le tour, une table où personne
+ * ne jouait coûtait soixante mises en page par seconde. Une échelle, une
+ * rotation et une opacité, le compositeur s'en charge seul.
+ */
+@keyframes zz-drain {
+  to {
+    transform: scaleX(0);
+  }
+}
+
+/* L'anneau se vide vers la gauche d'abord, puis par la droite. */
+@keyframes zz-ring-left {
+  0% {
+    transform: rotate(0deg);
+  }
+  50%,
+  100% {
+    transform: rotate(-180deg);
+  }
+}
+
+@keyframes zz-ring-right {
+  0%,
+  50% {
+    transform: rotate(0deg);
+  }
+  100% {
+    transform: rotate(-180deg);
   }
 }
 
@@ -547,8 +580,46 @@ a[role='button'] {
   animation: zz-sheet-in 0.34s var(--ease-out-quint) both;
 }
 
-.zz-turn {
+/*
+ * Le cerne est fixe, la lueur est sur un calque à part dont seule l'opacité
+ * bouge. `position: relative` vit dans la couche des composants pour qu'une
+ * pastille posée en `absolute` garde sa place.
+ */
+@layer components {
+  .zz-turn,
+  .zz-alert {
+    position: relative;
+  }
+}
+
+.zz-turn,
+.zz-alert {
+  box-shadow: 0 0 0 1.5px var(--zz-glow-ring, var(--color-volt-400));
+}
+
+.zz-turn::after,
+.zz-alert::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0;
+  box-shadow: 0 0 18px 2px var(--zz-glow-halo, rgb(63 217 245 / 0.5));
   animation: zz-glow 2s ease-in-out infinite;
+}
+
+.zz-drain {
+  transform-origin: left;
+  animation: zz-drain var(--zz-length) linear both;
+}
+
+.zz-ring-left {
+  animation: zz-ring-left var(--zz-length) linear both;
+}
+
+.zz-ring-right {
+  animation: zz-ring-right var(--zz-length) linear both;
 }
 
 /**
@@ -567,11 +638,26 @@ a[role='button'] {
  * là où le regard passe entre deux coups ; l'information est la même, elle ne
  * coûte plus la hiérarchie de l'écran.
  */
+.zz-hand {
+  box-shadow: var(--shadow-panel);
+}
+
 .zz-hand-live {
   box-shadow:
     inset 0 2px 0 0 var(--color-volt-400),
     0 -14px 30px -12px rgb(63 217 245 / 0.5),
     var(--shadow-panel);
+}
+
+/* Écran couché : le tapis est à gauche, la lumière vient donc de ce côté. */
+.zz-hand[data-side='true'] {
+  box-shadow: -12px 0 32px -12px rgb(0 0 0 / 0.55);
+}
+
+.zz-hand-live[data-side='true'] {
+  box-shadow:
+    inset 2px 0 0 0 var(--color-volt-400),
+    -14px 0 30px -12px rgb(63 217 245 / 0.5);
 }
 
 /**
@@ -585,7 +671,10 @@ a[role='button'] {
 .zz-alert {
   --zz-glow-ring: var(--color-danger);
   --zz-glow-halo: rgb(244 99 90 / 0.55);
-  animation: zz-glow 1.4s ease-in-out infinite;
+}
+
+.zz-alert::after {
+  animation-duration: 1.4s;
 }
 
 .zz-shake {
@@ -672,6 +761,11 @@ a[role='button'] {
   outline-offset: 2px;
 }
 
+/* Une feuille plein écran reçoit le focus à l'ouverture : le cerner n'aide personne. */
+[role='dialog']:focus-visible {
+  outline: none;
+}
+
 .sr-only {
   position: absolute;
   width: 1px;
@@ -722,6 +816,18 @@ a[role='button'] {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
+  }
+
+  /*
+   * Une jauge n'est pas un ornement : la raccourcir la viderait d'un coup, et
+   * dirait « temps écoulé » au premier instant du tour. Elle garde sa durée et
+   * descend par crans.
+   */
+  .zz-drain,
+  .zz-ring-left,
+  .zz-ring-right {
+    animation-duration: var(--zz-length) !important;
+    animation-timing-function: steps(12) !important;
   }
 
   /*

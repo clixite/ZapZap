@@ -92,8 +92,13 @@ export interface Player {
    * scores, et elle évite de faire passer un départ pour une défaite.
    */
   forfeited?: boolean;
-  /** Rang final (1 = vainqueur), renseigné à mesure que les joueurs sortent. */
+  /** Rang final (1 = vainqueur, à plusieurs en cas d'égalité), renseigné à mesure que les joueurs sortent. */
   finishRank?: number;
+  /**
+   * Son compte n'existe plus. Le siège reste, pour les scores des autres, mais
+   * son nom n'est plus le sien : à l'écran de dire qui était là, dans sa langue.
+   */
+  deleted?: boolean;
 }
 
 /* ------------------------------------------------------------------ */
@@ -324,7 +329,8 @@ export interface GameHistoryEntry {
   myScore: number;
   myRank: number;
   won: boolean;
-  standings: { pseudo: string; avatar: string; score: number }[];
+  /** `deleted` : ce joueur a supprimé son compte, son nom n'est plus conservé. */
+  standings: { pseudo: string; avatar: string; score: number; deleted?: boolean }[];
 }
 
 /**

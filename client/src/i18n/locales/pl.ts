@@ -136,6 +136,7 @@ export const pl: Messages = {
     paused: 'PAUZA',
     eliminated: 'odpadł',
     left: 'wyszedł',
+    deletedPlayer: 'Usunięte konto',
     pt: (n) => `${n} pkt`,
     seatSummary: (pseudo, cards, score) => `${pseudo}, kart na ręce: ${cards}, punktów: ${score}`,
     myScore: (n, max) => `${n}/${max}`,
@@ -146,6 +147,10 @@ export const pl: Messages = {
     isPaused: ', pauza, bot gra za niego',
     hasLeft: ', opuścił grę',
     isEliminated: ', odpadł',
+  },
+
+  felt: {
+    onlyEnds: 'Z sekwensu bierzesz tylko pierwszą albo ostatnią kartę.',
   },
 
   hand: {
@@ -202,7 +207,7 @@ export const pl: Messages = {
 
   push: {
     title: 'Powiadomienia',
-    detail: 'Sygnał, gdy Twoja kolej — tylko w grach „każdy w swoim czasie”. Nigdy podczas gry na żywo.',
+    detail: 'Sygnał, gdy Twoja kolej lub gdy partia się skończy — tylko w grach „każdy w swoim czasie”. Nigdy podczas gry na żywo.',
     on: 'Włącz powiadomienia',
     off: 'Wyłącz',
     blocked: 'Przeglądarka zablokowała je dla tej strony. Włącz je ponownie w jej ustawieniach.',
@@ -270,6 +275,9 @@ export const pl: Messages = {
     title: 'Koniec gry',
     winner: (pseudo) => `Wygrywa ${pseudo}`,
     youWin: 'Wygrywasz!',
+    sharedWin: 'Wspólna wygrana',
+    tiedWith: (names) => `Wygrywasz z takim samym wynikiem jak ${names}`,
+    tiedWinners: (names) => `Wygrywają ${names}`,
     rank: (n) => `${n}.`,
     first: '1.',
     rematch: 'Rewanż',
@@ -363,7 +371,8 @@ export const pl: Messages = {
     send: 'Wyślij',
     linkSent: 'Link wysłany! Otwórz skrzynkę na tym urządzeniu.',
     redZone: 'Czerwona strefa',
-    deleteWarning: 'Usunięcie konta kasuje też historię i statystyki. Bez odwrotu.',
+    deleteWarning:
+      'Usuwamy Twoje zdjęcie, adres e-mail, powiadomienia, statystyki i historię. Rezygnujesz z trwających gier, a Twoja nazwa znika u przeciwników. Bez odwrotu.',
     confirmDeleteFinal: 'Potwierdź trwałe usunięcie',
     keepMyAccount: 'Nie, zostawiam swoje konto',
   },
@@ -403,7 +412,7 @@ export const pl: Messages = {
         title: 'Cel gry',
         body: [
           'Inaczej niż w brydżu czy wiście nie zbiera się lew. Chodzi o to, żeby mieć najsłabszą rękę i zapowiedzieć **ZapZap** przed innymi.',
-          'Gra kończy się, gdy tylko gracz przekroczy 100 punktów — dla wszystkich naraz. Wygrywa najniższy wynik, i zaczyna się kolejną.',
+          'Gra kończy się, gdy tylko gracz przekroczy 100 punktów — dla wszystkich naraz. Wygrywa najniższy wynik, i zaczyna się kolejną. Przy równym wyniku wygrana jest wspólna.',
         ],
       },
       {
@@ -515,6 +524,7 @@ export const pl: Messages = {
     NOT_IN_ROOM: 'Nie jesteś przy żadnym stole.',
     NO_OPEN_TABLE: 'W tej chwili nie ma otwartego stołu.',
     TOO_MANY_ROOMS: 'Masz już kilka gier w toku. Skończ najpierw jedną.',
+    SERVER_FULL: 'Wszystkie stoły są zajęte. Spróbuj ponownie za kilka minut.',
     RATE_LIMITED: 'Spokojnie! Spróbuj za chwilę.',
     INVALID_TOKEN: 'Sesja wygasła, odśwież stronę.',
     INVALID_PAYLOAD: 'Nieprawidłowe żądanie.',

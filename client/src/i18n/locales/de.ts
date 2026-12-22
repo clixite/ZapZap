@@ -136,6 +136,7 @@ export const de: Messages = {
     paused: 'PAUSE',
     eliminated: 'raus',
     left: 'weg',
+    deletedPlayer: 'Gelöschtes Konto',
     pt: (n) => `${n} Pkt`,
     seatSummary: (pseudo, cards, score) =>
       `${pseudo}, ${cards} Karte${cards > 1 ? 'n' : ''} auf der Hand, ${score} Punkte`,
@@ -147,6 +148,10 @@ export const de: Messages = {
     isPaused: ', pausiert, ein Bot spielt für ihn',
     hasLeft: ', hat die Partie verlassen',
     isEliminated: ', raus',
+  },
+
+  felt: {
+    onlyEnds: 'Aus einer Folge nimmst du nur die erste oder die letzte Karte.',
   },
 
   hand: {
@@ -203,7 +208,7 @@ export const de: Messages = {
 
   push: {
     title: 'Benachrichtigungen',
-    detail: 'Ein Hinweis, wenn du dran bist — nur in Partien „jeder wann er will“. Nie während einer Live-Partie.',
+    detail: 'Ein Hinweis, wenn du dran bist oder die Partie zu Ende ist — nur in Partien „jeder wann er will“. Nie während einer Live-Partie.',
     on: 'Benachrichtigungen einschalten',
     off: 'Ausschalten',
     blocked: 'Dein Browser hat sie für diese Seite blockiert. Schalte sie in seinen Einstellungen wieder ein.',
@@ -272,6 +277,9 @@ export const de: Messages = {
     title: 'Partie beendet',
     winner: (pseudo) => `${pseudo} gewinnt`,
     youWin: 'Du gewinnst!',
+    sharedWin: 'Geteilter Sieg',
+    tiedWith: (names) => `Du gewinnst, gleichauf mit ${names}`,
+    tiedWinners: (names) => `${names} gewinnen`,
     rank: (n) => `${n}.`,
     first: '1.',
     rematch: 'Revanche',
@@ -365,7 +373,8 @@ export const de: Messages = {
     send: 'Senden',
     linkSent: 'Link gesendet! Öffne dein Postfach auf diesem Gerät.',
     redZone: 'Roter Bereich',
-    deleteWarning: 'Das Konto zu löschen löscht auch Verlauf und Statistiken. Das ist endgültig.',
+    deleteWarning:
+      'Wir löschen dein Foto, deine E-Mail-Adresse, deine Benachrichtigungen, deine Statistiken und deinen Verlauf. Deine laufenden Partien werden aufgegeben, und dein Name verschwindet bei deinen Gegnern. Das ist endgültig.',
     confirmDeleteFinal: 'Endgültige Löschung bestätigen',
     keepMyAccount: 'Nein, ich behalte mein Konto',
   },
@@ -405,7 +414,7 @@ export const de: Messages = {
         title: 'Das Ziel',
         body: [
           'Anders als bei Skat oder Whist geht es nicht darum, Stiche zu machen. Es geht darum, das schwächste Blatt zu halten, um vor allen anderen **ZapZap** ansagen zu können.',
-          'Die Partie endet, sobald ein Spieler über 100 Punkte geht — für alle gleichzeitig. Der niedrigste Punktestand gewinnt, und man startet eine neue.',
+          'Die Partie endet, sobald ein Spieler über 100 Punkte geht — für alle gleichzeitig. Der niedrigste Punktestand gewinnt, und man startet eine neue. Bei Gleichstand wird der Sieg geteilt.',
         ],
       },
       {
@@ -518,6 +527,7 @@ export const de: Messages = {
     NOT_IN_ROOM: 'Du sitzt an keinem Tisch.',
     NO_OPEN_TABLE: 'Im Moment kein offener Tisch.',
     TOO_MANY_ROOMS: 'Du hast schon mehrere Partien laufen. Beende zuerst eine.',
+    SERVER_FULL: 'Alle Tische sind belegt. Versuche es in ein paar Minuten noch einmal.',
     RATE_LIMITED: 'Langsam! Versuch es gleich nochmal.',
     INVALID_TOKEN: 'Sitzung abgelaufen, lade die Seite neu.',
     INVALID_PAYLOAD: 'Ungültige Anfrage.',

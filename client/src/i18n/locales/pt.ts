@@ -136,6 +136,7 @@ export const pt: Messages = {
     paused: 'PAUSA',
     eliminated: 'fora',
     left: 'saiu',
+    deletedPlayer: 'Conta apagada',
     pt: (n) => `${n} pts`,
     seatSummary: (pseudo, cards, score) =>
       `${pseudo}, ${cards} carta${cards > 1 ? 's' : ''} na mão, ${score} pontos`,
@@ -147,6 +148,10 @@ export const pt: Messages = {
     isPaused: ', em pausa, um robô joga por ele',
     hasLeft: ', saiu do jogo',
     isEliminated: ', fora',
+  },
+
+  felt: {
+    onlyEnds: 'De uma sequência só se leva a primeira ou a última carta.',
   },
 
   hand: {
@@ -203,7 +208,7 @@ export const pt: Messages = {
 
   push: {
     title: 'Notificações',
-    detail: 'Um aviso quando é a sua vez, só nos jogos «cada um a seu tempo». Nunca durante um jogo ao vivo.',
+    detail: 'Um aviso quando é a sua vez ou o jogo acaba, só nos jogos «cada um a seu tempo». Nunca durante um jogo ao vivo.',
     on: 'Ativar as notificações',
     off: 'Desativar',
     blocked: 'O seu navegador bloqueou-as para este site. Reative-as nas definições.',
@@ -272,6 +277,9 @@ export const pt: Messages = {
     title: 'Jogo terminado',
     winner: (pseudo) => `${pseudo} ganha`,
     youWin: 'Ganhou!',
+    sharedWin: 'Vitória partilhada',
+    tiedWith: (names) => `Ganhou em igualdade com ${names}`,
+    tiedWinners: (names) => `${names} ganham`,
     rank: (n) => `${n}.º`,
     first: '1.º',
     rematch: 'Desforra',
@@ -365,7 +373,8 @@ export const pt: Messages = {
     send: 'Enviar',
     linkSent: 'Ligação enviada! Abre o teu correio neste dispositivo.',
     redZone: 'Zona vermelha',
-    deleteWarning: 'Apagar a conta apaga também o histórico e as estatísticas. Não há volta atrás.',
+    deleteWarning:
+      'Apagamos a sua fotografia, o seu e-mail, as suas notificações, as suas estatísticas e o seu histórico. Os seus jogos em curso são abandonados e o seu nome desaparece para os seus adversários. Não há volta atrás.',
     confirmDeleteFinal: 'Confirmar a eliminação definitiva',
     keepMyAccount: 'Não, fico com a minha conta',
   },
@@ -405,7 +414,7 @@ export const pt: Messages = {
         title: 'O objetivo',
         body: [
           'Ao contrário da sueca ou do whist, não se procuram vazas. Procura-se ter a mão mais fraca, para poder anunciar **ZapZap** antes dos outros.',
-          'O jogo acaba assim que um jogador passa dos 100 pontos — para todos ao mesmo tempo. Ganha a pontuação mais baixa, e começa-se outro.',
+          'O jogo acaba assim que um jogador passa dos 100 pontos — para todos ao mesmo tempo. Ganha a pontuação mais baixa, e começa-se outro. Em caso de empate, a vitória é partilhada.',
         ],
       },
       {
@@ -518,6 +527,7 @@ export const pt: Messages = {
     NOT_IN_ROOM: 'Não está em nenhuma mesa.',
     NO_OPEN_TABLE: 'Nenhuma mesa aberta de momento.',
     TOO_MANY_ROOMS: 'Já tem vários jogos a decorrer. Acabe um primeiro.',
+    SERVER_FULL: 'Todas as mesas estão ocupadas. Tente novamente dentro de alguns minutos.',
     RATE_LIMITED: 'Devagar! Tente daqui a pouco.',
     INVALID_TOKEN: 'Sessão expirada, recarregue a página.',
     INVALID_PAYLOAD: 'Pedido inválido.',

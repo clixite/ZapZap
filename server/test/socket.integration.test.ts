@@ -3,7 +3,7 @@ import type { AddressInfo } from 'node:net';
 import { Server } from 'socket.io';
 import { io as connect, type Socket as ClientSocket } from 'socket.io-client';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import type { Ack, GameView, OpenTable, TransientEvent } from '@zapzap/shared';
+import { isBotId, type Ack, type GameView, type OpenTable, type TransientEvent } from '@zapzap/shared';
 import { createApp } from '../src/app';
 import { openDatabase, type Db } from '../src/db/db';
 import { UsersRepo } from '../src/db/users.repo';
@@ -104,7 +104,12 @@ async function join(pseudo: string): Promise<TestPlayer> {
       new Promise<GameView>((resolve, reject) => {
         if (latest && predicate(latest)) return resolve(latest);
         waiters.push({ predicate, resolve });
-        setTimeout(() => reject(new Error(`${pseudo} : vue attendue jamais reçue`)), 8000);
+        // Moins que les cinq secondes de vitest : au-delà, c'est lui qui coupe,
+        // et ce message — le seul qui dise où en était la table — ne sort jamais.
+        setTimeout(() => {
+          const seen = latest ? `${latest.phase}, manche ${latest.roundIndex + 1}` : 'aucune';
+          reject(new Error(`${pseudo} : vue attendue jamais reçue (dernière vue : ${seen})`));
+        }, 4_000);
       }),
   };
 }
@@ -249,7 +254,9 @@ describe('plusieurs tables à la fois', () => {
     expectOk(await alice.emit('room:addBot'));
 
     expect(rooms.get(second.code)!.state.players).toHaveLength(2);
-    expect(rooms.get(first.code)!.state.players).toHaveLength(1);
+    // Pas « il y reste une joueuse » : passé le délai de grâce, un salon oublie
+    // qui regarde ailleurs. Ce qui compte, c'est que le robot n'y soit pas.
+    expect(rooms.get(first.code)!.state.players.filter((p) => isBotId(p.id))).toEqual([]);
   });
 
   it('démarre bien la partie qu’on vient de créer', async () => {
@@ -493,6 +500,9 @@ describe('anti-triche', () => {
     const { code } = expectOk(await alice.emit<{ code: string }>('room:create'));
     const bob = await join('bob');
     expectOk(await bob.emit('room:join', { code }));
+    // En asynchrone : le minuteur de tour, réglé ici à 50 ms, jouerait à la
+    // place des deux joueurs dès que la machine de test prend du retard.
+    expectOk(await alice.emit('room:setPace', { pace: 'async' }));
     expectOk(await alice.emit('game:start'));
     return { alice, bob, code };
   }
@@ -702,18 +712,26 @@ describe('limitation de débit', () => {
 
   it('plafonne les parties simultanées d’un même joueur', async () => {
     const alice = await join('alice');
-    // On quitte à chaque fois ? Non : on enchaîne les créations sans quitter.
-    // gamesOf ne compte que les tables où l'on siège encore.
-    let refused = false;
-    for (let i = 0; i < 8; i++) {
+    /*
+     * Des parties lancées, pas des salons.
+     *
+     * Ouvrir une table fait quitter des yeux la précédente, et un salon oublie
+     * un absent au bout du délai de grâce — 40 ms ici. Sur une machine chargée,
+     * les tables se vidaient plus vite qu'elles ne s'ouvraient et le plafond
+     * n'était jamais atteint. Une partie commencée, elle, garde ses joueurs.
+     */
+    let refusal: string | null = null;
+    for (let i = 0; i < 7; i++) {
       const ack = await alice.emit<{ code: string }>('room:create');
       if (!ack.ok) {
-        expect(ack.error.code).toBe('TOO_MANY_ROOMS');
-        refused = true;
+        refusal = ack.error.code;
         break;
       }
+      expectOk(await alice.emit('room:setPace', { pace: 'async' }));
+      expectOk(await alice.emit('room:addBot'));
+      expectOk(await alice.emit('game:start'));
     }
-    expect(refused).toBe(true);
+    expect(refusal).toBe('TOO_MANY_ROOMS');
   });
 
   it('borne la création de comptes par adresse', async () => {

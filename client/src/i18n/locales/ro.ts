@@ -136,6 +136,7 @@ export const ro: Messages = {
     paused: 'PAUZĂ',
     eliminated: 'afară',
     left: 'a plecat',
+    deletedPlayer: 'Cont șters',
     pt: (n) => `${n} p`,
     seatSummary: (pseudo, cards, score) => `${pseudo}, ${cards} cărți în mână, ${score} puncte`,
     myScore: (n, max) => `${n}/${max}`,
@@ -146,6 +147,10 @@ export const ro: Messages = {
     isPaused: ', în pauză, un robot joacă în locul lui',
     hasLeft: ', a părăsit partida',
     isEliminated: ', afară',
+  },
+
+  felt: {
+    onlyEnds: 'Dintr-o scară poți lua doar prima sau ultima carte.',
   },
 
   hand: {
@@ -200,7 +205,7 @@ export const ro: Messages = {
 
   push: {
     title: 'Notificări',
-    detail: 'Un semn când e rândul tău, doar în partidele „fiecare când poate”. Niciodată într-o partidă în direct.',
+    detail: 'Un semn când e rândul tău sau se termină partida, doar în partidele „fiecare când poate”. Niciodată într-o partidă în direct.',
     on: 'Activează notificările',
     off: 'Dezactivează',
     blocked: 'Browserul le-a blocat pentru acest site. Reactivează-le din setările lui.',
@@ -268,6 +273,9 @@ export const ro: Messages = {
     title: 'Partida s-a încheiat',
     winner: (pseudo) => `${pseudo} câștigă`,
     youWin: 'Câștigi!',
+    sharedWin: 'Victorie împărțită',
+    tiedWith: (names) => `Câștigi la egalitate cu ${names}`,
+    tiedWinners: (names) => `${names} câștigă`,
     rank: (n) => `locul ${n}`,
     first: 'locul 1',
     rematch: 'Revanșă',
@@ -361,7 +369,8 @@ export const ro: Messages = {
     send: 'Trimite',
     linkSent: 'Link trimis! Deschide-ți e-mailul pe dispozitivul acesta.',
     redZone: 'Zonă roșie',
-    deleteWarning: 'Ștergerea contului șterge și istoricul și statisticile. Fără cale de întoarcere.',
+    deleteWarning:
+      'Îți ștergem fotografia, e-mailul, notificările, statisticile și istoricul. Partidele în curs sunt abandonate, iar numele tău dispare la adversari. Fără cale de întoarcere.',
     confirmDeleteFinal: 'Confirmă ștergerea definitivă',
     keepMyAccount: 'Nu, îmi păstrez contul',
   },
@@ -401,7 +410,7 @@ export const ro: Messages = {
         title: 'Scopul',
         body: [
           'Spre deosebire de bridge sau whist, nu urmărești levate. Urmărești să ai mâna cea mai slabă, ca să poți anunța **ZapZap** înaintea celorlalți.',
-          'Partida se termină imediat ce un jucător trece de 100 de puncte — pentru toți deodată. Câștigă scorul cel mai mic și se începe alta.',
+          'Partida se termină imediat ce un jucător trece de 100 de puncte — pentru toți deodată. Câștigă scorul cel mai mic și se începe alta. La egalitate, victoria se împarte.',
         ],
       },
       {
@@ -513,6 +522,7 @@ export const ro: Messages = {
     NOT_IN_ROOM: 'Nu ești la nicio masă.',
     NO_OPEN_TABLE: 'Nicio masă deschisă momentan.',
     TOO_MANY_ROOMS: 'Ai deja mai multe partide în curs. Termină una întâi.',
+    SERVER_FULL: 'Toate mesele sunt ocupate. Încearcă din nou peste câteva minute.',
     RATE_LIMITED: 'Încet! Încearcă peste o clipă.',
     INVALID_TOKEN: 'Sesiune expirată, reîncarcă pagina.',
     INVALID_PAYLOAD: 'Cerere nevalidă.',

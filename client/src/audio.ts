@@ -6,8 +6,8 @@
  * réelles guident le code :
  *
  *  - iOS gèle le contexte audio tant qu'aucun geste ne l'a débloqué, et le
- *    regèle quand l'application passe en arrière-plan : on (re)déverrouille au
- *    premier geste et au retour au premier plan ;
+ *    regèle quand l'application passe en arrière-plan ou qu'un appel arrive : on
+ *    (re)déverrouille au geste suivant et au retour au premier plan ;
  *  - le silence est un choix qui se respecte entre les sessions : le mute vit
  *    dans localStorage, et l'haptique le suit — on ne coupe pas le son pour
  *    sentir le téléphone vibrer à sa place.
@@ -37,7 +37,9 @@ export function setMuted(muted: boolean): void {
 function ensureContext(): AudioContext | null {
   if (typeof AudioContext === 'undefined') return null;
   ctx ??= new AudioContext();
-  if (ctx.state === 'suspended') void ctx.resume();
+  // Tout ce qui n'est ni en marche ni fermé se reprend : iOS a son propre état,
+  // `interrupted`, après un appel ou une alarme.
+  if (ctx.state !== 'running' && ctx.state !== 'closed') void ctx.resume().catch(() => {});
   return ctx;
 }
 
@@ -95,18 +97,41 @@ function playSample(name: SampleName, volume = 0.9): boolean {
 let launched = false;
 
 /**
+ * Les gestes qu'un navigateur reconnaît comme une activation.
+ *
+ * Pas `pointerdown` : au doigt, la spécification HTML ne retient que la fin du
+ * toucher. Écouté une seule fois, il consommait notre unique essai sur un
+ * événement qui ne compte pas, et un iPhone pouvait rester muet jusqu'au premier
+ * coup joué.
+ */
+const GESTURES = ['pointerup', 'touchend', 'keydown'] as const;
+
+/**
  * À appeler une fois au démarrage : arme le déverrouillage sur premier geste.
  *
  * Aucun navigateur ne laisse une page émettre du son avant que l'utilisateur ne
  * l'ait touchée — c'est une protection contre les publicités sonores, et elle
  * s'applique aussi à nous. Le générique part donc au **premier geste**, pas au
  * chargement : en pratique, le tout premier appui sur l'écran d'accueil.
+ *
+ * On écoute jusqu'à ce que le son soit réellement en marche, et de nouveau s'il
+ * s'arrête : un geste refusé, ou un appel reçu en pleine partie, n'est pas la fin
+ * du son.
  */
 export function initAudio(): void {
   if (typeof window === 'undefined') return;
-  const unlock = () => {
+  const listen = () => GESTURES.forEach((name) => window.addEventListener(name, unlock, { passive: true }));
+  const stop = () => GESTURES.forEach((name) => window.removeEventListener(name, unlock));
+  const follow = () => (ctx === null || ctx.state === 'running' ? stop() : listen());
+
+  let loading = false;
+  function unlock() {
     unlocked = true;
-    ensureContext();
+    const audio = ensureContext();
+    if (audio) audio.onstatechange = follow;
+    follow();
+    if (!audio || loading) return;
+    loading = true;
     // Le décodage demande un contexte audio vivant : on ne peut donc précharger
     // qu'après le premier geste.
     void loadSample('launch').then(() => {
@@ -116,9 +141,9 @@ export function initAudio(): void {
       }
     });
     void loadSample('zapzap');
-  };
-  window.addEventListener('pointerdown', unlock, { once: true, passive: true });
-  window.addEventListener('keydown', unlock, { once: true });
+  }
+
+  listen();
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible' && unlocked) ensureContext();
   });

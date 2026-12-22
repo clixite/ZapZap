@@ -136,6 +136,7 @@ export const en: Messages = {
     paused: 'PAUSED',
     eliminated: 'out',
     left: 'left',
+    deletedPlayer: 'Deleted account',
     pt: (n) => `${n} pts`,
     seatSummary: (pseudo, cards, score) =>
       `${pseudo}, ${cards} card${cards > 1 ? 's' : ''} in hand, ${score} points`,
@@ -147,6 +148,10 @@ export const en: Messages = {
     isPaused: ', paused, a bot is playing for them',
     hasLeft: ', left the game',
     isEliminated: ', out',
+  },
+
+  felt: {
+    onlyEnds: 'From a run, you can only take the first or the last card.',
   },
 
   hand: {
@@ -203,7 +208,7 @@ export const en: Messages = {
 
   push: {
     title: 'Notifications',
-    detail: 'A nudge when it is your turn, only in “everyone in their own time” games. Never during a live game.',
+    detail: 'A nudge when it is your turn or the game ends, only in “everyone in their own time” games. Never during a live game.',
     on: 'Turn notifications on',
     off: 'Turn off',
     blocked: 'Your browser has blocked them for this site. Re-enable them in its settings.',
@@ -272,6 +277,9 @@ export const en: Messages = {
     title: 'Game over',
     winner: (pseudo) => `${pseudo} wins`,
     youWin: 'You win!',
+    sharedWin: 'Shared win',
+    tiedWith: (names) => `You win, tied with ${names}`,
+    tiedWinners: (names) => `${names} win`,
     rank: (n) => `${n}th`,
     first: '1st',
     rematch: 'Rematch',
@@ -365,7 +373,8 @@ export const en: Messages = {
     send: 'Send',
     linkSent: 'Link sent! Open your inbox on this device.',
     redZone: 'Danger zone',
-    deleteWarning: 'Deleting the account also erases your history and statistics. This cannot be undone.',
+    deleteWarning:
+      'We erase your photo, your email, your notifications, your statistics and your history. Your current games are forfeited, and your opponents no longer see your name. This cannot be undone.',
     confirmDeleteFinal: 'Confirm permanent deletion',
     keepMyAccount: 'No, keep my account',
   },
@@ -405,7 +414,7 @@ export const en: Messages = {
         title: 'The goal',
         body: [
           'Unlike bridge or whist, you are not trying to win tricks. You are trying to hold the weakest hand, so you can call **ZapZap** before anyone else.',
-          'The game ends as soon as a player goes past 100 points — for everyone at once. Lowest score wins, and you start another one.',
+          'The game ends as soon as a player goes past 100 points — for everyone at once. Lowest score wins, and you start another one. If scores are level, the win is shared.',
         ],
       },
       {
@@ -518,6 +527,7 @@ export const en: Messages = {
     NOT_IN_ROOM: 'You are not at any table.',
     NO_OPEN_TABLE: 'No open table at the moment.',
     TOO_MANY_ROOMS: 'You already have several games running. Finish one first.',
+    SERVER_FULL: 'All tables are taken. Try again in a few minutes.',
     RATE_LIMITED: 'Steady on! Try again in a moment.',
     INVALID_TOKEN: 'Session expired, reload the page.',
     INVALID_PAYLOAD: 'Invalid request.',

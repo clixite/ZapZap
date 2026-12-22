@@ -136,6 +136,7 @@ export const cs: Messages = {
     paused: 'PAUZA',
     eliminated: 'venku',
     left: 'odešel',
+    deletedPlayer: 'Smazaný účet',
     pt: (n) => `${n} b`,
     seatSummary: (pseudo, cards, score) => `${pseudo}, karet v ruce: ${cards}, bodů: ${score}`,
     myScore: (n, max) => `${n}/${max}`,
@@ -146,6 +147,10 @@ export const cs: Messages = {
     isPaused: ', pauza, hraje za něj bot',
     hasLeft: ', opustil partii',
     isEliminated: ', venku',
+  },
+
+  felt: {
+    onlyEnds: 'Z postupky si můžeš vzít jen první nebo poslední kartu.',
   },
 
   hand: {
@@ -202,7 +207,7 @@ export const cs: Messages = {
 
   push: {
     title: 'Oznámení',
-    detail: 'Upozornění, když jsi na řadě — jen v partiích „každý po svém“. Nikdy během živé partie.',
+    detail: 'Upozornění, když jsi na řadě nebo když partie skončí — jen v partiích „každý po svém“. Nikdy během živé partie.',
     on: 'Zapnout oznámení',
     off: 'Vypnout',
     blocked: 'Prohlížeč je pro tento web zablokoval. Povol je znovu v jeho nastavení.',
@@ -270,6 +275,9 @@ export const cs: Messages = {
     title: 'Partie skončila',
     winner: (pseudo) => `Vyhrává ${pseudo}`,
     youWin: 'Vyhráváš!',
+    sharedWin: 'Společná výhra',
+    tiedWith: (names) => `Vyhráváš se stejným skóre jako ${names}`,
+    tiedWinners: (names) => `Vyhrávají ${names}`,
     rank: (n) => `${n}.`,
     first: '1.',
     rematch: 'Odveta',
@@ -363,7 +371,8 @@ export const cs: Messages = {
     send: 'Odeslat',
     linkSent: 'Odkaz odeslán! Otevři si schránku na tomhle zařízení.',
     redZone: 'Červená zóna',
-    deleteWarning: 'Smazání účtu smaže i historii a statistiky. Bez možnosti návratu.',
+    deleteWarning:
+      'Smažeme tvou fotku, e-mail, oznámení, statistiky i historii. Rozehrané partie tím vzdáváš a tvé jméno zmizí i u soupeřů. Bez možnosti návratu.',
     confirmDeleteFinal: 'Potvrdit trvalé smazání',
     keepMyAccount: 'Ne, účet si nechám',
   },
@@ -403,7 +412,7 @@ export const cs: Messages = {
         title: 'Cíl hry',
         body: [
           'Na rozdíl od mariáše nebo whistu nejde o sbírání štychů. Jde o to mít nejslabší ruku, abys mohl ohlásit **ZapZap** dřív než ostatní.',
-          'Partie končí, jakmile hráč přesáhne 100 bodů — pro všechny naráz. Vyhrává nejnižší skóre a rozjede se další.',
+          'Partie končí, jakmile hráč přesáhne 100 bodů — pro všechny naráz. Vyhrává nejnižší skóre a rozjede se další. Při shodném skóre je výhra společná.',
         ],
       },
       {
@@ -515,6 +524,7 @@ export const cs: Messages = {
     NOT_IN_ROOM: 'Nesedíš u žádného stolu.',
     NO_OPEN_TABLE: 'Právě teď žádný otevřený stůl.',
     TOO_MANY_ROOMS: 'Máš rozehráno několik partií. Nejdřív jednu dohraj.',
+    SERVER_FULL: 'Všechny stoly jsou obsazené. Zkus to znovu za pár minut.',
     RATE_LIMITED: 'Pomalu! Zkus to za chvíli.',
     INVALID_TOKEN: 'Sezení vypršelo, načti stránku znovu.',
     INVALID_PAYLOAD: 'Neplatný požadavek.',

@@ -136,6 +136,7 @@ export const sv: Messages = {
     paused: 'PAUS',
     eliminated: 'ute',
     left: 'gick',
+    deletedPlayer: 'Raderat konto',
     pt: (n) => `${n} p`,
     seatSummary: (pseudo, cards, score) => `${pseudo}, ${cards} kort på hand, ${score} poäng`,
     myScore: (n, max) => `${n}/${max}`,
@@ -146,6 +147,10 @@ export const sv: Messages = {
     isPaused: ', pausad, en bot spelar åt hen',
     hasLeft: ', har lämnat partiet',
     isEliminated: ', ute',
+  },
+
+  felt: {
+    onlyEnds: 'Ur en stege kan du bara ta det första eller det sista kortet.',
   },
 
   hand: {
@@ -202,7 +207,7 @@ export const sv: Messages = {
 
   push: {
     title: 'Aviseringar',
-    detail: 'En knuff när det är din tur, bara i partier där var och en spelar när det passar. Aldrig i direktspel.',
+    detail: 'En knuff när det är din tur eller partiet är slut, bara i partier där var och en spelar när det passar. Aldrig i direktspel.',
     on: 'Slå på aviseringar',
     off: 'Slå av',
     blocked: 'Din webbläsare har blockerat dem för den här sidan. Slå på dem igen i inställningarna.',
@@ -270,6 +275,9 @@ export const sv: Messages = {
     title: 'Partiet slut',
     winner: (pseudo) => `${pseudo} vinner`,
     youWin: 'Du vinner!',
+    sharedWin: 'Delad seger',
+    tiedWith: (names) => `Du vinner med samma poäng som ${names}`,
+    tiedWinners: (names) => `${names} vinner`,
     rank: (n) => `${n}:a`,
     first: '1:a',
     rematch: 'Revansch',
@@ -363,7 +371,8 @@ export const sv: Messages = {
     send: 'Skicka',
     linkSent: 'Länken är skickad! Öppna din inkorg på den här enheten.',
     redZone: 'Röd zon',
-    deleteWarning: 'Att radera kontot raderar även historik och statistik. Det går inte att ångra.',
+    deleteWarning:
+      'Vi raderar ditt foto, din e-post, dina aviseringar, din statistik och din historik. Dina pågående partier ges upp och ditt namn försvinner hos dina motståndare. Det går inte att ångra.',
     confirmDeleteFinal: 'Bekräfta permanent radering',
     keepMyAccount: 'Nej, jag behåller mitt konto',
   },
@@ -403,7 +412,7 @@ export const sv: Messages = {
         title: 'Målet',
         body: [
           'Till skillnad från bridge eller whist handlar det inte om att ta stick. Det handlar om att ha den svagaste handen, så att du kan ropa **ZapZap** före alla andra.',
-          'Partiet tar slut så snart en spelare går över 100 poäng — för alla samtidigt. Lägst poäng vinner, och man drar igång ett nytt.',
+          'Partiet tar slut så snart en spelare går över 100 poäng — för alla samtidigt. Lägst poäng vinner, och man drar igång ett nytt. Vid lika poäng delas segern.',
         ],
       },
       {
@@ -516,6 +525,7 @@ export const sv: Messages = {
     NOT_IN_ROOM: 'Du sitter inte vid något bord.',
     NO_OPEN_TABLE: 'Inget öppet bord just nu.',
     TOO_MANY_ROOMS: 'Du har redan flera partier igång. Avsluta ett först.',
+    SERVER_FULL: 'Alla bord är upptagna. Försök igen om några minuter.',
     RATE_LIMITED: 'Lugn! Försök om en stund.',
     INVALID_TOKEN: 'Sessionen har gått ut, ladda om sidan.',
     INVALID_PAYLOAD: 'Ogiltig förfrågan.',

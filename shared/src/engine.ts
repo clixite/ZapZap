@@ -324,17 +324,21 @@ function isGameOver(state: GameState): boolean {
  * Plus besoin de deux barèmes, un pour les sortis et un pour les survivants :
  * la partie s'arrête d'un bloc, elle se classe d'un bloc.
  *
+ * À total égal, rang égal, et le suivant saute : 1, 1, 3. Rien dans le jeu ne
+ * départage deux joueurs au même score — la victoire est partagée. L'ordre des
+ * sièges, lui, tranchait en silence pour le premier assis.
+ *
  * Ceux qui ont quitté la table en cours de route passent derrière, dans l'ordre
  * où ils sont partis. Abandonner n'est pas finir : les classer au score
  * reviendrait à récompenser celui qui s'en va pendant qu'il mène.
  */
 function rankAll(state: GameState): void {
   const quitters = state.players.filter((p) => p.forfeited);
-  const played = state.players.filter((p) => !p.forfeited).sort((a, b) => a.totalScore - b.totalScore);
+  const played = state.players.filter((p) => !p.forfeited);
 
-  played.forEach((p, i) => {
-    p.finishRank = i + 1;
-  });
+  for (const p of played) {
+    p.finishRank = 1 + played.filter((other) => other.totalScore < p.totalScore).length;
+  }
   // Leur `finishRank` provisoire, posé au moment du départ, encode déjà l'ordre
   // dans lequel ils ont quitté : on le conserve pour trier entre eux.
   [...quitters]

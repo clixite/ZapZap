@@ -13,6 +13,7 @@ import { vibrate } from '../haptics';
 import { t as messages } from '../i18n';
 import { setHandSort, useHandSort } from '../store/theme';
 import { CardFace } from './CardFace';
+import { handLayout } from './tableLayout';
 
 /**
  * La main, en éventail.
@@ -48,7 +49,11 @@ export interface HandFanProps {
   /** Sélection possible ? Faux quand ce n'est pas à moi de défausser. */
   interactive: boolean;
   variants: ZapVariants;
+  /** Largeur du panneau, et plus grande carte qu'il puisse porter : voir `tableFrame`. */
   width: number;
+  cardMax: number;
+  /** Écran couché : le tri rejoint la ligne d'aide, faute de hauteur. */
+  compact?: boolean;
   /** La main vient d'être servie : les cartes entrent une à une. */
   dealing?: boolean;
 }
@@ -90,15 +95,17 @@ function useArrivals(ids: readonly string[]): ReadonlySet<string> {
 
 const EMPTY: ReadonlySet<string> = new Set();
 
-/** Angle total de l'éventail, ouvert progressivement avec le nombre de cartes. */
-function fanSpread(count: number): number {
-  if (count <= 1) return 0;
-  // 4° par carte, plafonné : au-delà de 26° l'éventail mange trop de hauteur
-  // sur un téléphone, et les cartes des extrémités se couchent.
-  return Math.min(26, count * 4);
-}
-
-export function HandFan({ hand: served, selected, onToggle, interactive, variants, width, dealing }: HandFanProps) {
+export function HandFan({
+  hand: served,
+  selected,
+  onToggle,
+  interactive,
+  variants,
+  width,
+  cardMax,
+  compact = false,
+  dealing,
+}: HandFanProps) {
   /*
    * La main, rangée comme le joueur la tient.
    *
@@ -112,27 +119,11 @@ export function HandFan({ hand: served, selected, onToggle, interactive, variant
   const count = hand.length;
   const arrivals = useArrivals(useMemo(() => hand.map(cardId), [hand]));
 
-  // Largeur de carte : on part d'une taille confortable et on ne rétrécit que
-  // si la main déborde vraiment, le chevauchement absorbant le reste.
-  const cardW = Math.round(Math.max(52, Math.min(82, (width - 32) / Math.max(3, count * 0.62))));
-  const cardH = cardW * 1.5;
-
-  /*
-   * Chevauchement : chaque carte laisse voir au moins son index, et davantage
-   * quand la main est courte.
-   *
-   * Le plancher de 44 px n'est pas décoratif : c'est la part de carte qui reste
-   * atteignable au doigt. En dessous — et une main de sept cartes y tombait —
-   * on vise une carte et on en touche une autre.
-   */
-  const step = Math.max(44, Math.round(cardW * (count > 5 ? 0.44 : count > 3 ? 0.58 : 0.72)));
-  const spread = fanSpread(count);
+  const { cardW, cardH, step, angle: maxAngle, width: totalW } = handLayout(width, cardMax, count);
   const mid = (count - 1) / 2;
   // Rayon de l'arc : loin sous la main, pour une courbure douce plutôt qu'une
   // roue. Trois hauteurs de carte donnent la bonne fuite.
   const radius = cardH * 3;
-
-  const totalW = count > 0 ? (count - 1) * step + cardW : cardW;
 
   /*
    * Hauteur réellement occupée par l'éventail.
@@ -145,7 +136,6 @@ export function HandFan({ hand: served, selected, onToggle, interactive, variant
    * On mesure le creux maximal, puis on remonte tout l'éventail d'autant : la
    * carte la plus basse affleure le bas du panneau, jamais en dessous.
    */
-  const maxAngle = spread / 2;
   const maxDip = radius * (1 - Math.cos((maxAngle * Math.PI) / 180));
   const tiltOverhang = Math.sin((maxAngle * Math.PI) / 180) * cardW * 0.5;
   const reserved = Math.ceil(cardH + maxDip + tiltOverhang + cardH * 0.24);
@@ -174,36 +164,37 @@ export function HandFan({ hand: served, selected, onToggle, interactive, variant
 
   const t = messages();
 
+  /*
+   * Réarranger sa main, le geste que le carton permet et que l'écran
+   * interdisait.
+   *
+   * Placé au-dessus de l'éventail et aligné à droite : c'est un réglage, pas
+   * un coup — il ne doit jamais se trouver sous le pouce qui vise une carte.
+   * Il reste actif pendant les tours adverses, parce que c'est précisément là
+   * qu'on prépare son coup en regardant sa main.
+   */
+  const sort = count > 1 && (
+    <button
+      type="button"
+      onClick={() => {
+        vibrate('tap');
+        setHandSort(order === 'suit' ? 'rank' : 'suit');
+      }}
+      // Le libellé dit ce qu'on obtient en touchant, pas l'état courant :
+      // « Trier par rang » sur un bouton déjà trié par rang ne veut rien
+      // dire pour quelqu'un qui ne voit pas ses cartes.
+      aria-label={order === 'suit' ? t.hand.sortToRank : t.hand.sortToSuit}
+      className="flex h-9 shrink-0 items-center gap-1.5 rounded-full bg-storm-800/80 px-3 text-xs font-medium text-paper-300"
+    >
+      <IconSort />
+      {order === 'suit' ? t.hand.bySuit : t.hand.byRank}
+    </button>
+  );
+  const hint = <ComboHint chosen={chosen} kind={kind} interactive={interactive} handTotal={handValue(hand)} />;
+
   return (
     <div className="flex w-full flex-col items-center gap-1.5">
-      {/*
-        Réarranger sa main, le geste que le carton permet et que l'écran
-        interdisait.
-
-        Placé au-dessus de l'éventail et aligné à droite : c'est un réglage, pas
-        un coup — il ne doit jamais se trouver sous le pouce qui vise une carte.
-        Il reste actif pendant les tours adverses, parce que c'est précisément là
-        qu'on prépare son coup en regardant sa main.
-      */}
-      {count > 1 && (
-        <div className="flex w-full justify-end px-3">
-          <button
-            type="button"
-            onClick={() => {
-              vibrate('tap');
-              setHandSort(order === 'suit' ? 'rank' : 'suit');
-            }}
-            // Le libellé dit ce qu'on obtient en touchant, pas l'état courant :
-            // « Trier par rang » sur un bouton déjà trié par rang ne veut rien
-            // dire pour quelqu'un qui ne voit pas ses cartes.
-            aria-label={order === 'suit' ? t.hand.sortToRank : t.hand.sortToSuit}
-            className="flex h-9 items-center gap-1.5 rounded-full bg-storm-800/80 px-3 text-xs font-medium text-paper-300"
-          >
-            <IconSort />
-            {order === 'suit' ? t.hand.bySuit : t.hand.byRank}
-          </button>
-        </div>
-      )}
+      {sort && !compact && <div className="flex w-full justify-end px-3">{sort}</div>}
 
       <div
         className="relative"
@@ -215,7 +206,7 @@ export function HandFan({ hand: served, selected, onToggle, interactive, variant
           const id = cardId(card);
           const isSelected = selected.includes(id);
           const offset = i - mid;
-          const angle = count > 1 ? (offset / mid || 0) * (spread / 2) : 0;
+          const angle = count > 1 ? (offset / mid || 0) * maxAngle : 0;
           // Le creux de l'arc : les cartes du centre montent, celles des bords
           // descendent — c'est ce décalage qui fait lire une courbe.
           const dip = radius * (1 - Math.cos((angle * Math.PI) / 180));
@@ -280,7 +271,18 @@ export function HandFan({ hand: served, selected, onToggle, interactive, variant
         })}
       </div>
 
-      <ComboHint chosen={chosen} kind={kind} interactive={interactive} handTotal={handValue(hand)} />
+      {compact ? (
+        <div
+          className={`flex min-h-9 w-full items-center gap-2 px-3 leading-tight [&_p]:text-xs ${
+            sort ? 'justify-between' : 'justify-center'
+          }`}
+        >
+          {hint}
+          {sort}
+        </div>
+      ) : (
+        hint
+      )}
     </div>
   );
 }
