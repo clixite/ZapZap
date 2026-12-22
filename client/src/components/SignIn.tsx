@@ -6,11 +6,12 @@ import { useT } from '../i18n';
 import { errorText, type ErrorKey } from '../i18n/errors';
 import { useInviteStatus } from '../invite';
 import { AvatarPicker } from './AvatarPicker';
+import { CodeForm } from './CodeForm';
 import { DeadInvite } from './DeadInvite';
 import { LeftInSafari } from './LeftInSafari';
 import { LocalePicker } from './LocalePicker';
 import { NotKept } from './NotKept';
-import { randomAvatar } from '../store/session';
+import { randomAvatar, useSession } from '../store/session';
 
 /**
  * Le compte, en cinq secondes.
@@ -38,6 +39,9 @@ export function SignIn({
   const [pseudo, setPseudo] = useState('');
   const [avatar, setAvatar] = useState(randomAvatar);
   const [busy, setBusy] = useState(false);
+  /** « J'ai déjà un compte » : recopier un code plutôt que choisir un nom. */
+  const [returning, setReturning] = useState(false);
+  const openCode = useSession((s) => s.openCode);
   const [error, setError] = useState<ErrorKey | null>(null);
   const { code } = useParams<{ code: string }>();
   const { status, recheck } = useInviteStatus(code);
@@ -52,6 +56,20 @@ export function SignIn({
       <div className="zz-safe mx-auto flex min-h-full w-full max-w-sm flex-col justify-center gap-6 pb-10">
         <Wordmark />
         <DeadInvite code={code.toUpperCase()} status={status} onRetry={recheck} />
+        <LocalePicker />
+      </div>
+    );
+  }
+
+  if (returning) {
+    return (
+      <div className="zz-safe mx-auto flex min-h-full w-full max-w-sm flex-col justify-center gap-5 pb-10">
+        <Wordmark />
+        <p className="text-center text-sm text-paper-300">{t.accountCode.where}</p>
+        <CodeForm onSubmit={(typed) => openCode(typed)} fieldClass="bg-storm-800" />
+        <button type="button" onClick={() => setReturning(false)} className={linkClass}>
+          {t.accountCode.createInstead}
+        </button>
         <LocalePicker />
       </div>
     );
@@ -118,6 +136,9 @@ export function SignIn({
       >
         {t.signIn.go}
       </button>
+      <button type="button" onClick={() => setReturning(true)} className={linkClass}>
+        {t.accountCode.haveAccount}
+      </button>
 
       {/*
         Le choix de la langue est proposé dès l'inscription, replié.
@@ -131,6 +152,8 @@ export function SignIn({
     </form>
   );
 }
+
+const linkClass = 'min-h-11 text-sm text-paper-300 underline underline-offset-2';
 
 function Wordmark() {
   return (

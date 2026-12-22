@@ -37,6 +37,8 @@ const PHRASES: Record<string, { noun: Noun; say: (m: Messages, n: number) => str
   'passed.buried': { noun: 'card', say: (m, n) => m.passed.buried(n) },
   'gameOver.cardTitle': { noun: 'round', say: (m, n) => m.gameOver.cardTitle(n) },
   'leaderboard.line': { noun: 'game', say: (m, n) => m.leaderboard.line(n, 12) },
+  'accountCode.opens': { noun: 'game', say: (m, n) => m.accountCode.opens('Zoé', n) },
+  'accountCode.here': { noun: 'game', say: (m, n) => m.accountCode.here('Zoé', n) },
 };
 
 const words = (s: string) => ` ${s.replace(/[.,:;·—]/g, ' ').replace(/\s+/g, ' ')} `;

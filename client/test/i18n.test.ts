@@ -40,6 +40,24 @@ describe('les langues proposées', () => {
   });
 });
 
+describe.each(LOCALES)('%s, à la ligne', (code) => {
+  it('ne laisse pas un guillemet seul en bout de ligne', () => {
+    const wrong = [...leaves(catalogueOf(code))].filter(([, text]) => {
+      const said = typeof text === 'string' ? text : text(...marks(text.length)).replace(/«\d+»/g, '');
+      return /« | »/.test(said);
+    });
+    expect(wrong.map(([path]) => path)).toEqual([]);
+  });
+});
+
+it('en français, le code à recopier ne laisse pas un signe seul en début de ligne', () => {
+  const wrong = [...leaves(catalogueOf('fr'))].filter(([path, text]) => {
+    if (!/^accountCode\.|leftInSafari|CODE_REFUSED/.test(path)) return false;
+    return / [:;?!]/.test(typeof text === 'string' ? text : text(...marks(text.length)));
+  });
+  expect(wrong.map(([path]) => path)).toEqual([]);
+});
+
 describe.each(others)('%s, face au français', (code) => {
   const texts = leaves(catalogueOf(code));
 

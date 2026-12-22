@@ -31,17 +31,10 @@ afterEach(() => {
 });
 
 describe('l’inscription, dans l’application posée sur l’écran d’accueil', () => {
-  it.each(['17_2', '17_2_1', '18_6', '26_0'])('iOS %s : le compte est dans Safari, et voici comment le reprendre', async (version) => {
+  it.each(['16_7_10', '18_6', '26_0'])('iOS %s : le compte est dans Safari, et voici comment le reprendre', async (version) => {
     const text = await signUp(iphone(version), true);
     expect(text).toContain('Votre compte y est resté');
-    expect(text).toContain('ajoutez-le de nouveau');
-  });
-
-  it.each(['15_8', '16_7_10', '17_1_2'])('iOS %s ne copie rien : on ne promet pas un geste inutile', async (version) => {
-    const text = await signUp(iphone(version), true);
-    expect(text).toContain('Votre compte y est resté');
-    expect(text).toContain('continuez dans Safari');
-    expect(text).not.toContain('ajoutez-le de nouveau');
+    expect(text).toContain('Touchez « J’ai déjà un compte »');
   });
 
   it('dans Safari même, rien à dire', async () => {

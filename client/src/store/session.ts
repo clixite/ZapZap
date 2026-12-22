@@ -1,10 +1,12 @@
 import { create } from 'zustand';
 import type { PublicUser } from '@zapzap/shared';
+import { followCode } from '../accountCode';
 import {
   claimHandoff,
   clearToken,
   createGuest,
   fetchMe,
+  openAccountCode,
   storeProfile,
   storeToken,
   storedProfile,
@@ -40,6 +42,11 @@ interface SessionState {
   /** Réessayer sans attendre le prochain essai — le bouton de l'écran d'attente. */
   retry: () => void;
   signIn: (pseudo: string, avatar: string) => Promise<void>;
+  /**
+   * Le code recopié d'un autre appareil. `replace` : il y a déjà un compte ici, et
+   * le joueur vient d'accepter de le quitter.
+   */
+  openCode: (code: string, how?: { replace: boolean }) => Promise<void>;
   /** Adoption d'une identité venue d'ailleurs — le lien magique vérifié. */
   adopt: (token: string, user: PublicUser) => void;
   setUser: (user: PublicUser) => void;
@@ -94,6 +101,13 @@ export const useSession = create<SessionState>((set, get) => ({
     get().adopt(token, user);
   },
 
+  openCode: async (code, how) => {
+    // Un autre onglet a pu créer un compte entre-temps : personne n'a choisi de le quitter.
+    if (!how?.replace && storedToken()) return get().restore();
+    const { token, user } = await openAccountCode(code);
+    get().adopt(token, user);
+  },
+
   adopt: (token, user) => {
     checking?.stop();
     // L'identité se présente à la poignée de main et plus jamais ensuite :
@@ -105,6 +119,7 @@ export const useSession = create<SessionState>((set, get) => ({
     attach(token);
     void followAccount();
     rememberAccount();
+    followCode(user.id);
     set({ user, loading: false, unreachable: false });
   },
 
@@ -154,6 +169,7 @@ function recognise(token: string, user: PublicUser, renewed?: string): void {
   // Un changement de compte que le serveur n'a pas appris à temps se rattrape ici.
   void followAccount();
   rememberAccount();
+  followCode(user.id);
 }
 
 /**

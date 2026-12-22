@@ -149,11 +149,17 @@ async function ask(
   url: string,
   headers?: Record<string, string>,
   method = 'GET',
+  json?: unknown,
 ): Promise<{ status: number; body: unknown } | null> {
   const abort = new AbortController();
   const timer = setTimeout(() => abort.abort(), ANSWER_TIMEOUT_MS);
   try {
-    const res = await fetch(url, { method, headers, signal: abort.signal });
+    const res = await fetch(url, {
+      method,
+      headers: json === undefined ? headers : { 'content-type': 'application/json', ...headers },
+      body: json === undefined ? undefined : JSON.stringify(json),
+      signal: abort.signal,
+    });
     // La page d'erreur d'un proxy est du HTML : `json()` lève, et c'est une panne.
     return { status: res.status, body: await res.json() };
   } catch {
@@ -397,4 +403,45 @@ export async function claimHandoff(): Promise<FoundReply> {
   const body = reply?.body as { error?: string } | null | undefined;
   if (reply?.status === 404 && body?.error === 'NO_HANDOFF') return { kind: 'refused' };
   return found(reply);
+}
+
+/** Un code recopié : à qui il est, et ce que l'on quitterait en l'ouvrant. */
+export interface CodePeek {
+  opens: { id: string; pseudo: string; games: number };
+  here: { games: number; playing: boolean };
+}
+
+/** La réponse, ou un échec que l'écran saura dire. */
+async function askCode<T>(path: string, headers: Record<string, string>, json?: unknown): Promise<T> {
+  const reply = await ask(`/api/auth/code${path}`, headers, 'POST', json);
+  if (!reply) throw new ApiFailure('OFFLINE');
+  if (reply.status !== 200) {
+    throw new ApiFailure(((reply.body as { error?: string } | null)?.error ?? 'INTERNAL') as ErrorKey);
+  }
+  return reply.body as T;
+}
+
+/** « Afficher un code » : le précédent s'éteint. */
+export const showCode = () => askCode<{ id: string; code: string }>('', authHeaders());
+
+/** Regarder n'ouvre rien : le code reste bon. */
+export const peekCode = (code: string) => askCode<CodePeek>('/peek', authHeaders(), { code });
+
+/**
+ * Ouvrir le compte. La preuve permet de redemander une réponse perdue ; elle ne
+ * retient que la fin du code, qui n'ouvre rien à elle seule.
+ */
+export const openAccountCode = (code: string) =>
+  askCode<{ token: string; user: PublicUser }>(
+    '/open',
+    { 'x-zapzap-device': linkProof(`code:${code.replace(/[\s-]/g, '').slice(-4).toUpperCase()}`) },
+    { code },
+  );
+
+/** Ce que devient un code affiché ici. `null` : pas de réponse, on ne sait pas. */
+export async function codeState(id: string): Promise<'live' | 'used' | 'gone' | null> {
+  const reply = await ask(`/api/auth/code/${id}`, authHeaders());
+  const body = reply?.body as { state?: 'live' | 'used' | 'gone'; error?: string } | null | undefined;
+  if (body?.error === 'NO_CODE' || body?.error === 'INVALID_TOKEN') return 'gone';
+  return reply?.status === 200 ? (body?.state ?? null) : null;
 }

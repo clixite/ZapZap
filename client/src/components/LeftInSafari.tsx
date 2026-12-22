@@ -1,4 +1,3 @@
-import { cookiesFollowInstall } from '../handoff';
 import { useT } from '../i18n';
 import { isInstalled, isIos } from '../install';
 
@@ -14,7 +13,7 @@ export function LeftInSafari() {
   if (!isIos() || !isInstalled()) return null;
   return (
     <p className="rounded-lg bg-storm-800 px-3 py-2 text-sm text-paper-300">
-      {cookiesFollowInstall() ? t.session.leftInSafari : t.session.leftInOldSafari}
+      {t.session.leftInSafari}
     </p>
   );
 }
