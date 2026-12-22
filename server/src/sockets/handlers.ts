@@ -114,6 +114,14 @@ export function registerHandlers({ io, rooms, users }: HandlerDeps): void {
    */
   const actionLimiter = new RateLimiter(30, 8);
   const emoteLimiter = new RateLimiter(5, 0.5);
+  /*
+   * Les lectures ont aussi leur seau : une réponse coûte plus qu'un coup, et
+   * rien ne les bornait. Trente d'un coup puis cinq par seconde, quand un
+   * joueur en demande une toutes les cinq secondes à l'accueil et une par coup
+   * joué avec le panneau ouvert. À part, pour qu'avoir trop regardé n'empêche
+   * jamais de jouer.
+   */
+  const readLimiter = new RateLimiter(30, 5);
   io.use((socket, next) => {
     const token = socket.handshake.auth?.token as string | undefined;
     const userId = token ? verifyToken(token) : null;
@@ -228,7 +236,11 @@ export function registerHandlers({ io, rooms, users }: HandlerDeps): void {
       }),
     );
 
-    socket.on('room:openTables', (ack) => reply(ack, () => ({ ok: true, tables: rooms.openTables() })));
+    socket.on('room:openTables', (ack) =>
+      reply(ack, () =>
+        readLimiter.allow(userId) ? { ok: true, tables: rooms.openTables() } : fail('RATE_LIMITED'),
+      ),
+    );
 
     socket.on('room:leave', (ack) =>
       limited(ack, () => {
@@ -475,6 +487,7 @@ export function registerHandlers({ io, rooms, users }: HandlerDeps): void {
 
     socket.on('game:log', (ack) =>
       reply(ack, () => {
+        if (!readLimiter.allow(userId)) return fail('RATE_LIMITED');
         const room = myRoom();
         if (!room) return fail('NOT_IN_ROOM');
         if (!room.isMember(userId)) return fail('NOT_IN_ROOM');

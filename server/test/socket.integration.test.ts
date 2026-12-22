@@ -644,6 +644,24 @@ describe('exclusion', () => {
 });
 
 describe('limitation de débit', () => {
+  it('borne aussi les lectures, sans qu’elles empêchent de jouer', async () => {
+    const alice = await join('alice');
+    expectOk(await alice.emit('room:create'));
+
+    // Un vrai joueur en fait une toutes les cinq secondes à l'accueil, une par
+    // coup avec le panneau ouvert : trente d'affilée passent sans un refus.
+    for (const event of ['room:openTables', 'game:log']) {
+      for (let i = 0; i < 15; i++) expectOk(await alice.emit(event));
+    }
+    const flood = await Promise.all(Array.from({ length: 100 }, () => alice.emit('room:openTables')));
+    const refused = flood.filter((ack) => !ack.ok);
+    expect(refused.length).toBeGreaterThan(50);
+    expect(refused.every((ack) => !ack.ok && ack.error.code === 'RATE_LIMITED')).toBe(true);
+
+    // Le seau des lectures est à part : avoir trop regardé n'empêche pas d'agir.
+    expectOk(await alice.emit('room:addBot'));
+  });
+
   it('finit par rejeter un flot d’émotes', async () => {
     const alice = await join('alice');
     expectOk(await alice.emit<{ code: string }>('room:create'));
