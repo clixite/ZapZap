@@ -271,6 +271,9 @@ export const cs: Messages = {
     title: 'Partie skončila',
     winner: (pseudo) => `Vyhrává ${pseudo}`,
     youWin: 'Vyhráváš!',
+    sharedWin: 'Společná výhra',
+    tiedWith: (names) => `Vyhráváš se stejným skóre jako ${names}`,
+    tiedWinners: (names) => `Vyhrávají ${names}`,
     rank: (n) => `${n}.`,
     first: '1.',
     rematch: 'Odveta',
@@ -405,7 +408,7 @@ export const cs: Messages = {
         title: 'Cíl hry',
         body: [
           'Na rozdíl od mariáše nebo whistu nejde o sbírání štychů. Jde o to mít nejslabší ruku, abys mohl ohlásit **ZapZap** dřív než ostatní.',
-          'Partie končí, jakmile hráč přesáhne 100 bodů — pro všechny naráz. Vyhrává nejnižší skóre a rozjede se další.',
+          'Partie končí, jakmile hráč přesáhne 100 bodů — pro všechny naráz. Vyhrává nejnižší skóre a rozjede se další. Při shodném skóre je výhra společná.',
         ],
       },
       {

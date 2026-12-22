@@ -271,6 +271,9 @@ export const fi: Messages = {
     title: 'Peli päättyi',
     winner: (pseudo) => `${pseudo} voittaa`,
     youWin: 'Sinä voitat!',
+    sharedWin: 'Jaettu voitto',
+    tiedWith: (names) => `Voitat samoilla pisteillä kuin ${names}`,
+    tiedWinners: (names) => `${names} voittavat`,
     rank: (n) => `${n}.`,
     first: '1.',
     rematch: 'Uusinta',
@@ -405,7 +408,7 @@ export const fi: Messages = {
         title: 'Tavoite',
         body: [
           'Toisin kuin bridgessä tai whistissä, tikkejä ei kerätä. Tavoitteena on pitää heikointa kättä, jotta voit ilmoittaa **ZapZap** ennen muita.',
-          'Peli päättyy heti kun pelaaja ylittää 100 pistettä — kaikilta yhtä aikaa. Pienin pistemäärä voittaa, ja aloitetaan uusi.',
+          'Peli päättyy heti kun pelaaja ylittää 100 pistettä — kaikilta yhtä aikaa. Pienin pistemäärä voittaa, ja aloitetaan uusi. Tasapisteissä voitto jaetaan.',
         ],
       },
       {

@@ -271,6 +271,9 @@ export const pl: Messages = {
     title: 'Koniec gry',
     winner: (pseudo) => `Wygrywa ${pseudo}`,
     youWin: 'Wygrywasz!',
+    sharedWin: 'Wspólna wygrana',
+    tiedWith: (names) => `Wygrywasz z takim samym wynikiem jak ${names}`,
+    tiedWinners: (names) => `Wygrywają ${names}`,
     rank: (n) => `${n}.`,
     first: '1.',
     rematch: 'Rewanż',
@@ -405,7 +408,7 @@ export const pl: Messages = {
         title: 'Cel gry',
         body: [
           'Inaczej niż w brydżu czy wiście nie zbiera się lew. Chodzi o to, żeby mieć najsłabszą rękę i zapowiedzieć **ZapZap** przed innymi.',
-          'Gra kończy się, gdy tylko gracz przekroczy 100 punktów — dla wszystkich naraz. Wygrywa najniższy wynik, i zaczyna się kolejną.',
+          'Gra kończy się, gdy tylko gracz przekroczy 100 punktów — dla wszystkich naraz. Wygrywa najniższy wynik, i zaczyna się kolejną. Przy równym wyniku wygrana jest wspólna.',
         ],
       },
       {

@@ -269,6 +269,9 @@ export const ro: Messages = {
     title: 'Partida s-a încheiat',
     winner: (pseudo) => `${pseudo} câștigă`,
     youWin: 'Câștigi!',
+    sharedWin: 'Victorie împărțită',
+    tiedWith: (names) => `Câștigi la egalitate cu ${names}`,
+    tiedWinners: (names) => `${names} câștigă`,
     rank: (n) => `locul ${n}`,
     first: 'locul 1',
     rematch: 'Revanșă',
@@ -403,7 +406,7 @@ export const ro: Messages = {
         title: 'Scopul',
         body: [
           'Spre deosebire de bridge sau whist, nu urmărești levate. Urmărești să ai mâna cea mai slabă, ca să poți anunța **ZapZap** înaintea celorlalți.',
-          'Partida se termină imediat ce un jucător trece de 100 de puncte — pentru toți deodată. Câștigă scorul cel mai mic și se începe alta.',
+          'Partida se termină imediat ce un jucător trece de 100 de puncte — pentru toți deodată. Câștigă scorul cel mai mic și se începe alta. La egalitate, victoria se împarte.',
         ],
       },
       {

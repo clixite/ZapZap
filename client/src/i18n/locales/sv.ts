@@ -271,6 +271,9 @@ export const sv: Messages = {
     title: 'Partiet slut',
     winner: (pseudo) => `${pseudo} vinner`,
     youWin: 'Du vinner!',
+    sharedWin: 'Delad seger',
+    tiedWith: (names) => `Du vinner med samma poäng som ${names}`,
+    tiedWinners: (names) => `${names} vinner`,
     rank: (n) => `${n}:a`,
     first: '1:a',
     rematch: 'Revansch',
@@ -405,7 +408,7 @@ export const sv: Messages = {
         title: 'Målet',
         body: [
           'Till skillnad från bridge eller whist handlar det inte om att ta stick. Det handlar om att ha den svagaste handen, så att du kan ropa **ZapZap** före alla andra.',
-          'Partiet tar slut så snart en spelare går över 100 poäng — för alla samtidigt. Lägst poäng vinner, och man drar igång ett nytt.',
+          'Partiet tar slut så snart en spelare går över 100 poäng — för alla samtidigt. Lägst poäng vinner, och man drar igång ett nytt. Vid lika poäng delas segern.',
         ],
       },
       {

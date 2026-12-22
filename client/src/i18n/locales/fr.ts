@@ -302,6 +302,10 @@ export const fr = {
     title: 'Partie terminée',
     winner: (pseudo: string) => `${pseudo} l’emporte`,
     youWin: 'Vous gagnez !',
+    // À égalité. `names` est déjà une liste dans la langue : « Bob, Chloé et Volt ».
+    sharedWin: 'Victoire partagée',
+    tiedWith: (names: string) => `Vous gagnez à égalité avec ${names}`,
+    tiedWinners: (names: string) => `${names} l’emportent`,
     rank: (n: number) => `${n}e`,
     first: '1er',
     rematch: 'Revanche — même table',
@@ -441,7 +445,7 @@ export const fr = {
         title: 'Le but',
         body: [
           'Contrairement à la belote ou au whist, on ne cherche pas à faire des levées. On cherche à avoir la main la plus faible, pour pouvoir annoncer **ZapZap** avant les autres.',
-          'La partie s’arrête dès qu’un joueur dépasse 100 points — pour tout le monde en même temps. Le plus bas score l’emporte, et on en relance une.',
+          'La partie s’arrête dès qu’un joueur dépasse 100 points — pour tout le monde en même temps. Le plus bas score l’emporte, et on en relance une. À égalité, la victoire est partagée.',
         ],
       },
       {

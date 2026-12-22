@@ -271,6 +271,9 @@ export const da: Messages = {
     title: 'Spillet er slut',
     winner: (pseudo) => `${pseudo} vinder`,
     youWin: 'Du vinder!',
+    sharedWin: 'Delt sejr',
+    tiedWith: (names) => `Du vinder med samme score som ${names}`,
+    tiedWinners: (names) => `${names} vinder`,
     rank: (n) => `${n}.`,
     first: '1.',
     rematch: 'Omkamp',
@@ -405,7 +408,7 @@ export const da: Messages = {
         title: 'Målet',
         body: [
           'I modsætning til bridge eller whist handler det ikke om at tage stik. Det handler om at have den svageste hånd, så du kan melde **ZapZap** før de andre.',
-          'Spillet slutter, så snart en spiller kommer over 100 point — for alle på én gang. Laveste score vinder, og man starter et nyt.',
+          'Spillet slutter, så snart en spiller kommer over 100 point — for alle på én gang. Laveste score vinder, og man starter et nyt. Ved samme score deles sejren.',
         ],
       },
       {

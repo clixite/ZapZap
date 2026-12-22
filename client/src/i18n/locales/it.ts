@@ -273,6 +273,9 @@ export const it: Messages = {
     title: 'Partita finita',
     winner: (pseudo) => `Vince ${pseudo}`,
     youWin: 'Hai vinto!',
+    sharedWin: 'Vittoria condivisa',
+    tiedWith: (names) => `Hai vinto a pari merito con ${names}`,
+    tiedWinners: (names) => `Vincono ${names}`,
     rank: (n) => `${n}º`,
     first: '1º',
     rematch: 'Rivincita',
@@ -407,7 +410,7 @@ export const it: Messages = {
         title: 'Lo scopo',
         body: [
           'A differenza della briscola o del whist, non si cercano prese. Si cerca di avere la mano più debole, per poter annunciare **ZapZap** prima degli altri.',
-          'La partita finisce appena un giocatore supera i 100 punti — per tutti insieme. Vince il punteggio più basso, e se ne rilancia un’altra.',
+          'La partita finisce appena un giocatore supera i 100 punti — per tutti insieme. Vince il punteggio più basso, e se ne rilancia un’altra. A parità di punti, la vittoria è condivisa.',
         ],
       },
       {

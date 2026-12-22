@@ -273,6 +273,9 @@ export const de: Messages = {
     title: 'Partie beendet',
     winner: (pseudo) => `${pseudo} gewinnt`,
     youWin: 'Du gewinnst!',
+    sharedWin: 'Geteilter Sieg',
+    tiedWith: (names) => `Du gewinnst, gleichauf mit ${names}`,
+    tiedWinners: (names) => `${names} gewinnen`,
     rank: (n) => `${n}.`,
     first: '1.',
     rematch: 'Revanche',
@@ -407,7 +410,7 @@ export const de: Messages = {
         title: 'Das Ziel',
         body: [
           'Anders als bei Skat oder Whist geht es nicht darum, Stiche zu machen. Es geht darum, das schwächste Blatt zu halten, um vor allen anderen **ZapZap** ansagen zu können.',
-          'Die Partie endet, sobald ein Spieler über 100 Punkte geht — für alle gleichzeitig. Der niedrigste Punktestand gewinnt, und man startet eine neue.',
+          'Die Partie endet, sobald ein Spieler über 100 Punkte geht — für alle gleichzeitig. Der niedrigste Punktestand gewinnt, und man startet eine neue. Bei Gleichstand wird der Sieg geteilt.',
         ],
       },
       {

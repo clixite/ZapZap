@@ -273,6 +273,9 @@ export const pt: Messages = {
     title: 'Jogo terminado',
     winner: (pseudo) => `${pseudo} ganha`,
     youWin: 'Ganhou!',
+    sharedWin: 'Vitória partilhada',
+    tiedWith: (names) => `Ganhou em igualdade com ${names}`,
+    tiedWinners: (names) => `${names} ganham`,
     rank: (n) => `${n}.º`,
     first: '1.º',
     rematch: 'Desforra',
@@ -407,7 +410,7 @@ export const pt: Messages = {
         title: 'O objetivo',
         body: [
           'Ao contrário da sueca ou do whist, não se procuram vazas. Procura-se ter a mão mais fraca, para poder anunciar **ZapZap** antes dos outros.',
-          'O jogo acaba assim que um jogador passa dos 100 pontos — para todos ao mesmo tempo. Ganha a pontuação mais baixa, e começa-se outro.',
+          'O jogo acaba assim que um jogador passa dos 100 pontos — para todos ao mesmo tempo. Ganha a pontuação mais baixa, e começa-se outro. Em caso de empate, a vitória é partilhada.',
         ],
       },
       {

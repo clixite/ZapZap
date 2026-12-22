@@ -273,6 +273,9 @@ export const en: Messages = {
     title: 'Game over',
     winner: (pseudo) => `${pseudo} wins`,
     youWin: 'You win!',
+    sharedWin: 'Shared win',
+    tiedWith: (names) => `You win, tied with ${names}`,
+    tiedWinners: (names) => `${names} win`,
     rank: (n) => `${n}th`,
     first: '1st',
     rematch: 'Rematch',
@@ -407,7 +410,7 @@ export const en: Messages = {
         title: 'The goal',
         body: [
           'Unlike bridge or whist, you are not trying to win tricks. You are trying to hold the weakest hand, so you can call **ZapZap** before anyone else.',
-          'The game ends as soon as a player goes past 100 points — for everyone at once. Lowest score wins, and you start another one.',
+          'The game ends as soon as a player goes past 100 points — for everyone at once. Lowest score wins, and you start another one. If scores are level, the win is shared.',
         ],
       },
       {

@@ -273,6 +273,9 @@ export const nl: Messages = {
     title: 'Spel afgelopen',
     winner: (pseudo) => `${pseudo} wint`,
     youWin: 'Jij wint!',
+    sharedWin: 'Gedeelde overwinning',
+    tiedWith: (names) => `Jij wint, met dezelfde score als ${names}`,
+    tiedWinners: (names) => `${names} winnen`,
     rank: (n) => `${n}e`,
     first: '1e',
     rematch: 'Revanche',
@@ -407,7 +410,7 @@ export const nl: Messages = {
         title: 'Het doel',
         body: [
           'Anders dan bij bridge of whist probeer je geen slagen te halen. Je probeert de zwakste hand te hebben, om als eerste **ZapZap** te kunnen roepen.',
-          'Het spel eindigt zodra een speler boven de 100 punten komt — voor iedereen tegelijk. De laagste score wint, en je begint opnieuw.',
+          'Het spel eindigt zodra een speler boven de 100 punten komt — voor iedereen tegelijk. De laagste score wint, en je begint opnieuw. Bij een gelijke stand wordt de overwinning gedeeld.',
         ],
       },
       {

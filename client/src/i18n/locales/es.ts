@@ -273,6 +273,9 @@ export const es: Messages = {
     title: 'Partida terminada',
     winner: (pseudo) => `Gana ${pseudo}`,
     youWin: '¡Ganas tú!',
+    sharedWin: 'Victoria compartida',
+    tiedWith: (names) => `Ganas con los mismos puntos que ${names}`,
+    tiedWinners: (names) => `Ganan ${names}`,
     rank: (n) => `${n}.º`,
     first: '1.º',
     rematch: 'Revancha',
@@ -407,7 +410,7 @@ export const es: Messages = {
         title: 'El objetivo',
         body: [
           'A diferencia del tute o del whist, aquí no se buscan bazas. Se busca tener la mano más floja, para poder cantar **ZapZap** antes que los demás.',
-          'La partida acaba en cuanto un jugador pasa de 100 puntos — para todos a la vez. Gana la puntuación más baja, y se empieza otra.',
+          'La partida acaba en cuanto un jugador pasa de 100 puntos — para todos a la vez. Gana la puntuación más baja, y se empieza otra. En caso de empate, la victoria se comparte.',
         ],
       },
       {
