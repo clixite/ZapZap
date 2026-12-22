@@ -1,16 +1,14 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
 import type { PublicUser } from '@zapzap/shared';
 import { checkCode, codeShown, useCodeWatch } from '../accountCode';
-import { ApiFailure, peekCode, showCode, type CodePeek } from '../api';
-import { useHeldUntil } from '../hooks/useHeldUntil';
+import { ApiFailure, openAccountCode, peekCode, showCode, type CodePeek } from '../api';
 import { useT } from '../i18n';
 import { errorText, type ErrorKey } from '../i18n/errors';
-import { useSession } from '../store/session';
 import { Button } from './Button';
 import { CodeForm } from './CodeForm';
 import { CodeUsed } from './CodeUsed';
 import { focusOnce } from './focusOnce';
+import { ReplaceAccount } from './ReplaceAccount';
 import { SignOutOthers } from './SignOutOthers';
 
 const failure = (cause: unknown): ErrorKey => (cause instanceof ApiFailure ? cause.code : 'INTERNAL');
@@ -36,7 +34,14 @@ export function AccountCode({ user, canMail }: { user: PublicUser; canMail: bool
     <section className="flex flex-col gap-3 rounded-2xl bg-storm-800/70 p-4">
       <h2 className="font-display text-lg font-bold">{typing ? t.accountCode.haveCode : t.accountCode.title}</h2>
       {found ? (
-        <Replace user={user} found={found} mailed={canMail} onKeep={back} />
+        <ReplaceAccount
+          user={user}
+          opens={t.accountCode.opens(found.opens.pseudo, found.opens.games)}
+          found={found}
+          mailed={canMail}
+          open={() => openAccountCode(found.code)}
+          onKeep={back}
+        />
       ) : typing ? (
         <>
           <p className="text-sm text-paper-300">{t.accountCode.where}</p>
@@ -130,93 +135,6 @@ function Show({ userId }: { userId: string }) {
         }}
       >
         {t.accountCode.show}
-      </Button>
-      {error && (
-        <p role="alert" className="text-center text-sm text-danger">
-          {errorText(error)}
-        </p>
-      )}
-    </>
-  );
-}
-
-function Replace({
-  user,
-  found,
-  mailed,
-  onKeep,
-}: {
-  user: PublicUser;
-  found: CodePeek & { code: string };
-  mailed: boolean;
-  onKeep: () => void;
-}) {
-  const t = useT();
-  const navigate = useNavigate();
-  const openCode = useSession((s) => s.openCode);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<ErrorKey | null>(null);
-  const [erase, setErase] = useState(false);
-  const held = useHeldUntil();
-  const { opens, here, code } = found;
-  /** Un lien envoyé à son adresse peut encore l'ouvrir. */
-  const reopens = user.email !== null && mailed;
-
-  return (
-    <>
-      <div id="code-replace" className="flex flex-col gap-3 text-sm wrap-anywhere">
-        <p>{t.accountCode.opens(opens.pseudo, opens.games)}</p>
-        <p>{t.accountCode.here(user.pseudo, here.games)}</p>
-        {here.playing && <p className="text-danger">{t.accountCode.playing}</p>}
-        {reopens && <p className="text-paper-300">{t.accountCode.kept(user.email!)}</p>}
-      </div>
-      <Button
-        tone="primary"
-        autoFocus
-        aria-describedby="code-replace code-lost"
-        onClick={onKeep}
-        className="wrap-anywhere"
-      >
-        {t.accountCode.keep(user.pseudo)}
-      </Button>
-      {/* Après ce geste, plus personne n'aura sa clé : pas même pour le supprimer. */}
-      {!reopens && held === null && (
-        <label className="flex min-h-11 items-center gap-3 text-sm wrap-anywhere">
-          <input
-            type="checkbox"
-            checked={erase}
-            disabled={busy}
-            onChange={(e) => setErase(e.target.checked)}
-            className="h-5 w-5 shrink-0 accent-volt-500"
-          />
-          {t.accountCode.erase(user.pseudo)}
-        </label>
-      )}
-      {/* Sous la case, pour qu'elle ne bouge pas sous le doigt quand la phrase change. */}
-      {!reopens && (
-        <p id="code-lost" className="text-sm text-danger">
-          {erase ? t.profile.deleteWarning : t.accountCode.lost}
-        </p>
-      )}
-      <Button
-        tone="ask"
-        busy={busy}
-        aria-describedby={reopens ? undefined : 'code-lost'}
-        onClick={async () => {
-          setBusy(true);
-          setError(null);
-          try {
-            await openCode(code, { replace: true, erase });
-            navigate('/');
-          } catch (cause) {
-            setError(failure(cause));
-          } finally {
-            setBusy(false);
-          }
-        }}
-        className="wrap-anywhere"
-      >
-        {erase ? t.accountCode.eraseAndOpen(user.pseudo, opens.pseudo) : t.accountCode.replace(opens.pseudo)}
       </Button>
       {error && (
         <p role="alert" className="text-center text-sm text-danger">

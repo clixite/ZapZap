@@ -584,6 +584,8 @@ export const pl: Messages = {
 
   verify: {
     checking: 'Sprawdzanie linku…',
+    another: 'Zmienić konto?',
+    opens: (name, games) => `Ten link otwiera inne konto: ${name}, ${count.game(games)}.`,
     invalid: 'Link nieprawidłowy lub wygasły',
     invalidDetail: 'Magiczny link żyje tylko piętnaście minut. Poproś o nowy w swoim profilu.',
     home: 'Powrót do ekranu głównego',

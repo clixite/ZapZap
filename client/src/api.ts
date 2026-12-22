@@ -400,9 +400,15 @@ export async function requestMagicLink(email: string): Promise<string | null> {
   }
 }
 
+/** Un compte ouvert sur cet appareil : sa clé, et qui c'est. */
+export interface Opened {
+  token: string;
+  user: PublicUser;
+}
+
 /** Un compte retrouvé par un lien ou une reprise — avec la même distinction que `MeReply`. */
 export type FoundReply =
-  | { kind: 'known'; token: string; user: PublicUser }
+  | ({ kind: 'known' } & Opened)
   | { kind: 'refused'; signedOut?: boolean }
   | { kind: 'unreachable' };
 
@@ -452,6 +458,33 @@ export async function verifyMagicLink(link: string): Promise<FoundReply> {
   return found(reply);
 }
 
+/** Regarder n'ouvre rien : le lien reste bon. `free` : il n'y a pas d'autre compte à quitter ici. */
+async function peekLink(link: string): Promise<LinkPeek | { kind: 'free' } | { kind: 'refused' } | { kind: 'unreachable' }> {
+  const reply = await ask('/api/auth/link/peek', { ...authHeaders(), 'x-zapzap-device': linkProof(link) }, 'POST', { link });
+  const body = reply?.body as { error?: string; opens?: CodePeek['opens']; here?: CodePeek['here'] & { id: string } } | null;
+  if (reply?.status === 200 && body?.opens && body.here) {
+    return body.opens.id === body.here.id ? { kind: 'free' } : { kind: 'another', opens: body.opens, here: body.here };
+  }
+  // Le compte d'ici n'existe plus, ou a été déconnecté d'ailleurs : l'application est en train de l'apprendre.
+  if (reply?.status === 401 && body?.error === 'INVALID_TOKEN') return { kind: 'free' };
+  return reply?.status === 400 && body?.error ? { kind: 'refused' } : { kind: 'unreachable' };
+}
+
+/**
+ * Ouvrir le lien, sauf s'il fait quitter un autre compte : on dit alors lequel, et
+ * c'est au joueur de choisir.
+ */
+export async function followLink(link: string): Promise<FoundReply | LinkPeek> {
+  const mine = storedToken();
+  if (mine) {
+    const peek = await peekLink(link);
+    if (peek.kind !== 'free') return peek;
+  }
+  const reply = await verifyMagicLink(link);
+  // Un autre onglet a pu ranger un compte ici pendant l'aller-retour. La preuve permet de redemander.
+  return reply.kind === 'known' && storedToken() !== mine ? followLink(link) : reply;
+}
+
 function found(reply: { status: number; body: unknown } | null): FoundReply {
   const body = reply?.body as { token?: string; user?: PublicUser } | null | undefined;
   if (reply?.status === 200 && body?.token && body.user?.id) {
@@ -478,9 +511,11 @@ export async function claimHandoff(): Promise<FoundReply> {
 
 /** Un code recopié : à qui il est, et ce que l'on quitterait en l'ouvrant. */
 export interface CodePeek {
-  opens: { id: string; pseudo: string; games: number };
+  /** Sans identifiant : un compte que le lien va créer. */
+  opens: { id: string | null; pseudo: string; games: number };
   here: { games: number; playing: boolean };
 }
+export type LinkPeek = { kind: 'another' } & CodePeek;
 
 /** La réponse, ou un échec que l'écran saura dire. */
 async function askAuth<T>(path: string, headers: Record<string, string>, json?: unknown): Promise<T> {
@@ -503,7 +538,7 @@ export const peekCode = (code: string) => askAuth<CodePeek>('code/peek', authHea
  * retient que la fin du code, qui n'ouvre rien à elle seule.
  */
 export const openAccountCode = (code: string) =>
-  askAuth<{ token: string; user: PublicUser }>(
+  askAuth<Opened>(
     'code/open',
     { 'x-zapzap-device': linkProof(`code:${code.replace(/[\s-]/g, '').slice(-4).toUpperCase()}`) },
     { code },

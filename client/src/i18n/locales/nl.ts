@@ -588,6 +588,8 @@ export const nl: Messages = {
 
   verify: {
     checking: 'Link controleren…',
+    another: 'Van account wisselen?',
+    opens: (name, games) => `Deze link opent een ander account: ${name}, ${count.game(games)}.`,
     invalid: 'Ongeldige of verlopen link',
     invalidDetail: 'Een magische link leeft maar vijftien minuten. Vraag er een nieuwe aan via je profiel.',
     home: 'Terug naar het begin',

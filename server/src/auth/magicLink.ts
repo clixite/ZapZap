@@ -1,5 +1,5 @@
 import crypto from 'node:crypto';
-import { Router, type Request } from 'express';
+import { Router, type Request, type Response } from 'express';
 import { z } from 'zod';
 import { DEFAULT_AVATAR, type PublicUser } from '@zapzap/shared';
 import { config } from '../config';
@@ -8,8 +8,9 @@ import type { UsersRepo } from '../db/users.repo';
 import { describeError, log } from '../log';
 import type { Mailer } from '../mail/mailer';
 import { neutralPseudo } from '../profile';
-import { bearerUser } from './bearer';
+import { bearerUser, requireUser } from './bearer';
 import { heldUntil, refuseHeld } from './hold';
+import { leaving, type GamesOf } from './leaving';
 import { newUserId, signToken } from './tokens';
 
 /**
@@ -61,8 +62,18 @@ export function proofHash(req: Request): string | null {
   return PROOF.test(proof) ? hashToken(proof) : null;
 }
 
-export function magicLinkRoutes(db: Db, users: UsersRepo, mailer: Mailer): Router {
+export function magicLinkRoutes(db: Db, users: UsersRepo, mailer: Mailer, gamesOf: GamesOf = () => []): Router {
   const router = Router();
+
+  /** Le compte que ce lien ouvre. `null` : il en crée un. */
+  const target = (link: LinkRow): PublicUser | null => {
+    // 1. Un compte porte déjà cet e-mail.
+    const known = users.getByEmail(link.email);
+    if (known) return known;
+    // 2. L'invité qui a demandé le lien.
+    const requester = link.user_id ? users.get(link.user_id) : null;
+    return requester?.isGuest ? requester : null;
+  };
 
   /**
    * Le premier usage : le lien est consommé et le compte existe, ou rien des deux.
@@ -78,18 +89,27 @@ export function magicLinkRoutes(db: Db, users: UsersRepo, mailer: Mailer): Route
       proof,
       link.token_hash,
     );
-    // 1. Un compte porte déjà cet e-mail : connexion.
-    const known = users.getByEmail(link.email);
-    if (known) return known;
-    const requester = link.user_id ? users.get(link.user_id) : null;
-    if (requester?.isGuest) {
-      // 2. Promotion de l'invité : identité, pseudo et statistiques conservés.
-      users.attachEmail(requester.id, link.email);
-      return users.get(requester.id);
-    }
+    const found = target(link);
     // 3. Nouveau compte. Rien de l'adresse dans son nom : toute la table le lit.
-    return users.createWithEmail(newUserId(), pseudo, DEFAULT_AVATAR, link.email);
+    if (!found) return users.createWithEmail(newUserId(), pseudo, DEFAULT_AVATAR, link.email);
+    if (!found.isGuest) return found;
+    // Promotion de l'invité : identité, pseudo et statistiques conservés.
+    users.attachEmail(found.id, link.email);
+    return users.get(found.id);
   });
+
+  /** Ce lien, s'il vaut encore pour cet appareil. */
+  function valid(token: string, proof: string | null): LinkRow | null {
+    const row = db.prepare('SELECT * FROM magic_links WHERE token_hash = ?').get(hashToken(token)) as LinkRow | undefined;
+    if (!row || row.expires_at < Date.now()) return null;
+    return row.used_at === null || (proof !== null && proof === row.proof_hash) ? row : null;
+  }
+
+  /** Déjà servi : le compte que ce lien a ouvert, qui porte l'adresse depuis. Supprimé entre-temps, il ne se recrée pas. */
+  const reopened = (link: LinkRow): PublicUser | null => users.getByEmail(link.email);
+
+  const expired = (res: Response): void =>
+    void res.status(400).json({ error: 'LINK_EXPIRED', message: 'Lien invalide ou expiré.' });
 
   /**
    * L'envoi d'e-mails est-il configuré ?
@@ -166,19 +186,30 @@ export function magicLinkRoutes(db: Db, users: UsersRepo, mailer: Mailer): Route
       return;
     }
     const proof = proofHash(req);
-    const row = db.prepare('SELECT * FROM magic_links WHERE token_hash = ?').get(hashToken(token)) as LinkRow | undefined;
-    let user: PublicUser | null = null;
-    if (row && row.expires_at >= Date.now()) {
-      if (row.used_at === null) user = consume(row, proof, neutralPseudo(req));
-      // Déjà servi : au même appareil, le compte que ce lien a ouvert — il porte
-      // l'adresse depuis. Supprimé entre-temps, il ne se recrée pas.
-      else if (proof !== null && proof === row.proof_hash) user = users.getByEmail(row.email);
-    }
-    if (!user) {
-      res.status(400).json({ error: 'LINK_EXPIRED', message: 'Lien invalide ou expiré.' });
-      return;
-    }
+    const row = valid(token, proof);
+    const user = row && (row.used_at === null ? consume(row, proof, neutralPseudo(req)) : reopened(row));
+    if (!user) return expired(res);
     res.json({ token: signToken(user.id, users.tokensSince(user.id)), user });
+  });
+
+  /**
+   * Avant de remplacer un compte : lequel ce lien ouvre, et ce que l'on quitte.
+   * Ne consomme rien, comme pour un code recopié. Sans identifiant, le compte
+   * n'existe pas encore.
+   */
+  router.post('/auth/link/peek', (req, res) => {
+    const userId = requireUser(req, res, users)?.id;
+    if (!userId) return;
+    const link: unknown = req.body?.link;
+    const row = typeof link === 'string' ? valid(link, proofHash(req)) : null;
+    const found = row && (row.used_at === null ? target(row) : reopened(row));
+    if (!row || (row.used_at !== null && !found)) return expired(res);
+    res.json({
+      opens: found
+        ? { id: found.id, pseudo: found.pseudo, games: users.getStats(found.id).gamesPlayed }
+        : { id: null, pseudo: neutralPseudo(req), games: 0 },
+      here: { id: userId, ...leaving(users, gamesOf, userId) },
+    });
   });
 
   return router;

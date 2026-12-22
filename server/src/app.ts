@@ -14,6 +14,7 @@ import { newUserId, renewedToken, signToken } from './auth/tokens';
 import type { Db } from './db/db';
 import { hashFromName, jpegFromDataUrl } from './db/photos';
 import { UsersRepo } from './db/users.repo';
+import { deleteAccount } from './deleteAccount';
 import { healthRoutes } from './health';
 import { inviteRoutes, type InvitePort } from './invitePreview';
 import { accessGate } from './instance';
@@ -49,6 +50,9 @@ const subscriptionSchema = z.object({
  * photos d'affilée ; une boucle, si, et c'est la tablée qui la recevrait.
  */
 const profileLimiter = new RateLimiter(20, 1 / 3);
+
+/** Ses données : trois fois de suite, puis une toutes les dix minutes. Les réunir relit toutes les parties en cours. */
+const dataLimiter = new RateLimiter(3, 1 / 600);
 
 /**
  * Ce qu'aucune route n'a rattrapé, à poser après la dernière.
@@ -265,6 +269,17 @@ export function createApp(
     res.json({ leaderboard: users.getLeaderboard(userId) });
   });
 
+  /** Tout ce qu'on garde de lui, à emporter. En lignes : c'est quelqu'un qui le lira. */
+  app.get('/api/me/data', (req, res) => {
+    const userId = requireUser(req, res, users)?.id;
+    if (!userId) return;
+    if (!dataLimiter.allow(userId)) {
+      res.status(429).json({ error: 'RATE_LIMITED' });
+      return;
+    }
+    res.type('json').send(JSON.stringify(users.dossier(userId), null, 2));
+  });
+
   /** Mise à jour du profil : pseudo et avatar. */
   app.patch('/api/me', (req, res) => {
     const userId = requireUser(req, res, users)?.id;
@@ -347,8 +362,7 @@ export function createApp(
   app.delete('/api/me', (req, res) => {
     const user = requireSettledUser(req, res, users);
     if (!user) return;
-    users.deleteAccount(user.id);
-    getRooms()?.forgetPlayer(user.id);
+    deleteAccount(users, getRooms(), user.id);
     clearHandoff(req, res);
     res.json({ ok: true });
   });

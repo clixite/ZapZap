@@ -1,5 +1,5 @@
 import { spawn } from 'node:child_process';
-import { existsSync, mkdtempSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join as path } from 'node:path';
@@ -110,6 +110,83 @@ describe('les commandes', () => {
     expect(run('signalements')).toMatch(/^Aucun signalement à traiter\.\n/);
   });
 
+  describe('répondre à quelqu’un', () => {
+    const finished = (code: string, score: number) =>
+      server.users.addHistoryEntry('u_bob', {
+        code,
+        playedAt: NOW,
+        playersCount: 2,
+        myScore: score,
+        myRank: 2,
+        won: false,
+        standings: [{ pseudo: 'Adversaire', avatar: '⚡', score: 3 }, { pseudo: 'bob', avatar: '⚡', score }],
+      });
+
+    it('montre ce que la base sait de lui, sans rien des autres', async () => {
+      const { room } = await seat(server, 'alice', 'bob');
+      finished('WXYZ', 34);
+      server.users.attachEmail('u_bob', 'bob@exemple.test');
+      server.users.moderation.hide('u_bob', 'u_alice');
+      server.users.moderation.pause('u_bob', Date.now() + 86_400_000);
+      report('u_alice', 'name');
+
+      // Une table neuve met jusqu'à deux secondes à s'écrire.
+      const text = await vi.waitFor(() => {
+        expect(run('compte', 'bob@exemple.test')).toContain(room.code);
+        return run('compte', 'bob@exemple.test');
+      }, 4_000);
+      expect(text).toContain('u_bob');
+      expect(text).toContain('bob@exemple.test');
+      expect(text).toMatch(/2026-12-22 20:11 UTC +WXYZ +2e sur 2, 34 points/);
+      expect(text).toMatch(/masqués +1/);
+      expect(text).toMatch(/écarté +jusqu’au/);
+      expect(text).toMatch(/signalé +nom « bob », table KRTL, le 2026-12-22 20:11 UTC/);
+      expect(text).not.toMatch(/alice|Adversaire/);
+    });
+
+    it('dit quand seul le pseudo l’a désigné : n’importe qui peut porter celui-là', async () => {
+      await seat(server, 'alice', 'bob');
+      expect(run('compte', 'bob')).toContain('pas une preuve');
+      expect(run('compte', 'u_bob')).not.toContain('pas une preuve');
+      // Un pseudo peut avoir la forme de l'adresse d'un autre.
+      server.users.updateProfile('u_bob', 'zoe@exemple.test', '⚡');
+      expect(run('compte', 'zoe@exemple.test')).toContain('pas une preuve');
+      server.users.updateProfile('u_alice', 'zoe@exemple.test', '⚡');
+      expect(() => run('supprimer', 'zoe@exemple.test', '--confirmer', 'u_bob')).toThrow('2 comptes s’appellent');
+      expect(server.users.get('u_bob')).not.toBeNull();
+    });
+
+    it('ne supprime rien tant que son identifiant n’est pas retapé', async () => {
+      await seat(server, 'alice', 'bob');
+      server.users.updateProfile('u_bob', 'Joueur 12', '⚡');
+      finished('WXYZ', 34);
+      expect(() => run('supprimer')).toThrow('supprimer <compte>');
+      expect(() => run('supprimer', 'Joueur', '12')).toThrow(/^Rien n’est supprimé\.[^]*u_bob[^]*--confirmer/);
+      expect(() => run('supprimer', 'u_bob')).toThrow('Rien n’est supprimé');
+      expect(() => run('supprimer', 'u_bob', '--confirmer')).toThrow('Rien n’est supprimé');
+      expect(() => run('supprimer', 'Joueur', '12', '--confirmer', 'u_alice')).toThrow('n’est pas celui');
+      expect(() => run('supprimer', 'Joueur', '12', '--confirmer', 'Joueur 12')).toThrow('n’est pas celui');
+      expect(server.users.get('u_bob')).not.toBeNull();
+      expect(server.users.get('u_alice')).not.toBeNull();
+    });
+
+    it('le supprime comme il l’aurait fait lui-même : sa table le voit partir, ses onglets se ferment', async () => {
+      const { players, room } = await seat(server, 'alice', 'bob', 'carl');
+      room.state.players.forEach((p, i) => Object.assign(p, { finishRank: i + 1, totalScore: i }));
+      recordGameOver(server.users, room);
+      server.users.moderation.setEditor('u_bob');
+      const closed = new Promise((resolve) => players[1].socket.once('disconnect', resolve));
+
+      expect(run('supprimer', 'bob', '--confirmer', 'u_bob')).toMatch(/^« bob » \(u_bob\) est supprimé\.[^]*Personne n’est prévenu/);
+      await closed;
+      expect(server.users.get('u_bob')).toBeNull();
+      const seen = await players[0].nextView((view) => view.players[1]!.id !== 'u_bob');
+      expect(JSON.stringify(seen)).not.toContain('bob');
+      expect(JSON.stringify(server.users.getHistory('u_alice'))).not.toContain('bob');
+      expect(() => run('compte', 'bob')).toThrow('Aucun compte');
+    });
+  });
+
   it('refuse sans rien faire ce qu’elle ne comprend pas', async () => {
     await seat(server, 'alice', 'bob');
     expect(() => run('photo', 'u_personne')).toThrow('Aucun joueur');
@@ -162,9 +239,16 @@ describe('la commande, lancée à côté du serveur en marche', () => {
     const me = await fetch(`${server.url}/api/me`, { headers: { authorization: `Bearer ${token}` } });
     expect(await me.json()).toMatchObject({ user: { pseudo: 'Joueur 12' } });
     expect(await command('photo', 'u_personne')).toMatchObject({ status: 1, out: '' });
+    expect((await command('compte', user.id)).out).toContain('Joueur 12');
+    expect(await command('supprimer', 'Joueur 12')).toMatchObject({ status: 1, out: '' });
+    expect(await command('supprimer', 'Joueur 12', '--confirmer', user.id)).toMatchObject({ status: 0, err: '' });
+    expect((await fetch(`${server.url}/api/me`, { headers: { authorization: `Bearer ${token}` } })).status).toBe(401);
+    // Comme depuis l'application : une sauvegarde remise en service ne le ramènera pas.
+    expect(readFileSync(path(dir, 'comptes-supprimes.txt'), 'utf8')).toMatch(/^\n\d{4}-\d{2}-\d{2} [0-9a-f]{32}$/);
     // Rien de tout cela n'est écrit au journal avec un nom.
     expect(server.output()).toContain('moderation');
     expect(server.output()).not.toMatch(/GrosMot|Joueur 12|u_personne/);
+    expect(server.output()).not.toContain(user.id);
 
     expect(await server.stop('SIGTERM')).toBe(0);
     expect(existsSync(door)).toBe(false);

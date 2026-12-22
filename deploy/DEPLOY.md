@@ -312,6 +312,56 @@ un nom ou une autre photo, écarté ou non. Les sauvegardes déjà faites garden
 anciens jusqu'à leur remplacement. Ne copiez pas la liste dans un ticket : elle
 contient des pseudos.
 
+## Répondre à un joueur
+
+« Que savez-vous de moi ? », « effacez mon compte » : **s'il peut encore ouvrir le
+jeu, il n'a pas besoin de vous.** « Supprimer mon compte » est au bas de son profil,
+et c'est la voie la plus sûre : le jeu n'efface que le compte ouvert devant lui.
+Pour les autres :
+
+```bash
+docker exec zapzap node deploy/moderation.mjs compte    zoe@exemple.fr                  # ou son identifiant, ou son pseudo
+docker exec zapzap node deploy/moderation.mjs supprimer zoe@exemple.fr                  # montre le compte, n'efface rien
+docker exec zapzap node deploy/moderation.mjs supprimer zoe@exemple.fr --confirmer u_5d0e…   # l'efface
+```
+
+**D'abord, savoir qui demande.** Un surnom ne prouve rien. Deux joueurs peuvent
+porter le même, et ceux qui ont joué avec quelqu'un connaissent son surnom, son
+avatar, sa photo, ses scores, le code et l'heure de leurs parties : un adversaire
+fâché a de quoi écrire une demande très convaincante. C'est ainsi qu'on supprime
+le compte d'un autre.
+
+1. **Le compte a une adresse** (`compte` l'affiche). Écrivez à cette adresse-là, et
+   non à celle qui vous écrit, puis attendez la réponse. L'expéditeur d'un e-mail
+   se falsifie ; pour lire le vôtre, il faut avoir la boîte. Si la commande précise
+   « trouvé par son pseudo seulement », c'est que personne n'a rattaché cette
+   adresse : quelqu'un l'a prise pour surnom.
+2. **Pas d'adresse, mais il ouvre encore le jeu.** Demandez-lui de prendre quelques
+   minutes un surnom que vous inventez, « Citron 4817 » par exemple, puis tapez
+   `compte Citron 4817`. Vous avez le bon compte, et la preuve qu'il le tient. C'est
+   aussi ce qui départage deux homonymes.
+3. **Ni adresse, ni appareil.** Il ne reste que ce que ses adversaires ignorent :
+   combien de parties il a jouées en tout, quand il a commencé, quand il est venu
+   pour la dernière fois, des parties contre des gens qui ne se connaissent pas.
+   Posez la question sans dire ce que vous lisez, ni si une réponse était presque
+   bonne. Et regardez « vu le » : un compte qui a servi depuis la perte du téléphone
+   est entre les mains de quelqu'un.
+
+**Dans le doute, ne supprimez pas**, et n'envoyez rien : répondez que vous ne pouvez
+pas reconnaître son compte. Un compte gardé à tort peut s'effacer demain ; un compte
+effacé à tort ne revient pas. Les termes de cette réponse, et le délai pour la
+donner, sont à valider par un juriste.
+
+**`compte`** donne tout ce que la base garde de lui, sans nommer aucun autre joueur.
+Une fois sûr de qui demande, vous pouvez lui envoyer ce texte, sauf sa fin, « Pour
+vous seul » : les signalements reçus, dont la date et la table diraient souvent
+l'auteur. Il ne parle ni du journal, qui ne nomme personne, ni des sauvegardes.
+
+**`supprimer`** fait ce que fait le bouton du profil : ses parties en cours sont
+abandonnées, et son nom disparaît de celles des autres. Les sauvegardes déjà faites
+peuvent encore le contenir ; en remettre une en service l'efface de nouveau au
+démarrage. Rien de tout cela n'écrit au journal de qui il s'agit.
+
 ## Abandonner les droits de root
 
 Le serveur tourne en root dans son conteneur, sans les capacités dont il n'a pas
