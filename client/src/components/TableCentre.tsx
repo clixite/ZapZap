@@ -116,6 +116,7 @@ export function TableCentre({
         x={fan.x}
         y={layout.discard.y}
         labelW={fan.labelW}
+        labelDx={fan.labelX - fan.x}
         slotH={layout.cardH + STACK_LIFT}
         showLabel={layout.showPileLabels}
         /*
@@ -333,6 +334,7 @@ function Pile({
   x,
   y,
   labelW = 144,
+  labelDx = 0,
   slotH,
   showLabel,
   label,
@@ -343,6 +345,8 @@ function Pile({
   y: number;
   /** Au-delà, l'étiquette passerait sur celle du tas voisin. */
   labelW?: number;
+  /** Écart entre le milieu de l'étiquette et celui du tas. */
+  labelDx?: number;
   /** Voir `showPileLabels` : sur un feutre court, l'étiquette gêne plus qu'elle n'aide. */
   showLabel: boolean;
   /**
@@ -381,7 +385,7 @@ function Pile({
         className={`flex h-[13px] items-center gap-1.5 text-[11px] leading-[13px] font-medium tracking-wide whitespace-nowrap text-paper-100 ${
           showLabel ? '' : 'sr-only'
         }`}
-        style={{ maxWidth: Math.min(144, labelW) }}
+        style={{ maxWidth: Math.min(144, labelW), transform: labelDx ? `translateX(${labelDx}px)` : undefined }}
       >
         {label}
       </span>

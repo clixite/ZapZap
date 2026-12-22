@@ -149,15 +149,12 @@ function Seat({
 
   return (
     <div
-      className="absolute flex flex-col items-center transition-opacity duration-300"
+      className="absolute flex flex-col items-center"
       style={{
         left: x,
         top: y,
         width: layout.seatW,
         transform: 'translate(-50%, -50%)',
-        // Le joueur actif est le seul à pleine intensité : la table se lit d'un
-        // coup d'œil, sans chercher lequel des cinq avatars est allumé.
-        opacity: round === null || isPending ? 1 : 0.62,
       }}
     >
       <div className="relative">
@@ -173,11 +170,15 @@ function Seat({
         )}
         {/* La lueur vit sur une enveloppe : `Avatar` rogne ce qui dépasse de sa pastille. */}
         <div
-          className={`flex rounded-full ${isPending ? 'zz-turn' : ''}`}
+          className={`flex rounded-full transition-opacity duration-300 ${isPending ? 'zz-turn' : ''}`}
           style={{
             // Un joueur absent est estompé : la table doit voir qu'on l'attend
-            // pour rien plutôt que de croire qu'il réfléchit.
-            opacity: player.away || (!player.connected && !isBotId(player.id)) ? 0.45 : 1,
+            // pour rien plutôt que de croire qu'il réfléchit. Et le joueur actif
+            // est le seul visage à pleine intensité : la table se lit d'un coup
+            // d'œil. Seul le visage s'éteint : son nom, son score et ses cartes se
+            // lisent surtout pendant le tour des autres.
+            opacity:
+              player.away || (!player.connected && !isBotId(player.id)) ? 0.4 : round === null || isPending ? 1 : 0.62,
           }}
         >
           <Avatar emoji={player.avatar} photo={player.photo} size={layout.avatar} />
@@ -234,9 +235,9 @@ function Seat({
         <span
           // `mt-2` et non `mt-1` : la pastille du nombre de cartes déborde sous
           // l'avatar, et le pseudo du joueur actif — désormais sur fond plein —
-          // venait la chevaucher.
-          className={`mt-2 max-w-full truncate rounded-full px-1.5 text-[11px] ${
-            isPending ? 'bg-volt-500 font-bold text-storm-950' : 'text-paper-100'
+          // venait la chevaucher. Sans fond, pas de marge : deux lettres de plus.
+          className={`mt-2 max-w-full truncate text-[11px] leading-4 ${
+            isPending ? 'rounded-full bg-volt-500 px-1 font-bold text-storm-950' : 'text-paper-100'
           }`}
         >
           {player.pseudo}
@@ -257,7 +258,7 @@ function Seat({
         30 points, soit exactement ce qu'une annonce ratée coûte.
       */}
       <span
-        className={`rounded-full px-1.5 text-[10px] ${
+        className={`rounded-full px-1.5 text-xs leading-4 whitespace-nowrap ${layout.showName ? '' : 'mt-2'} ${
           player.eliminated
             ? 'text-paper-300'
             : ELIMINATION_SCORE - player.totalScore <= 15
