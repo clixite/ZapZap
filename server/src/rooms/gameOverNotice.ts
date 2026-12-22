@@ -16,6 +16,8 @@ interface GameOverText {
   /** « Table ABCD », comme pour « c'est à vous ». */
   table: string;
   won: string;
+  /** Premier à égalité : ils sont plusieurs à gagner. */
+  shared: string;
   ranked: (rank: number, total: number) => string;
 }
 
@@ -26,38 +28,45 @@ const TEXTS: Record<(typeof PUSH_LOCALES)[number], GameOverText> = {
     over: 'partie skončila',
     table: 'Stůl',
     won: 'výhra je tvoje!',
+    shared: 'společná výhra!',
     // « ze dvou, ze tří, ze čtyř, ze šesti », mais « z pěti ».
     ranked: (rank, total) => `${rank}. místo ${total === 5 ? 'z' : 'ze'} ${total}.`,
   },
-  da: { over: 'spillet er slut', table: 'Bord', won: 'du vandt!', ranked: (r, n) => `nr. ${r} af ${n}.` },
-  de: { over: 'die Partie ist zu Ende', table: 'Tisch', won: 'du hast gewonnen!', ranked: (r, n) => `Platz ${r} von ${n}.` },
+  da: { over: 'spillet er slut', table: 'Bord', won: 'du vandt!', shared: 'delt sejr!', ranked: (r, n) => `nr. ${r} af ${n}.` },
+  de: { over: 'die Partie ist zu Ende', table: 'Tisch', won: 'du hast gewonnen!', shared: 'geteilter Sieg!', ranked: (r, n) => `Platz ${r} von ${n}.` },
   en: {
     over: 'the game is over',
     table: 'Table',
     won: 'you won!',
+    shared: 'a shared win!',
     ranked: (rank, total) =>
       `you finished ${rank}${EN_ORDINALS[new Intl.PluralRules('en', { type: 'ordinal' }).select(rank)] ?? 'th'} of ${total}.`,
   },
-  es: { over: 'la partida ha terminado', table: 'Mesa', won: '¡has ganado!', ranked: (r, n) => `has quedado ${r}.º de ${n}.` },
-  fi: { over: 'peli on päättynyt', table: 'Pöytä', won: 'voitit!', ranked: (r, n) => `sijoituksesi: ${r}/${n}.` },
-  fr: { over: 'la partie est finie', table: 'Table', won: 'vous avez gagné !', ranked: (r, n) => `vous finissez ${r}ᵉ sur ${n}.` },
-  it: { over: 'la partita è finita', table: 'Tavolo', won: 'hai vinto!', ranked: (r, n) => `sei ${r}º su ${n}.` },
-  nl: { over: 'het spel is afgelopen', table: 'Tafel', won: 'je hebt gewonnen!', ranked: (r, n) => `je bent ${r}e van de ${n}.` },
-  pl: { over: 'partia zakończona', table: 'Stół', won: 'wygrana jest twoja!', ranked: (r, n) => `${r}. miejsce na ${n}.` },
-  pt: { over: 'o jogo acabou', table: 'Mesa', won: 'ganhou!', ranked: (r, n) => `ficou em ${r}.º de ${n}.` },
-  ro: { over: 'partida s-a terminat', table: 'Masa', won: 'ai câștigat!', ranked: (r, n) => `ești pe locul ${r} din ${n}.` },
-  sv: { over: 'partiet är slut', table: 'Bord', won: 'du vann!', ranked: (r, n) => `du kom på plats ${r} av ${n}.` },
+  es: { over: 'la partida ha terminado', table: 'Mesa', won: '¡has ganado!', shared: '¡victoria compartida!', ranked: (r, n) => `has quedado ${r}.º de ${n}.` },
+  fi: { over: 'peli on päättynyt', table: 'Pöytä', won: 'voitit!', shared: 'jaettu voitto!', ranked: (r, n) => `sijoituksesi: ${r}/${n}.` },
+  fr: { over: 'la partie est finie', table: 'Table', won: 'vous avez gagné !', shared: 'victoire partagée !', ranked: (r, n) => `vous finissez ${r}ᵉ sur ${n}.` },
+  it: { over: 'la partita è finita', table: 'Tavolo', won: 'hai vinto!', shared: 'vittoria condivisa!', ranked: (r, n) => `sei ${r}º su ${n}.` },
+  nl: { over: 'het spel is afgelopen', table: 'Tafel', won: 'je hebt gewonnen!', shared: 'een gedeelde overwinning!', ranked: (r, n) => `je bent ${r}e van de ${n}.` },
+  pl: { over: 'partia zakończona', table: 'Stół', won: 'wygrana jest twoja!', shared: 'wspólna wygrana!', ranked: (r, n) => `${r}. miejsce na ${n}.` },
+  pt: { over: 'o jogo acabou', table: 'Mesa', won: 'ganhou!', shared: 'vitória partilhada!', ranked: (r, n) => `ficou em ${r}.º de ${n}.` },
+  ro: { over: 'partida s-a terminat', table: 'Masa', won: 'ai câștigat!', shared: 'victorie împărțită!', ranked: (r, n) => `ești pe locul ${r} din ${n}.` },
+  sv: { over: 'partiet är slut', table: 'Bord', won: 'du vann!', shared: 'delad seger!', ranked: (r, n) => `du kom på plats ${r} av ${n}.` },
 };
 
 /**
  * Le lien mène à l'historique, pas à la table : une partie finie que personne ne
  * regarde est rangée dans la minute, et son code resservira.
  */
-export function gameOverMessage(rawLocale: string, code: string, rank: number, total: number): PushPayload {
+export function gameOverMessage(
+  rawLocale: string,
+  code: string,
+  { rank, total, shared }: { rank: number; total: number; shared: boolean },
+): PushPayload {
   const text = TEXTS[pushLocale(rawLocale)];
+  const won = shared ? text.shared : text.won;
   return {
     title: `ZapZap — ${text.over}`,
-    body: `${text.table} ${code} — ${rank === 1 ? text.won : text.ranked(rank, total)}`,
+    body: `${text.table} ${code} — ${rank === 1 ? won : text.ranked(rank, total)}`,
     url: '/historique',
   };
 }
@@ -81,9 +90,10 @@ export function notifyGameOver(
   awaiting: (playerId: string) => Compose | null,
 ): void {
   if (pace !== 'async') return;
+  const shared = players.filter((p) => p.finishRank === 1).length > 1;
   for (const { id, connected, forfeited, finishRank } of players) {
     if (isBotId(id) || connected || forfeited || finishRank === undefined) continue;
-    const compose: Compose = (locale) => gameOverMessage(locale, code, finishRank, players.length);
+    const compose: Compose = (locale) => gameOverMessage(locale, code, { rank: finishRank, total: players.length, shared });
     push
       .notify(id, compose, () => awaiting(id) ?? compose)
       .catch((error) => console.error('[push] notification impossible :', error));

@@ -61,11 +61,15 @@ function game(pace: GamePace = 'async'): Room {
   return room;
 }
 
-/** Quelqu'un passe la barre des cent points : la partie s'arrête pour tous. */
-function finish(room: Room, scores = [0, 20, 40, 200]): void {
-  room.state.players.forEach((p, i) => (p.totalScore = scores[i]));
+/** Quelqu'un passe la barre des cent points : la partie s'arrête pour tous, à ces totaux. */
+function finish(room: Room, totals = [0, 20, 40, 200]): void {
   bringToScoring(room);
-  if (room.state.phase !== 'game-over') room.apply({ type: 'NEXT_ROUND', playerId: room.state.hostId });
+  // Après le décompte : les mains distribuées au hasard y ajoutent leurs points.
+  room.state.players.forEach((p, i) => {
+    p.totalScore = totals[i]!;
+    p.eliminated ||= p.totalScore > 100;
+  });
+  room.apply({ type: 'NEXT_ROUND', playerId: room.state.hostId });
   expect(room.state.phase).toBe('game-over');
 }
 const flush = () => vi.advanceTimersByTimeAsync(0);
@@ -80,6 +84,17 @@ describe('la fin d’une partie « chacun son heure »', () => {
     expect(sent.sort((a, b) => a.to.localeCompare(b.to))).toEqual([
       { to: 'bob', title: 'ZapZap — het spel is afgelopen', body: `Tafel ${room.code} — je bent 2e van de 4.`, url: '/historique' },
       { to: 'carl', title: 'ZapZap — the game is over', body: `Table ${room.code} — you finished 3rd of 4.`, url: '/historique' },
+    ]);
+  });
+
+  it('dit la victoire partagée à ceux qui ont gagné à égalité', async () => {
+    const room = game();
+    finish(room, [150, 0, 0, 150]);
+    await flush();
+    expect(room.state.players.map((p) => p.finishRank)).toEqual([3, 1, 1, 3]);
+    expect(sent.map(({ to, body }) => `${to} ${body}`).sort()).toEqual([
+      `bob Tafel ${room.code} — een gedeelde overwinning!`,
+      `carl Table ${room.code} — a shared win!`,
     ]);
   });
 
@@ -133,11 +148,15 @@ describe('la fin d’une partie « chacun son heure »', () => {
   });
 
   it.each([...LOCALES])('nomme la table, le rang et la victoire — %s', (locale) => {
-    const second = gameOverMessage(locale, 'ABCD', 2, 5);
-    const won = gameOverMessage(locale, 'ABCD', 1, 5);
+    const message = (rank: number, shared = false) => gameOverMessage(locale, 'ABCD', { rank, total: 5, shared });
+    const [second, won, tied] = [message(2), message(1), message(1, true)];
     expect(second.body).toMatch(/ABCD.*2.*5/);
     expect(won.body).toContain('ABCD');
     expect(won.body).not.toMatch(/[15]/);
-    if (locale !== 'fr') expect(second.title).not.toBe(gameOverMessage('fr', 'ABCD', 2, 5).title);
+    expect(tied.body).toContain('ABCD');
+    expect(tied.body).not.toBe(won.body);
+    // Seuls les premiers partagent une victoire : ailleurs, le rang suffit.
+    expect(message(2, true)).toEqual(second);
+    if (locale !== 'fr') expect(second.title).not.toBe(gameOverMessage('fr', 'ABCD', { rank: 2, total: 5, shared: false }).title);
   });
 });
