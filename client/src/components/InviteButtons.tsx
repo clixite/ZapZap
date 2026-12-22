@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { useT } from '../i18n';
+import { useLocale, useT } from '../i18n';
+import { inviteUrl } from '../invite';
 
 /**
  * Inviter, par le canal que la tablée utilise déjà.
@@ -11,7 +12,7 @@ import { useT } from '../i18n';
 export function InviteButtons({ code }: { code: string }) {
   const t = useT();
   const [copied, setCopied] = useState(false);
-  const url = `${location.origin}/j/${code}`;
+  const url = inviteUrl(location.origin, code, useLocale());
   const text = t.invite.text(code);
   const message = `${text} — ${url}`;
 

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import type { Locale } from './i18n';
 
 export const CODE_LENGTH = 4;
 
@@ -16,6 +17,16 @@ export function readCode(raw: string): string {
     .toUpperCase()
     .replace(/[^A-Z]/g, '')
     .slice(0, CODE_LENGTH);
+}
+
+/**
+ * Le lien à envoyer.
+ *
+ * Il porte la langue de celui qui invite : le robot de la messagerie, qui en
+ * fabrique l'aperçu, n'a aucun autre moyen de la connaître.
+ */
+export function inviteUrl(origin: string, code: string, locale: Locale): string {
+  return `${origin}/j/${code}${locale === 'fr' ? '' : `?l=${locale}`}`;
 }
 
 export type InviteStatus = 'open' | 'full' | 'started' | 'unknown';

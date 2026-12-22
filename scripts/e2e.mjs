@@ -689,7 +689,16 @@ story('invité sans compte', async () => {
 
   const context = await newContext();
   const guest = await context.newPage();
-  await guest.goto(`/j/${code}`);
+
+  // Ce que lit la messagerie : l'en-tête de la page, sans exécuter une ligne de script.
+  const preview = await (await guest.request.get(`/j/${code}`)).text();
+  const image = preview.match(/property="og:image" content="([^"]+)"/)?.[1];
+  check(preview.includes(`content="Rejoignez la table ${code} sur ZapZap"`), 'l’aperçu du lien nomme la table');
+  check(!preview.includes('Inviteur'), 'l’aperçu ne donne le nom de personne');
+  const picture = image ? await guest.request.get(new URL(image).pathname) : null;
+  check(/^https?:/.test(image ?? '') && picture?.headers()['content-type'] === 'image/jpeg', 'son image existe, en adresse absolue');
+
+  await guest.goto(`/j/${code}?l=nl`);
   check(
     await eventuallyVisible(guest.getByText(`Vous êtes invité à la table`), 10_000),
     'le lien d’invitation propose de créer un compte, en nommant la table',
