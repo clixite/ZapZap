@@ -98,4 +98,23 @@ describe('une fenêtre modale', () => {
     press('Tab');
     expect(doc.activeElement).toBe(buttons[0]);
   });
+
+  it('laisse le clavier à la dernière ouverte, quand deux se superposent', () => {
+    const below = open();
+    const above = open();
+    const [first, second] = [vi.fn(), vi.fn()];
+    below.view.update({ onClose: first });
+    above.view.update({ onClose: second });
+
+    above.buttons[0].focus();
+    moves = [];
+    press('Tab');
+    expect(moves).toEqual([]);
+    press('Escape');
+    expect([first, second].map((close) => close.mock.calls.length)).toEqual([0, 1]);
+
+    above.view.unmount();
+    press('Escape');
+    expect(first).toHaveBeenCalledTimes(1);
+  });
 });

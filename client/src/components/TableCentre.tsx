@@ -95,19 +95,19 @@ export function TableCentre({
 
   /** Une suite trop serrée pour le doigt, dépliée en grand le temps de choisir. */
   const crowded = canDraw && fan.tight;
-  const [spread, setSpread] = useState(false);
+  const [spread, setSpread] = useState<string | null>(null);
   const [settling, setSettling] = useState(false);
   // Le tour est passé : la suite suivante ne doit pas se déplier toute seule.
-  if (spread && !crowded) setSpread(false);
-  const unfold = () => {
+  if (spread !== null && !crowded) setSpread(null);
+  const unfold = (id: string) => {
     vibrate('tap');
-    setSpread(true);
+    setSpread(id);
     setSettling(true);
     timers.set('settle', SETTLE_MS, () => setSettling(false));
   };
   const take = (id: string) => {
     if (settling) return;
-    setSpread(false);
+    setSpread(null);
     onDrawDiscard(id);
   };
 
@@ -240,8 +240,9 @@ export function TableCentre({
                       width={fan.cardW}
                       takeable={free}
                       blocked={canDraw && !free}
+                      opens={free && crowded}
                       shaking={shaking === id}
-                      onTouch={() => (!free ? explain(id) : crowded ? unfold() : onDrawDiscard(id))}
+                      onTouch={() => (!free ? explain(id) : crowded ? unfold(id) : onDrawDiscard(id))}
                       onShaken={() => setShaking(null)}
                     />
                   </span>
@@ -255,12 +256,13 @@ export function TableCentre({
 
       {endsOnly && <Why layout={layout} x={fan.x} below={fan.bottom} text={asked ? t.felt.onlyEnds : null} />}
 
-      {crowded && spread && (
+      {crowded && spread !== null && (
         <RunSpread
           layout={layout}
           cards={discardCards.filter((card) => takeable.has(cardId(card)))}
+          touched={spread}
           onTake={take}
-          onClose={() => settling || setSpread(false)}
+          onClose={() => settling || setSpread(null)}
         />
       )}
     </>
@@ -272,6 +274,7 @@ function DiscardCard({
   width,
   takeable,
   blocked,
+  opens,
   shaking,
   onTouch,
   onShaken,
@@ -281,6 +284,8 @@ function DiscardCard({
   takeable: boolean;
   /** Le milieu d'une suite : visible, touchable, pas prenable. */
   blocked: boolean;
+  /** Une suite serrée : la toucher la déplie, on choisit ensuite. */
+  opens: boolean;
   shaking: boolean;
   onTouch: () => void;
   onShaken: () => void;
@@ -296,8 +301,9 @@ function DiscardCard({
         width={width}
         muted={blocked}
         onClick={takeable || blocked ? onTouch : undefined}
+        opens={opens}
         // « Dame de trèfle » seul, à côté de la pioche, ne dit pas qu'on peut la prendre.
-        label={takeable ? t.spoken.take(describeCard(card)) : undefined}
+        label={takeable && !opens ? t.spoken.take(describeCard(card)) : undefined}
       />
     </span>
   );

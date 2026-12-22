@@ -211,11 +211,15 @@ export interface CardFaceProps {
   /** Rend la carte cliquable au clavier et annonce son rôle. */
   label?: string;
   disabled?: boolean;
+  /** Toucher cette carte ouvre un choix, au lieu de la prendre. */
+  opens?: boolean;
+  /** Reçoit le focus quand la fenêtre qui la contient s'ouvre — voir `useModal`. */
+  autofocus?: boolean;
   /** Dans un groupe parcouru aux flèches, une seule carte est un arrêt de Tab. */
   tabIndex?: number;
 }
 
-export function CardFace({ card, width, selected, dimmed, muted, onClick, label, disabled, tabIndex }: CardFaceProps) {
+export function CardFace({ card, width, selected, dimmed, muted, onClick, label, disabled, opens, autofocus, tabIndex }: CardFaceProps) {
   const height = width * 1.5;
   // L'encre fonce avec le carton : le rang d'une carte hors jeu se lit encore.
   const ink = muted ? `color-mix(in srgb, ${inkFor(card)} 55%, var(--color-storm-950))` : inkFor(card);
@@ -238,8 +242,6 @@ export function CardFace({ card, width, selected, dimmed, muted, onClick, label,
         muted ? 'bg-paper-muted' : 'bg-paper-50'
       }`}
       style={{ color: ink, fontSize: width * 0.3 }}
-      // Tout est dans le nom de la carte : « As », et non « A ».
-      aria-hidden="true"
     >
       <span className="flex shrink-0 items-baseline gap-[0.08em] font-display leading-none font-bold">
         {rankLabel(card)}
@@ -312,12 +314,14 @@ export function CardFace({ card, width, selected, dimmed, muted, onClick, label,
       type="button"
       data-card={cardId(card)}
       data-dimmed={dimmed || undefined}
+      data-autofocus={autofocus || undefined}
       onClick={onClick}
       disabled={disabled}
       tabIndex={tabIndex}
       aria-pressed={selected}
       // Touchable pour s'expliquer, pas pour se laisser prendre.
       aria-disabled={muted}
+      aria-haspopup={opens ? 'dialog' : undefined}
       aria-label={name}
       className="block rounded-[7%/4.7%] transition-[filter,opacity] duration-150 active:brightness-95 disabled:cursor-not-allowed"
       style={style}
