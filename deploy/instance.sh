@@ -40,6 +40,9 @@ case "$INSTANCE" in
     DOMAIN="${DOMAIN:-zapzap-preprod.clixite-prod.cloud}"
     # Sous le dossier de la production : c'est le seul que le déployeur monte.
     BACKUP_DIR="${BACKUP_DIR:-/var/backups/zapzap/preprod}"
+    # Le contrôle à chaud efface son compte en partant : ici, une base sans personne
+    # est normale, et ne doit pas interdire la mise à jour suivante.
+    export ALLOW_EMPTY="${ALLOW_EMPTY:-1}"
     export CONTAINER_NAME="$CONTAINER" PREPROD_PORT="$PORT" PREPROD_DOMAIN="$DOMAIN"
     # Réclamé par le fichier de production, dont celui-ci hérite, et aussitôt
     # remplacé. Le .env.preprod ne le définit pas, à dessein : lancé par erreur avec

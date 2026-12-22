@@ -31,7 +31,7 @@ case "$1 $2" in
       zapzap-preprod\\ *.Image*) echo sha256:essayee ;;
     esac ;;
   "ps -a") [[ "$*" != *volume=emprunte* ]] || echo zapzap ;;
-  "tag sha256:essayee") echo sha256:essayee > "$TRACE.promue" ;;
+  "tag sha256:essayee") [[ "$3" != zapzap:latest ]] || echo sha256:essayee > "$TRACE.promue" ;;
   "run --rm")
     [[ "$*" != *REPORT* ]] || { printf base; printf 'REPORT %s 3 1\\n' "$(printf base | sha256sum | cut -d' ' -f1)" >&2; } ;;
 esac
@@ -141,6 +141,16 @@ describe.skipIf(!usable)('deux instances côte à côte', () => {
     expect(changes.filter((line) => line.includes('compose'))).toHaveLength(2);
     for (const line of changes) expect(line).toMatch(/-p zapzap-preprod |zapzap-preprod:avant-/);
     expect(existsSync(join(app, 'copies'))).toBe(true);
+  });
+
+  it('une base sans compte n’arrête que la production', () => {
+    // La préproduction est vide après chaque contrôle ; la production ne l'est jamais.
+    const empty = readFileSync(join(app, 'bin', 'docker'), 'utf8').replace('REPORT %s 3 1', 'REPORT %s 0 0');
+    writeFileSync(join(app, 'bin', 'docker'), empty);
+    expect(deployer({ ACTION: 'preprod' }).status).toBe(0);
+    const { status, output } = deployer({ ACTION: 'promouvoir' });
+    expect(output).toContain('Pas de sauvegarde, pas de mise à jour');
+    expect(status).toBe(1);
   });
 
   it.each([
