@@ -5,6 +5,8 @@ import { t } from './i18n';
 export type GameSocket = Socket<ServerToClientEvents, ClientToServerEvents>;
 
 let socket: GameSocket | null = null;
+/** La connexion a-t-elle déjà abouti une fois ? Sépare « elle s'ouvre » de « elle est coupée ». */
+let opened = false;
 
 /**
  * La connexion temps réel, unique pour toute l'application.
@@ -23,7 +25,7 @@ export function connectSocket(token: string, restart = false): GameSocket {
     if (!socket.connected) socket.connect();
     return socket;
   }
-  socket = io({
+  const created: GameSocket = io({
     auth: { token },
     transports: ['websocket', 'polling'],
     // Un téléphone qui change de réseau doit réessayer sans se décourager :
@@ -32,7 +34,23 @@ export function connectSocket(token: string, restart = false): GameSocket {
     reconnectionDelay: 500,
     reconnectionDelayMax: 5_000,
   });
-  return socket;
+  created.on('connect', () => {
+    opened = true;
+  });
+  /*
+   * Rien de ce qui a été demandé avant une coupure ne part après elle.
+   *
+   * socket.io garde en file ce qu'il n'a pas pu envoyer et le vide à la
+   * reconnexion, avant même de nous prévenir — donc avant qu'on ait redit au
+   * serveur quelle table on regarde. Un coup pouvait ainsi se jouer après avoir
+   * été annoncé comme perdu, et sur une autre table. La file vidée ici, les
+   * demandes en cours échouent aussitôt au lieu d'attendre leur délai.
+   */
+  created.on('disconnect', () => {
+    created.sendBuffer = [];
+  });
+  socket = created;
+  return created;
 }
 
 export function getSocket(): GameSocket | null {
@@ -41,7 +59,19 @@ export function getSocket(): GameSocket | null {
 
 /** Raccrocher. L'objet reste : la prochaine session le reprendra. */
 export function closeSocket(): void {
+  opened = false;
   socket?.disconnect();
+}
+
+/**
+ * Abandonner une connexion ouverte en apparence, morte en fait.
+ *
+ * socket.io met jusqu'à quarante-cinq secondes à s'apercevoir qu'un réseau ne
+ * porte plus rien. On referme sous lui : il se reconnecte à son rythme, avec
+ * l'étalement qui évite que tout le monde revienne à la même seconde.
+ */
+export function dropConnection(): void {
+  socket?.io.engine.close();
 }
 
 /**
@@ -50,27 +80,53 @@ export function closeSocket(): void {
  * Le délai n'est pas une précaution de style : sans lui, un paquet perdu laisse
  * un bouton qui tourne indéfiniment, et le joueur ne sait pas si son coup est
  * passé.
+ *
+ * Hors connexion, on répond `OFFLINE` tout de suite et rien n'est émis : un
+ * geste annoncé comme perdu ne doit pas se jouer plus tard. Seule exception,
+ * l'ouverture de l'application, où la connexion est en train de s'établir : on
+ * attend qu'elle aboutisse ou échoue, sans rien mettre en file.
  */
 export function request<T>(event: keyof ClientToServerEvents, payload?: unknown, timeoutMs = 8_000): Promise<Ack<T>> {
-  return new Promise((resolve) => {
-    const current = socket;
-    if (!current) {
-      resolve({ ok: false, error: { code: 'INVALID_TOKEN', message: 'Pas de connexion au serveur.' } });
-      return;
-    }
-    let settled = false;
-    const done = (res: Ack<T>) => {
-      if (settled) return;
-      settled = true;
-      clearTimeout(timer);
-      resolve(res);
-    };
-    const timer = setTimeout(
-      () => done({ ok: false, error: { code: 'TIMEOUT', message: t().errors.TIMEOUT } }),
-      timeoutMs,
-    );
+  const current = socket;
+  if (current?.connected) return deliver(current, event, payload, timeoutMs);
+  if (!current || opened || !current.active) return Promise.resolve(failed('OFFLINE'));
+  return opening(current, timeoutMs).then((ready) =>
+    ready ? deliver<T>(current, event, payload, timeoutMs) : failed('OFFLINE'),
+  );
+}
 
-    if (payload === undefined) (current as unknown as { emit: Function }).emit(event, done);
-    else (current as unknown as { emit: Function }).emit(event, payload, done);
+function failed(code: 'OFFLINE' | 'TIMEOUT'): Ack<never> {
+  return { ok: false, error: { code, message: t().errors[code] } };
+}
+
+/** L'issue de la première connexion : aboutie, ou non. */
+function opening(current: GameSocket, timeoutMs: number): Promise<boolean> {
+  return new Promise((resolve) => {
+    const settle = (ready: boolean) => {
+      clearTimeout(timer);
+      current.off('connect', onConnect);
+      current.off('connect_error', onError);
+      resolve(ready);
+    };
+    const onConnect = () => settle(true);
+    const onError = () => settle(false);
+    const timer = setTimeout(onError, timeoutMs);
+    current.on('connect', onConnect);
+    current.on('connect_error', onError);
+  });
+}
+
+function deliver<T>(
+  current: GameSocket,
+  event: keyof ClientToServerEvents,
+  payload: unknown,
+  timeoutMs: number,
+): Promise<Ack<T>> {
+  return new Promise((resolve) => {
+    const done = (lost: Error | null, res: Ack<T>) =>
+      resolve(lost ? failed(current.connected ? 'TIMEOUT' : 'OFFLINE') : res);
+    const emitter = current.timeout(timeoutMs) as unknown as { emit: Function };
+    if (payload === undefined) emitter.emit(event, done);
+    else emitter.emit(event, payload, done);
   });
 }

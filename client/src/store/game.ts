@@ -1,8 +1,9 @@
 import { useEffect } from 'react';
 import { create } from 'zustand';
-import type { CardId, GameView, TransientEvent } from '@zapzap/shared';
+import type { CardId, ErrorCode, GameView, TransientEvent } from '@zapzap/shared';
 import { vibrate } from '../haptics';
-import { getSocket, request } from '../socket';
+import { t } from '../i18n';
+import { dropConnection, getSocket, request } from '../socket';
 import { applyPending, type Pending } from './optimistic';
 import { useSession } from './session';
 
@@ -46,6 +47,52 @@ interface GameStore {
   /** Un coup de jeu, montré immédiatement puis confirmé (ou repris) par le serveur. */
   play: (event: Parameters<typeof request>[0], payload: unknown, pending: Pending) => Promise<boolean>;
   clear: () => void;
+}
+
+/** L'instant de la partie : deux vues de même empreinte montrent la même situation. */
+function moment(view: GameView | null): string {
+  const me = view?.players.find((p) => p.id === view.you);
+  const round = view?.round;
+  return JSON.stringify([
+    view?.phase,
+    view?.roundIndex,
+    round?.turnsPlayed,
+    round?.currentSeat,
+    round?.turnStep,
+    me?.away,
+    me?.eliminated,
+  ]);
+}
+
+/**
+ * Demander, et savoir.
+ *
+ * Un silence du serveur ne dit pas si le coup est passé : la demande a pu
+ * arriver et sa réponse se perdre. Annoncer un échec ferait rejouer un coup
+ * déjà joué. On redemande donc la table : sur une même connexion tout arrive
+ * dans l'ordre, et cette réponse-là prouve que la demande d'avant a été traitée
+ * ou ne le sera plus. La partie a bougé : rien à signaler, la vue le montre.
+ *
+ * Muet encore, le lien est mort : on le referme, et la reconnexion ramène la vue.
+ *
+ * Rend le code de l'échec, ou `null`.
+ */
+async function ask(
+  view: () => GameView | null,
+  event: Parameters<typeof request>[0],
+  payload: unknown,
+): Promise<ErrorCode | null> {
+  const before = view();
+  const ack = await request(event, payload);
+  if (ack.ok) return null;
+  // Redemander la table d'un salon qu'on quitte nous y rassoirait.
+  const inGame = event.startsWith('game:') || event === 'room:forfeit';
+  if (ack.error.code !== 'TIMEOUT' || !inGame || !before) return ack.error.code;
+
+  const resync = await request('room:join', { code: before.code }, 4_000);
+  if (resync.ok) return moment(view()) === moment(before) ? 'TIMEOUT' : null;
+  if (resync.error.code === 'TIMEOUT') dropConnection();
+  return resync.error.code === 'TIMEOUT' ? 'OFFLINE' : resync.error.code;
 }
 
 /**
@@ -156,13 +203,13 @@ export const useGame = create<GameStore>((set, get) => ({
 
   send: async (event, payload) => {
     set({ busy: true, error: null });
-    const ack = await request(event, payload);
+    const failure = await ask(() => get().serverView, event, payload);
     set({ busy: false });
-    if (!ack.ok) {
+    if (failure) {
       // Un refus se sent : le bandeau est en bas de l'écran, sous le pouce, et
       // le joueur qui regarde sa main ne le voyait pas passer.
       vibrate('failure');
-      set({ error: ack.error.message });
+      set({ error: t().errors[failure] });
       return false;
     }
     return true;
@@ -171,14 +218,14 @@ export const useGame = create<GameStore>((set, get) => ({
   play: async (event, payload, pending) => {
     // On montre d'abord, on demande ensuite : le geste doit répondre au doigt.
     set({ pending, error: null, busy: true });
-    const ack = await request(event, payload);
+    const failure = await ask(() => get().serverView, event, payload);
     set({ busy: false });
-    if (!ack.ok) {
+    if (failure) {
       // Refusé : on remet la vue du serveur telle quelle et on dit pourquoi.
       // Le cas est rare — le coup venait de la liste des coups légaux — mais il
       // existe : minuteur expiré, tour passé entre-temps.
       vibrate('failure');
-      set({ pending: null, error: ack.error.message });
+      set({ pending: null, error: t().errors[failure] });
       return false;
     }
     // On ne vide pas `pending` ici : la vue serveur qui suit s'en charge, et

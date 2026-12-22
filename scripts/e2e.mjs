@@ -933,6 +933,135 @@ story('reconnexion en pleine partie', async () => {
   await closePlayer(player);
 });
 
+/**
+ * Le réseau d'un joueur, entre les mains du test.
+ *
+ * `setOffline` laisse vivre les WebSocket déjà ouverts : on passe par eux. À la
+ * reconnexion on efface aussi l'identifiant qui permettrait au serveur de
+ * reprendre la session là où elle en était — c'est la situation après un
+ * redéploiement ou plus de deux minutes de tunnel, et la plus piégeuse, parce
+ * que le serveur ne sait plus quelle table on regardait.
+ */
+async function controlledNetwork(page) {
+  const network = { down: false, deaf: false, sockets: new Set() };
+  await page.routeWebSocket(/socket\.io/, (ws) => {
+    // Un paquet illisible, et non une fermeture : fermer un WebSocket simulé
+    // avant son ouverture ne prévient pas la page, qui attendrait vingt
+    // secondes. Ceci fait échouer la tentative comme un réseau absent.
+    if (network.down) return ws.send('x');
+    const server = ws.connectToServer();
+    network.sockets.add(ws);
+    ws.onMessage((message) => {
+      if (network.down) return;
+      if (typeof message === 'string' && message.startsWith('40{')) {
+        const { pid, offset, ...hello } = JSON.parse(message.slice(2));
+        message = `40${JSON.stringify(hello)}`;
+      }
+      server.send(message);
+    });
+    server.onMessage((message) => {
+      // `42` et `43` : les vues et les accusés. Les battements passent toujours.
+      if (network.down || (network.deaf && /^4[23]/.test(String(message)))) return;
+      ws.send(message);
+    });
+    ws.onClose(() => {
+      network.sockets.delete(ws);
+      server.close();
+    });
+  });
+  network.cut = async () => {
+    network.down = true;
+    for (const ws of network.sockets) await ws.close();
+    network.sockets.clear();
+  };
+  return network;
+}
+
+/**
+ * Un geste fait dans un tunnel ne part pas à la sortie.
+ *
+ * Il restait en file et se jouait à la reconnexion, après avoir été annoncé
+ * comme perdu : une carte posée qu'on croyait reprise, et, à deux tables, un
+ * abandon qui touchait celle qu'on ne regardait pas.
+ */
+story('les gestes faits pendant une coupure', async () => {
+  const player = await newPlayer('Tunnel');
+  const { page } = player;
+  const network = await controlledNetwork(page);
+  const hand = () =>
+    page.evaluate(() =>
+      [...document.querySelectorAll('[aria-label="Votre main"] [data-card]')].map((card) => card.dataset.card).join(' '),
+    );
+  const myTables = () =>
+    page.evaluate(async () => {
+      const authorization = `Bearer ${localStorage.getItem('zapzap.token')}`;
+      const body = await (await fetch('/api/me/games', { headers: { authorization } })).json();
+      return body.games.map((game) => game.code);
+    });
+  const openTable = async () => {
+    await page.goto('/');
+    await page.getByRole('button', { name: /Créer une table/ }).click();
+    await page.waitForURL(/\/salon\//, { timeout: SETUP_TIMEOUT });
+    for (let i = 0; i < 2; i++) {
+      await page.getByRole('button', { name: '+ Ajouter un robot' }).click();
+      await page.waitForTimeout(250);
+    }
+    await page.getByRole('button', { name: 'Commencer' }).click();
+    await page.waitForURL(/\/table\//, { timeout: SETUP_TIMEOUT });
+    await passDealing(page);
+    return codeOf(page);
+  };
+  const lost = page.getByText('Pas de connexion au serveur.');
+  const back = () =>
+    page.getByRole('status').filter({ hasText: 'Reconnexion' }).waitFor({ state: 'hidden', timeout: 15_000 });
+
+  const first = await openTable();
+  const second = await openTable();
+  await page.getByText('À vous', { exact: true }).waitFor({ timeout: 40_000 });
+
+  /* 1. Une défausse hors ligne. */
+  const before = await hand();
+  await network.cut();
+  await page.waitForTimeout(300);
+  await page.locator('[aria-label="Votre main"] [data-card]').first().click();
+  await page.getByRole('button', { name: 'Défausser' }).click();
+  check(await eventuallyVisible(lost, 2_000), 'défausse hors ligne : on le dit tout de suite');
+  check((await hand()) === before, 'défausse hors ligne : la carte revient en main');
+  await capture(page, 'geste-hors-ligne');
+
+  /* 2. Un départ définitif hors ligne. */
+  await page.getByLabel('Menu de la partie').click();
+  await page.getByRole('button', { name: /Quitter définitivement la partie/ }).click();
+  await page.getByRole('button', { name: 'Quitter définitivement', exact: true }).click();
+  await page.waitForTimeout(500);
+  check(codeOf(page) === second, 'départ définitif hors ligne : on reste à table');
+
+  network.down = false;
+  await back();
+  await page.waitForTimeout(1_500);
+  check((await hand()) === before, 'réseau revenu : aucune carte n’est partie toute seule');
+  const kept = await myTables();
+  check(kept.includes(second), 'réseau revenu : la table affichée n’est pas abandonnée');
+  check(kept.includes(first), 'réseau revenu : l’autre table non plus');
+
+  /* 3. Le coup passe, mais la réponse se perd. */
+  await page.getByText('À vous', { exact: true }).waitFor({ timeout: 40_000 });
+  const held = (await hand()).split(' ').length;
+  network.deaf = true;
+  await page.locator('[aria-label="Votre main"] [data-card]').first().click();
+  await page.getByRole('button', { name: 'Défausser' }).click();
+  await page.waitForTimeout(7_500);
+  network.deaf = false;
+  check(
+    await eventuallyVisible(page.getByText('À vous — piochez une carte'), 5_000),
+    'réponse perdue : l’écran retrouve la partie là où elle en est',
+  );
+  check((await hand()).split(' ').length === held - 1, 'réponse perdue : la carte est posée une fois, pas deux');
+  check(!(await page.getByText('Le serveur ne répond pas.').isVisible()), 'réponse perdue : aucun échec annoncé à tort');
+
+  await closePlayer(player);
+});
+
 story('règles, historique, profil', async () => {
   const player = await newPlayer('Curieux');
   const { page } = player;
