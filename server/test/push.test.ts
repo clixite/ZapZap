@@ -34,7 +34,7 @@ import { RoomManager } from '../src/rooms/RoomManager';
 
 let db: Db;
 let push: PushService;
-let sent: { endpoint: string; payload: { title: string; body: string; url: string }; timeout: unknown }[];
+let sent: { endpoint: string; payload: { title: string; body: string; url: string; silent?: boolean }; timeout: unknown }[];
 
 const FCM = 'https://fcm.googleapis.com/fcm/send/';
 const sub = (endpoint: string, keys = { p256dh: 'p', auth: 'a' }) => ({ endpoint, keys });
@@ -176,13 +176,11 @@ describe('abonnements', () => {
   });
 });
 
-describe('silence entre deux notifications', () => {
+describe('silence entre deux sonneries', () => {
   const compose = () => ({ title: 't', body: 'b', url: '/' });
 
-  it('ne retient que les appareils sortis du silence', async () => {
+  it('sans rappel, ne retient que les appareils sortis du silence', async () => {
     push.subscribe('u_alice', sub(`${FCM}a`), 'fr');
-    // On vient de le prévenir : deux parties qui l'attendent ne font pas deux
-    // notifications.
     db.prepare('UPDATE push_subscriptions SET notified_at = ?').run(Date.now());
     expect(await push.notify('u_alice', compose)).toBe(0);
     expect(sent).toHaveLength(0);
@@ -276,7 +274,8 @@ describe('échec d’envoi', () => {
 describe('rappel après le silence', () => {
   const compose = () => ({ title: 'maintenant', body: 'b', url: '/' });
   const later = () => () => ({ title: 'rappel', body: 'b', url: '/' });
-  const titles = () => sent.map((s) => s.payload.title);
+  /** Ce qui a sonné ; le reste s'est ajouté sans bruit. */
+  const titles = () => sent.filter((s) => !s.payload.silent).map((s) => s.payload.title);
 
   beforeEach(() => {
     vi.useFakeTimers();
@@ -352,10 +351,10 @@ describe('rappel après le silence', () => {
     expect(push.pendingReminders()).toBe(total);
     expect(vi.getTimerCount()).toBe(1);
     await vi.advanceTimersByTimeAsync(PUSH_COOLDOWN_MS + REMINDER_TICK_MS);
-    expect(sent.length).toBeGreaterThan(0);
-    expect(sent.length).toBeLessThanOrEqual(REMINDERS_PER_TICK * 2);
+    expect(titles().length).toBeGreaterThan(0);
+    expect(titles().length).toBeLessThanOrEqual(REMINDERS_PER_TICK * 2);
     await vi.advanceTimersByTimeAsync(5 * REMINDER_TICK_MS);
-    expect(sent).toHaveLength(total);
+    expect(titles()).toHaveLength(total);
     // Plus rien à rappeler : la minuterie s'arrête.
     expect(vi.getTimerCount()).toBe(0);
     expect(MAX_REMINDERS).toBeGreaterThanOrEqual(10_000);

@@ -17,6 +17,7 @@ import { shownPseudo } from '../shownNames';
 import { request } from '../socket';
 import { useGame } from '../store/game';
 import { useSession } from '../store/session';
+import { keepWaiting } from '../waiting';
 
 /** Le nom de l'hôte d'une table ouverte, ou le mot neutre si on l'a masqué. */
 const hostOf = ({ hostPseudo, hostHidden }: OpenTable) => shownPseudo({ pseudo: hostPseudo, hidden: hostHidden });
@@ -129,6 +130,7 @@ export function Home() {
       if (!alive || mine === null) return;
       setMyGames(mine.games);
       setExpulsions(unseenExpulsions(mine.expulsions));
+      void keepWaiting(mine.games);
     };
     void refresh();
     const onVisible = () => {

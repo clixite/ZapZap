@@ -4,12 +4,12 @@ import type { Compose } from './push';
 export type Recall = () => Compose | null;
 
 /**
- * Les rappels : un appel tombé dans le silence n'est pas un appel perdu.
+ * Les rappels : un appel arrivé pendant le silence n'a pas sonné.
  *
- * Deux parties qui vous attendent ne font qu'une notification, et c'est voulu.
- * Mais si l'on n'est pas venu entre-temps, la seconde partie n'aurait plus
- * jamais appelé : le silence l'avait avalée. On garde donc, par joueur, **un**
- * rappel à l'échéance — pas un par table, et pas de rappel du rappel.
+ * Deux parties qui vous attendent ne font sonner qu'une fois, et c'est voulu.
+ * Mais si l'on n'est pas venu entre-temps, la seconde est peut-être passée
+ * inaperçue. On garde donc, par joueur, **un** rappel à l'échéance — pas un par
+ * table, et pas de rappel du rappel.
  *
  * Une seule minuterie pour tout le monde, qui passe de temps en temps : une par
  * joueur en ferait des milliers, pour une précision dont personne n'a besoin. Le

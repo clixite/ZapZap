@@ -149,6 +149,7 @@ export function turnMessage(rawLocale: string, code: string, opponents: number):
     title: `ZapZap — ${text.yourTurn}`,
     body: `${text.table} ${code} — ${opponents} ${waiting}.`,
     url: `/table/${code}`,
+    table: code,
   };
 }
 
@@ -171,5 +172,6 @@ export function deadlineMessage(rawLocale: string, code: string, leftMs: number)
     title: `ZapZap — ${text.timeLeft(time)}`,
     body: `${text.table} ${code} — ${text.orExpelled}.`,
     url: `/table/${code}`,
+    table: code,
   };
 }
