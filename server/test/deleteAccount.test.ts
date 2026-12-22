@@ -13,6 +13,7 @@ import { UsersRepo } from '../src/db/users.repo';
 import { RoomManager } from '../src/rooms/RoomManager';
 import type { Room } from '../src/rooms/Room';
 import { recordGameOver } from '../src/rooms/recordGameOver';
+import type { GameServer } from '../src/sockets/contract';
 import { registerHandlers } from '../src/sockets/handlers';
 
 /**
@@ -26,7 +27,7 @@ import { registerHandlers } from '../src/sockets/handlers';
 let db: Db;
 let users: UsersRepo;
 let rooms: RoomManager;
-let io: Server;
+let io: GameServer;
 let http: HttpServer;
 let url: string;
 let awaited: { code: string; playerId: string }[];

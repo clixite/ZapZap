@@ -1,6 +1,6 @@
 import { monitorEventLoopDelay, performance } from 'node:perf_hooks';
 import type { RequestHandler } from 'express';
-import type { Server } from 'socket.io';
+import type { GameServer } from './sockets/contract';
 
 /**
  * Les compteurs du serveur, en mémoire.
@@ -180,7 +180,7 @@ export const countHttp: RequestHandler = (_req, res, next) => {
  * lui : le regarder passer suffit à compter, et la durée mesurée est celle que
  * le joueur attend réellement — règles, sérialisation des vues et diffusion.
  */
-export function observeSockets(io: Server): void {
+export function observeSockets(io: GameServer): void {
   io.on('connection', (socket) => {
     socket.use((packet, next) => {
       const event = packet[0] as string;

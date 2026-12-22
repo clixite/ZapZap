@@ -1,5 +1,4 @@
 import { randomBytes } from 'node:crypto';
-import type { Server, Socket } from 'socket.io';
 import {
   applyAction,
   botMove,
@@ -20,6 +19,7 @@ import {
   type TransientEvent,
 } from '@zapzap/shared';
 import { config } from '../config';
+import type { Broadcaster, Tab } from '../sockets/contract';
 import { dealChoicesFor, viewFor } from '../sockets/views';
 
 export interface RoomCallbacks {
@@ -159,7 +159,7 @@ export class Room {
 
   state: RoomState;
 
-  private sockets = new Map<string, Set<Socket>>();
+  private sockets = new Map<string, Set<Tab>>();
   /** Coupures récentes : le joueur est encore considéré comme là. */
   private graceTimers = new Map<string, ReturnType<typeof setTimeout>>();
   /** Au salon, sièges gardés au-delà de la grâce ordinaire. */
@@ -203,7 +203,7 @@ export class Room {
   rematchCode: string | null = null;
 
   constructor(
-    private io: Server,
+    private io: Broadcaster,
     code: string,
     host: Pick<Player, 'id' | 'pseudo' | 'avatar'> & { photo?: string | null },
     private callbacks: RoomCallbacks = {},
@@ -964,7 +964,7 @@ export class Room {
     return this.state.players.some((p) => p.id === userId && p.expelled);
   }
 
-  attach(userId: string, socket: Socket): void {
+  attach(userId: string, socket: Tab): void {
     this.clearAbsence(userId);
     // Le socket d'abord, l'état ensuite : c'est le changement d'état qui
     // relance la table, et elle ne repart que si quelqu'un la regarde.
@@ -994,8 +994,14 @@ export class Room {
    * On ne retire pas le joueur tout de suite : un téléphone qui passe du wifi à
    * la 4G, une application mise en arrière-plan, un tunnel — la coupure est le
    * cas courant, l'abandon est l'exception. D'où le délai de grâce.
+   *
+   * Il quitte aussi le salon de diffusion : parti pour une autre table, il en
+   * recevait encore les sons, l'appel à la revanche, qui l'y ramenait, et la
+   * fermeture, qui le sortait de celle où il joue. Lui seul : un autre onglet du
+   * même joueur peut rester devant.
    */
-  detach(userId: string, socket: Socket): void {
+  detach(userId: string, socket: Tab): void {
+    void socket.leave(this.code);
     const set = this.sockets.get(userId);
     if (!set) return;
     set.delete(socket);
@@ -1125,7 +1131,7 @@ export class Room {
     this.sockets.delete(userId);
   }
 
-  leave(userId: string, socket: Socket): void {
+  leave(userId: string, socket: Tab): void {
     const set = this.sockets.get(userId);
     set?.delete(socket);
     if (set?.size === 0) this.sockets.delete(userId);
@@ -1152,7 +1158,7 @@ export class Room {
    * Le siège reste au tableau des scores : les points des autres en dépendent.
    * Seule change la mention — parti, et non éliminé à cent points.
    */
-  forfeit(userId: string, socket?: Socket): { ok: true } | { ok: false; error: EngineErrorCode } {
+  forfeit(userId: string, socket?: Tab): { ok: true } | { ok: false; error: EngineErrorCode } {
     const player = this.state.players.find((p) => p.id === userId);
     if (!player) return { ok: false, error: 'PLAYER_NOT_FOUND' };
     const pseudo = player.pseudo;

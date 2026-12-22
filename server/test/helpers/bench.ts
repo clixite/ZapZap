@@ -9,6 +9,7 @@ import { openDatabase, type Db } from '../../src/db/db';
 import { UsersRepo } from '../../src/db/users.repo';
 import { RoomManager } from '../../src/rooms/RoomManager';
 import type { Room, RoomOptions } from '../../src/rooms/Room';
+import type { GameServer } from '../../src/sockets/contract';
 import { registerHandlers } from '../../src/sockets/handlers';
 
 /**
@@ -56,7 +57,7 @@ export async function startBench(options: RoomOptions = FAST): Promise<Bench> {
   let rooms: RoomManager;
 
   const http = createServer(createApp(db, () => rooms));
-  const io = new Server(http, { cors: { origin: false } });
+  const io: GameServer = new Server(http, { cors: { origin: false } });
   const open = (opts: RoomOptions) =>
     new RoomManager(io, db, opts, undefined, (_room, playerId) => awaited.push(playerId));
   rooms = open(options);
