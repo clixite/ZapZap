@@ -536,6 +536,8 @@ export const cs: Messages = {
       'Server zatím neodpovídá, nebo jsi offline. Nech tuhle stránku otevřenou, zkoušíme to dál sami.',
     removed: 'Byl jsi odebrán od stolu.',
     closed: 'Tenhle stůl se zavřel.',
+    openTablesPaused: (date) =>
+      `Rozhodnutím ZapZap jsou pro tebe stoly otevřené všem zavřené do ${date}. S přáteli můžeš hrát dál, u stolu s kódem.`,
     unknownError: 'Něco se nepovedlo. Zkus to znovu.',
     invalidEmail: 'Tahle e-mailová adresa není platná.',
     mailDisabled: 'Odesílání e-mailů teď není k dispozici.',

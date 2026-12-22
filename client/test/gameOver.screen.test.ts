@@ -49,6 +49,25 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+describe('une revanche refusée', () => {
+  it('se dit au-dessus du bouton, et s’efface à l’essai suivant', async () => {
+    const until = new Date(2026, 11, 29, 20, 11).getTime();
+    vi.mocked(request).mockResolvedValue({ ok: false, error: { code: 'OPEN_TABLES_PAUSED', until } });
+    const screen = open('bruno');
+    expect(screen.alerts()).toEqual([]);
+    await screen.press(/^Revanche/);
+    expect(screen.alerts()).toEqual([expect.stringMatching(/29 décembre.*20:11.*table sur code/)]);
+    vi.mocked(request).mockResolvedValue({ ok: true });
+    await screen.press(/^Revanche/);
+    expect(screen.alerts()).toEqual([]);
+  });
+
+  it('ce que la table avait refusé avant la fin ne s’y affiche pas', () => {
+    useGame.setState({ serverView: over('bruno', table), busy: false, error: 'Cette combinaison n’est pas posable.' });
+    expect(openScreen(GameOver).alerts()).toEqual([]);
+  });
+});
+
 describe('le résultat', () => {
   it('félicite le vainqueur, et lui seul', () => {
     expect(open('bruno').text()).toContain('Vous gagnez !');

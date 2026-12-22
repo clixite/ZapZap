@@ -1,5 +1,6 @@
 import {
   DEFAULT_AVATAR,
+  amongStrangers,
   isBotId,
   shownAvatar,
   type ActiveGame,
@@ -483,6 +484,22 @@ export class RoomManager {
       if (!me || (me.pseudo === pseudo && me.avatar === avatar && (me.photo ?? null) === photo)) continue;
       room.apply({ type: 'UPDATE_PROFILE', playerId, pseudo, avatar, photo });
     }
+  }
+
+  /**
+   * Il est écarté des tables ouvertes à tous : il sort de celles qui n'ont pas
+   * commencé. Une partie lancée se finit, et ses salons sur code ne bougent pas.
+   * Rend le nombre de salons quittés.
+   */
+  leaveOpenLobbies(userId: string, until: number): number {
+    const lobbies = this.index
+      .roomsOf(userId)
+      .filter(({ state }) => state.phase === 'lobby' && amongStrangers(state));
+    for (const room of lobbies) {
+      room.removePlayer(userId, until);
+      if (isDeserted(room.state)) this.remove(room.code, 'Partie fermée.');
+    }
+    return lobbies.length;
   }
 
   /**

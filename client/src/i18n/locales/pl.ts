@@ -536,6 +536,8 @@ export const pl: Messages = {
       'Serwer na razie nie odpowiada albo jesteś offline. Zostaw tę stronę otwartą, sami próbujemy dalej.',
     removed: 'Usunięto Cię od stołu.',
     closed: 'Ten stół został zamknięty.',
+    openTablesPaused: (date) =>
+      `Decyzją ZapZap stoły otwarte dla wszystkich są dla Ciebie zamknięte do ${date}. Nadal możesz grać ze znajomymi, przy stole z kodem.`,
     unknownError: 'Coś poszło nie tak. Spróbuj ponownie.',
     invalidEmail: 'Ten adres e-mail jest nieprawidłowy.',
     mailDisabled: 'Wysyłanie e-maili jest w tej chwili niedostępne.',

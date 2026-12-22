@@ -23,7 +23,7 @@ import type { RoomManager } from './rooms/RoomManager';
 
 export interface AdminDeps {
   users: UsersRepo;
-  rooms: Pick<RoomManager, 'profileChanged'>;
+  rooms: Pick<RoomManager, 'profileChanged' | 'leaveOpenLobbies'>;
   push: Pick<PushService, 'hasSubscription'>;
   publicUrl: string;
 }
@@ -36,6 +36,9 @@ const HELP = `Commandes :
   photo <joueur>               retire sa photo, et la même image chez tout autre compte
   pseudo <joueur> <nouveau>    remplace son pseudo, parties passées comprises
   classer <joueur>             marque ses signalements comme traités, sans rien changer
+  ecarter <joueur> [jours]     plus de table ouverte à tous pendant ce temps (7 jours sinon) ;
+                               il joue toujours sur code. Le refaire remplace la date
+  reintegrer <joueur>          met fin à cette mesure tout de suite
   prevenir <compte>            lui envoie une notification quand un signalement arrive
   prevenir --personne          ne prévient plus personne
   aide                         ce rappel
@@ -46,6 +49,11 @@ const HELP = `Commandes :
 const REASONS: Record<ReportReason, string> = { name: 'nom', photo: 'photo', behaviour: 'comportement' };
 /** Au-delà, personne ne lit : on traite les premiers, puis on relance. */
 const LISTED = 50;
+
+const DAY_MS = 24 * 60 * 60_000;
+/** Toujours une fin : personne ne pense à rouvrir ce qui est fermé sans date. */
+const PAUSE_DAYS = 7;
+const PAUSE_DAYS_MAX = 365;
 
 const plural = (count: number, one: string, many = `${one}s`) => `${count} ${count > 1 ? many : one}`;
 
@@ -77,6 +85,15 @@ function noticeState({ users, push }: AdminDeps): string {
     : `Désigné pour être prévenu : ${who}, mais ${NO_DEVICE}.`;
 }
 
+/** Ceux qui sont écartés en ce moment : une fois leurs signalements classés, rien d'autre ne les nomme. */
+function pausedPlayers({ users }: AdminDeps): string[] {
+  const players = users.moderation.paused();
+  if (players.length === 0) return [];
+  const lines = players.slice(0, LISTED).map(({ id, pseudo, until }) => `  ${quoted(pseudo)} (${id}) jusqu’au ${minute(until)}`);
+  if (players.length > LISTED) lines.push(`  … et ${plural(players.length - LISTED, 'autre')}.`);
+  return [`Écartés des tables ouvertes à tous :\n${lines.join('\n')}`];
+}
+
 function listReports({ users, publicUrl }: AdminDeps): string {
   const reports = users.moderation.listOpen();
   if (reports.length === 0) return 'Aucun signalement à traiter.';
@@ -90,6 +107,12 @@ function listReports({ users, publicUrl }: AdminDeps): string {
     const now = users.get(id)!;
     const photo = now.photo ? `photo ${publicUrl}${now.photo}` : 'sans photo';
     lines.push('', id, `  affiché aujourd’hui : ${quoted(now.pseudo)} ${now.avatar}, ${photo}`);
+    const [settled, until] = [users.moderation.settledReports(id), users.moderation.pausedUntil(id)];
+    const past = [
+      ...(settled > 0 ? [`déjà ${plural(settled, 'signalement traité', 'signalements traités')} en trois mois`] : []),
+      ...(until ? [`écarté des tables ouvertes à tous jusqu’au ${minute(until)}`] : []),
+    ];
+    if (past.length > 0) lines.push(`  ${past.join(', ')}`);
     for (const same of groupBy(about, (r) => `${r.reason} ${r.reason === 'photo' ? r.photo : r.pseudo}`)) {
       const { reason, pseudo, photo: hash } = same[0]!;
       const [shown, current] =
@@ -142,7 +165,7 @@ export function runAdminCommand([command, id, ...rest]: string[], deps: AdminDep
       return HELP;
 
     case 'signalements':
-      return `${listReports(deps)}\n\n${noticeState(deps)}`;
+      return [listReports(deps), ...pausedPlayers(deps), noticeState(deps)].join('\n\n');
 
     case 'photo': {
       const accounts = users.removePhotoOf(player('photo <joueur>'));
@@ -165,6 +188,28 @@ export function runAdminCommand([command, id, ...rest]: string[], deps: AdminDep
 
     case 'classer':
       return done('classer', settled(users.moderation.close(player('classer <joueur>'))));
+
+    case 'ecarter': {
+      const target = player('ecarter <joueur> [jours]');
+      const days = rest.length === 0 ? PAUSE_DAYS : /^\d{1,3}$/.test(rest.join(' ')) ? Number(rest[0]) : 0;
+      if (days < 1 || days > PAUSE_DAYS_MAX) throw new Refusal(`Durée refusée : un nombre entier de jours, de 1 à ${PAUSE_DAYS_MAX}.`);
+      const until = Date.now() + days * DAY_MS;
+      users.moderation.pause(target, until);
+      const left = rooms.leaveOpenLobbies(target, until);
+      const count = users.moderation.close(target, 'behaviour');
+      return done(
+        'ecarter',
+        `${quoted(users.get(target)!.pseudo)} ne joue plus aux tables ouvertes à tous jusqu’au ${minute(until)} ; il joue toujours sur code, ` +
+          `et finit ses parties commencées.${left > 0 ? ` Il vient de quitter ${plural(left, 'salon ouvert', 'salons ouverts')}.` : ''} ${settled(count)}`,
+      );
+    }
+
+    case 'reintegrer': {
+      const target = player('reintegrer <joueur>');
+      if (users.moderation.pausedUntil(target) === null) throw new Refusal('Ce joueur n’est pas écarté.');
+      users.moderation.unpause(target);
+      return done('reintegrer', `${quoted(users.get(target)!.pseudo)} peut de nouveau jouer aux tables ouvertes à tous.`);
+    }
 
     case 'prevenir': {
       const asked = [id, ...rest].join(' ').trim();

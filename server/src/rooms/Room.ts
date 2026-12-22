@@ -1098,7 +1098,8 @@ export class Room {
     return player.connected || this.graceTimers.has(player.id);
   }
 
-  removePlayer(userId: string): { ok: true } | { ok: false; error: EngineErrorCode } {
+  /** `pausedUntil` : il sort parce qu'il est écarté des tables ouvertes à tous, jusqu'à cette date. */
+  removePlayer(userId: string, pausedUntil?: number): { ok: true } | { ok: false; error: EngineErrorCode } {
     const player = this.state.players.find((p) => p.id === userId);
     if (!player) return { ok: false, error: 'PLAYER_NOT_FOUND' };
     const wasHost = this.state.hostId === userId;
@@ -1109,7 +1110,7 @@ export class Room {
     if (!result.ok) return result;
     this.clearAbsence(userId);
 
-    this.dismiss(userId, 'REMOVED', 'Vous avez été retiré de la partie.');
+    this.dismiss(userId, pausedUntil ? 'PAUSED' : 'REMOVED', 'Vous avez été retiré de la partie.', pausedUntil);
     this.emitEvent({ type: 'player-left', playerId: userId, pseudo: player.pseudo });
     if (wasHost && this.state.players.length > 0) {
       this.emitEvent({ type: 'host-changed', hostId: this.state.hostId });
@@ -1123,9 +1124,9 @@ export class Room {
    * Sinon il continuerait de recevoir les vues et les événements d'une partie
    * où il n'est plus.
    */
-  private dismiss(userId: string, code: RoomClosedCode, reason: string): void {
+  private dismiss(userId: string, code: RoomClosedCode, reason: string, until?: number): void {
     for (const socket of this.sockets.get(userId) ?? []) {
-      socket.emit('room:closed', { reason, code });
+      socket.emit('room:closed', { reason, code, ...(until && { until }) });
       void socket.leave(this.code);
     }
     this.sockets.delete(userId);

@@ -538,6 +538,8 @@ export const en: Messages = {
       'The server is not responding right now, or you are offline. Keep this page open, we keep trying on our own.',
     removed: 'You have been removed from the table.',
     closed: 'This table has been closed.',
+    openTablesPaused: (date) =>
+      `By decision of ZapZap, tables open to everyone are closed to you until ${date}. You can still play with your friends, at a table with a code.`,
     unknownError: 'Something went wrong. Try again.',
     invalidEmail: 'That email address is not valid.',
     mailDisabled: 'Emails cannot be sent at the moment.',

@@ -242,6 +242,17 @@ export function openDatabase(path = config.dbPath): Database.Database {
     );
 
     /*
+     * Qui ne joue plus aux tables ouvertes à tous, et jusqu'à quand.
+     *
+     * Le compte, et lui seul : ni appareil, ni adresse. Passé la date, la ligne
+     * ne compte plus et s'efface (voir housekeeping.ts).
+     */
+    CREATE TABLE IF NOT EXISTS open_table_pauses (
+      user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+      until   INTEGER NOT NULL
+    );
+
+    /*
      * Réglages du serveur qui doivent survivre à un redémarrage.
      *
      * Une seule entrée pour l'instant : la paire de clés VAPID. Elle pourrait

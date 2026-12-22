@@ -538,6 +538,8 @@ export const fi: Messages = {
       'Palvelin ei juuri nyt vastaa, tai olet offline-tilassa. Pidä tämä sivu auki, yritämme itse uudelleen.',
     removed: 'Sinut poistettiin pöydästä.',
     closed: 'Tämä pöytä on suljettu.',
+    openTablesPaused: (date) =>
+      `ZapZapin päätöksellä kaikille avoimet pöydät ovat sinulta suljettuina ${date} asti. Voit yhä pelata kavereidesi kanssa pöydässä, johon tullaan koodilla.`,
     unknownError: 'Jokin meni pieleen. Yritä uudelleen.',
     invalidEmail: 'Tämä sähköpostiosoite ei kelpaa.',
     mailDisabled: 'Sähköpostien lähetys ei ole juuri nyt käytössä.',

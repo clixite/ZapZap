@@ -534,6 +534,8 @@ export const ro: Messages = {
       'Serverul nu răspunde momentan sau nu ai conexiune. Lasă pagina deschisă, încercăm singuri în continuare.',
     removed: 'Ai fost scos de la masă.',
     closed: 'Această masă a fost închisă.',
+    openTablesPaused: (date) =>
+      `Prin decizia ZapZap, mesele deschise tuturor sunt închise pentru tine până pe ${date}. Poți juca în continuare cu prietenii tăi, la o masă cu cod.`,
     unknownError: 'Ceva nu a mers. Încearcă din nou.',
     invalidEmail: 'Această adresă de e-mail nu e validă.',
     mailDisabled: 'Trimiterea de e-mailuri nu e disponibilă momentan.',
