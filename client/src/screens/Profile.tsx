@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { deleteAccount, mailEnabled, requestMagicLink, updateProfile, uploadPhoto } from '../api';
 import { AvatarPicker } from '../components/AvatarPicker';
 import { CardBackPicker } from '../components/CardBackPicker';
+import { Centered } from '../components/Centered';
 import { LocalePicker } from '../components/LocalePicker';
 import { NotKept } from '../components/NotKept';
 import { PushToggle } from '../components/PushToggle';
@@ -70,11 +71,11 @@ export function Profile({ back }: { back?: React.ReactNode }) {
 
   if (!user) {
     return (
-      <div className="flex h-full items-center justify-center px-6 text-center text-paper-300">
+      <Centered>
         <Link to="/" className="flex min-h-11 items-center px-2 underline underline-offset-4">
           {t.history.home}
         </Link>
-      </div>
+      </Centered>
     );
   }
 

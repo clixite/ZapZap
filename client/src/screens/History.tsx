@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import type { GameHistoryEntry, UserStats } from '@zapzap/shared';
 import { fetchHistory, fetchMe, readCachedHistory, storedToken } from '../api';
+import { Centered } from '../components/Centered';
 import { IconTrophy } from '../components/icons';
 import { Leaderboard } from '../components/Leaderboard';
 import { shownPseudo } from '../deletedPlayer';
@@ -123,8 +124,4 @@ function Tile({ value, label }: { value: number | string; label: string }) {
       <span className="text-[10px] leading-tight text-paper-300">{label}</span>
     </div>
   );
-}
-
-function Centered({ children }: { children: React.ReactNode }) {
-  return <div className="flex h-full items-center justify-center px-6 text-center text-paper-300">{children}</div>;
 }

@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { MAX_PLAYERS, MIN_PLAYERS, isBotId, type ZapVariants } from '@zapzap/shared';
 import { Avatar } from '../components/Avatar';
 import { FirstTimeTutorial, tutorialSeen } from '../components/FirstTimeTutorial';
+import { Centered } from '../components/Centered';
 import { DeadInvite } from '../components/DeadInvite';
 import { InviteButtons } from '../components/InviteButtons';
 import { PageSheet, usePageSheet } from '../components/PageSheet';
@@ -111,7 +112,7 @@ export function Lobby() {
     // sans attendre la vue du salon, qui le confirmera.
     const waiting = params.has('rapide') ? t.parcours.searching : t.lobby.connecting;
     if (error && code) return <Refused code={code} reason={error} onRetry={() => void join(code)} />;
-    return <div className="flex h-full items-center justify-center px-6 text-center text-paper-300">{waiting}</div>;
+    return <Centered>{waiting}</Centered>;
   }
 
   const isHost = view.hostId === view.you;
