@@ -1,0 +1,32 @@
+import type { GameView } from '@zapzap/shared';
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { expect, it } from 'vitest';
+import { PlayerSeats } from '../src/components/PlayerSeats';
+import { computeLayout } from '../src/components/tableLayout';
+
+const seat = (lea: object, currentSeat = 0) => {
+  const player = { pseudo: 'Léa', avatar: '🌊', connected: true, totalScore: 12, eliminated: false, away: false };
+  const view = {
+    you: 'moi',
+    phase: 'playing',
+    players: [
+      { ...player, id: 'moi', seat: 0 },
+      { ...player, id: 'lea', seat: 1, ...lea },
+    ],
+    round: { dealerSeat: 0, currentSeat, handCounts: { lea: 4 }, pendingDiscard: null },
+  } as unknown as GameView;
+  return renderToStaticMarkup(createElement(PlayerSeats, { view, layout: computeLayout(390, 460, 1) }));
+};
+
+it('ne pâlit personne : ni celui qui attend son tour, ni l’absent', () => {
+  for (const html of [seat({}), seat({}, 1), seat({ connected: false }), seat({ away: true })]) {
+    expect(html).not.toMatch(/opacity/);
+  }
+});
+
+it('distingue un absent autrement que par la couleur', () => {
+  expect(seat({})).not.toContain('outline-dashed');
+  expect(seat({ connected: false })).toContain('outline-dashed');
+  expect(seat({ away: true })).toContain('outline-dashed');
+});

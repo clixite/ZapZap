@@ -144,6 +144,7 @@ function Seat({
     ((view.phase === 'dealing' && player.seat === round.dealerSeat) ||
       (view.phase === 'playing' && player.seat === round.currentSeat));
   const isDealer = round !== null && player.seat === round.dealerSeat;
+  const absent = player.away || (!player.connected && !isBotId(player.id));
   // La pose qu'il vient de faire et qui n'est pas encore passée au centre.
   const posing = round?.pendingDiscard?.playerId === player.id ? round.pendingDiscard : null;
 
@@ -171,18 +172,26 @@ function Seat({
         {/* La lueur vit sur une enveloppe : `Avatar` rogne ce qui dépasse de sa pastille. */}
         <div
           data-fly={`seat:${player.id}`}
-          className={`flex rounded-full transition-opacity duration-300 ${isPending ? 'zz-turn' : ''}`}
-          style={{
-            // Un joueur absent est estompé : la table doit voir qu'on l'attend
-            // pour rien plutôt que de croire qu'il réfléchit. Et le joueur actif
-            // est le seul visage à pleine intensité : la table se lit d'un coup
-            // d'œil. Seul le visage s'éteint : son nom, son score et ses cartes se
-            // lisent surtout pendant le tour des autres.
-            opacity:
-              player.away || (!player.connected && !isBotId(player.id)) ? 0.4 : round === null || isPending ? 1 : 0.62,
-          }}
+          className={`flex rounded-full ${isPending ? 'zz-turn' : ''} ${
+            /*
+             * Un absent se voit : la table doit savoir qu'on l'attend pour rien
+             * plutôt que de croire qu'il réfléchit. Il est cerclé d'un tireté et
+             * perd ses couleurs, mais il ne pâlit pas : à 40 % d'opacité, aucun
+             * visage ne se détachait plus de sa pastille. Le tireté reste seul à le
+             * dire pour un avatar déjà gris.
+             *
+             * Ceux qui attendent leur tour ne pâlissent pas non plus. L'anneau, la
+             * lueur et le nom sur fond plein désignent le joueur actif.
+             */
+            absent ? 'outline-2 -outline-offset-2 outline-paper-300 outline-dashed' : ''
+          }`}
         >
-          <Avatar emoji={player.avatar} photo={player.photo} size={layout.avatar} />
+          <Avatar
+            emoji={player.avatar}
+            photo={player.photo}
+            size={layout.avatar}
+            className={absent ? 'grayscale' : undefined}
+          />
         </div>
 
         {/*
