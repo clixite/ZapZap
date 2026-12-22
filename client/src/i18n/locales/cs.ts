@@ -124,7 +124,6 @@ export const cs: Messages = {
     chooseCards: 'Vyber kartu, skupinu nebo postupku.',
     handWorth: (n) => `Tvoje ruka má hodnotu ${n} bodů.`,
     zap: (n) => `ZapZap! (${n} b)`,
-    zapConfirm: (n) => `Potvrdit? (${n} b — vedle = +30)`,
     seenCards: 'Zobrazit karty, které už prošly',
     react: 'Poslat reakci',
     reactions: 'Reakce',
@@ -151,6 +150,8 @@ export const cs: Messages = {
 
   felt: {
     onlyEnds: 'Z postupky si můžeš vzít jen první nebo poslední kartu.',
+    confirm: 'Potvrdit?',
+    atStake: (n) => `${n} b — vedle = +30`,
   },
 
   hand: {

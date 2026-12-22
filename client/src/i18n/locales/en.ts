@@ -124,7 +124,6 @@ export const en: Messages = {
     chooseCards: 'Pick a card, a set or a run.',
     handWorth: (n) => `Your hand is worth ${n} points.`,
     zap: (n) => `ZapZap! (${n} pts)`,
-    zapConfirm: (n) => `Confirm? (${n} pts — missed = +30)`,
     seenCards: 'See the cards already played',
     react: 'Send a reaction',
     reactions: 'Reactions',
@@ -152,6 +151,8 @@ export const en: Messages = {
 
   felt: {
     onlyEnds: 'From a run, you can only take the first or the last card.',
+    confirm: 'Confirm?',
+    atStake: (n) => `${n} pts — missed = +30`,
   },
 
   hand: {

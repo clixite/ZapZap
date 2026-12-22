@@ -124,7 +124,6 @@ export const es: Messages = {
     chooseCards: 'Elige una carta, un grupo o una escalera.',
     handWorth: (n) => `Tu mano vale ${n} puntos.`,
     zap: (n) => `¡ZapZap! (${n} pts)`,
-    zapConfirm: (n) => `¿Confirmar? (${n} pts — fallo = +30)`,
     seenCards: 'Ver las cartas que ya han pasado',
     react: 'Enviar una reacción',
     reactions: 'Reacciones',
@@ -152,6 +151,8 @@ export const es: Messages = {
 
   felt: {
     onlyEnds: 'De una escalera solo puedes llevarte la primera o la última carta.',
+    confirm: '¿Confirmar?',
+    atStake: (n) => `${n} pts — fallo = +30`,
   },
 
   hand: {

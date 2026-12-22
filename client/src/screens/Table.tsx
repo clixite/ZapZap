@@ -633,7 +633,12 @@ function HandArea({
         dealing={dealing}
       />
 
-      <div className="mx-auto flex w-full max-w-[480px] gap-3 px-3">
+      {/*
+        Hauteur fixe : le tapis prend ce que ce panneau lui laisse. Armé, ZapZap
+        passait sur trois lignes et toute la table remontait entre les deux appuis
+        — le pari le plus cher du jeu se confirmait sur une cible mouvante.
+      */}
+      <div className={`mx-auto flex w-full max-w-[480px] gap-3 px-3 ${view.phase === 'playing' ? 'h-[52px]' : ''}`}>
         {/*
           L'annonce est à part, en ambre, et en deux temps : un raté coûte 30
           points, un pari pareil ne se déclenche pas d'un pouce qui glisse. Le
@@ -646,18 +651,17 @@ function HandArea({
             onClick={onZap}
             disabled={busy}
             aria-live="polite"
-            className={`zz-zap w-32 flex-none rounded-xl py-3 font-display text-base font-bold text-storm-950 transition-transform active:scale-[0.98] disabled:opacity-50 ${
-              zapArmed ? 'bg-danger-solid text-white' : 'bg-flash-400'
+            className={`zz-zap flex w-32 flex-none flex-col items-center justify-center rounded-xl font-display leading-tight font-bold transition-transform active:scale-[0.98] disabled:opacity-50 ${
+              zapArmed ? 'bg-danger-solid text-white' : 'bg-flash-400 text-storm-950'
             }`}
           >
             {zapArmed ? (
               <>
-                {t.table.zapConfirm(total)}
+                <span>{t.felt.confirm}</span>{' '}
+                <span className="text-[11px] whitespace-nowrap">{t.felt.atStake(total)}</span>
               </>
             ) : (
-              <>
-                {t.table.zap(total)}
-              </>
+              t.table.zap(total)
             )}
           </button>
         )}
@@ -672,7 +676,7 @@ function HandArea({
             type="button"
             onClick={onDiscard}
             disabled={!interactive || selected.length === 0 || busy}
-            className="flex-1 rounded-xl bg-volt-500 py-3 font-display text-lg font-bold text-storm-950 transition-transform active:scale-[0.98] disabled:opacity-40"
+            className="flex-1 rounded-xl bg-volt-500 font-display text-lg font-bold text-storm-950 transition-transform active:scale-[0.98] disabled:opacity-40"
           >
             {t.table.discardAction}
           </button>

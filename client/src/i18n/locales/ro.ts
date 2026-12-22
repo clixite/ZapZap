@@ -124,7 +124,6 @@ export const ro: Messages = {
     chooseCards: 'Alege o carte, un set sau o scară.',
     handWorth: (n) => `Mâna ta valorează ${n} puncte.`,
     zap: (n) => `ZapZap! (${n} p)`,
-    zapConfirm: (n) => `Confirmi? (${n} p — ratat = +30)`,
     seenCards: 'Vezi cărțile care au trecut deja',
     react: 'Trimite o reacție',
     reactions: 'Reacții',
@@ -151,6 +150,8 @@ export const ro: Messages = {
 
   felt: {
     onlyEnds: 'Dintr-o scară poți lua doar prima sau ultima carte.',
+    confirm: 'Confirmi?',
+    atStake: (n) => `${n} p — ratat = +30`,
   },
 
   hand: {

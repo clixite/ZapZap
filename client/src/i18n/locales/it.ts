@@ -124,7 +124,6 @@ export const it: Messages = {
     chooseCards: 'Scegli una carta, un tris o una scala.',
     handWorth: (n) => `La tua mano vale ${n} punti.`,
     zap: (n) => `ZapZap! (${n} pt)`,
-    zapConfirm: (n) => `Confermi? (${n} pt — sbagliata = +30)`,
     seenCards: 'Vedi le carte già passate',
     react: 'Manda una reazione',
     reactions: 'Reazioni',
@@ -152,6 +151,8 @@ export const it: Messages = {
 
   felt: {
     onlyEnds: 'Da una scala si prende solo la prima o l’ultima carta.',
+    confirm: 'Confermi?',
+    atStake: (n) => `${n} pt — sbagliata = +30`,
   },
 
   hand: {

@@ -124,7 +124,6 @@ export const sv: Messages = {
     chooseCards: 'Välj ett kort, en samling eller en stege.',
     handWorth: (n) => `Din hand är värd ${n} poäng.`,
     zap: (n) => `ZapZap! (${n} p)`,
-    zapConfirm: (n) => `Bekräfta? (${n} p — miss = +30)`,
     seenCards: 'Se korten som redan passerat',
     react: 'Skicka en reaktion',
     reactions: 'Reaktioner',
@@ -151,6 +150,8 @@ export const sv: Messages = {
 
   felt: {
     onlyEnds: 'Ur en stege kan du bara ta det första eller det sista kortet.',
+    confirm: 'Bekräfta?',
+    atStake: (n) => `${n} p — miss = +30`,
   },
 
   hand: {

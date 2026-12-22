@@ -147,7 +147,6 @@ export const fr = {
     chooseCards: 'Choisissez une carte, un ensemble ou une suite.',
     handWorth: (n: number) => `Votre main vaut ${n} points.`,
     zap: (n: number) => `ZapZap ! (${n} pt)`,
-    zapConfirm: (n: number) => `Confirmer ? (${n} pt — raté = +30)`,
     seenCards: 'Voir les cartes déjà passées',
     react: 'Envoyer une réaction',
     reactions: 'Réactions',
@@ -177,6 +176,10 @@ export const fr = {
   felt: {
     // Pourquoi la carte du milieu ne se prend pas : dit au moment où on la touche.
     onlyEnds: 'Dans une suite, on ne prend que la première ou la dernière carte.',
+    // ZapZap armé : ce qu'on demande, et ce qu'on risque. Deux lignes courtes,
+    // dans un bouton qui ne doit pas grandir sous le doigt.
+    confirm: 'Confirmer ?',
+    atStake: (n: number) => `${n} pt — raté = +30`,
   },
 
   /* La main et ses combinaisons ------------------------------------ */

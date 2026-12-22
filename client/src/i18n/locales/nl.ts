@@ -124,7 +124,6 @@ export const nl: Messages = {
     chooseCards: 'Kies een kaart, een set of een reeks.',
     handWorth: (n) => `Je hand is ${n} punten waard.`,
     zap: (n) => `ZapZap! (${n} ptn)`,
-    zapConfirm: (n) => `Bevestigen? (${n} ptn — mis = +30)`,
     seenCards: 'Bekijk de kaarten die al langskwamen',
     react: 'Een reactie sturen',
     reactions: 'Reacties',
@@ -152,6 +151,8 @@ export const nl: Messages = {
 
   felt: {
     onlyEnds: 'Uit een reeks neem je alleen de eerste of de laatste kaart.',
+    confirm: 'Bevestigen?',
+    atStake: (n) => `${n} ptn — mis = +30`,
   },
 
   hand: {
