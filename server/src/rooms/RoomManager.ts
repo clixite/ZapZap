@@ -321,7 +321,8 @@ export class RoomManager {
     for (const room of this.index.roomsOf(userId)) {
       const state = room.state;
       const me = state.players.find((p) => p.id === userId);
-      if (state.phase === 'game-over' || !me) continue;
+      // Qui est parti pour de bon reste au tableau, mais n'est plus de la partie.
+      if (state.phase === 'game-over' || !me || me.forfeited) continue;
 
       const round = state.round;
       const pendingSeat =
