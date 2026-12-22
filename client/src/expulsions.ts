@@ -3,7 +3,7 @@ import type { ExpulsionNotice } from '@zapzap/shared';
 /**
  * Les exclusions déjà lues sur cet appareil.
  *
- * Le serveur garde la table une semaine pour pouvoir dire ce qui s'est passé ;
+ * Le serveur garde la table trois jours pour pouvoir dire ce qui s'est passé ;
  * une fois suffit. C'est du confort : sans stockage, l'annonce revient, voilà
  * tout.
  */

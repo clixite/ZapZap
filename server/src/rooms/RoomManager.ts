@@ -35,6 +35,17 @@ type HostInfo = Pick<Player, 'id' | 'pseudo' | 'avatar'> & { photo?: string | nu
 export const OPEN_TABLES_SHOWN = 10;
 
 /**
+ * Une partie finie avec un exclu reste ce temps-là, pour que chacun apprenne
+ * comment elle a fini.
+ *
+ * Elle occupe une place parmi `maxRooms`. À cinq mille joueurs dont un tiers
+ * « chacun son heure », si tous laissaient tomber leurs cinq parties à deux,
+ * 4 200 finiraient ainsi chaque jour : trois jours en gardent 12 500, avec la
+ * place de jouer à côté ; une semaine, 29 000, et plus personne n'ouvre de table.
+ */
+export const EXPULSION_KEPT_MS = 3 * 24 * 60 * 60_000;
+
+/**
  * Avertissements demandés par balayage : chacun est un chiffrement et une
  * connexion sur le fil qui sert les tables. Il n'y en a autant à la fois
  * qu'après une panne ; les suivants partent une minute plus tard.
@@ -52,6 +63,16 @@ export class ServerFullError extends Error {}
  */
 function isDeserted({ phase, players }: GameState): boolean {
   return phase === 'lobby' && !players.some((p) => !isBotId(p.id));
+}
+
+/**
+ * Une partie qui n'attend plus personne : finie, ou sans plus aucun humain.
+ *
+ * Entre robots elle ne finira jamais — ils ne jouent pas pour une salle vide —
+ * et elle gardait sa place une semaine.
+ */
+function isOver({ phase, players }: GameState): boolean {
+  return phase === 'game-over' || (phase !== 'lobby' && players.every((p) => isBotId(p.id) || p.forfeited));
 }
 
 /**
@@ -500,11 +521,13 @@ export class RoomManager {
       if (room.connectedCount() > 0) continue;
       // Une partie asynchrone est vide par nature : la fermer parce que
       // personne n'est en ligne serait exactement l'inverse du mode.
-      const idleMs = room.state.pace === 'async' ? config.asyncRoomIdleMs : config.roomIdleMs;
-      // Une partie finie s'oublie aussitôt, sauf si elle l'est sur une exclusion :
+      let idleMs = room.state.pace === 'async' ? config.asyncRoomIdleMs : config.roomIdleMs;
+      // Une partie finie s'oublie aussitôt, sauf si quelqu'un en a été exclu :
       // personne n'était devant, et chacun doit pouvoir apprendre comment.
-      const finished = room.state.phase === 'game-over' && !room.state.players.some((p) => p.expelled);
-      if (finished || now - room.updatedAt > idleMs) {
+      const over = isOver(room.state);
+      if (over) idleMs = EXPULSION_KEPT_MS;
+      const forgotten = over && !room.state.players.some((p) => p.expelled);
+      if (forgotten || now - room.updatedAt > idleMs) {
         room.dispose();
         this.drop(room);
       }
