@@ -47,7 +47,7 @@ beforeEach(async () => {
 afterEach(async () => {
   for (const client of clients.splice(0)) client.disconnect();
   rooms.stop();
-  ioServer.close();
+  void ioServer.close();
   await new Promise<void>((resolve) => http.close(() => resolve()));
   db.close();
 });
@@ -777,7 +777,7 @@ describe('revanche', () => {
 
   it('ne se demande que d’une partie finie', async () => {
     const alice = await join('alice');
-    const { code } = expectOk(await alice.emit<{ code: string }>('room:create'));
+    expectOk(await alice.emit<{ code: string }>('room:create'));
 
     const early = await alice.emit('room:rematch');
     expect(early.ok).toBe(false);

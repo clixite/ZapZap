@@ -96,7 +96,7 @@ http.listen(config.port, () => {
 function shutdown(signal: string): void {
   console.log(`${signal} reçu, arrêt.`);
   rooms?.stop();
-  io.close();
+  void io.close();
   http.close(() => {
     db.close();
     process.exit(0);

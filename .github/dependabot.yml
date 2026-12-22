@@ -1,0 +1,42 @@
+# Les mises à jour arrivent par lots, une fois par semaine : une demande par
+# paquet noierait celles qui comptent. Les correctifs de sécurité n'attendent pas
+# le jour dit — GitHub les ouvre à part dès que les alertes sont activées.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: '06:00'
+      timezone: Europe/Brussels
+    open-pull-requests-limit: 5
+    # Une semaine d'attente : les versions détournées sont en général repérées
+    # et retirées dans ce délai. Ne retarde pas les correctifs de sécurité.
+    cooldown:
+      default-days: 7
+    groups:
+      production:
+        dependency-type: production
+        update-types: [minor, patch]
+      outillage:
+        dependency-type: development
+        update-types: [minor, patch]
+    ignore:
+      # Les types suivent la version de Node qui tourne en production, pas la
+      # dernière parue.
+      - dependency-name: '@types/node'
+        update-types: [version-update:semver-major]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: '06:00'
+      timezone: Europe/Brussels
+    cooldown:
+      default-days: 7
+    groups:
+      actions:
+        patterns: ['*']

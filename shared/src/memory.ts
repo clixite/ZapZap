@@ -55,7 +55,7 @@ export interface RoundMemory {
  */
 export function readRoundMemory(log: readonly RoundEvent[]): RoundMemory {
   let dead: Card[] = [];
-  let held: Record<string, Card[]> = {};
+  const held: Record<string, Card[]> = {};
   let reshuffled = false;
   /** La pose du tour précédent : sur la table, mais encore à prendre. */
   let live: Card[] = [];

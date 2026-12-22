@@ -22,15 +22,31 @@
     "e2e": "node scripts/e2e.mjs",
     "icons": "node scripts/icons.mjs",
     "bench:bots": "tsx scripts/bot-benchmark.mjs",
-    "deploy": "node scripts/deploy.mjs"
+    "deploy": "node scripts/deploy.mjs",
+    "lint": "eslint . --max-warnings 14",
+    "audit:prod": "node scripts/audit.mjs"
   },
   "devDependencies": {
+    "@eslint/js": "^10.0.1",
     "@types/node": "^22.10.0",
+    "eslint": "^10.17.0",
+    "eslint-plugin-jsx-a11y": "^6.10.2",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "globals": "^17.15.0",
     "playwright": "^1.62.0",
     "typescript": "^5.7.0",
-    "vitest": "^2.1.8"
+    "typescript-eslint": "^8.76.0",
+    "vitest": "^5.1.2"
   },
   "engines": {
-    "node": ">=20"
+    "node": ">=22.13"
+  },
+  "overrides": {
+    "workbox-build": {
+      "glob": "^15.0.0"
+    },
+    "eslint-plugin-jsx-a11y": {
+      "eslint": "$eslint"
+    }
   }
 }
