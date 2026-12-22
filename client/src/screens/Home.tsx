@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import type { ActiveGame, ExpulsionNotice, OpenTable } from '@zapzap/shared';
 import { fetchActiveGames } from '../api';
+import { darkGround } from '../components/Avatar';
 import { Centered } from '../components/Centered';
 import { CodeUsed } from '../components/CodeUsed';
 import { Expulsions } from '../components/Expulsions';
@@ -267,7 +268,7 @@ export function Home() {
           aria-label={t.home.myProfile(user.pseudo)}
           className="flex shrink-0 items-center gap-2 rounded-full bg-storm-800 py-1.5 pr-3 pl-1.5"
         >
-          <span className="flex h-9 w-9 items-center justify-center rounded-full bg-storm-700 text-lg">
+          <span className={`flex h-9 w-9 items-center justify-center rounded-full text-lg ${(!user.photo && darkGround(user.avatar)) || 'bg-storm-700'}`}>
             {user.photo ? (
               <img src={user.photo} alt="" className="h-9 w-9 rounded-full object-cover" />
             ) : (

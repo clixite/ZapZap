@@ -1,8 +1,9 @@
 import { readFileSync } from 'node:fs';
-import { cardFromId } from '@zapzap/shared';
+import { AVATARS, BOT_AVATARS, cardFromId } from '@zapzap/shared';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
+import { Avatar } from '../src/components/Avatar';
 import { CardFace } from '../src/components/CardFace';
 
 /**
@@ -143,6 +144,28 @@ describe('un siège adverse', () => {
     ];
     for (const [ink, ground] of pairs) {
       expect(contrast(token(ink), token(ground)), `${ink} sur ${ground}`).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+});
+
+describe('un avatar', () => {
+  const ground = (emoji: string, tone?: 'solid' | 'bare') =>
+    /\bbg-([a-z0-9-]+)/.exec(renderToStaticMarkup(createElement(Avatar, { emoji, tone })))?.[1];
+
+  it('se détache de sa pastille, même brun ou gris foncé', () => {
+    // Ce qui fait l'essentiel du dessin : le corps de l'aigle, celui de la prise.
+    for (const [emoji, body] of [['🦅', '#6d4c41'], ['🔌', '#5a5a5a']]) {
+      expect(contrast(body, token(ground(emoji)!)), emoji).toBeGreaterThanOrEqual(3);
+      // Là où les autres s'en passent, posés sur le fond de leur ligne, eux la gardent.
+      expect(ground(emoji, 'bare'), emoji).toBe(ground(emoji));
+    }
+  });
+
+  it('garde la pastille violette pour tous les autres', () => {
+    for (const emoji of new Set<string>([...AVATARS, ...BOT_AVATARS])) {
+      if (['🦅', '🔌'].includes(emoji)) continue;
+      expect(ground(emoji), emoji).toBe('storm-700');
+      expect(ground(emoji, 'bare'), emoji).toBeUndefined();
     }
   });
 });

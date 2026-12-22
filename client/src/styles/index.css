@@ -75,6 +75,8 @@
   --color-paper-300: #cbd2e2;
   /* Le même carton, hors jeu : l'indigo du feutre l'a rejoint, sans transparence. */
   --color-paper-muted: #9490b4;
+  /* La pastille d'un avatar sombre : ce papier, teinté du violet des autres pastilles. */
+  --color-paper-violet: #bbbee5;
   /* Le feutre sous la main, posé derrière une carte éteinte pour qu'elle reste opaque. */
   --color-card-ground: #241c5a;
 
