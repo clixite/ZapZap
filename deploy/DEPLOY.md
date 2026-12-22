@@ -245,9 +245,9 @@ branche.
 
 ```bash
 docker exec zapzap node deploy/moderation.mjs signalements
-docker exec zapzap node deploy/moderation.mjs photo   u_3fK9…               # retire sa photo
-docker exec zapzap node deploy/moderation.mjs pseudo  u_3fK9… Joueur 12     # remplace son pseudo
-docker exec zapzap node deploy/moderation.mjs classer u_3fK9…               # rien à changer, dossier clos
+docker exec zapzap node deploy/moderation.mjs photo   u_5d0e…               # retire sa photo
+docker exec zapzap node deploy/moderation.mjs pseudo  u_5d0e… Joueur 12     # remplace son pseudo
+docker exec zapzap node deploy/moderation.mjs classer u_5d0e…               # rien à changer, dossier clos
 ```
 
 La première donne l'identifiant de chaque joueur signalé, ce qu'il affichait et

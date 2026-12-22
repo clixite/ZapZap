@@ -36,7 +36,7 @@ const HELP = `Commandes :
   classer <joueur>             marque ses signalements comme traités, sans rien changer
   aide                         ce rappel
 
-<joueur> est l'identifiant que donne « signalements », par exemple u_3fK9….`;
+<joueur> est l'identifiant que donne « signalements », par exemple u_5d0e….`;
 
 const REASONS: Record<ReportReason, string> = { name: 'nom', photo: 'photo', behaviour: 'comportement' };
 /** Au-delà, personne ne lit : on traite les premiers, puis on relance. */
