@@ -11,6 +11,7 @@ import { createMailer } from './mail/mailer';
 import { stillAwaited } from './push/awaited';
 import { turnMessage } from './push/messages';
 import { PushService } from './push/push';
+import { warnExpulsion } from './rooms/expulsionNotice';
 import { notifyGameOver } from './rooms/gameOverNotice';
 import type { Room } from './rooms/Room';
 import { RoomManager } from './rooms/RoomManager';
@@ -80,7 +81,7 @@ function onGameOver(room: Room): void {
   notifyGameOver(push, room, (playerId) => stillAwaited(rooms, playerId));
 }
 
-rooms = new RoomManager(io, db, {}, onGameOver, notifyAwaited);
+rooms = new RoomManager(io, db, {}, onGameOver, notifyAwaited, (...args) => warnExpulsion(push, ...args));
 registerHandlers({ io, rooms, users });
 // Ouvrir l'application, c'est voir la liste de ses parties : plus rien à rappeler.
 io.on('connection', (socket) => push.cancelReminder(socket.data.userId as string));

@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { LOCALES, LOCALE_NAMES, setLocale, useLocale, useT, type Locale } from '../i18n';
+import { IconGlobe } from './icons';
 import { vibrate } from '../haptics';
 
 /**
@@ -60,9 +61,7 @@ export function LocalePicker({ variant = 'row' }: { variant?: 'row' | 'inline' }
         aria-expanded={open}
         className="flex min-h-11 w-full items-center gap-3 text-left"
       >
-        <span aria-hidden="true" className="text-lg">
-          🌍
-        </span>
+        <IconGlobe size={20} className="shrink-0 text-volt-300" />
         <span className="min-w-0 flex-1">
           <span className="block text-sm font-medium">{t.language}</span>
           <span className="block text-xs text-paper-300">{LOCALE_NAMES[locale]}</span>

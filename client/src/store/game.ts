@@ -1,8 +1,9 @@
 import { useEffect } from 'react';
 import { create } from 'zustand';
-import type { CardId, ErrorCode, GameView, RoomClosedCode, TransientEvent } from '@zapzap/shared';
+import { turnOf, type CardId, type ErrorCode, type GameView, type RoomClosedCode, type TransientEvent } from '@zapzap/shared';
 import { nameDeletedPlayers, nameLeaver } from '../deletedPlayer';
 import { vibrate } from '../haptics';
+import { markExpulsionSeen } from '../expulsions';
 import { errorText, roomClosedText } from '../i18n/errors';
 import { dropConnection, getSocket, request } from '../socket';
 import { applyPending, type Pending } from './optimistic';
@@ -68,12 +69,25 @@ function tookEffect(event: string, before: GameView, after: GameView | null): bo
 }
 
 /** Ce que le serveur répond à « me revoilà » quand la table n'existe plus pour nous. */
-const GONE: ReadonlySet<ErrorCode> = new Set(['ROOM_NOT_FOUND', 'GAME_ALREADY_STARTED']);
+const GONE: ReadonlySet<ErrorCode> = new Set(['ROOM_NOT_FOUND', 'GAME_ALREADY_STARTED', 'EXPELLED']);
 
 interface Failure {
   code: ErrorCode;
   /** La table n'est plus là, ou plus pour nous : inutile d'y rester. */
   gone: boolean;
+}
+
+const MOVES: ReadonlySet<string> = new Set(['game:deal', 'game:discard', 'game:draw', 'game:zap']);
+
+/**
+ * Un coup dit à quelle table et à quel moment il s'adresse.
+ *
+ * Ce qu'on annonce perdu peut encore arriver, et le joueur l'aura refait : le
+ * serveur écarte alors le retardataire au lieu de jouer le tour suivant avec.
+ */
+function addressed(event: string, payload: unknown, view: GameView | null): unknown {
+  if (!view || !MOVES.has(event)) return payload;
+  return { ...(payload as object | undefined), code: view.code, turn: turnOf(view) ?? undefined };
 }
 
 /**
@@ -95,7 +109,7 @@ async function ask(
   payload: unknown,
 ): Promise<Failure | null> {
   const before = view();
-  const ack = await request(event, payload);
+  const ack = await request(event, addressed(event, payload, before));
   if (ack.ok) return null;
   const { code } = ack.error;
   const refused = { code, gone: event === 'room:join' && GONE.has(code) };
@@ -176,6 +190,8 @@ export const useGame = create<GameStore>((set, get) => ({
       const wanted = get().wantedCode;
       if (wanted && view.code !== wanted) return;
       set({ serverView: nameDeletedPlayers(view), pending: null });
+      // L'écran de fin dit qui a été exclu : l'accueil n'a plus à le faire.
+      if (view.phase === 'game-over' && view.players.some((p) => p.expelled)) markExpulsionSeen(view.code);
     };
     const onEvent = (event: TransientEvent) => {
       set({ lastEvent: nameLeaver(event, get().serverView) });
@@ -190,14 +206,11 @@ export const useGame = create<GameStore>((set, get) => ({
        */
       if (event.type === 'rematch') void get().join(event.code);
     };
-    const onClosed = ({ code }: { code?: RoomClosedCode }) =>
-      set({
-        serverView: null,
-        pending: null,
-        error: roomClosedText(code),
-        wantedCode: null,
-        denied: get().serverView?.code ?? get().wantedCode ?? null,
-      });
+    const onClosed = ({ code }: { code?: RoomClosedCode }) => {
+      const table = get().serverView?.code ?? get().wantedCode ?? null;
+      if (code === 'EXPELLED' && table) markExpulsionSeen(table);
+      set({ serverView: null, pending: null, error: roomClosedText(code), wantedCode: null, denied: table });
+    };
     /**
      * Connexion établie : on se rassoit d'office à la table.
      *
@@ -250,6 +263,8 @@ export const useGame = create<GameStore>((set, get) => ({
       // Un refus se sent : le bandeau est en bas de l'écran, sous le pouce, et
       // le joueur qui regarde sa main ne le voyait pas passer.
       vibrate('failure');
+      const { wantedCode } = get();
+      if (failure.code === 'EXPELLED' && wantedCode) markExpulsionSeen(wantedCode);
       set(afterFailure(get(), failure));
       return false;
     }

@@ -15,6 +15,7 @@ import { PlayerSeats, orderedOpponents } from '../components/PlayerSeats';
 import { RoundRecap } from '../components/RoundRecap';
 import { TableCentre } from '../components/TableCentre';
 import { TableMenu } from '../components/TableMenu';
+import { WaitDeadline } from '../components/WaitDeadline';
 import { ZapCallout } from '../components/ZapCallout';
 import {
   FELT_MAX_W,
@@ -36,9 +37,9 @@ import { useSession } from '../store/session';
  * La table.
  *
  * L'écran est en deux parties fixes : le tapis en haut, la main en bas. La main
- * ne bouge jamais et n'est jamais masquée — pas même pendant la donne ou le
- * décompte — parce qu'un joueur qui doit se souvenir de ses cartes pour lire un
- * panneau joue mal.
+ * ne bouge jamais et n'est pas masquée tant que la manche dure — pas même
+ * pendant la donne — parce qu'un joueur qui doit se souvenir de ses cartes pour
+ * lire un panneau joue mal. Au décompte, elle est dans la feuille, avec les autres.
  */
 export function Table() {
   const t = useT();
@@ -322,7 +323,7 @@ export function Table() {
           )}
 
           {showTutorial && view.phase !== 'game-over' && (
-            <FirstTimeTutorial onClose={() => setShowTutorial(false)} />
+            <FirstTimeTutorial variants={view.variants} onClose={() => setShowTutorial(false)} />
           )}
 
           {showMenu && (
@@ -406,10 +407,12 @@ export function Table() {
 
             Elle est transparente et large comme le tapis : elle laisse donc passer
             le doigt, et seuls ses boutons le retiennent. Sur un écran bas, c'est
-            elle qui interceptait la pioche.
+            elle qui interceptait la pioche. Au décompte, elle n'a rien à dire.
           */}
           <div
-            className="pointer-events-none absolute inset-x-0 bottom-0 flex items-center gap-1 px-2 [&>button]:pointer-events-auto"
+            className={`pointer-events-none absolute inset-x-0 bottom-0 items-center gap-1 px-2 [&>button]:pointer-events-auto ${
+              view.phase === 'round-scoring' ? 'hidden' : 'flex'
+            }`}
             style={{ height: STATUS_H }}
           >
             {round && view.phase === 'playing' && (
@@ -432,6 +435,9 @@ export function Table() {
             <div className="flex min-w-0 flex-1 flex-col items-center justify-center">
               {view.turnDeadline != null && view.phase !== 'round-scoring' && (
                 <TurnCountdown deadline={view.turnDeadline} mine={myTurn} />
+              )}
+              {view.expelsAt != null && pending && (
+                <WaitDeadline at={view.expelsAt} pseudo={myTurn ? null : pending.pseudo} />
               )}
             </div>
 
@@ -487,7 +493,7 @@ export function Table() {
         </div>
 
         {view.phase === 'round-scoring' && round && (
-          <div className="zz-scroll absolute inset-0 overflow-y-auto bg-storm-900/95">
+          <div className="zz-scroll absolute inset-0 overflow-y-auto bg-storm-900">
             {/* Sur un ordinateur, un nom et ses points se lisaient à 1 200 px l'un de l'autre. */}
             <div className="mx-auto min-h-full max-w-md">
               <RoundRecap
@@ -511,60 +517,70 @@ export function Table() {
         <ZapCallout event={lastEvent} nameOf={pseudoOf} />
       </div>
 
-      {/* La main, toujours visible, coiffée du bandeau de tour */}
-      <div
-        data-side={frame.side}
-        className={`zz-hand shrink-0 bg-storm-800/80 ${
-          frame.side
-            ? 'flex flex-col overflow-y-auto rounded-l-2xl pb-3'
-            : 'rounded-t-2xl pb-[max(0.75rem,env(safe-area-inset-bottom))]'
-        } ${myTurn && !iAmAway ? 'zz-hand-live' : ''}`}
-        style={frame.side ? { width: frame.panelW } : undefined}
-      >
-        {/*
-          Ma propre pause passe avant tout le reste : tant qu'elle dure, savoir
-          de qui c'est le tour n'a aucun intérêt — mes tours ne m'attendent pas.
-        */}
-        {iAmAway ? (
-          <button
-            type="button"
-            onClick={() => void send('game:away', { away: false })}
-            // Plein largeur et ambre vif : le bandeau est déjà maximalement
-            // visible, une pulsation par-dessus n'ajoutait qu'un signal de plus
-            // à un écran qui en comptait déjà cinq.
-            className="flex min-h-9 w-full items-center justify-center gap-2 rounded-t-2xl bg-flash-400 px-3 py-1.5 text-sm font-bold text-storm-950"
-          >
-            {t.table.pausedBanner} · <span className="underline">{t.table.resume}</span>
-          </button>
-        ) : (
-          /*
-            Le bandeau se tait quand l'écran le dit déjà.
+      {/*
+        La main, toujours visible, coiffée du bandeau de tour — sauf au
+        décompte. La manche est finie, ma main est déjà abattue dans la feuille
+        avec les autres, et le panneau lui prenait un tiers de l'écran. Il ne
+        reste que si je suis en pause : c'est là que se trouve le bouton qui
+        l'arrête.
+      */}
+      {(view.phase !== 'round-scoring' || iAmAway) && (
+        <div
+          data-side={frame.side}
+          className={`zz-hand shrink-0 bg-storm-800/80 ${
+            frame.side
+              ? 'flex flex-col overflow-y-auto rounded-l-2xl pb-3'
+              : 'rounded-t-2xl pb-[max(0.75rem,env(safe-area-inset-bottom))]'
+          } ${myTurn && !iAmAway ? 'zz-hand-live' : ''}`}
+          style={frame.side ? { width: frame.panelW } : undefined}
+        >
+          {/*
+            Ma propre pause passe avant tout le reste : tant qu'elle dure, savoir
+            de qui c'est le tour n'a aucun intérêt — mes tours ne m'attendent pas.
+          */}
+          {iAmAway ? (
+            <button
+              type="button"
+              onClick={() => void send('game:away', { away: false })}
+              // Plein largeur et ambre vif : le bandeau est déjà maximalement
+              // visible, une pulsation par-dessus n'ajoutait qu'un signal de plus
+              // à un écran qui en comptait déjà cinq.
+              className="flex min-h-9 w-full items-center justify-center gap-2 rounded-t-2xl bg-flash-400 px-3 py-1.5 text-sm font-bold text-storm-950"
+            >
+              {t.table.pausedBanner} · <span className="underline">{t.table.resume}</span>
+            </button>
+          ) : (
+            /*
+              Le bandeau se tait quand l'écran le dit déjà.
 
-            Pendant ma propre donne, « À vous de donner » s'écrivait deux fois :
-            en titre du choix, au milieu du tapis, et de nouveau ici trois cents
-            pixels plus bas. Le bandeau existe pour nommer ce qu'on ne voit pas —
-            le tour d'un autre, l'étape en cours. Face à un écran qui ne parle
-            que de ça, il ne fait que répéter, et une interface qui se répète
-            apprend au joueur à ne plus la lire.
-          */
-          !(view.phase === 'dealing' && myTurn) && (
-            <TurnBanner view={view} myTurn={myTurn} pending={pending} caller={caller} />
-          )
-        )}
-        <HandArea
-          view={view}
-          selected={selected}
-          onToggle={toggle}
-          interactive={canDiscard && !busy}
-          onDiscard={discard}
-          onZap={zap}
-          zapArmed={zapArmed}
-          busy={busy}
-          total={total}
-          dealing={dealing}
-          frame={frame}
-        />
-      </div>
+              Pendant ma propre donne, « À vous de donner » s'écrivait deux fois :
+              en titre du choix, au milieu du tapis, et de nouveau ici trois cents
+              pixels plus bas. Le bandeau existe pour nommer ce qu'on ne voit pas —
+              le tour d'un autre, l'étape en cours. Face à un écran qui ne parle
+              que de ça, il ne fait que répéter, et une interface qui se répète
+              apprend au joueur à ne plus la lire.
+            */
+            !(view.phase === 'dealing' && myTurn) && (
+              <TurnBanner view={view} myTurn={myTurn} pending={pending} caller={caller} />
+            )
+          )}
+          {view.phase !== 'round-scoring' && (
+            <HandArea
+              view={view}
+              selected={selected}
+              onToggle={toggle}
+              interactive={canDiscard && !busy}
+              onDiscard={discard}
+              onZap={zap}
+              zapArmed={zapArmed}
+              busy={busy}
+              total={total}
+              dealing={dealing}
+              frame={frame}
+            />
+          )}
+        </div>
+      )}
 
       {/*
         Le refus d'un coup doit s'entendre autant que se voir.

@@ -136,6 +136,13 @@ async function checkTapTargets(page, where) {
   );
 }
 
+/** Entièrement dans la fenêtre, tel que l'écran s'ouvre — sans faire défiler quoi que ce soit. */
+async function fullyOnScreen(page, locator) {
+  const box = await locator.first().boundingBox();
+  const { width, height } = page.viewportSize();
+  return box !== null && box.x >= 0 && box.y >= 0 && box.x + box.width <= width && box.y + box.height <= height;
+}
+
 const browser = await launchBrowser();
 
 /** Les contextes ouverts : une histoire interrompue ne referme pas les siens. */
@@ -758,7 +765,7 @@ story('accueil', async () => {
     'on ne peut pas entrer sans code',
   );
   check(
-    await eventuallyVisible(page.getByRole('button', { name: /robots/ })),
+    await eventuallyVisible(page.getByRole('button', { name: /contre deux robots/ })),
     'le raccourci solo contre robots est proposé',
   );
   await checkNoHorizontalOverflow(page, 'Accueil');
@@ -776,7 +783,7 @@ story('premier joueur : le tutoriel', async () => {
   // Personne n'a jamais joué à ZapZap : ni plis, ni atout, et la manche se
   // termine sur une annonce. Le premier écran doit le dire.
   const player = await newPlayer('Novice');
-  await player.page.getByRole('button', { name: /robots/ }).click();
+  await player.page.getByRole('button', { name: /contre deux robots/ }).click();
   await player.page.waitForURL(/\/table\//, { timeout: 20_000 });
   check(
     await eventuallyVisible(player.page.getByRole('dialog', { name: /Comment on joue/ }), 10_000),
@@ -808,9 +815,90 @@ story('premier joueur : le tutoriel', async () => {
   await closePlayer(player);
 });
 
+story('jouer maintenant sans personne en ligne', async () => {
+  // Le plus gros bouton de l'accueil, sur le plus petit écran, un soir où
+  // personne n'attend : il doit quand même mener à une partie.
+  const player = await newPlayer('Seule');
+  const { page } = player;
+  await page.setViewportSize({ width: 375, height: 667 });
+  await page.getByRole('button', { name: /Jouer maintenant/ }).click();
+  await page.waitForURL(/\/salon\//, { timeout: SETUP_TIMEOUT });
+  const code = codeOf(page);
+  check(await eventuallyVisible(page.getByText(/On cherche des joueurs/)), 'le salon dit qu’il cherche des joueurs');
+  const go = page.getByRole('button', { name: 'Commencer avec deux robots' });
+  await go.waitFor({ timeout: SETUP_TIMEOUT });
+  check(await fullyOnScreen(page, go), 'commencer avec deux robots est à l’écran, sans défiler');
+  await checkTapTargets(page, 'Salon en recherche');
+  await capture(page, 'salon-recherche');
+
+  // Le joueur décide : rien ne part tout seul.
+  await page.waitForTimeout(1_500);
+  check(/\/salon\//.test(page.url()), 'la partie n’attend que lui pour commencer');
+
+  // La table est vraiment ouverte : le suivant y arrive, et le salon change de discours.
+  const other = await newPlayer('Venue');
+  await other.page.getByRole('button', { name: /Jouer maintenant/ }).click();
+  await other.page.waitForURL(/\/salon\//, { timeout: SETUP_TIMEOUT });
+  check(codeOf(other.page) === code, 'le joueur suivant s’assoit à cette table');
+  check(
+    await eventuallyVisible(page.getByRole('button', { name: 'Commencer', exact: true })),
+    'à deux humains, on commence sans robots',
+  );
+  await other.page.getByRole('button', { name: 'Quitter la partie' }).click();
+  await closePlayer(other);
+
+  await go.waitFor({ timeout: SETUP_TIMEOUT });
+  await go.click();
+  await page.waitForURL(/\/table\//, { timeout: SETUP_TIMEOUT });
+  check(true, 'un seul geste, et la partie est lancée');
+  await passDealing(page);
+  await closePlayer(player);
+
+  // Renoncer en revenant à l'accueil referme la table : personne ne doit s'y asseoir seul.
+  const quitter = await newPlayer('Pressée');
+  await quitter.page.getByRole('button', { name: /Jouer maintenant/ }).click();
+  await quitter.page.getByRole('button', { name: 'Commencer avec deux robots' }).waitFor({ timeout: SETUP_TIMEOUT });
+  const abandoned = codeOf(quitter.page);
+  await quitter.page.goBack();
+  await quitter.page.getByRole('button', { name: /Jouer maintenant/ }).waitFor({ timeout: SETUP_TIMEOUT });
+  await quitter.page.waitForTimeout(500);
+  await quitter.page.getByLabel(/On vous a envoyé un code/).fill(abandoned);
+  await quitter.page.getByRole('button', { name: 'Entrer' }).click();
+  check(
+    await eventuallyVisible(quitter.page.getByText(/existe pas|n’existe plus/i)),
+    'revenir à l’accueil referme la table que personne n’a rejointe',
+  );
+  await closePlayer(quitter);
+});
+
+story('le tutoriel et les règles de la table', async () => {
+  // Apprendre une règle que la table ne joue pas, c'est pire que ne rien apprendre.
+  const player = await newPlayer('Curieuse');
+  const { page } = player;
+  await page.getByRole('button', { name: /Créer une table/ }).click();
+  await page.waitForURL(/\/salon\//, { timeout: SETUP_TIMEOUT });
+  await page.getByRole('button', { name: /Annonce à 5 points/ }).click();
+  for (const value of ['7 points', 'Toutes couleurs', '2 cartes', 'Avec']) {
+    await page.getByRole('radio', { name: value, exact: true }).click();
+    await page.waitForTimeout(180);
+  }
+  await page.getByRole('button', { name: /Première partie/ }).click();
+  const dialog = page.getByRole('dialog', { name: /Comment on joue/ });
+  check(await eventuallyVisible(dialog), 'le salon propose le tutoriel, sans attendre son tour à table');
+  await page.getByRole('button', { name: 'Suivant' }).click();
+  check(await eventuallyVisible(dialog.getByText(/au moins 2 cartes de toutes couleurs/)), 'il dit les suites de cette table');
+  check(await eventuallyVisible(dialog.getByText(/Deux jokers/)), 'il explique les jokers quand la table en a');
+  await page.getByRole('button', { name: 'Suivant' }).click();
+  await page.getByRole('button', { name: 'Suivant' }).click();
+  check(await eventuallyVisible(dialog.getByText(/Main à 7 points ou moins/)), 'il dit le seuil de cette table');
+  await page.getByRole('button', { name: 'Compris' }).click();
+  check(!(await page.getByRole('button', { name: /Première partie/ }).isVisible()), 'et ne se propose plus une fois lu');
+  await closePlayer(player);
+});
+
 story('solo contre robots', async () => {
   const player = await newPlayer('Solo');
-  await player.page.getByRole('button', { name: /robots/ }).click();
+  await player.page.getByRole('button', { name: /contre deux robots/ }).click();
   await player.page.waitForURL(/\/table\//, { timeout: 20_000 });
   await dismissTutorial(player.page);
   check(true, 'le raccourci solo mène directement à la table, sans salon');
@@ -846,6 +934,12 @@ story('salon : code, invitation, réglages', async () => {
   await addBots(page, 1);
   check(await page.getByRole('button', { name: 'Commencer' }).isEnabled(), 'à deux, la partie peut commencer');
 
+  // Les réglages sont repliés derrière une ligne qui dit ce qu'on va jouer.
+  const rules = page.getByRole('button', { name: /Annonce à 5 points/ });
+  check(await eventuallyVisible(rules), 'la ligne de résumé dit les règles de la table');
+  check(!(await page.getByRole('radiogroup').first().isVisible().catch(() => false)), 'les réglages attendent qu’on les demande');
+  await rules.click();
+
   // Chaque réglage doit se voir prendre effet : un réglage qui ne remonte pas
   // est pire que pas de réglage du tout.
   for (const [label, value] of [
@@ -864,6 +958,63 @@ story('salon : code, invitation, réglages', async () => {
     check(before === 'false' && after === 'true', `le réglage « ${label} » passe à « ${value} »`);
   }
   await capture(page, 'salon-reglages');
+  check(
+    await eventuallyVisible(page.getByRole('button', { name: /Annonce à 7 points.*Suites dès 2 cartes, toutes couleurs/ })),
+    'et le résumé suit les réglages',
+  );
+  await closePlayer(player);
+});
+
+story('commencer est toujours à l’écran', async () => {
+  // Le bouton qui lance la partie était au bout de la page, après sept
+  // réglages : à 1084 px du haut sur un écran qui en compte 667.
+  const player = await newPlayer('Patronne');
+  const { page } = player;
+  await page.setViewportSize({ width: 375, height: 667 });
+  await page.getByRole('button', { name: /Créer une table/ }).click();
+  await page.waitForURL(/\/salon\//, { timeout: SETUP_TIMEOUT });
+  const alone = page.getByRole('button', { name: /Il faut 2 joueurs/ });
+  await alone.waitFor({ timeout: SETUP_TIMEOUT });
+  const seen = [await fullyOnScreen(page, alone)];
+  const start = page.getByRole('button', { name: 'Commencer', exact: true });
+  for (let players = 2; players <= 6; players++) {
+    await page.getByRole('button', { name: '+ Ajouter un robot' }).click();
+    await page.getByText(`Joueurs ${players}/6`).waitFor({ timeout: SETUP_TIMEOUT });
+    seen.push(await fullyOnScreen(page, start));
+  }
+  check(seen.every(Boolean), `visible sans défiler, de un à six joueurs (${seen.map((v) => (v ? 'oui' : 'non')).join(', ')})`);
+  await capture(page, 'salon-six');
+  await closePlayer(player);
+});
+
+story('chacun son heure : la règle et l’échéance', async () => {
+  const player = await newPlayer('Marie');
+  const { page } = player;
+  await page.getByRole('button', { name: /Créer une table/ }).click();
+  await page.waitForURL(/\/salon\//, { timeout: 15_000 });
+  await page.getByRole('button', { name: '+ Ajouter un robot' }).click();
+
+  const rule = page.getByText(/24 heures pour jouer/);
+  check((await rule.count()) === 0, 'en direct, le salon ne parle pas des 24 heures');
+  await page.getByRole('radio', { name: 'Chacun son heure', exact: true }).click();
+  check(await eventuallyVisible(rule), 'choisir « chacun son heure » affiche la règle des 24 heures');
+
+  const guest = await newPlayer('Paul');
+  await guest.page.goto(`/j/${codeOf(page)}`);
+  check(await eventuallyVisible(guest.page.getByText(/24 heures pour jouer/)), 'l’invité la lit aussi');
+
+  await page.getByRole('button', { name: 'Commencer' }).click();
+  await page.waitForURL(/\/table\//, { timeout: 15_000 });
+  // Le robot fait son affaire de son tour ; il reste un humain qu'on attend.
+  const mine = /Jouez avant .*\d\d:\d\d, sinon vous êtes exclu/;
+  const theirs = /(Marie|Paul) a jusqu’à .*\d\d:\d\d pour jouer/;
+  await page.waitForTimeout(3_000);
+  const seen = [await guest.page.getByText(mine).count(), await guest.page.getByText(theirs).count()];
+  check(await eventuallyVisible(page.getByText(mine).or(page.getByText(theirs))), 'la table dit jusqu’à quand elle attend');
+  check(seen[0] + seen[1] === 1, 'chacun lit si c’est lui qu’on attend, ou un autre');
+  await checkNoHorizontalOverflow(page, 'Table, chacun son heure');
+  await capture(page, 'chacun-son-heure');
+  await closePlayer(guest);
   await closePlayer(player);
 });
 
@@ -912,7 +1063,16 @@ story('invité sans compte', async () => {
 
   const context = await newContext();
   const guest = await context.newPage();
-  await guest.goto(`/j/${code}`);
+
+  // Ce que lit la messagerie : l'en-tête de la page, sans exécuter une ligne de script.
+  const preview = await (await guest.request.get(`/j/${code}`)).text();
+  const image = preview.match(/property="og:image" content="([^"]+)"/)?.[1];
+  check(preview.includes(`content="Rejoignez la table ${code} sur ZapZap"`), 'l’aperçu du lien nomme la table');
+  check(!preview.includes('Inviteur'), 'l’aperçu ne donne le nom de personne');
+  const picture = image ? await guest.request.get(new URL(image).pathname) : null;
+  check(/^https?:/.test(image ?? '') && picture?.headers()['content-type'] === 'image/jpeg', 'son image existe, en adresse absolue');
+
+  await guest.goto(`/j/${code}?l=nl`);
   check(
     await eventuallyVisible(guest.getByText(`Vous êtes invité à la table`), 10_000),
     'le lien d’invitation propose de créer un compte, en nommant la table',
@@ -925,6 +1085,50 @@ story('invité sans compte', async () => {
 
   await context.close();
   await closePlayer(host);
+});
+
+story('une invitation qui ne mène plus à une chaise', async () => {
+  // Sans compte : la mauvaise nouvelle passe avant le formulaire, pas après.
+  const context = await newContext();
+  const guest = await context.newPage();
+  await guest.goto('/j/ZZZZ');
+  check(await eventuallyVisible(guest.getByText('La table ZZZZ n’existe plus')), 'un code éteint s’annonce avant toute inscription');
+  check(!(await guest.getByLabel('Votre pseudo').isVisible()), 'on ne demande pas de nom pour rien');
+  await capture(guest, 'invitation-eteinte');
+
+  // L'issue proposée aboutit, inscription comprise.
+  await guest.getByRole('link', { name: 'Créer une table' }).click();
+  await guest.getByLabel('Votre pseudo').fill('Rebond');
+  await guest.getByRole('button', { name: 'C’est parti' }).click();
+  await guest.waitForURL(/\/salon\//, { timeout: SETUP_TIMEOUT });
+  check(await eventuallyVisible(guest.getByText('Invitez vos amis')), '« Créer une table » mène à sa propre table');
+  await context.close();
+
+  // Partie commencée.
+  const { player, code } = await tableWithBots('Pressé');
+  const late = await newContext();
+  const latecomer = await late.newPage();
+  await latecomer.goto(`/j/${code}`);
+  check(
+    await eventuallyVisible(latecomer.getByText(`À la table ${code}, la partie a commencé`)),
+    'une partie commencée se dit aussi avant l’inscription',
+  );
+  await late.close();
+  await closePlayer(player);
+
+  // Le code tapé à l'accueil : quatre lettres, et le lien entier se colle.
+  const typist = await newPlayer('Copiste');
+  const field = typist.page.getByLabel(/On vous a envoyé un code/);
+  await field.fill('https://exemple.test/j/zzzz');
+  check((await field.inputValue()) === 'ZZZZ', 'coller le lien reçu suffit : le code en est extrait');
+  await typist.page.getByRole('button', { name: 'Entrer', exact: true }).click();
+  const refusal = typist.page.getByRole('alert');
+  check(
+    (await eventuallyVisible(refusal)) && (await fullyOnScreen(typist.page, refusal)),
+    'le refus se lit et s’entend, sans faire défiler',
+  );
+  check(await field.evaluate((el) => el === document.activeElement), 'la main revient dans le champ à corriger');
+  await closePlayer(typist);
 });
 
 story('deux tables à la fois', async () => {
@@ -1154,11 +1358,11 @@ story('pause, menu et départ définitif', async () => {
   await page.getByLabel('Menu de la partie').click();
   check(await eventuallyVisible(page.getByRole('dialog')), 'le menu de la partie s’ouvre');
   check(
-    await eventuallyVisible(page.getByRole('link', { name: /Mon profil/ })),
+    await eventuallyVisible(page.getByRole('button', { name: /Mon profil/ })),
     'le profil est atteignable depuis la table',
   );
   check(
-    await eventuallyVisible(page.getByRole('link', { name: /Les règles/ })),
+    await eventuallyVisible(page.getByRole('button', { name: /Les règles/ })),
     'les règles sont atteignables depuis la table',
   );
   await capture(page, 'menu-table');
@@ -1189,6 +1393,48 @@ story('pause, menu et départ définitif', async () => {
   );
   await capture(page, 'accueil-partie-en-cours');
   await closePlayer(player);
+});
+
+story('consulter les règles et le profil sans quitter la table', async () => {
+  const { player, code } = await tableWithBots('Lectrice');
+  const { page } = player;
+  await passDealing(page);
+  const hand = page.locator('[aria-label="Votre main"]');
+  const back = page.getByRole('button', { name: /Retour à la table/ });
+
+  await page.getByLabel('Menu de la partie').click();
+  await page.getByRole('button', { name: /Les règles/ }).click();
+  check(await eventuallyVisible(page.getByText('À cette table')), 'les règles s’ouvrent, et disent celles de la table');
+  await capture(page, 'regles-sur-table');
+  await back.click();
+  check(
+    codeOf(page) === code && (await eventuallyVisible(hand)) && !(await page.getByRole('dialog').isVisible()),
+    'un seul geste ramène au tapis',
+  );
+
+  await page.getByLabel('Menu de la partie').click();
+  await page.getByRole('button', { name: /Mon profil/ }).click();
+  check(await eventuallyVisible(page.getByRole('heading', { name: 'Mon profil' })), 'le profil s’ouvre par-dessus la table');
+  // Le geste retour du téléphone referme la feuille ; il ne quitte pas la partie.
+  await page.goBack();
+  check(
+    codeOf(page) === code && (await eventuallyVisible(hand)) && !(await page.getByRole('dialog').isVisible()),
+    'le retour du téléphone ramène aussi au tapis',
+  );
+  await closePlayer(player);
+
+  // Au salon aussi : on y change son avatar en attendant du monde.
+  const host = await newPlayer('Hôtesse');
+  await host.page.getByRole('button', { name: /Créer une table/ }).click();
+  await host.page.waitForURL(/\/salon\//, { timeout: SETUP_TIMEOUT });
+  const lobby = codeOf(host.page);
+  await host.page.getByRole('button', { name: 'Profil', exact: true }).click();
+  await host.page.getByRole('button', { name: /Retour au salon/ }).click();
+  check(
+    codeOf(host.page) === lobby && (await eventuallyVisible(host.page.getByText('Invitez vos amis'))),
+    'du profil, on revient au salon',
+  );
+  await closePlayer(host);
 });
 
 story('reconnexion en pleine partie', async () => {
@@ -1865,7 +2111,7 @@ story('partie complète jusqu’à la revanche', async () => {
     const next = page.getByRole('button', { name: /Manche suivante|Voir le résultat/ });
     if (await shown(next)) {
       recapSeen = true;
-      if (await shown(page.getByText(/annonce (réussie|ratée)|est contré|passe/))) zapShown = true;
+      if (await shown(page.getByText(/annonce (réussie|ratée)|est contré|réussit son annonce/))) zapShown = true;
       await capture(page, 'decompte');
       await tap(next);
       await page.waitForTimeout(900);

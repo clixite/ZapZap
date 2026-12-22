@@ -99,7 +99,7 @@ export function GameOver() {
             </span>
             <span className="shrink-0 text-sm tabular-nums text-paper-300">
               {t.gameOver.points(player.totalScore)}
-              {player.eliminated ? t.gameOver.outSuffix : ''}
+              {player.expelled ? t.gameOver.expelledSuffix : player.eliminated ? t.gameOver.outSuffix : ''}
             </span>
           </li>
         ))}
