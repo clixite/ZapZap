@@ -44,7 +44,10 @@ export class ModerationRepo {
 
   constructor(private db: Db) {
     // Relue à chaque connexion et à chaque retour à l'accueil.
-    this.selectHidden = db.prepare('SELECT hidden_id FROM hidden_players WHERE user_id = ?').pluck();
+    // Du plus ancien au plus récent : l'ordre numérote ceux qui se retrouvent à la même table.
+    this.selectHidden = db
+      .prepare('SELECT hidden_id FROM hidden_players WHERE user_id = ? ORDER BY hidden_at, hidden_id')
+      .pluck();
   }
 
   /* ---------------------------------------------------------------- */

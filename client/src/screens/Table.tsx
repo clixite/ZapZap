@@ -12,6 +12,7 @@ import { EventTicker, TurnCountdown, useEmoteBubbles } from '../components/LiveF
 import { IconBack, IconHistory, IconSmile } from '../components/icons';
 import { PassedCards } from '../components/PassedCards';
 import { PlayerSeats } from '../components/PlayerSeats';
+import { PlayerSheet } from '../components/PlayerSheet';
 import { Reactions } from '../components/Reactions';
 import { RoundRecap } from '../components/RoundRecap';
 import { TableCentre } from '../components/TableCentre';
@@ -79,6 +80,8 @@ export function Table() {
   const [showEmotes, setShowEmotes] = useState(false);
   const react = useRef<HTMLButtonElement>(null);
   const [showMenu, setShowMenu] = useState(false);
+  /** L'adversaire qu'on vient de toucher : le masquer, le signaler. */
+  const [about, setAbout] = useState<string | null>(null);
   /*
    * Le tutoriel s'ouvre tout seul à la toute première partie.
    *
@@ -388,7 +391,11 @@ export function Table() {
             />
           )}
 
-          {round && view.phase !== 'dealing' && <PlayerSeats view={view} layout={layout} bubbles={bubbles} />}
+          {about && <PlayerSheet view={view} about={about} onClose={() => setAbout(null)} />}
+
+          {round && view.phase !== 'dealing' && (
+            <PlayerSeats view={view} layout={layout} bubbles={bubbles} onPlayer={setAbout} />
+          )}
           {round && view.phase === 'playing' && (
             <TableCentre
               layout={layout}

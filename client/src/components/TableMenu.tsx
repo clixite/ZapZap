@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import type { GameView } from '@zapzap/shared';
-import { useModal } from '../hooks/useModal';
 import { useT } from '../i18n';
+import { BottomSheet, SheetRow } from './BottomSheet';
 import { PageSheet, usePageSheet, type SheetPage } from './PageSheet';
+import { PlayerSheet, othersAt } from './PlayerSheet';
 
 /**
  * Le menu de la table : tout ce qui n'est pas un coup de jeu.
@@ -42,8 +43,10 @@ export interface TableMenuProps {
 
 export function TableMenu(props: TableMenuProps) {
   const sheet = usePageSheet(props.onClose);
+  const [problem, setProblem] = useState(false);
+  if (problem) return <PlayerSheet view={props.view} onClose={props.onClose} />;
   if (sheet.page) return <PageSheet page={sheet.page} view={props.view} />;
-  return <MenuPanel {...props} onOpen={sheet.open} />;
+  return <MenuPanel {...props} onOpen={sheet.open} onProblem={() => setProblem(true)} />;
 }
 
 function MenuPanel({
@@ -53,7 +56,8 @@ function MenuPanel({
   onMenu,
   onQuit,
   onOpen,
-}: TableMenuProps & { onOpen: (page: SheetPage) => void }) {
+  onProblem,
+}: TableMenuProps & { onOpen: (page: SheetPage) => void; onProblem: () => void }) {
   const t = useT();
   const [confirmQuit, setConfirmQuit] = useState<boolean | null>(null);
   /*
@@ -64,108 +68,79 @@ function MenuPanel({
   useEffect(() => {
     if (confirmQuit !== null) undo.current?.focus();
   }, [confirmQuit]);
-  const panel = useModal<HTMLDivElement>(onClose);
   const me = view.players.find((p) => p.id === view.you);
   const away = me?.away ?? false;
   const inGame = view.phase !== 'lobby' && view.phase !== 'game-over';
 
   return (
-    <div
-      ref={panel}
-      /*
-        `fixed` et non `absolute` : le menu était borné au tapis, et la main
-        restait touchable sous le voile. Une feuille qui se dit modale doit
-        couvrir tout ce qu'elle prétend neutraliser — sans quoi on défausse une
-        carte en croyant fermer le menu.
-      */
-      className="fixed inset-0 z-40 flex flex-col justify-end bg-storm-950/70"
-      role="dialog"
-      aria-modal="true"
-      aria-label={t.table.menu}
-    >
-      {/* Toucher à côté referme : c'est le geste attendu d'une feuille. */}
-      <button type="button" className="flex-1" aria-label={t.menu.close} onClick={onClose} />
+    <BottomSheet label={t.table.menu} onClose={onClose}>
+      <button
+        type="button"
+        onClick={onClose}
+        className="mb-2 w-full rounded-xl bg-volt-500 py-3 font-display text-base font-bold text-storm-950"
+      >
+        {t.menu.resume}
+      </button>
 
-      <div className="zz-fade-up zz-scroll max-h-[85%] overflow-y-auto rounded-t-2xl bg-storm-900 p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
-        <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-storm-600" aria-hidden="true" />
-
-        <button
-          type="button"
-          onClick={onClose}
-          className="mb-2 w-full rounded-xl bg-volt-500 py-3 font-display text-base font-bold text-storm-950"
-        >
-          {t.menu.resume}
-        </button>
-
-        {inGame && (
-          <MenuRow
-            onClick={() => void onPause(!away)}
-            title={away ? t.menu.unpause : t.menu.pause}
-            detail={away ? t.menu.unpauseDetail : t.menu.pauseDetail}
-          />
-        )}
-
-        <MenuRow
-          onClick={() => void onMenu()}
-          title={t.menu.mainMenu}
-          detail={inGame ? t.menu.mainMenuInGame : t.menu.mainMenuLobby}
+      {inGame && (
+        <SheetRow
+          onClick={() => void onPause(!away)}
+          title={away ? t.menu.unpause : t.menu.pause}
+          detail={away ? t.menu.unpauseDetail : t.menu.pauseDetail}
         />
+      )}
 
-        <MenuRow onClick={() => onOpen('regles')} title={t.menu.rules} detail={t.menu.rulesDetail} />
-        <MenuRow onClick={() => onOpen('profil')} title={t.menu.profile} detail={t.menu.profileDetail} />
+      <SheetRow
+        onClick={() => void onMenu()}
+        title={t.menu.mainMenu}
+        detail={inGame ? t.menu.mainMenuInGame : t.menu.mainMenuLobby}
+      />
 
-        {/*
-          Le départ définitif est en dernier, en rouge, et en deux temps : il ne
-          se défait pas, et il change la partie de tout le monde.
-        */}
-        {confirmQuit ? (
-          <div className="mt-2 rounded-xl bg-danger/15 p-3">
-            <p id="quit-question" className="text-sm text-paper-100">
-              {inGame ? t.menu.quitInGame : t.menu.quitLobby}
-            </p>
-            <div className="mt-2 flex gap-2">
-              <button
-                type="button"
-                onClick={() => void onQuit()}
-                className="min-h-11 flex-1 rounded-lg bg-danger-solid px-3 font-bold text-white"
-              >
-                {t.menu.quitConfirm}
-              </button>
-              <button
-                ref={undo}
-                type="button"
-                aria-describedby="quit-question"
-                onClick={() => setConfirmQuit(false)}
-                className="min-h-11 rounded-lg px-4 text-sm text-paper-300"
-              >
-                {t.menu.cancel}
-              </button>
-            </div>
-          </div>
-        ) : (
-          <button
-            ref={undo}
-            type="button"
-            onClick={() => setConfirmQuit(true)}
-            className="mt-2 min-h-11 w-full rounded-xl px-4 py-3 text-left text-sm font-medium text-danger"
-          >
-            {t.menu.quit}
-          </button>
-        )}
+      {/* Un titre suffit à ces trois-là : à 320 px, le départ définitif passait sous le pli. */}
+      <div className="grid grid-cols-2 gap-2">
+        <SheetRow onClick={() => onOpen('regles')} title={t.menu.rules} />
+        <SheetRow onClick={() => onOpen('profil')} title={t.menu.profile} />
       </div>
-    </div>
-  );
-}
+      {othersAt(view).length > 0 && <SheetRow onClick={onProblem} title={t.parcours.problem} />}
 
-function MenuRow({ onClick, title, detail }: { onClick: () => void; title: string; detail: string }) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      className="mt-2 w-full rounded-xl bg-storm-800 px-4 py-3 text-left transition-transform active:scale-[0.99]"
-    >
-      <span className="block text-sm font-bold">{title}</span>
-      <span className="mt-0.5 block text-xs text-paper-300">{detail}</span>
-    </button>
+      {/*
+        Le départ définitif est en dernier, en rouge, et en deux temps : il ne
+        se défait pas, et il change la partie de tout le monde.
+      */}
+      {confirmQuit ? (
+        <div className="mt-2 rounded-xl bg-danger/15 p-3">
+          <p id="quit-question" className="text-sm text-paper-100">
+            {inGame ? t.menu.quitInGame : t.menu.quitLobby}
+          </p>
+          <div className="mt-2 flex gap-2">
+            <button
+              type="button"
+              onClick={() => void onQuit()}
+              className="min-h-11 flex-1 rounded-lg bg-danger-solid px-3 font-bold text-white"
+            >
+              {t.menu.quitConfirm}
+            </button>
+            <button
+              ref={undo}
+              type="button"
+              aria-describedby="quit-question"
+              onClick={() => setConfirmQuit(false)}
+              className="min-h-11 rounded-lg px-4 text-sm text-paper-300"
+            >
+              {t.menu.cancel}
+            </button>
+          </div>
+        </div>
+      ) : (
+        <button
+          ref={undo}
+          type="button"
+          onClick={() => setConfirmQuit(true)}
+          className="mt-2 min-h-11 w-full rounded-xl px-4 py-3 text-left text-sm font-medium text-danger"
+        >
+          {t.menu.quit}
+        </button>
+      )}
+    </BottomSheet>
   );
 }

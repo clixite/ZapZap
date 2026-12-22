@@ -1439,6 +1439,58 @@ story('cartes passées et réactions', async () => {
   await closePlayer(player);
 });
 
+story('masquer un joueur, ou le signaler', async () => {
+  const { host, guest } = await tableForTwo('Alice', 'Malpoli');
+  const { page } = host;
+  const sheet = page.getByRole('dialog');
+  const nameSeen = page.locator(`:text-is("Malpoli")${WRITTEN}`);
+  const react = async () => {
+    await guest.page.getByLabel('Envoyer une réaction').click();
+    await guest.page.getByRole('group', { name: 'Réactions' }).getByRole('button').first().click();
+  };
+
+  // Deux gestes : le siège, puis le motif.
+  await page.getByRole('button', { name: 'Masquer ou signaler Malpoli' }).click();
+  check(await eventuallyVisible(sheet), 'toucher un adversaire ouvre sa feuille');
+  await capture(page, 'masquer-signaler');
+  const heights = await sheet.getByRole('button').evaluateAll((all) => all.map((b) => b.getBoundingClientRect().height));
+  check(Math.min(...heights) >= 44, `chaque ligne de la feuille se touche du doigt (${heights.map(Math.round).join(', ')} px)`);
+  await sheet.getByRole('button', { name: 'Nom choquant' }).click();
+  check(await eventuallyVisible(sheet.getByText('C’est signalé, merci.')), 'un motif touché, le signalement est parti');
+  check(
+    await eventually(() => page.evaluate(() => document.activeElement?.textContent), (text) => text === 'C’est signalé, merci.'),
+    'le focus passe à la réponse, qui se lit alors toute seule',
+  );
+
+  await react();
+  check(await eventuallyVisible(page.getByRole('img', { name: 'Malpoli réagit' })), 'ses réactions se voient encore');
+  await sheet.getByRole('button', { name: /^Masquer/ }).click();
+  check(await eventuallyVisible(sheet.getByRole('heading', { name: 'Masqué' })), 'masqué, il perd son nom sur-le-champ');
+  await page.keyboard.press('Escape');
+  check(await eventuallyHidden(nameSeen), 'son nom n’est plus écrit nulle part à la table');
+  await capture(page, 'joueur-masque');
+
+  await page.waitForTimeout(3_000); // la bulle d'avant s'est effacée
+  await react();
+  await page.waitForTimeout(700);
+  check((await page.getByRole('img', { name: /réagit$/ }).count()) === 0, 'ses réactions n’arrivent plus');
+  check(await guest.page.getByText('Alice', { exact: true }).first().isVisible(), 'lui ne voit aucune différence');
+
+  await page.reload();
+  check(
+    await eventuallyVisible(page.getByRole('button', { name: 'Masquer ou signaler Masqué' })),
+    'il le reste après un rechargement : la liste est gardée par le compte',
+  );
+
+  // Et l'on revient en arrière depuis le profil, sans l'avoir en face.
+  await page.goto('/profil');
+  await page.getByRole('button', { name: /^Joueurs masqués/ }).click();
+  await page.getByRole('button', { name: 'Ne plus masquer Malpoli' }).click();
+  check(await eventuallyVisible(page.getByText('Vous ne masquez personne.')), 'le profil permet de le démasquer');
+  await closePlayer(guest);
+  await closePlayer(host);
+});
+
 story('le panneau des cartes passées suit la partie', async () => {
   // Deux humains, et non des robots : c'est nous qui décidons quand l'autre
   // joue, donc le coup tombe forcément pendant que le panneau est ouvert.
@@ -2373,6 +2425,12 @@ story('fin de partie et revanche', async () => {
     await checkNoHorizontalOverflow(host.page, 'Fin de partie');
     await checkTapTargets(host.page, 'Fin de partie');
     await capture(host.page, 'fin-de-partie');
+    await host.page.getByRole('button', { name: 'Un problème avec un joueur ?' }).click();
+    check(
+      await eventuallyVisible(host.page.getByRole('dialog', { name: 'Bruno' })),
+      'on peut encore masquer ou signaler quelqu’un, une fois la partie finie',
+    );
+    await host.page.keyboard.press('Escape');
 
     await host.page.getByRole('button', { name: /Revanche/ }).click();
     check(await reaches(host.page, /\/salon\//), 'la revanche ouvre un salon');

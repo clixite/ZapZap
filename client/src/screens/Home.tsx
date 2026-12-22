@@ -12,9 +12,13 @@ import { useLocale, useT } from '../i18n';
 import { rulesPath } from '../i18n/addresses';
 import { errorText } from '../i18n/errors';
 import { CODE_LENGTH, readCode } from '../invite';
+import { shownPseudo } from '../shownNames';
 import { request } from '../socket';
 import { useGame } from '../store/game';
 import { useSession } from '../store/session';
+
+/** Le nom de l'hôte d'une table ouverte, ou le mot neutre si on l'a masqué. */
+const hostOf = ({ hostPseudo, hostHidden }: OpenTable) => shownPseudo({ pseudo: hostPseudo, hidden: hostHidden });
 
 /**
  * L'accueil.
@@ -299,7 +303,7 @@ export function Home() {
                       {t.home.yourTurn}
                     </span>
                   ) : game.waitingFor ? (
-                    t.home.waitingFor(game.waitingFor)
+                    t.home.waitingFor(shownPseudo({ pseudo: game.waitingFor, hidden: game.waitingForHidden }))
                   ) : game.phase === 'lobby' ? (
                     t.home.inLobby
                   ) : (
@@ -440,9 +444,9 @@ export function Home() {
             >
               <span className="min-w-0 flex-1 truncate">
                 <span className="text-sm">
-                  {table.hostAvatar} {table.hostPseudo}
+                  {table.hostAvatar} {hostOf(table)}
                 </span>
-                <span className="block text-xs text-paper-300">{t.home.tableOf(table.hostPseudo)}</span>
+                <span className="block text-xs text-paper-300">{t.home.tableOf(hostOf(table))}</span>
               </span>
               <span className="shrink-0 rounded-full bg-storm-700 px-2 py-1 text-xs text-paper-100">
                 {table.playersCount}/{table.maxPlayers}

@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { deleteAccount, mailEnabled, requestMagicLink, updateProfile, uploadPhoto } from '../api';
 import { AvatarPicker } from '../components/AvatarPicker';
 import { CardBackPicker } from '../components/CardBackPicker';
+import { HiddenPlayers } from '../components/HiddenPlayers';
 import { LocalePicker } from '../components/LocalePicker';
 import { NotKept } from '../components/NotKept';
 import { PushToggle } from '../components/PushToggle';
@@ -213,6 +214,8 @@ export function Profile({ back }: { back?: React.ReactNode }) {
         </button>
         {failed === 'save' && <Failed />}
       </section>
+
+      <HiddenPlayers />
 
       {(canMail !== false || user.email) && (
       <section className="flex flex-col gap-2 rounded-2xl bg-storm-800/70 p-4">

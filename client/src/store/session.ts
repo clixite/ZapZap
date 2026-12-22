@@ -14,6 +14,7 @@ import { mayHaveLostStorage, rememberAccount } from '../handoff';
 import { followAccount } from '../push';
 import { backoffMs, keepTrying, type Retrying } from '../retry';
 import { closeSocket, connectSocket, type GameSocket } from '../socket';
+import { hiddenReceived } from './hidden';
 
 const AVATARS = ['⚡', '🌩️', '🔥', '❄️', '🌊', '🍀', '🎲', '🐙', '🦊', '🐺', '🦅', '🐉'] as const;
 
@@ -197,6 +198,7 @@ function attach(token: string, restart = false): void {
   if (wired === socket) return;
   wired = socket;
 
+  socket.on('players:hidden', hiddenReceived);
   socket.on('connect', () => {
     denials = 0;
     useSession.setState({ connected: true });
