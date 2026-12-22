@@ -28,7 +28,7 @@ df -h / ; docker stats --no-stream zapzap
 | le même, avec de la place | base abîmée, ou volume en lecture seule | 5 |
 | Cassé depuis un déploiement | la nouvelle version | 4 |
 | `event-loop-busy`, `event-loop-lag`, `many-connections` | un seuil de capacité est franchi | 6 |
-| `stalledTables` monte | des tables figées, relancées par le chien de garde : un défaut du jeu | journal : `grep figée`, puis un ticket |
+| `stalledTables` monte | des tables figées, relancées par le chien de garde : un défaut du jeu | journal : `grep table.stalled`, puis un ticket |
 | `openReports` monte | des joueurs en signalent d'autres | `docker exec zapzap node deploy/moderation.mjs signalements` ; la suite dans DEPLOY.md, « Les signalements des joueurs » |
 | Redémarre en boucle | mémoire, ou réglage refusé | `docker container inspect zapzap --format '{{.State.OOMKilled}} {{.State.Error}}'` |
 | « Session expirée » pour tous | 2 ou 3 | |

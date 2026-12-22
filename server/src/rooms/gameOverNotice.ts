@@ -1,4 +1,5 @@
 import { isBotId } from '@zapzap/shared';
+import { describeError, log } from '../log';
 import { pushLocale, type PUSH_LOCALES } from '../push/messages';
 import type { Compose, PushPayload, PushService } from '../push/push';
 import type { Room } from './Room';
@@ -97,6 +98,6 @@ export function notifyGameOver(
     const compose: Compose = (locale) => gameOverMessage(locale, code, { rank: finishRank, total: players.length, shared });
     push
       .notify(id, compose, () => awaiting(id) ?? compose)
-      .catch((error) => console.error('[push] notification impossible :', error));
+      .catch((error) => log('error', 'push.failed', describeError(error)));
   }
 }

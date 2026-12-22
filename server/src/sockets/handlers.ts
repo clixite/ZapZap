@@ -182,7 +182,7 @@ export function registerHandlers({ io, rooms, users }: HandlerDeps): void {
     } catch (error) {
       // Une base en panne ne vaut pas une connexion : sans ce filet, disque
       // plein, le socket restait ouvert sans aucun gestionnaire.
-      console.error('Date de passage non enregistrée :', error instanceof Error ? error.message : 'erreur inconnue');
+      log('error', 'player.touch_failed', describeError(error));
     }
 
     /** Comme `reply`, avec le seau de jetons devant : un flot d'appels est rejeté, pas traité. */

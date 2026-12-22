@@ -2,7 +2,7 @@ import { createServer } from 'node:http';
 import { Server } from 'socket.io';
 import { openAdminDoor, runAdminCommand } from './admin';
 import { magicLinkRoutes } from './auth/magicLink';
-import { createApp } from './app';
+import { createApp, requestFailed } from './app';
 import { config } from './config';
 import { startDailyBackups } from './db/backup';
 import { openDatabase } from './db/db';
@@ -42,6 +42,7 @@ let rooms: RoomManager | null = null;
 const push = new PushService(db, (userId) => waitingTables(rooms, userId));
 const app = createApp(db, () => rooms, push);
 app.use('/api', magicLinkRoutes(db, users, createMailer(config)));
+app.use(requestFailed);
 const http = createServer(app);
 
 /**

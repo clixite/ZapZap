@@ -1,3 +1,4 @@
+import { describeError, log } from '../log';
 import type { Db } from './db';
 
 /**
@@ -58,7 +59,7 @@ export function startHousekeeping(db: Db): () => void {
         more = sweepStale(db, Date.now());
       } catch (error) {
         // Base occupée, disque plein : ce sera pour la prochaine heure.
-        console.error('[base] ménage interrompu :', error);
+        log('error', 'housekeeping.failed', describeError(error));
       }
       plan(more ? PAUSE_MS : EVERY_MS);
     }, delayMs);

@@ -1,5 +1,6 @@
 import { BOT_AVATARS, shownAvatar, type GameHistoryEntry, type LeaderboardRow, type PublicUser, type UserStats } from '@zapzap/shared';
 import { newUserId, type TokenPayload } from '../auth/tokens';
+import { describeError, log } from '../log';
 import type { Db } from './db';
 import { eraseFromGame, eraseFromStandings, lineOf, type Seat } from './erase';
 import { HIDDEN_NAME, ModerationRepo } from './moderation.repo';
@@ -194,7 +195,7 @@ export class UsersRepo {
     } catch (error) {
       // Une lecture n'échoue pas parce que le disque refuse une écriture : le
       // compte s'affiche sans photo, et sera rangé à une prochaine lecture.
-      console.error('Photo non rangée :', String(error));
+      log('error', 'photo.store_failed', describeError(error));
       return null;
     }
   }

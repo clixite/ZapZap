@@ -19,6 +19,7 @@ import {
   type TransientEvent,
 } from '@zapzap/shared';
 import { config } from '../config';
+import { describeError, log } from '../log';
 import type { Broadcaster, Tab } from '../sockets/contract';
 import { dealChoicesFor, viewFor } from '../sockets/views';
 
@@ -426,6 +427,17 @@ export class Room {
     return `${this.state.phase}:${round.roundIndex}:${pending.id}:${round.turnStep}:${round.turnsPlayed}`;
   }
 
+  /** Où en est la table, pour le journal : l'étape, et si l'on attend un robot. Pas qui. */
+  private whereabouts() {
+    const { code, phase, roundIndex, round } = this.state;
+    const pending = this.pendingPlayer();
+    return { table: code, phase, round: roundIndex, step: round?.turnStep, turn: round?.turnsPlayed, bot: pending && isBotId(pending.id) };
+  }
+
+  private complain(event: string, error: unknown): void {
+    log('error', event, { ...this.whereabouts(), ...describeError(error) });
+  }
+
   /* ---------------------------------------------------------------- */
   /* Minuteur de tour                                                  */
   /* ---------------------------------------------------------------- */
@@ -491,7 +503,7 @@ export class Room {
       const action = this.neutralAction(playerId);
       if (action) this.apply(action);
     } catch (error) {
-      console.error(`[room ${this.code}] coup neutre impossible`, error);
+      this.complain('turn.timeout_failed', error);
     }
     // Rien n'a bougé : le minuteur a servi pour rien, et personne d'autre ne
     // peut jouer ce tour. On le réarme plutôt que de laisser la table en plan.
@@ -582,7 +594,7 @@ export class Room {
       }
     } catch (error) {
       // Le balayage continue : une table malade ne prive pas les autres.
-      console.error(`[room ${this.code}] attente dépassée, rien n’a pu être fait`, error);
+      this.complain('turn.expiry_failed', error);
     }
   }
 
@@ -815,12 +827,12 @@ export class Room {
       try {
         due.play();
       } catch (error) {
-        console.error(`[room ${this.code}] coup automatique impossible`, error);
+        this.complain('autoplay.failed', error);
       }
       if (this.state === before) this.forceDefaultMove();
       if (this.state === before) {
         this.autoplayFailures += 1;
-        console.error(`[room ${this.code}] aucun coup automatique ne passe (${key}), essai ${this.autoplayFailures}`);
+        log('error', 'autoplay.stuck', { ...this.whereabouts(), attempts: this.autoplayFailures });
       }
     }
     this.scheduleAutoplay();
@@ -846,10 +858,7 @@ export class Room {
 
     Room.stalledTables += 1;
     const seconds = Math.round((now - this.updatedAt) / 1000);
-    console.error(
-      `[room ${this.code}] table figée depuis ${seconds} s (${this.turnKey() ?? this.state.phase}), relancée — ` +
-        `${Room.stalledTables} depuis le démarrage`,
-    );
+    log('error', 'table.stalled', { ...this.whereabouts(), seconds, sinceStart: Room.stalledTables });
     const before = this.state;
     this.autoplayFailures = 0;
     this.autoplayKey = null;
@@ -860,7 +869,7 @@ export class Room {
       if (this.state === before) this.rearm();
     } catch (error) {
       // Le balayage continue : une table malade ne prive pas les autres.
-      console.error(`[room ${this.code}] relance impossible`, error);
+      this.complain('table.restart_failed', error);
     }
   }
 
@@ -900,7 +909,7 @@ export class Room {
         this.apply({ type: 'DRAW', playerId: pending.id, from: defaultDraw(this.state) });
       }
     } catch (error) {
-      console.error(`[room ${this.code}] coup par défaut impossible`, error);
+      this.complain('autoplay.default_failed', error);
     }
   }
 
