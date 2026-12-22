@@ -473,6 +473,9 @@ describe('anti-triche', () => {
     const { code } = expectOk(await alice.emit<{ code: string }>('room:create'));
     const bob = await join('bob');
     expectOk(await bob.emit('room:join', { code }));
+    // Sans minuteur : à cinquante millisecondes le tour, une machine chargée voyait
+    // le serveur donner à la place du donneur, et refuser sa donne.
+    expectOk(await alice.emit('room:setPace', { pace: 'async' }));
     expectOk(await alice.emit('game:start'));
     return { alice, bob, code };
   }
@@ -557,14 +560,14 @@ describe('robots', () => {
     const dealerId = started.players.find((p) => p.seat === started.round!.dealerSeat)!.id;
     if (dealerId === alice.id) expectOk(await alice.emit('game:deal', { handSize: 3 }));
 
-    // Les robots enchaînent jusqu'à ce que la main revienne à Alice.
+    // Les robots enchaînent jusqu'à ce que la main revienne à Alice — ou que l'un
+    // d'eux annonce avant elle : avec trois cartes, cela arrive, et la manche
+    // l'attend alors au décompte.
     const view = await alice.nextView(
-      (v) =>
-        v.phase === 'playing' &&
-        v.players.find((p) => p.seat === v.round!.currentSeat)!.id === alice.id &&
-        v.round!.legalCombos !== null,
+      (v) => v.phase === 'round-scoring' || (v.phase === 'playing' && v.round!.legalCombos !== null),
     );
-    expect(view.round!.myHand.length).toBeGreaterThan(0);
+    if (view.phase === 'round-scoring') expect(view.round!.zapCall!.playerId).not.toBe(alice.id);
+    else expect(view.round!.myHand.length).toBeGreaterThan(0);
   });
 
   it('ne deviennent jamais hôtes tant qu’il reste un humain', async () => {
