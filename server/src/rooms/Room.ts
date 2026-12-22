@@ -366,7 +366,16 @@ export class Room {
     // En direct, la barre est à l'hôte, et à lui seul.
     const host = this.state.players.find((p) => p.id === this.state.hostId);
     if (!host) return null;
-    return this.playsItself(host) || host.eliminated ? host : null;
+    if (this.playsItself(host) || host.eliminated) return host;
+    // Un hôte coupé est aussi absent qu'un hôte en pause, tant qu'il reste
+    // quelqu'un devant les scores. S'il est seul, rien ne presse : la table
+    // l'attend, et il retrouve son décompte au lieu d'une manche entamée.
+    return !host.connected && this.isWatched() ? host : null;
+  }
+
+  /** Un humain a la table sous les yeux. */
+  private isWatched(): boolean {
+    return this.state.players.some((p) => !isBotId(p.id) && p.connected);
   }
 
   private scheduleAutoplay(): void {
