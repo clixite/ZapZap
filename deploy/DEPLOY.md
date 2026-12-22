@@ -77,6 +77,11 @@ git checkout claude/zapzap-card-game-rikiki-qs9gn5
 bash deploy/install.sh
 ```
 
+En production, **le serveur refuse de démarrer si sa base n'existe pas** : un
+volume mal nommé ferait sinon oublier leur compte à tous ceux qui ouvrent le jeu.
+`install.sh` donne l'autorisation lui-même quand la machine n'a ni conteneur ni
+volume ZapZap, et la retire dès que la base existe.
+
 Le script installe Docker s'il manque, s'arrête si le port 3210 sert à un autre
 service, écrit un `JWT_SECRET` dans `/opt/zapzap/.env` s'il n'y en a pas,
 construit et démarre le conteneur, attend `/api/health`, puis publie le site :
@@ -109,6 +114,7 @@ absente du `.env` garde son défaut.
 | `MAIL_PROVIDER`, `MAIL_FROM`, `RESEND_API_KEY`, `BREVO_API_KEY`, `SMTP_*` | envoi des e-mails, voir plus bas | désactivé |
 | `BACKUP_DAILY` | sauvegarde quotidienne par le serveur (`0` pour l'éteindre) | active |
 | `BACKUP_MAX_MB` | place maximale de ces sauvegardes | `2048` |
+| `NEW_DATABASE` | `1` autorise à créer une base. **À passer à la commande, jamais dans le `.env`** | refusé |
 | `METRICS_TOKEN` | ouvre `/api/metrics` à distance | fermé |
 | `MEM_LIMIT` | mémoire maximale du conteneur | `2g` |
 | `ZAPZAP_NON_ROOT` | abandonner les droits de root, voir plus bas | éteint |
@@ -241,7 +247,8 @@ IMAGE=zapzap:preprod
 PORT_BINDING=127.0.0.1:3211:3000
 PUBLIC_URL=http://localhost:3211
 FIN
-docker compose -p zapzap-preprod --env-file .env.preprod -f deploy/docker-compose.yml up -d --build
+# NEW_DATABASE=1 : la première fois seulement
+NEW_DATABASE=1 docker compose -p zapzap-preprod --env-file .env.preprod -f deploy/docker-compose.yml up -d --build
 ssh -L 3211:127.0.0.1:3211 <le VPS>       # depuis votre poste, puis http://localhost:3211
 ```
 

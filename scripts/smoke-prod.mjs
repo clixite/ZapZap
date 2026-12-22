@@ -64,7 +64,8 @@ const seen = (locator, timeout = 12_000) =>
  * `ignoreHTTPSErrors` est cantonné à ce script de contrôle, qui vise une
  * adresse écrite en dur : on ne désactive rien pour l'application elle-même.
  */
-const proxy = process.env.HTTPS_PROXY || process.env.HTTP_PROXY;
+const isLocal = ['localhost', '127.0.0.1'].includes(new URL(BASE_URL).hostname);
+const proxy = isLocal ? undefined : process.env.HTTPS_PROXY || process.env.HTTP_PROXY;
 const browser = await chromium.launch({
   ...(existsSync(PRESET_CHROME) ? { executablePath: PRESET_CHROME } : {}),
   ...(proxy ? { proxy: { server: proxy } } : {}),
@@ -90,7 +91,7 @@ const health = await context.request
   .then((r) => r.json())
   .catch(() => null);
 check(health?.ok, `la base répond (version ${health?.version ?? 'inconnue'})`);
-check((health?.concerns ?? []).length === 0, `rien à signaler${health?.concerns?.length ? ` — ${health.concerns.join(', ')}` : ''}`);
+check(health?.concerns?.length === 0, `rien à signaler${health?.concerns?.length ? ` — ${health.concerns.join(', ')}` : ''}`);
 
 /* -- Le compte, et la table ---------------------------------------- */
 await page.goto('/');

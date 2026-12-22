@@ -18,7 +18,8 @@ df -h / ; docker stats --no-stream zapzap
 | Ce qu'on voit | Ce que c'est | Aller à |
 | --- | --- | --- |
 | Rien dehors, `"ok":true` sur la machine | le proxy ou le certificat | Traefik : `docker logs traefik --tail 50` |
-| `new-database` | mauvais volume, base vide | **2, immédiatement** |
+| `database.missing` au journal, redémarre en boucle | pas de base sur ce volume : le serveur refuse de démarrer | 2 |
+| `new-database` | une base vide vient d'être créée | **2, immédiatement** |
 | `secret-changed` | le `JWT_SECRET` a changé | **3** |
 | `503`, `database.unavailable` | disque plein, ou base abîmée | `df -h`, puis 5 |
 | Cassé depuis un déploiement | la nouvelle version | 4 |
@@ -30,19 +31,22 @@ df -h / ; docker stats --no-stream zapzap
 `docker restart zapzap` est sans danger : les parties sont écrites à l'arrêt et
 reprises au démarrage.
 
-## 2. La base est vide
+## 2. La base est absente, ou vide
 
-Chaque téléphone qui se connecte **oublie son compte**. Arrêter passe avant
-comprendre :
+**Ne contournez jamais ce refus avec `NEW_DATABASE=1`.** Un téléphone qui se
+connecte à une base vide oublie son compte, pour toujours ; un serveur arrêté ne
+fait oublier personne. Si le jeu répond quand même (`new-database`, ou une version
+antérieure à ce garde-fou), arrêtez-le avant de comprendre :
 
 ```bash
 docker stop zapzap
 docker volume ls | grep zapzap          # où sont les vraies données ?
+docker inspect zapzap --format '{{range .Mounts}}{{.Name}}{{end}}'    # et celles qu'il monte ?
 ```
 
 Le volume est préfixé par le nom de projet Compose (`deploy_zapzap-data`
-probablement). Relancez avec le bon : `docker compose -p <préfixe> …`, ou
-restaurez (5).
+probablement). S'ils diffèrent, relancez avec le bon : `docker compose -p
+<préfixe> …`. Si c'est le bon volume et que la base n'y est plus, restaurez (5).
 
 ## 3. Le secret a changé
 
