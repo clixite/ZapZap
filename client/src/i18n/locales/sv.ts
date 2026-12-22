@@ -477,6 +477,10 @@ export const sv: Messages = {
     invalidEmail: 'Den här e-postadressen är inte giltig.',
     mailDisabled: 'Det går inte att skicka e-post just nu.',
     mailBusy: 'För många förfrågningar. Försök om några minuter.',
+    crashed: 'Skärmen har hängt sig',
+    crashedDetail:
+      'Ladda om sidan. Om du är mitt i ett spel fortsätter det på servern och du är strax med igen.',
+    reload: 'Ladda om',
   },
 
   verify: {

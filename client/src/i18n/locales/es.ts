@@ -479,6 +479,10 @@ export const es: Messages = {
     invalidEmail: 'Esa dirección de correo no es válida.',
     mailDisabled: 'El envío de correos no está disponible por ahora.',
     mailBusy: 'Demasiadas solicitudes. Inténtalo dentro de unos minutos.',
+    crashed: 'Esta pantalla se ha detenido',
+    crashedDetail:
+      'Recarga la página. Si tienes una partida en curso, sigue en el servidor y volverás a ella enseguida.',
+    reload: 'Recargar',
   },
 
   verify: {

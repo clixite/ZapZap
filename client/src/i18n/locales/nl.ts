@@ -479,6 +479,10 @@ export const nl: Messages = {
     invalidEmail: 'Dit e-mailadres is niet geldig.',
     mailDisabled: 'E-mails versturen kan op dit moment niet.',
     mailBusy: 'Te veel aanvragen. Probeer het over een paar minuten opnieuw.',
+    crashed: 'Dit scherm is vastgelopen',
+    crashedDetail:
+      'Laad de pagina opnieuw. Als je in een spel zit, gaat dat door op de server en ben je er zo weer bij.',
+    reload: 'Opnieuw laden',
   },
 
   verify: {

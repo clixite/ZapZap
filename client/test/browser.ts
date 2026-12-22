@@ -13,18 +13,17 @@ export function fakeBrowser() {
     visibilityState: 'visible' as 'visible' | 'hidden',
     documentElement: { lang: 'fr' },
   });
-  const view = new EventTarget();
+  const view = Object.assign(new EventTarget(), { location: { reload: vi.fn() } });
 
-  vi.stubGlobal('localStorage', {
-    getItem: (key: string) => storage.get(key) ?? null,
-    setItem: (key: string, value: string) => void storage.set(key, value),
-    removeItem: (key: string) => void storage.delete(key),
-  });
+  const session = new Map<string, string>();
+  vi.stubGlobal('localStorage', storageOver(storage));
+  vi.stubGlobal('sessionStorage', storageOver(session));
   vi.stubGlobal('document', page);
   vi.stubGlobal('window', view);
 
   return {
     storage,
+    reload: view.location.reload,
     /** Le réseau revient. */
     online: () => view.dispatchEvent(new Event('online')),
     /** L'application passe à l'arrière-plan, ou en revient. */
@@ -32,6 +31,14 @@ export function fakeBrowser() {
       page.visibilityState = visible ? 'visible' : 'hidden';
       page.dispatchEvent(new Event('visibilitychange'));
     },
+  };
+}
+
+function storageOver(entries: Map<string, string>) {
+  return {
+    getItem: (key: string) => entries.get(key) ?? null,
+    setItem: (key: string, value: string) => void entries.set(key, value),
+    removeItem: (key: string) => void entries.delete(key),
   };
 }
 

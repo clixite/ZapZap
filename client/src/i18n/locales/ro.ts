@@ -475,6 +475,9 @@ export const ro: Messages = {
     invalidEmail: 'Această adresă de e-mail nu e validă.',
     mailDisabled: 'Trimiterea de e-mailuri nu e disponibilă momentan.',
     mailBusy: 'Prea multe cereri. Încearcă peste câteva minute.',
+    crashed: 'Ecranul s-a blocat',
+    crashedDetail: 'Reîncarcă pagina. Dacă ești într-un joc, el continuă pe server și revii imediat la el.',
+    reload: 'Reîncarcă',
   },
 
   verify: {

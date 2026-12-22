@@ -1,13 +1,15 @@
-import { Suspense, lazy, useEffect, useState } from 'react';
-import { Navigate, Route, BrowserRouter as Router, Routes, useParams } from 'react-router-dom';
+import { Suspense, useEffect, useState } from 'react';
+import { Navigate, Route, BrowserRouter as Router, Routes, useLocation, useParams } from 'react-router-dom';
+import { ErrorBoundary } from './components/ErrorBoundary';
 import { Reconnecting } from './components/Reconnecting';
 import { SignIn } from './components/SignIn';
 import { useT } from './i18n';
 import { isLaunching, usePwa } from './pwa';
+import { lazyScreen } from './reload';
 import { Home } from './screens/Home';
 import { Lobby } from './screens/Lobby';
 import { Table } from './screens/Table';
-import { useView } from './store/game';
+import { useGame, useView } from './store/game';
 import { useSession } from './store/session';
 
 /*
@@ -18,11 +20,12 @@ import { useSession } from './store/session';
  * partie, vérification d'e-mail — ne sont visités qu'occasionnellement et
  * n'ont aucune raison de retarder l'affichage du jeu.
  */
-const GameOver = lazy(() => import('./screens/GameOver').then((m) => ({ default: m.GameOver })));
-const History = lazy(() => import('./screens/History').then((m) => ({ default: m.History })));
-const Profile = lazy(() => import('./screens/Profile').then((m) => ({ default: m.Profile })));
-const Rules = lazy(() => import('./screens/Rules').then((m) => ({ default: m.Rules })));
-const VerifyEmail = lazy(() => import('./screens/VerifyEmail').then((m) => ({ default: m.VerifyEmail })));
+const loadGameOver = () => import('./screens/GameOver').then((m) => ({ default: m.GameOver }));
+const GameOver = lazyScreen(loadGameOver);
+const History = lazyScreen(() => import('./screens/History').then((m) => ({ default: m.History })));
+const Profile = lazyScreen(() => import('./screens/Profile').then((m) => ({ default: m.Profile })));
+const Rules = lazyScreen(() => import('./screens/Rules').then((m) => ({ default: m.Rules })));
+const VerifyEmail = lazyScreen(() => import('./screens/VerifyEmail').then((m) => ({ default: m.VerifyEmail })));
 
 export function App() {
   const t = useT();
@@ -90,7 +93,8 @@ export function App() {
           {t.app.updateReady}
         </button>
       )}
-      <Suspense fallback={<div className="h-full" />}>
+      <Guarded>
+        <Suspense fallback={<div className="h-full" />}>
           <Routes>
           <Route
             path="/"
@@ -112,7 +116,7 @@ export function App() {
             path="/table/:code"
             element={
               <RequireAccount>
-                <Table />
+                <AtTable />
               </RequireAccount>
             }
           />
@@ -120,7 +124,7 @@ export function App() {
             path="/fin/:code"
             element={
               <RequireAccount>
-                <GameOver />
+                <AtEnd />
               </RequireAccount>
             }
           />
@@ -146,9 +150,49 @@ export function App() {
         {/* Lien d'invitation court : /j/CODE ouvre directement le salon. */}
           <Route path="/j/:code" element={<InviteLink />} />
           <Route path="*" element={<Navigate to="/" replace />} />
-        </Routes>
-      </Suspense>
+          </Routes>
+        </Suspense>
+      </Guarded>
     </Router>
+  );
+}
+
+/**
+ * L'écran de fin, qui sait aussi s'ouvrir tout seul.
+ *
+ * Il n'affichait que la vue laissée par la table : rechargé, il ne montrait
+ * plus aucun score. Il redemande donc sa table, comme les autres écrans.
+ */
+function AtEnd() {
+  const { code } = useParams<{ code: string }>();
+  const { join, denied } = useGame();
+  const connected = useSession((s) => s.connected);
+  const view = useView();
+  useEffect(() => {
+    if (connected && code && !view && denied !== code) void join(code);
+  }, [connected, code, view, join, denied]);
+  return <GameOver />;
+}
+
+/** Une erreur ne coûte que l'écran où elle est née : en changer suffit à repartir. */
+function Guarded({ children }: { children: React.ReactNode }) {
+  return <ErrorBoundary place={useLocation().pathname}>{children}</ErrorBoundary>;
+}
+
+/**
+ * La table, avec son propre filet.
+ *
+ * Une erreur y vient presque toujours d'une vue que cet écran ne sait pas lire.
+ * On l'oublie et on redemande la table : le serveur a l'état, rien ne se perd.
+ */
+function AtTable() {
+  // L'écran de fin se charge pendant qu'on joue. Demandé seulement au dernier
+  // coup, il pouvait manquer : réseau coupé, ou nouvelle version entre-temps.
+  useEffect(() => void loadGameOver().catch(() => {}), []);
+  return (
+    <ErrorBoundary recover={useGame.getState().clear}>
+      <Table />
+    </ErrorBoundary>
   );
 }
 

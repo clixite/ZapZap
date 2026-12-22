@@ -479,6 +479,10 @@ export const de: Messages = {
     invalidEmail: 'Diese E-Mail-Adresse ist ungültig.',
     mailDisabled: 'E-Mails können im Moment nicht verschickt werden.',
     mailBusy: 'Zu viele Anfragen. Versuch es in ein paar Minuten nochmal.',
+    crashed: 'Dieser Bildschirm hängt',
+    crashedDetail:
+      'Lade die Seite neu. Falls eine Partie läuft, geht sie auf dem Server weiter, und du bist gleich wieder dabei.',
+    reload: 'Neu laden',
   },
 
   verify: {

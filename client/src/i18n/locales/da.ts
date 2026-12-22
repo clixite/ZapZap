@@ -477,6 +477,10 @@ export const da: Messages = {
     invalidEmail: 'Denne e-mailadresse er ikke gyldig.',
     mailDisabled: 'Det er ikke muligt at sende e-mails lige nu.',
     mailBusy: 'For mange anmodninger. Prøv igen om et par minutter.',
+    crashed: 'Skærmen er gået i stå',
+    crashedDetail:
+      'Genindlæs siden. Er du i gang med et spil, fortsætter det på serveren, og du er straks med igen.',
+    reload: 'Genindlæs',
   },
 
   verify: {

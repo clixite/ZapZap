@@ -539,6 +539,10 @@ export const fr = {
     invalidEmail: 'Cette adresse e-mail n’est pas valide.',
     mailDisabled: 'L’envoi d’e-mails n’est pas disponible pour le moment.',
     mailBusy: 'Trop de demandes. Réessayez dans quelques minutes.',
+    crashed: 'Cet écran s’est arrêté',
+    crashedDetail:
+      'Rechargez la page. Si une partie est en cours, elle continue sur le serveur et vous y revenez aussitôt.',
+    reload: 'Recharger',
   },
 
   /* Vérification du lien magique ------------------------------------ */

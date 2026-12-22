@@ -477,6 +477,10 @@ export const fi: Messages = {
     invalidEmail: 'Tämä sähköpostiosoite ei kelpaa.',
     mailDisabled: 'Sähköpostien lähetys ei ole juuri nyt käytössä.',
     mailBusy: 'Liian monta pyyntöä. Yritä muutaman minuutin päästä.',
+    crashed: 'Tämä näkymä pysähtyi',
+    crashedDetail:
+      'Lataa sivu uudelleen. Jos peli on kesken, se jatkuu palvelimella ja pääset heti takaisin mukaan.',
+    reload: 'Lataa uudelleen',
   },
 
   verify: {

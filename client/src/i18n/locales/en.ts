@@ -479,6 +479,10 @@ export const en: Messages = {
     invalidEmail: 'That email address is not valid.',
     mailDisabled: 'Emails cannot be sent at the moment.',
     mailBusy: 'Too many requests. Try again in a few minutes.',
+    crashed: 'This screen has stopped',
+    crashedDetail:
+      'Reload the page. If you’re in a game, it carries on on the server and you’ll be right back in it.',
+    reload: 'Reload',
   },
 
   verify: {

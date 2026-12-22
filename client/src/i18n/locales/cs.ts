@@ -477,6 +477,9 @@ export const cs: Messages = {
     invalidEmail: 'Tahle e-mailová adresa není platná.',
     mailDisabled: 'Odesílání e-mailů teď není k dispozici.',
     mailBusy: 'Příliš mnoho žádostí. Zkus to za pár minut.',
+    crashed: 'Tahle obrazovka se zasekla',
+    crashedDetail: 'Načti stránku znovu. Pokud hraješ, hra běží dál na serveru a hned se do ní vrátíš.',
+    reload: 'Načíst znovu',
   },
 
   verify: {

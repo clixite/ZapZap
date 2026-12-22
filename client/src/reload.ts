@@ -1,0 +1,48 @@
+import { lazy, type ComponentType } from 'react';
+
+const KEY = 'zapzap.reloaded';
+/** Deux rechargements rapprochés ne règlent plus rien : c'est une boucle. */
+const COOLDOWN_MS = 5 * 60_000;
+
+/**
+ * Recharger de nous-mêmes, une seule fois.
+ *
+ * Rend `false` quand il ne faut pas : on vient de le faire et cela n'a rien
+ * changé, on ne peut pas s'en souvenir (stockage refusé, donc aucun moyen
+ * d'arrêter une boucle), ou le réseau manque et la page serait remplacée par
+ * celle du navigateur. À l'appelant, alors, de le dire au joueur.
+ */
+export function reloadOnce(): boolean {
+  if (navigator.onLine === false) return false;
+  try {
+    const last = Number(sessionStorage.getItem(KEY));
+    if (Date.now() - last < COOLDOWN_MS) return false;
+    sessionStorage.setItem(KEY, String(Date.now()));
+  } catch {
+    return false;
+  }
+  window.location.reload();
+  return true;
+}
+
+/**
+ * Un écran chargé à la demande, dont le fichier peut avoir disparu.
+ *
+ * Chaque publication change le nom des fichiers. Une page ouverte avant réclame
+ * l'ancien, qui n'existe plus : c'est l'invité arrivé par un lien, sans service
+ * worker, qui n'aurait jamais vu l'écran de fin de sa partie. Recharger donne la
+ * nouvelle version, au même endroit.
+ *
+ * Fait ici plutôt que sur l'événement `vite:preloadError` : lui se déclenche
+ * aussi pour un simple préchargement ou une traduction, et recharger en plein
+ * tour pour cela coûterait plus que le mal.
+ */
+export function lazyScreen(load: () => Promise<{ default: ComponentType }>) {
+  return lazy(() =>
+    load().catch((cause: unknown) => {
+      if (!reloadOnce()) throw cause;
+      // La page s'en va : ne rien rendre d'ici là, surtout pas une erreur.
+      return new Promise<never>(() => {});
+    }),
+  );
+}

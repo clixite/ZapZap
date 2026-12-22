@@ -477,6 +477,9 @@ export const pl: Messages = {
     invalidEmail: 'Ten adres e-mail jest nieprawidłowy.',
     mailDisabled: 'Wysyłanie e-maili jest w tej chwili niedostępne.',
     mailBusy: 'Zbyt wiele próśb. Spróbuj za kilka minut.',
+    crashed: 'Ten ekran przestał działać',
+    crashedDetail: 'Odśwież stronę. Jeśli gra trwa, toczy się dalej na serwerze i zaraz do niej wrócisz.',
+    reload: 'Odśwież',
   },
 
   verify: {

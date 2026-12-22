@@ -479,6 +479,10 @@ export const it: Messages = {
     invalidEmail: 'Questo indirizzo e-mail non è valido.',
     mailDisabled: 'L’invio di e-mail al momento non è disponibile.',
     mailBusy: 'Troppe richieste. Riprova tra qualche minuto.',
+    crashed: 'Questa schermata si è bloccata',
+    crashedDetail:
+      'Ricarica la pagina. Se hai una partita in corso, continua sul server e ci ritorni subito.',
+    reload: 'Ricarica',
   },
 
   verify: {

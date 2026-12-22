@@ -125,8 +125,8 @@ const browser = await chromium.launch(existsSync(PRESET_CHROME) ? { executablePa
  */
 const openContexts = new Set();
 
-async function newContext() {
-  const context = await browser.newContext({ ...phone, baseURL: BASE_URL, locale: 'fr-BE' });
+async function newContext(options) {
+  const context = await browser.newContext({ ...phone, baseURL: BASE_URL, locale: 'fr-BE', ...options });
   openContexts.add(context);
   context.once('close', () => openContexts.delete(context));
   // Seulement si rien n'est encore choisi : sinon ce script réécrirait « fr »
@@ -154,8 +154,8 @@ async function newContext() {
  */
 const SETUP_TIMEOUT = 30_000;
 
-async function newPlayer(pseudo) {
-  const context = await newContext();
+async function newPlayer(pseudo, options) {
+  const context = await newContext(options);
   const page = await context.newPage();
   const errors = [];
   page.on('pageerror', (error) => errors.push(error.message));
@@ -187,20 +187,25 @@ function codeOf(page) {
   return new URL(page.url()).pathname.split('/').pop();
 }
 
-/** Monte une table avec des robots et la lance. Rend la page et le code. */
+/** Monte une table avec des robots et la lance. Rend son code. */
+async function openTable(page, bots = 2) {
+  await page.getByRole('button', { name: /Créer une table/ }).click();
+  await page.waitForURL(/\/salon\//, { timeout: SETUP_TIMEOUT });
+  const code = codeOf(page);
+  for (let i = 0; i < bots; i++) {
+    await page.getByRole('button', { name: '+ Ajouter un robot' }).click();
+    await page.waitForTimeout(250);
+  }
+  await page.getByRole('button', { name: 'Commencer' }).click();
+  await page.waitForURL(/\/table\//, { timeout: SETUP_TIMEOUT });
+  await dismissTutorial(page);
+  return code;
+}
+
+/** Un joueur déjà à table, contre des robots. Rend la page et le code. */
 async function tableWithBots(pseudo, bots = 2) {
   const player = await newPlayer(pseudo);
-  await player.page.getByRole('button', { name: /Créer une table/ }).click();
-  await player.page.waitForURL(/\/salon\//, { timeout: SETUP_TIMEOUT });
-  const code = codeOf(player.page);
-  for (let i = 0; i < bots; i++) {
-    await player.page.getByRole('button', { name: '+ Ajouter un robot' }).click();
-    await player.page.waitForTimeout(250);
-  }
-  await player.page.getByRole('button', { name: 'Commencer' }).click();
-  await player.page.waitForURL(/\/table\//, { timeout: SETUP_TIMEOUT });
-  await dismissTutorial(player.page);
-  return { player, code };
+  return { player, code: await openTable(player.page, bots) };
 }
 
 /** Passe la phase de donne, que ce soit à nous de donner ou non. */
@@ -1039,25 +1044,18 @@ story('les gestes faits pendant une coupure', async () => {
       const body = await (await fetch('/api/me/games', { headers: { authorization } })).json();
       return body.games.map((game) => game.code);
     });
-  const openTable = async () => {
+  const seated = async () => {
     await page.goto('/');
-    await page.getByRole('button', { name: /Créer une table/ }).click();
-    await page.waitForURL(/\/salon\//, { timeout: SETUP_TIMEOUT });
-    for (let i = 0; i < 2; i++) {
-      await page.getByRole('button', { name: '+ Ajouter un robot' }).click();
-      await page.waitForTimeout(250);
-    }
-    await page.getByRole('button', { name: 'Commencer' }).click();
-    await page.waitForURL(/\/table\//, { timeout: SETUP_TIMEOUT });
+    const code = await openTable(page);
     await passDealing(page);
-    return codeOf(page);
+    return code;
   };
   const lost = page.getByText('Pas de connexion au serveur.');
   const back = () =>
     page.getByRole('status').filter({ hasText: 'Reconnexion' }).waitFor({ state: 'hidden', timeout: 15_000 });
 
-  const first = await openTable();
-  const second = await openTable();
+  const first = await seated();
+  const second = await seated();
   await page.getByText('À vous', { exact: true }).waitFor({ timeout: 40_000 });
 
   /* 1. Une défausse hors ligne. */
@@ -1100,6 +1098,93 @@ story('les gestes faits pendant une coupure', async () => {
   check((await hand()).split(' ').length === held - 1, 'réponse perdue : la carte est posée une fois, pas deux');
   check(!(await page.getByText('Le serveur ne répond pas.').isVisible()), 'réponse perdue : aucun échec annoncé à tort');
 
+  await closePlayer(player);
+});
+
+/**
+ * Un écran qui casse n'emporte pas l'application.
+ *
+ * Une exception de rendu vidait la page entière, et une application installée
+ * n'a pas de bouton pour recharger. Deux causes réelles : un fichier disparu
+ * depuis une publication, et une vue que ce client ne sait pas lire.
+ */
+story('un écran qui casse', async () => {
+  // Sans service worker : c'est l'invité à sa première visite, le seul à qui un
+  // fichier peut manquer.
+  const player = await newPlayer('Naufrage', { serviceWorkers: 'block' });
+  const { context, page } = player;
+  const crashed = page.getByRole('alert').filter({ hasText: 'Cet écran s’est arrêté' });
+  const reload = page.getByRole('button', { name: 'Recharger' });
+  const history = page.getByRole('link', { name: /historique/i });
+
+  /* 1. Le fichier d'un écran n'existe plus, la page se recharge et trouve le nouveau. */
+  let missing = 1;
+  await context.route('**/assets/History-*.js', (route) =>
+    missing-- > 0 ? route.fulfill({ status: 404, body: 'Not found' }) : route.continue(),
+  );
+  await page.evaluate(() => (window.__avant = true));
+  await history.click();
+  check(
+    await eventuallyVisible(page.getByRole('heading', { name: 'Vos parties' })),
+    'fichier disparu : l’écran demandé finit par s’ouvrir',
+  );
+  check(await page.evaluate(() => window.__avant === undefined), 'fichier disparu : la page s’est rechargée seule');
+
+  /* 2. Recharger n'y a rien changé : on le dit, sans tourner en boucle. */
+  missing = Infinity;
+  await page.goto('/');
+  await page.evaluate(() => (window.__avant = true));
+  await history.click();
+  check(await eventuallyVisible(crashed), 'fichier toujours absent : un message, pas un écran vide');
+  check(await reload.isVisible(), 'fichier toujours absent : un bouton pour recharger');
+  check(await page.evaluate(() => window.__avant === true), 'fichier toujours absent : aucun rechargement en boucle');
+  await checkTapTargets(page, 'Écran cassé');
+  await capture(page, 'ecran-casse');
+  await page.goBack();
+  check(
+    await eventuallyVisible(page.getByRole('button', { name: /Jouer maintenant/ })),
+    'le retour arrière ramène à l’accueil',
+  );
+
+  /* 3. À table, une vue illisible : une fois, puis toujours. */
+  let unreadable = 0;
+  await page.routeWebSocket(/socket\.io/, (ws) => {
+    const server = ws.connectToServer();
+    ws.onMessage((message) => server.send(message));
+    server.onMessage((message) => {
+      const isView = typeof message === 'string' && message.includes('"game:view"');
+      ws.send(isView && unreadable-- > 0 ? message.replace('"handCounts"', '"autreFormat"') : message);
+    });
+  });
+  await page.goto('/');
+  await openTable(page);
+  await passDealing(page);
+  const card = page.locator('[aria-label="Votre main"] [data-card]').first();
+  let exceptions = 0;
+  page.on('console', (message) => {
+    if (message.type() === 'error' && /undefined/.test(message.text())) exceptions++;
+  });
+
+  // Se mettre en pause fait renvoyer une vue par le serveur, au moment voulu.
+  const pause = async () => {
+    await page.getByLabel('Menu de la partie').click();
+    await page.getByRole('button', { name: /Faire une pause|Reprendre ma place/ }).click();
+  };
+  unreadable = 1;
+  await pause();
+  await page.waitForTimeout(1_500);
+  check(exceptions > 0 && !(await crashed.isVisible()), 'une vue illisible : le joueur n’en voit rien');
+  check(await eventuallyVisible(card), 'une vue illisible : la table se redemande et revient seule');
+
+  unreadable = Infinity;
+  await pause();
+  check(await eventuallyVisible(crashed, 15_000), 'des vues toujours illisibles : un message, pas un écran vide');
+  unreadable = 0;
+  await reload.click();
+  check(await eventuallyVisible(card, 20_000), '« Recharger » ramène à la partie');
+
+  // Les exceptions sont provoquées : elles ne comptent pas contre l'application.
+  player.errors.length = 0;
   await closePlayer(player);
 });
 
