@@ -570,6 +570,8 @@ export const pt: Messages = {
     kept: (email) => `A conta deste dispositivo está associada a ${email}: uma ligação enviada para esse endereço pode voltar a abri-la.`,
     keep: (name) => `Manter ${name}`,
     replace: (name) => `Substituir por ${name}`,
+    erase: (name) => `Apagar também a conta ${name}`,
+    eraseAndOpen: (mine, theirs) => `Apagar ${mine} e abrir ${theirs}`,
   },
 
   devices: {

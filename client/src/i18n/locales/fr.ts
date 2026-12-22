@@ -647,6 +647,8 @@ export const fr = {
     kept: (email: string) => `Le compte de cet appareil est rattaché à ${email}\u00a0: un lien envoyé à cette adresse peut le rouvrir.`,
     keep: (name: string) => `Garder ${name}`,
     replace: (name: string) => `Remplacer par ${name}`,
+    erase: (name: string) => `Supprimer aussi le compte ${name}`,
+    eraseAndOpen: (mine: string, theirs: string) => `Supprimer ${mine} et ouvrir ${theirs}`,
   },
 
   devices: {

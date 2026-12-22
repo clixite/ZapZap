@@ -106,6 +106,7 @@ export function openScreen(screen: Component | (() => unknown), props: Props = {
   const tidy = (text: string) => text.replace(/\s+/g, ' ').trim();
   const nameOf = (node: mini.Node) => tidy(String(node.props['aria-label'] ?? mini.textOf(node)));
   const all = (type: string) => mini.find(drawn, (node) => node.type === type);
+  const mine = (root: unknown, type: string) => mini.find(root, (node) => node.type === 'input' && node.props.type === type);
 
   const named = (type: string, name: string | RegExp): mini.Node => {
     const found = all(type).filter((node) => (typeof name === 'string' ? nameOf(node) === name : name.test(nameOf(node))));
@@ -157,6 +158,14 @@ export function openScreen(screen: Component | (() => unknown), props: Props = {
         checked: node.props['aria-checked'] as boolean,
         press: node.props.onClick as () => void,
       }));
+    },
+    /** La case dont l'étiquette porte ce texte ; `null` si l'écran ne la propose pas. */
+    box: (name: string): { checked: boolean; press: () => void } | null => {
+      const [label] = all('label').filter((node) => nameOf(node) === name);
+      const [input] = mine(label, 'checkbox');
+      if (!input) return null;
+      const { checked, onChange } = input.props as { checked: boolean; onChange: (event: object) => void };
+      return { checked, press: () => onChange({ target: { checked: !checked } }) };
     },
     fill: (name: string, value: string) =>
       (named('input', name).props.onChange as (event: object) => void)({ target: { value } }),

@@ -567,6 +567,8 @@ export const cs: Messages = {
     kept: (email) => `Účet na tomhle zařízení je propojený s ${email}: odkaz poslaný na tuhle adresu ho může znovu otevřít.`,
     keep: (name) => `Nechat účet ${name}`,
     replace: (name) => `Nahradit účtem ${name}`,
+    erase: (name) => `Smazat i účet ${name}`,
+    eraseAndOpen: (mine, theirs) => `Smazat účet ${mine} a otevřít ${theirs}`,
   },
 
   devices: {

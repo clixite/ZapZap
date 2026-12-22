@@ -566,6 +566,8 @@ export const ro: Messages = {
     kept: (email) => `Contul de pe acest dispozitiv este legat de ${email}: un link trimis la această adresă îl poate deschide din nou.`,
     keep: (name) => `Păstrează ${name}`,
     replace: (name) => `Înlocuiește cu ${name}`,
+    erase: (name) => `Șterge și contul ${name}`,
+    eraseAndOpen: (mine, theirs) => `Șterge ${mine} și deschide ${theirs}`,
   },
 
   devices: {

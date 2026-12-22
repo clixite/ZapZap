@@ -570,6 +570,8 @@ export const fi: Messages = {
     kept: (email) => `Tämän laitteen tili on liitetty osoitteeseen ${email}: siihen lähetetty linkki voi avata sen uudelleen.`,
     keep: (name) => `Pidä tili ${name}`,
     replace: (name) => `Vaihda tiliin ${name}`,
+    erase: (name) => `Poista myös tili ${name}`,
+    eraseAndOpen: (mine, theirs) => `Poista ${mine} ja avaa ${theirs}`,
   },
 
   devices: {

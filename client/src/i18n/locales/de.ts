@@ -571,6 +571,8 @@ export const de: Messages = {
     kept: (email) => `Das Konto auf diesem Gerät ist mit ${email} verknüpft: Ein Link an diese Adresse kann es wieder öffnen.`,
     keep: (name) => `${name} behalten`,
     replace: (name) => `Durch ${name} ersetzen`,
+    erase: (name) => `Auch das Konto ${name} löschen`,
+    eraseAndOpen: (mine, theirs) => `${mine} löschen und ${theirs} öffnen`,
   },
 
   devices: {

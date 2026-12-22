@@ -571,6 +571,8 @@ export const es: Messages = {
     kept: (email) => `La cuenta de este dispositivo está vinculada a ${email}: un enlace enviado a esa dirección puede volver a abrirla.`,
     keep: (name) => `Conservar ${name}`,
     replace: (name) => `Cambiar a ${name}`,
+    erase: (name) => `Borrar también la cuenta ${name}`,
+    eraseAndOpen: (mine, theirs) => `Borrar ${mine} y abrir ${theirs}`,
   },
 
   devices: {

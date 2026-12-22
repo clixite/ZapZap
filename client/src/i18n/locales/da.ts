@@ -569,6 +569,8 @@ export const da: Messages = {
     kept: (email) => `Kontoen på denne enhed er knyttet til ${email}: et link sendt til adressen kan åbne den igen.`,
     keep: (name) => `Behold ${name}`,
     replace: (name) => `Skift til ${name}`,
+    erase: (name) => `Slet også kontoen ${name}`,
+    eraseAndOpen: (mine, theirs) => `Slet ${mine} og åbn ${theirs}`,
   },
 
   devices: {

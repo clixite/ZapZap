@@ -567,6 +567,8 @@ export const pl: Messages = {
     kept: (email) => `Konto na tym urządzeniu jest powiązane z ${email}: link wysłany na ten adres może je znowu otworzyć.`,
     keep: (name) => `Zostaw konto ${name}`,
     replace: (name) => `Zamień na konto ${name}`,
+    erase: (name) => `Usuń też konto ${name}`,
+    eraseAndOpen: (mine, theirs) => `Usuń konto ${mine} i otwórz ${theirs}`,
   },
 
   devices: {

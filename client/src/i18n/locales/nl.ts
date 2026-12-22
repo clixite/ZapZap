@@ -571,6 +571,8 @@ export const nl: Messages = {
     kept: (email) => `Het account op dit toestel is gekoppeld aan ${email}: een link naar dat adres kan het weer openen.`,
     keep: (name) => `${name} houden`,
     replace: (name) => `Vervangen door ${name}`,
+    erase: (name) => `Ook het account ${name} verwijderen`,
+    eraseAndOpen: (mine, theirs) => `${mine} verwijderen en ${theirs} openen`,
   },
 
   devices: {

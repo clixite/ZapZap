@@ -568,6 +568,8 @@ export const sv: Messages = {
     kept: (email) => `Kontot på den här enheten är kopplat till ${email}: en länk till den adressen kan öppna det igen.`,
     keep: (name) => `Behåll ${name}`,
     replace: (name) => `Byt till ${name}`,
+    erase: (name) => `Radera även kontot ${name}`,
+    eraseAndOpen: (mine, theirs) => `Radera ${mine} och öppna ${theirs}`,
   },
 
   devices: {

@@ -45,6 +45,7 @@ const SHOW = 'POST /api/auth/code';
 const PEEK = 'POST /api/auth/code/peek';
 const OPEN = 'POST /api/auth/code/open';
 const STATE = 'GET /api/auth/code/c1';
+const ERASE = 'DELETE /api/me';
 const calls = (route: string) => asked.filter((call) => call.route === route);
 const refused = () => Response.json({ error: 'CODE_REFUSED' }, { status: 400 });
 
@@ -59,6 +60,7 @@ beforeEach(() => {
     [STATE]: () => Response.json({ state: 'live' }),
     [PEEK]: () => Response.json({ opens: { id: 'u_alice', pseudo: 'Alice', games: 143 }, here: { games: 12, playing: false } }),
     [OPEN]: () => Response.json({ token: HIS_TOKEN, user: ALICE }),
+    [ERASE]: () => Response.json({ ok: true }),
   };
   vi.stubGlobal('location', { assign: vi.fn(), reload: vi.fn() });
   vi.stubGlobal('navigator', { userAgent: 'Android', vendor: 'Google Inc.', platform: 'Linux' });
@@ -254,6 +256,111 @@ describe('dans le profil', () => {
     const screen = await openProfile(player('u_zoe', 'Zoé', 'zoe@exemple.test'));
     await enter(screen);
     expect(screen.text()).toContain('plus aucun moyen');
+  });
+
+  const BOX = 'Supprimer aussi le compte Zoé';
+
+  it('supprimer aussi le compte quitté se propose, sans jamais être choisi d’avance', async () => {
+    const screen = await openProfile();
+    await enter(screen);
+    expect(screen.box(BOX)!.checked).toBe(false);
+    expect(screen.buttons()).toContain('Remplacer par Alice');
+
+    screen.box(BOX)!.press();
+    // Le bouton dit ce qu'il fera, et l'avertissement est celui de la zone rouge du profil.
+    expect(screen.buttons()).toContain('Supprimer Zoé et ouvrir Alice');
+    expect(screen.buttons()).not.toContain('Remplacer par Alice');
+    expect(screen.text().split('C’est définitif.')).toHaveLength(3);
+    expect(screen.text()).not.toContain('ne le supprime pas');
+
+    // On change d'avis : remplacer ne supprime rien.
+    screen.box(BOX)!.press();
+    expect(screen.text()).toContain('ne le supprime pas');
+    await screen.press('Remplacer par Alice');
+    await vi.advanceTimersByTimeAsync(0);
+    expect(useSession.getState().user?.pseudo).toBe('Alice');
+    expect(calls(ERASE)).toHaveLength(0);
+  });
+
+  it('choisi, il part avec sa propre clé, une fois l’autre ouvert', async () => {
+    vi.stubGlobal('navigator', { userAgent: 'iPhone', vendor: 'Apple Computer, Inc.', platform: 'iPhone' });
+    const screen = await openProfile();
+    await enter(screen);
+    screen.box(BOX)!.press();
+    await screen.press('Supprimer Zoé et ouvrir Alice');
+    await vi.advanceTimersByTimeAsync(0);
+    expect(calls(ERASE).map((call) => call.bearer)).toEqual([MY_TOKEN]);
+    const order = asked.map((call) => call.route);
+    expect(order.indexOf(OPEN)).toBeLessThan(order.indexOf(ERASE));
+    // Le serveur vient d'oublier ce navigateur : il doit réapprendre le nouveau compte ensuite.
+    const remembered = asked.map((call) => `${call.route} ${call.bearer}`).lastIndexOf(`POST /api/auth/handoff ${HIS_TOKEN}`);
+    expect(remembered).toBeGreaterThan(order.indexOf(ERASE));
+    expect(browser.storage.get('zapzap.token')).toBe(HIS_TOKEN);
+    expect(useSession.getState().user?.pseudo).toBe('Alice');
+    expect(place.visited).toEqual(['/']);
+  });
+
+  it('un code périmé ne supprime rien', async () => {
+    const screen = await openProfile();
+    await enter(screen);
+    screen.box(BOX)!.press();
+    server[OPEN] = refused;
+    await screen.press('Supprimer Zoé et ouvrir Alice');
+    await vi.advanceTimersByTimeAsync(0);
+    expect(calls(ERASE)).toHaveLength(0);
+    expect(browser.storage.get('zapzap.token')).toBe(MY_TOKEN);
+  });
+
+  it('une suppression manquée se dit, garde le compte ici, et se recommence', async () => {
+    server['GET /api/me'] = () => Response.json({ user: ZOE });
+    const screen = await openProfile();
+    await enter(screen);
+    screen.box(BOX)!.press();
+    const erased = server[ERASE]!;
+    delete server[ERASE];
+    await screen.press('Supprimer Zoé et ouvrir Alice');
+    await vi.advanceTimersByTimeAsync(0);
+    await settle();
+    expect(screen.alerts()).toEqual(['Pas de connexion au serveur.']);
+    expect(browser.storage.get('zapzap.token')).toBe(MY_TOKEN);
+    expect(useSession.getState().user?.pseudo).toBe('Zoé');
+    expect(place.visited).toEqual([]);
+
+    server[ERASE] = erased;
+    await screen.press('Supprimer Zoé et ouvrir Alice');
+    await vi.advanceTimersByTimeAsync(0);
+    // Le même code, redemandé par le même appareil : le serveur redonne la même réponse.
+    const [first, second] = calls(OPEN);
+    expect(second!.device).toBe(first!.device);
+    expect(useSession.getState().user?.pseudo).toBe('Alice');
+  });
+
+  it('un autre onglet a changé de compte : le sien n’est pas supprimé', async () => {
+    const screen = await openProfile();
+    await enter(screen);
+    screen.box(BOX)!.press();
+    browser.storage.set('zapzap.token', HIS_TOKEN);
+    browser.storage.set('zapzap.profile', JSON.stringify({ token: HIS_TOKEN.slice(-16), user: ALICE }));
+    await screen.press('Supprimer Zoé et ouvrir Alice');
+    await vi.advanceTimersByTimeAsync(0);
+    expect(calls(ERASE)).toHaveLength(0);
+    expect(browser.storage.get('zapzap.token')).toBe(HIS_TOKEN);
+  });
+
+  it('ne se propose ni quand un e-mail peut le rouvrir, ni tant que cet appareil attend ses trois jours', async () => {
+    const mailed = await openProfile(player('u_zoe', 'Zoé', 'zoe@exemple.test'));
+    await enter(mailed);
+    expect(mailed.box(BOX)).toBeNull();
+    closeScreens();
+
+    const claims = btoa(JSON.stringify({ heldUntil: Date.now() + 86_400_000 }));
+    browser.storage.set('zapzap.token', `entete.${claims}.signature-de-zoe-00002`);
+    useSession.setState({ user: ZOE });
+    const held = openScreen(Profile);
+    await settle();
+    await enter(held);
+    expect(held.buttons()).toContain('Remplacer par Alice');
+    expect(held.box(BOX)).toBeNull();
   });
 
   it('garder son compte n’a rien consommé', async () => {
