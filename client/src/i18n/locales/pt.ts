@@ -580,6 +580,8 @@ export const pt: Messages = {
     away:
       'A sua sessão neste dispositivo foi terminada a partir de outro. Para recuperar a conta, mostre um código onde ela ainda esteja aberta e depois toque em “Já tenho uma conta”.',
     awayMail: 'Ou escolha um nome e depois peça, no seu perfil, uma ligação para o seu endereço de e-mail.',
+    notYet: (date) =>
+      `Esta conta foi aberta aqui com um código. Por segurança, pode fazê-lo já onde esse código foi mostrado, mas aqui só a partir de ${date}.`,
   },
 
   verify: {
@@ -627,6 +629,8 @@ export const pt: Messages = {
     ACCOUNT_FAILED: 'Não foi possível criar a conta.',
     MAIL_FAILED: 'O envio falhou. Tente mais tarde.',
     CODE_REFUSED: 'Este código está errado ou expirou. Verifique-o, ou mostre um novo.',
+    CODE_DEVICE:
+      'Esta conta foi aberta aqui com um código há menos de três dias. Faça-o onde esse código foi mostrado, ou tente mais tarde.',
   },
 
   parcours: {

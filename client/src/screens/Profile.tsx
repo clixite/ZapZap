@@ -8,9 +8,12 @@ import { Centered } from '../components/Centered';
 import { HiddenPlayers } from '../components/HiddenPlayers';
 import { LocalePicker } from '../components/LocalePicker';
 import { NotKept } from '../components/NotKept';
+import { NotYet } from '../components/NotYet';
 import { PushToggle } from '../components/PushToggle';
+import { useHeldUntil } from '../hooks/useHeldUntil';
 import { useTitle } from '../hooks/useTitle';
 import { useT } from '../i18n';
+import { errorText, type ErrorKey } from '../i18n/errors';
 import { toAvatarPhoto } from '../photo';
 import { say } from '../store/narrator';
 import { useSession } from '../store/session';
@@ -49,7 +52,9 @@ export function Profile({ back }: { back?: React.ReactNode }) {
   }
   const [saved, setSaved] = useState(false);
   /** Ce qui n'a pas abouti : le bouton concerné le dit, au lieu de ne rien faire. */
-  const [failed, setFailed] = useState<'save' | 'photo' | 'delete' | null>(null);
+  const [failed, setFailed] = useState<'save' | 'photo' | null>(null);
+  const [notDeleted, setNotDeleted] = useState<ErrorKey | null>(null);
+  const held = useHeldUntil();
   const [email, setEmail] = useState('');
   const [mailState, setMailState] = useState<'idle' | 'sending' | 'sent' | string>('idle');
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -122,8 +127,9 @@ export function Profile({ back }: { back?: React.ReactNode }) {
       say(t.profile.confirmDeleteFinal);
       return;
     }
-    if (await deleteAccount()) location.assign('/');
-    else setFailed('delete');
+    const error = await deleteAccount();
+    setNotDeleted(error);
+    if (!error) location.assign('/');
   };
 
   return (
@@ -234,6 +240,9 @@ export function Profile({ back }: { back?: React.ReactNode }) {
             <p className="text-sm text-paper-300">
               {t.profile.noEmail}
             </p>
+            {held !== null ? (
+              <NotYet until={held} />
+            ) : (
             <div className="flex gap-2">
               <input
                 type="email"
@@ -252,6 +261,7 @@ export function Profile({ back }: { back?: React.ReactNode }) {
                 {t.profile.send}
               </button>
             </div>
+            )}
             {mailState === 'sent' && (
               <p className="text-sm text-success">
                 {t.profile.linkSent}
@@ -272,17 +282,19 @@ export function Profile({ back }: { back?: React.ReactNode }) {
         <p className="text-sm text-paper-300">
           {t.profile.deleteWarning}
         </p>
+        {held !== null && <NotYet until={held} />}
         <button
           ref={deletion}
           type="button"
+          disabled={held !== null}
           onClick={() => void destroy()}
-          className={`rounded-xl py-3 font-display font-bold ${
+          className={`rounded-xl py-3 font-display font-bold disabled:opacity-40 ${
             confirmDelete ? 'bg-danger-solid text-white' : 'bg-storm-800 text-danger'
           }`}
         >
           {confirmDelete ? t.profile.confirmDeleteFinal : t.profile.danger}
         </button>
-        {failed === 'delete' && <Failed />}
+        {notDeleted && <Failed why={notDeleted} />}
         {confirmDelete && (
           <button
             type="button"
@@ -300,11 +312,12 @@ export function Profile({ back }: { back?: React.ReactNode }) {
   );
 }
 
-function Failed() {
+/** Sans raison connue, la phrase neutre : hors ligne, la faute n'est pas au serveur. */
+function Failed({ why }: { why?: ErrorKey }) {
   const t = useT();
   return (
     <p role="alert" className="text-center text-sm text-danger">
-      {t.session.unknownError}
+      {why ? errorText(why) : t.session.unknownError}
     </p>
   );
 }

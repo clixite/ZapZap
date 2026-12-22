@@ -2472,6 +2472,26 @@ story('déconnecter les autres appareils', async () => {
   await alice.page.goto('/profil');
   const back = await openElsewhere();
   check((await idOf(back.page)) === account, 'un nouveau code rouvre le compte ailleurs');
+
+  // Là-bas, trois jours durant, ni couper les autres ni supprimer le compte ; et l'écran dit pourquoi.
+  const wait = /là où ce code a été affiché, mais ici seulement à partir du \d+ \S+ .*\d/;
+  const held = async (what) => {
+    const shut = back.page.getByRole('button', { name: 'Déconnecter les autres appareils' });
+    await shut.waitFor({ timeout: SETUP_TIMEOUT });
+    check(await shut.isDisabled(), `${what} : « Déconnecter les autres » est éteint`);
+    check(await back.page.getByRole('button', { name: 'Supprimer mon compte' }).isDisabled(), `${what} : supprimer aussi`);
+    check((await back.page.getByText(wait).count()) >= 2, `${what} : l’écran dit pourquoi, et jusqu’à quand`);
+  };
+  await back.page.goto('/profil');
+  await held('Entré par un code');
+  await checkNoHorizontalOverflow(back.page, 'Profil d’un appareil qui attend');
+  await checkTapTargets(back.page, 'Profil d’un appareil qui attend');
+  await capture(back.page, 'appareils-attente');
+  await back.page.evaluate(() => localStorage.clear());
+  await back.page.goto('/');
+  await back.page.getByRole('button', { name: /Jouer maintenant/ }).waitFor({ timeout: 15_000 });
+  await back.page.goto('/profil');
+  await held('Rendu par son cookie');
   await alice.page.reload();
   await alice.page.getByRole('button', { name: 'Fermer', exact: true }).click({ timeout: SETUP_TIMEOUT });
   const button = alice.page.getByRole('button', { name: 'Déconnecter les autres appareils' });

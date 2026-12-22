@@ -579,6 +579,8 @@ export const da: Messages = {
     away:
       'Din konto blev logget ud på denne enhed fra en anden enhed. Få den tilbage ved at vise en kode dér, hvor den stadig er åben, og tryk så på “Jeg har allerede en konto”.',
     awayMail: 'Eller vælg et navn, og bed så i din profil om et link til din e-mailadresse.',
+    notYet: (date) =>
+      `Denne konto blev åbnet her med en kode. Af sikkerhedshensyn kan du gøre det nu dér, hvor den kode blev vist, men her først fra den ${date}.`,
   },
 
   verify: {
@@ -626,6 +628,8 @@ export const da: Messages = {
     ACCOUNT_FAILED: 'Kontoen kunne ikke oprettes.',
     MAIL_FAILED: 'Afsendelsen mislykkedes. Prøv igen senere.',
     CODE_REFUSED: 'Koden er forkert eller udløbet. Tjek den, eller vis en ny.',
+    CODE_DEVICE:
+      'Denne konto blev åbnet her med en kode for mindre end tre dage siden. Gør det dér, hvor koden blev vist, eller prøv igen senere.',
   },
 
   parcours: {

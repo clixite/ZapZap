@@ -581,6 +581,8 @@ export const en: Messages = {
     away:
       'Your account was signed out of this device from another one. To get it back, show a code where it is still open, then tap “I already have an account”.',
     awayMail: 'Or choose a name, then ask for a link to your email address in your profile.',
+    notYet: (date) =>
+      `This account was opened here with a code. For safety, you can do this right now where that code was shown, but here only from ${date}.`,
   },
 
   verify: {
@@ -628,6 +630,8 @@ export const en: Messages = {
     ACCOUNT_FAILED: 'Could not create the account.',
     MAIL_FAILED: 'Sending failed. Try again later.',
     CODE_REFUSED: 'This code is wrong or has expired. Check it, or show a new one.',
+    CODE_DEVICE:
+      'This account was opened here with a code less than three days ago. Do this where that code was shown, or try again later.',
   },
 
   parcours: {

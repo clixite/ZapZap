@@ -200,6 +200,70 @@ describe('sur l’appareil qui appuie', () => {
   });
 });
 
+describe('sur un appareil entré par un code, pendant trois jours', () => {
+  const UNTIL = Date.UTC(2026, 11, 25, 14, 31, 30);
+  const DELETE = 'Supprimer mon compte';
+  /** Le jeton tel que le serveur le signe : la date se lit dedans. */
+  const heldToken = (until: number) =>
+    `entete.${Buffer.from(JSON.stringify({ sub: 'u_alice', heldUntil: until })).toString('base64url')}.signature-0003`;
+  const WHY = 'là où ce code a été affiché, mais ici seulement à partir du';
+
+  async function openHeld(until = UNTIL) {
+    await openApp();
+    storeToken(heldToken(until));
+  }
+  beforeEach(() => void vi.setSystemTime(UNTIL - 60_000));
+
+  it('les trois gestes sont éteints, et disent pourquoi et jusqu’à quand', async () => {
+    await openHeld();
+    const screen = openScreen(Profile);
+    await settle();
+    expect([screen.button(BUTTON).disabled, screen.button(DELETE).disabled]).toEqual([true, true]);
+    expect(screen.buttons()).not.toContain('Envoyer');
+    const text = screen.text();
+    expect(text.split(WHY)).toHaveLength(4);
+    // Arrondie à la minute d'après : à l'heure dite, c'est bien possible.
+    const time = new Intl.DateTimeFormat('fr', { hour: 'numeric', minute: '2-digit' }).format(UNTIL + 30_000);
+    expect(text).toMatch(new RegExp(`à partir du 25 décembre\\D+${time}\\.`));
+    expect(screen.button('Enregistrer').disabled).toBeFalsy();
+    expect(screen.button('Afficher un code').disabled).toBeFalsy();
+  });
+
+  it('ils se rallument d’eux-mêmes à l’heure dite', async () => {
+    await openHeld();
+    const screen = openScreen(Profile);
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect([screen.button(BUTTON).disabled, screen.button(DELETE).disabled]).toEqual([false, false]);
+    expect(screen.buttons()).toContain('Envoyer');
+    expect(screen.text()).not.toContain(WHY);
+  });
+
+  it('dans l’avis « un code a servi » aussi', async () => {
+    await openHeld();
+    useCodeWatch.setState({ used: true });
+    const screen = openScreen(CodeUsed);
+    expect(screen.button(BUTTON).disabled).toBe(true);
+    expect(screen.text()).toContain(WHY);
+  });
+
+  it('horloge de l’appareil en avance : le refus du serveur s’explique, à chaque bouton', async () => {
+    await openHeld(UNTIL - 120_000);
+    const refuse = () => Response.json({ error: 'CODE_DEVICE', until: UNTIL }, { status: 403 });
+    for (const route of [NEW_TOKEN, 'POST /api/auth/magic-link', 'DELETE /api/me']) server[route] = refuse;
+    const said = expect.stringContaining('il y a moins de trois jours');
+    const screen = openScreen(Profile);
+    await press(screen);
+    expect(screen.alerts()).toEqual([said]);
+    screen.fill('Votre adresse e-mail', 'alice@exemple.test');
+    await press(screen, 'Envoyer');
+    expect(screen.alerts()).toEqual([said, said]);
+    await press(screen, DELETE);
+    await press(screen, 'Confirmer la suppression définitive');
+    expect(screen.alerts()).toEqual([said, said, said]);
+    expect(stored()).toBe(heldToken(UNTIL - 120_000));
+  });
+});
+
 describe('sur l’appareil déconnecté', () => {
   const openSignIn = () => openScreen(() => SignIn({ onSubmit: async () => {} }));
 

@@ -657,6 +657,8 @@ export const fr = {
     away:
       'Votre compte a été déconnecté de cet appareil, à partir d’un autre. Pour le retrouver, affichez un code là où il est resté ouvert, puis touchez «\u00a0J’ai déjà un compte\u00a0».',
     awayMail: 'Ou choisissez un nom, puis demandez dans votre profil un lien à votre adresse e-mail.',
+    notYet: (date: string) =>
+      `Ce compte a été ouvert ici avec un code. Par sécurité, c’est possible dès maintenant là où ce code a été affiché, mais ici seulement à partir du ${date}.`,
   },
 
   /* Vérification du lien magique ------------------------------------ */
@@ -708,6 +710,8 @@ export const fr = {
     ACCOUNT_FAILED: 'Impossible de créer le compte.',
     MAIL_FAILED: 'L’envoi a échoué. Réessayez plus tard.',
     CODE_REFUSED: 'Ce code est faux ou périmé. Vérifiez-le, ou affichez-en un nouveau.',
+    CODE_DEVICE:
+      'Ce compte a été ouvert ici avec un code il y a moins de trois jours. Faites-le là où ce code a été affiché, ou réessayez plus tard.',
   },
 
   /* Parcours : du lien reçu à la table, et autour de la manche ---- */
