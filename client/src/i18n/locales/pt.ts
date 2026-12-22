@@ -507,6 +507,13 @@ export const pt: Messages = {
     ACCOUNT_FAILED: 'Não foi possível criar a conta.',
     MAIL_FAILED: 'O envio falhou. Tenta mais tarde.',
   },
+
+  parcours: {
+    searching: 'À procura de jogadores…',
+    searchingDetail: 'Ninguém estava à espera: a sua mesa está aberta a todos. Espere por jogadores, ou comece com robôs.',
+    startWithBots: 'Começar com dois robôs',
+    orInvite: 'Ou convide alguém com este código',
+  },
 };
 
 export default pt;

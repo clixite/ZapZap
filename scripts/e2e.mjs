@@ -89,6 +89,13 @@ async function checkTapTargets(page, where) {
   check(small.length === 0, `${where} : cibles tactiles ≥ 44 px${small.length ? ` — ${small.join(', ')}` : ''}`);
 }
 
+/** Entièrement dans la fenêtre, tel que l'écran s'ouvre — sans faire défiler quoi que ce soit. */
+async function fullyOnScreen(page, locator) {
+  const box = await locator.first().boundingBox();
+  const { width, height } = page.viewportSize();
+  return box !== null && box.x >= 0 && box.y >= 0 && box.x + box.width <= width && box.y + box.height <= height;
+}
+
 const browser = await chromium.launch(existsSync(PRESET_CHROME) ? { executablePath: PRESET_CHROME } : {});
 
 /**
@@ -459,6 +466,62 @@ story('premier joueur : le tutoriel', async () => {
     'il ne revient pas au rechargement',
   );
   await closePlayer(player);
+});
+
+story('jouer maintenant sans personne en ligne', async () => {
+  // Le plus gros bouton de l'accueil, sur le plus petit écran, un soir où
+  // personne n'attend : il doit quand même mener à une partie.
+  const player = await newPlayer('Seule');
+  const { page } = player;
+  await page.setViewportSize({ width: 375, height: 667 });
+  await page.getByRole('button', { name: /Jouer maintenant/ }).click();
+  await page.waitForURL(/\/salon\//, { timeout: SETUP_TIMEOUT });
+  const code = codeOf(page);
+  check(await eventuallyVisible(page.getByText(/On cherche des joueurs/)), 'le salon dit qu’il cherche des joueurs');
+  const go = page.getByRole('button', { name: 'Commencer avec deux robots' });
+  await go.waitFor({ timeout: SETUP_TIMEOUT });
+  check(await fullyOnScreen(page, go), 'commencer avec deux robots est à l’écran, sans défiler');
+  await checkTapTargets(page, 'Salon en recherche');
+  await capture(page, 'salon-recherche');
+
+  // Le joueur décide : rien ne part tout seul.
+  await page.waitForTimeout(1_500);
+  check(/\/salon\//.test(page.url()), 'la partie n’attend que lui pour commencer');
+
+  // La table est vraiment ouverte : le suivant y arrive, et le salon change de discours.
+  const other = await newPlayer('Venue');
+  await other.page.getByRole('button', { name: /Jouer maintenant/ }).click();
+  await other.page.waitForURL(/\/salon\//, { timeout: SETUP_TIMEOUT });
+  check(codeOf(other.page) === code, 'le joueur suivant s’assoit à cette table');
+  check(
+    await eventuallyVisible(page.getByRole('button', { name: 'Commencer', exact: true })),
+    'à deux humains, on commence sans robots',
+  );
+  await other.page.getByRole('button', { name: 'Quitter la partie' }).click();
+  await closePlayer(other);
+
+  await go.waitFor({ timeout: SETUP_TIMEOUT });
+  await go.click();
+  await page.waitForURL(/\/table\//, { timeout: SETUP_TIMEOUT });
+  check(true, 'un seul geste, et la partie est lancée');
+  await passDealing(page);
+  await closePlayer(player);
+
+  // Renoncer en revenant à l'accueil referme la table : personne ne doit s'y asseoir seul.
+  const quitter = await newPlayer('Pressée');
+  await quitter.page.getByRole('button', { name: /Jouer maintenant/ }).click();
+  await quitter.page.getByRole('button', { name: 'Commencer avec deux robots' }).waitFor({ timeout: SETUP_TIMEOUT });
+  const abandoned = codeOf(quitter.page);
+  await quitter.page.goBack();
+  await quitter.page.getByRole('button', { name: /Jouer maintenant/ }).waitFor({ timeout: SETUP_TIMEOUT });
+  await quitter.page.waitForTimeout(500);
+  await quitter.page.getByLabel(/On vous a envoyé un code/).fill(abandoned);
+  await quitter.page.getByRole('button', { name: 'Entrer' }).click();
+  check(
+    await eventuallyVisible(quitter.page.getByText(/existe pas|n’existe plus/i)),
+    'revenir à l’accueil referme la table que personne n’a rejointe',
+  );
+  await closePlayer(quitter);
 });
 
 story('solo contre robots', async () => {

@@ -503,6 +503,13 @@ export const ro: Messages = {
     ACCOUNT_FAILED: 'Contul nu a putut fi creat.',
     MAIL_FAILED: 'Trimiterea a eșuat. Încearcă mai târziu.',
   },
+
+  parcours: {
+    searching: 'Căutăm jucători…',
+    searchingDetail: 'Nu aștepta nimeni: masa ta e deschisă tuturor. Așteaptă jucători sau începe cu roboți.',
+    startWithBots: 'Începe cu doi roboți',
+    orInvite: 'Sau invită pe cineva cu acest cod',
+  },
 };
 
 export default ro;

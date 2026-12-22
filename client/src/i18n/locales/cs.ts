@@ -505,6 +505,13 @@ export const cs: Messages = {
     ACCOUNT_FAILED: 'Účet se nepodařilo vytvořit.',
     MAIL_FAILED: 'Odeslání selhalo. Zkus to později.',
   },
+
+  parcours: {
+    searching: 'Hledáme hráče…',
+    searchingDetail: 'Nikdo nečekal: tvůj stůl je otevřený všem. Počkej na hráče, nebo začni s boty.',
+    startWithBots: 'Začít se dvěma boty',
+    orInvite: 'Nebo někoho pozvi tímto kódem',
+  },
 };
 
 export default cs;

@@ -505,6 +505,13 @@ export const sv: Messages = {
     ACCOUNT_FAILED: 'Kontot kunde inte skapas.',
     MAIL_FAILED: 'Sändningen misslyckades. Försök igen senare.',
   },
+
+  parcours: {
+    searching: 'Vi letar efter spelare…',
+    searchingDetail: 'Ingen väntade: ditt bord är öppet för alla. Vänta på spelare, eller börja med bottar.',
+    startWithBots: 'Börja med två bottar',
+    orInvite: 'Eller bjud in någon med den här koden',
+  },
 };
 
 export default sv;

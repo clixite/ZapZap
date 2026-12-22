@@ -236,6 +236,11 @@ export function registerHandlers({ io, rooms, users }: HandlerDeps): void {
         if (!room) return fail('NOT_IN_ROOM');
         room.leave(userId, socket);
         socket.data.roomCode = undefined;
+        // Un salon que son dernier humain vient de quitter n'a plus d'hôte :
+        // son code mènerait à une table que personne ne peut lancer. Une simple
+        // coupure ne passe pas par ici — partir sur WhatsApp envoyer le lien
+        // ne doit pas fermer la table.
+        if (room.state.phase === 'lobby' && room.humanCount() === 0) rooms.remove(room.code, 'Partie fermée.');
         return { ok: true };
       }),
     );

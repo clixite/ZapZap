@@ -239,14 +239,21 @@ export class RoomManager {
   /* Tables publiques                                                  */
   /* ---------------------------------------------------------------- */
 
-  /** Une table joignable par n'importe qui : publique, au salon, pas pleine. */
+  /**
+   * Une table joignable par n'importe qui : publique, au salon, pas pleine — et
+   * où quelqu'un attend vraiment.
+   *
+   * Un joueur parti sans fermer garde son siège le temps du délai de grâce. Sa
+   * table a l'air ouverte, mais y envoyer le suivant l'assoit en face d'un hôte
+   * absent, sans rien pour lancer la partie.
+   */
   private isOpen(room: Room): boolean {
     const state = room.state;
     return (
       state.visibility === 'public' &&
       state.phase === 'lobby' &&
       state.players.length < state.maxPlayers &&
-      room.humanCount() >= 1
+      state.players.some((p) => p.connected && !isBotId(p.id))
     );
   }
 

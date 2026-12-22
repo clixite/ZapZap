@@ -565,6 +565,15 @@ export const fr = {
     ACCOUNT_FAILED: 'Impossible de créer le compte.',
     MAIL_FAILED: 'L’envoi a échoué. Réessayez plus tard.',
   },
+
+  /* Parcours : du lien reçu à la table, et autour de la manche ---- */
+  parcours: {
+    // Salon né de « Jouer maintenant » : personne n’attendait, on le dit et on propose de commencer.
+    searching: 'On cherche des joueurs…',
+    searchingDetail: 'Personne n’attendait : votre table est ouverte à tous. Attendez du monde, ou commencez avec des robots.',
+    startWithBots: 'Commencer avec deux robots',
+    orInvite: 'Ou invitez quelqu’un avec ce code',
+  },
 };
 
 export default fr;

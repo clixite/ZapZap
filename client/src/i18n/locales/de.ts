@@ -507,6 +507,13 @@ export const de: Messages = {
     ACCOUNT_FAILED: 'Konto konnte nicht erstellt werden.',
     MAIL_FAILED: 'Senden fehlgeschlagen. Versuch es später noch einmal.',
   },
+
+  parcours: {
+    searching: 'Mitspieler gesucht…',
+    searchingDetail: 'Niemand hat gewartet: Dein Tisch steht allen offen. Warte auf Mitspieler oder fang mit Bots an.',
+    startWithBots: 'Mit zwei Bots anfangen',
+    orInvite: 'Oder lade jemanden mit diesem Code ein',
+  },
 };
 
 export default de;

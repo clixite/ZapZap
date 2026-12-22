@@ -507,6 +507,13 @@ export const nl: Messages = {
     ACCOUNT_FAILED: 'Account aanmaken is niet gelukt.',
     MAIL_FAILED: 'Versturen is mislukt. Probeer het later opnieuw.',
   },
+
+  parcours: {
+    searching: 'We zoeken spelers…',
+    searchingDetail: 'Er wachtte niemand: je tafel staat open voor iedereen. Wacht op spelers, of begin met bots.',
+    startWithBots: 'Beginnen met twee bots',
+    orInvite: 'Of nodig iemand uit met deze code',
+  },
 };
 
 export default nl;

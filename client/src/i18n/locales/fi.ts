@@ -505,6 +505,13 @@ export const fi: Messages = {
     ACCOUNT_FAILED: 'Tilin luonti ei onnistunut.',
     MAIL_FAILED: 'Lähetys epäonnistui. Yritä myöhemmin uudelleen.',
   },
+
+  parcours: {
+    searching: 'Etsitään pelaajia…',
+    searchingDetail: 'Kukaan ei odottanut: pöytäsi on avoin kaikille. Odota pelaajia tai aloita bottien kanssa.',
+    startWithBots: 'Aloita kahden botin kanssa',
+    orInvite: 'Tai kutsu joku tällä koodilla',
+  },
 };
 
 export default fi;

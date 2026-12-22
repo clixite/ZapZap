@@ -505,6 +505,13 @@ export const da: Messages = {
     ACCOUNT_FAILED: 'Kontoen kunne ikke oprettes.',
     MAIL_FAILED: 'Afsendelsen mislykkedes. Prøv igen senere.',
   },
+
+  parcours: {
+    searching: 'Vi leder efter spillere…',
+    searchingDetail: 'Ingen ventede: dit bord er åbent for alle. Vent på spillere, eller begynd med bots.',
+    startWithBots: 'Begynd med to bots',
+    orInvite: 'Eller inviter nogen med denne kode',
+  },
 };
 
 export default da;
