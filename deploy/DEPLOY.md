@@ -19,6 +19,10 @@ ne demande d'accès à la machine.
    branche : l'installer avant de pousser le ferait échouer, sans rien toucher.
 3. **Remplacez le contenu du projet `zapzap-deployer`** par
    [`deployer.yml`](deployer.yml). Le créer le lance : **c'est le déploiement**.
+   Regardez d'abord le nom du service dans l'ancienne définition. Si ce n'est pas
+   `deployer`, supprimez l'ancien projet avant : son conteneur resterait, et une
+   relance du projet pourrait faire travailler les deux à la fois. Ce projet n'a
+   aucun volume, rien ne se perd ; ne supprimez **jamais** le projet `deploy`.
 4. **Lisez son journal.** Il doit montrer, dans l'ordre : `Volume :
    deploy_zapzap-data`, un nombre de comptes plausible, `intégrité vérifiée`,
    `Mise en service`, `En service : …`, `ZAPZAP_DEPLOY_OK`. Un nombre de comptes
@@ -47,7 +51,9 @@ ou absent**. Pour réparer dans l'urgence malgré tout : `npm run deploy --
 --ignore-ci`. Il relance ensuite le déployeur du VPS (voir plus bas), attend la
 nouvelle version, puis vérifie que la base répond, qu'elle n'est pas neuve, et que
 le commit servi est bien celui demandé. Derrière un proxy, ajoutez
-`NODE_USE_ENV_PROXY=1` : sans lui, Node ignore `HTTPS_PROXY`.
+`NODE_USE_ENV_PROXY=1` : sans lui, Node ignore `HTTPS_PROXY`. N'interrogez pas
+l'API de l'hébergeur pendant ce temps : deux requêtes qui se croisent rendent des
+erreurs 500. Le script les supporte, mais y perd du temps.
 
 **Depuis le VPS**, si l'on y est déjà connecté :
 
