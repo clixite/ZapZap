@@ -100,6 +100,19 @@ export const STATUS_H = 48;
  */
 export const STACK_LIFT = 12;
 
+/*
+ * L'épaisseur d'un tas, partagée avec le dessin des feuillets.
+ *
+ * Un tas ne monte pas droit : chaque feuillet recule aussi vers la gauche, et
+ * un talon plein est donc plus large que sa carte. Tant que ce calcul ne vivait
+ * que dans le dessin, la géométrie croyait le talon plus étroit qu'il n'est.
+ */
+export const STACK_LAYERS_MAX = 5;
+export const STACK_SLANT = 0.6;
+export function stackStep(cardW: number): number {
+  return Math.max(1.5, cardW * 0.028);
+}
+
 /**
  * Étiquette et légende, au-dessus et au-dessous de chaque tas.
  *
@@ -107,6 +120,9 @@ export const STACK_LIFT = 12;
  * centrale, et les deux lignes de texte débordaient par-dessous — la légende
  * « 30 cartes » descendait dans la bande réservée à la ligne d'état, où se
  * trouvent le bouton du journal et celui des réactions. Mesuré, pas supposé.
+ *
+ * Dix-sept pixels par ligne : treize de texte et quatre d'écart. `TableCentre`
+ * impose ces hauteurs plutôt que de laisser l'interligne décider.
  */
 const LABELS_H = 34;
 
@@ -321,6 +337,140 @@ export function computeLayout(
     cardH,
     pileH,
     showPileLabels,
+  };
+}
+
+/** Un rectangle, en coordonnées du tapis. */
+export interface Rect {
+  left: number;
+  right: number;
+  top: number;
+  bottom: number;
+}
+
+/** Le bas des cartes d'un tas. Sous lui, il n'y a plus que la légende. */
+function pileFloor(layout: FeltLayout): number {
+  return layout.stock.y + layout.pileH / 2 - LABELS_H / 2;
+}
+
+/** Ce que le talon occupe quand il est plein, donc au plus large. */
+export function stockRect(layout: FeltLayout): Rect {
+  const slant = STACK_LAYERS_MAX * stackStep(layout.cardW) * STACK_SLANT;
+  const half = (layout.cardW + slant) / 2;
+  const bottom = pileFloor(layout);
+  return {
+    left: layout.stock.x - half,
+    right: layout.stock.x + half,
+    top: bottom - layout.cardH - STACK_LIFT,
+    bottom,
+  };
+}
+
+/** Une carte de la défausse étalée : son centre et son inclinaison. */
+export interface FanCard {
+  x: number;
+  y: number;
+  angle: number;
+}
+
+export interface DiscardFan extends Rect {
+  /** Milieu de l'étalement : l'étiquette et la légende s'y accrochent. */
+  x: number;
+  cardW: number;
+  cardH: number;
+  cards: FanCard[];
+  /** Place laissée à l'étiquette avant de toucher celle du talon ou le bord. */
+  labelW: number;
+}
+
+/** Le minimum recommandé pour le doigt, et l'air qu'on garde autour du talon. */
+export const TOUCH = 44;
+const STOCK_CLEARANCE = 12;
+/** Part de carte visible qui suffit à lire un rang et l'amorce de son symbole. */
+const PEEK = 0.26;
+/** Recouvrement naturel d'une pose, tant que rien ne serre. */
+const FAN_STEP = 0.68;
+/** Inclinaison des cartes de bord : la pose se compte, et elle reste une ligne. */
+const FAN_ANGLE = 3.5;
+
+/** Boîte occupée par une carte inclinée autour de son centre. */
+function tilted(cardW: number, degrees: number): { w: number; h: number } {
+  const a = (Math.abs(degrees) * Math.PI) / 180;
+  const cardH = cardW * CARD_RATIO;
+  return {
+    w: cardW * Math.cos(a) + cardH * Math.sin(a),
+    h: cardW * Math.sin(a) + cardH * Math.cos(a),
+  };
+}
+
+/**
+ * L'étalement de la défausse, entre le talon et le bord du tapis.
+ *
+ * Il ne regardait que les bords : au-delà de deux cartes, il s'ouvrait donc
+ * par-dessus la pioche, et comme il est dessiné après elle, il lui prenait le
+ * doigt. Toucher le talon ramassait la tête de la suite — un coup irréversible,
+ * et une carte révélée à toute la table sans l'avoir voulu.
+ *
+ * Trois règles, dans l'ordre où elles cèdent :
+ *
+ *  1. le talon garde douze pixels d'air et le bord du tapis sa marge — jamais
+ *     négociable ;
+ *  2. la tête et la queue sont les seules cartes qu'on puisse prendre dans une
+ *     suite : elles gardent chacune la place d'un doigt ;
+ *  3. les cartes du milieu se resserrent d'abord, jusqu'à ne montrer que leur
+ *     rang ; c'est seulement ensuite que toute la pose rapetisse.
+ */
+export function discardFan(layout: FeltLayout, count: number): DiscardFan {
+  const n = Math.max(1, count);
+  const minX = stockRect(layout).right + STOCK_CLEARANCE;
+  const maxX = layout.width - PAD;
+  const room = maxX - minX;
+  const slotH = layout.cardH + STACK_LIFT;
+  const edge = n > 1 ? FAN_ANGLE : 0;
+  // Un cheveu de plus que le doigt : la voisine, inclinée, mord sur la tête.
+  const headMin = TOUCH + 2;
+
+  let cardW = Math.max(TOUCH, layout.cardW);
+  let head = 0;
+  let mid = 0;
+  for (; n > 1; cardW--) {
+    const box = tilted(cardW, edge);
+    // Ce qu'il reste à répartir une fois la dernière carte posée en entier.
+    const steps = room - box.w;
+    const natural = cardW * FAN_STEP;
+    const even = Math.min(natural, steps / (n - 1));
+    head = Math.max(even, headMin);
+    mid = even >= headMin ? even : Math.min(natural, Math.max(0, steps - head) / Math.max(1, n - 2));
+    const fits = head <= steps && (n === 2 || mid >= Math.min(headMin, cardW * PEEK));
+    if (cardW <= TOUCH || (fits && box.h <= slotH)) break;
+  }
+
+  const box = tilted(cardW, edge);
+  const width = box.w + (n > 1 ? head + mid * (n - 2) : 0);
+  // Centré sur sa place tant qu'elle suffit, décalé vers la droite ensuite.
+  const left = Math.max(minX, Math.min(layout.discard.x - width / 2, maxX - width));
+  const bottom = pileFloor(layout);
+
+  const cards = Array.from({ length: n }, (_, i): FanCard => {
+    const angle = n > 1 ? (i / (n - 1) - 0.5) * 2 * edge : 0;
+    return {
+      x: left + box.w / 2 + (i === 0 ? 0 : head + mid * (i - 1)),
+      y: bottom - tilted(cardW, angle).h / 2,
+      angle,
+    };
+  });
+
+  const x = left + width / 2;
+  return {
+    left,
+    right: left + width,
+    top: bottom - box.h,
+    bottom,
+    x,
+    cardW,
+    cardH: cardW * CARD_RATIO,
+    cards,
+    labelW: Math.max(TOUCH, 2 * Math.min(x - minX + STOCK_CLEARANCE / 2, layout.width - PAD / 2 - x)),
   };
 }
 

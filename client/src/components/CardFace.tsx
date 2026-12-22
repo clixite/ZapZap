@@ -2,6 +2,7 @@ import { cardId, cardValue, isJoker, type Card } from '@zapzap/shared';
 import { t } from '../i18n';
 import { CARD_BACK_STYLES, useCardBack } from '../store/theme';
 import { IconBolt } from './icons';
+import { STACK_LAYERS_MAX, STACK_SLANT, stackStep } from './tableLayout';
 
 const SUIT_GLYPH: Record<string, string> = { S: '♠', H: '♥', D: '♦', C: '♣', X: '⚡' };
 const RANK_LABEL: Record<number, string> = { 1: 'A', 11: 'V', 12: 'D', 13: 'R' };
@@ -399,8 +400,8 @@ export function CardStack({
 
   // Un feuillet par tranche de quatre cartes : le tas maigrit visiblement au
   // fil de la manche sans clignoter à chaque pioche.
-  const layers = Math.max(0, Math.min(5, Math.ceil(count / 4) - 1));
-  const step = Math.max(1.5, width * 0.028);
+  const layers = Math.max(0, Math.min(STACK_LAYERS_MAX, Math.ceil(count / 4) - 1));
+  const step = stackStep(width);
   /*
    * Le tas **réserve** son épaisseur au lieu de déborder.
    *
@@ -411,7 +412,7 @@ export function CardStack({
    * et la mise en page doit en tenir compte plutôt que de faire semblant.
    */
   const lift = layers * step;
-  const shift = lift * 0.6;
+  const shift = lift * STACK_SLANT;
 
   return (
     <span
@@ -425,7 +426,7 @@ export function CardStack({
             key={i}
             className="absolute rounded-[7%/4.7%]"
             style={{
-              left: shift - depth * 0.6,
+              left: shift - depth * STACK_SLANT,
               top: lift - depth,
               width,
               height: width * 1.5,

@@ -1,5 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { CARD_RATIO, CORNER_H, CORNER_W, STATUS_H, computeLayout } from '../src/components/tableLayout';
+import {
+  CARD_RATIO,
+  CORNER_H,
+  CORNER_W,
+  STATUS_H,
+  TOUCH,
+  computeLayout,
+  discardFan,
+  stockRect,
+  type DiscardFan,
+} from '../src/components/tableLayout';
 
 /**
  * La géométrie du tapis, verrouillée.
@@ -239,6 +249,91 @@ describe('centre : pioche et défausse', () => {
       expect(layout.discard.x + fanHalf).toBeLessThanOrEqual(w);
       expect(layout.discard.x - fanHalf).toBeGreaterThan(layout.stock.x - layout.cardW / 2);
     });
+  });
+});
+
+/*
+ * La défausse étalée, et le talon qu'elle recouvrait.
+ *
+ * Tout ce qui précède mesure un tas d'une ou deux cartes. Une suite de cinq
+ * passait donc sous le radar : elle s'ouvrait par-dessus la pioche et lui
+ * prenait le doigt — 14 % du talon seulement restait touchable sur un iPhone
+ * ouvert dans Safari, et toucher la pioche ramassait la tête de la suite.
+ *
+ * Les hauteurs sont ici celles de **vrais tapis**, mesurées dans le navigateur :
+ * un iPhone SE n'en laisse que 320 px une fois la main posée, un iPhone courant
+ * dans Safari autant. Les balayer à partir de 480 px, comme plus haut, c'est
+ * vérifier des écrans que personne n'a.
+ */
+describe('la défausse étalée', () => {
+  const FELT_HEIGHTS = [226, 260, 290, 322, 360, 420, 478, 560, 700, 844, 1000];
+  const COUNTS = Array.from({ length: 13 }, (_, i) => i + 1);
+
+  function everyFan(check: (fan: DiscardFan, layout: ReturnType<typeof computeLayout>, where: string) => void): void {
+    for (const w of [...WIDTHS, 1366, 1440, 1920]) {
+      for (const h of FELT_HEIGHTS) {
+        for (const opp of OPPONENTS) {
+          for (const inset of [0, 59]) {
+            const layout = computeLayout(w, h, opp, inset);
+            for (const n of COUNTS) {
+              check(discardFan(layout, n), layout, `${w}×${h}, ${opp + 1} joueurs, ${n} cartes, encoche ${inset}`);
+            }
+          }
+        }
+      }
+    }
+  }
+
+  /** La partie d'une carte que sa voisine de droite laisse voir, à mi-hauteur. */
+  function visible(fan: DiscardFan, i: number): number {
+    const next = fan.cards[i + 1];
+    return next ? next.x - fan.cards[i].x : fan.cardW;
+  }
+
+  it('laisse le talon entièrement libre', () => {
+    everyFan((fan, layout, where) => {
+      expect(fan.left, where).toBeGreaterThanOrEqual(stockRect(layout).right + 8);
+    });
+  });
+
+  it('ne sort jamais du tapis', () => {
+    everyFan((fan, layout, where) => {
+      expect(fan.right, where).toBeLessThanOrEqual(layout.width);
+    });
+  });
+
+  it('garde la place d’un doigt sur la tête et sur la queue', () => {
+    everyFan((fan, _layout, where) => {
+      expect(visible(fan, 0), where).toBeGreaterThanOrEqual(TOUCH);
+      expect(visible(fan, fan.cards.length - 1), where).toBeGreaterThanOrEqual(TOUCH);
+      expect(fan.cardH, where).toBeGreaterThanOrEqual(TOUCH);
+    });
+  });
+
+  it('ne descend jamais sur sa légende', () => {
+    everyFan((fan, layout, where) => {
+      const floor = stockRect(layout).bottom;
+      for (const card of fan.cards) {
+        const a = (Math.abs(card.angle) * Math.PI) / 180;
+        const half = (fan.cardW * Math.sin(a) + fan.cardH * Math.cos(a)) / 2;
+        expect(card.y + half, where).toBeLessThanOrEqual(floor + 0.5);
+      }
+    });
+  });
+
+  it('range les cartes de gauche à droite, toutes visibles', () => {
+    everyFan((fan, _layout, where) => {
+      fan.cards.forEach((_, i) => expect(visible(fan, i), where).toBeGreaterThan(0));
+    });
+  });
+
+  it('resserre avant de rapetisser : une carte seule garde sa pleine taille', () => {
+    const layout = computeLayout(390, 478, 3);
+    expect(discardFan(layout, 1).cardW).toBe(layout.cardW);
+    expect(discardFan(layout, 1).x).toBeCloseTo(layout.discard.x, 0);
+    // Quatre cartes et plus : le rang de chacune reste lisible sur un téléphone.
+    const five = discardFan(layout, 5);
+    expect(five.cards[2].x - five.cards[1].x).toBeGreaterThanOrEqual(five.cardW * 0.25);
   });
 });
 
