@@ -23,7 +23,7 @@ describe('ce que la table a vu passer', () => {
      * suivant. La compter comme morte serait faux au sens le plus fort — c'est
      * précisément la seule carte que quelqu'un peut encore récupérer.
      */
-    const memory = readRoundMemory([donne(c('S', 2)), poses('a', c('H', 7))]);
+    const memory = readRoundMemory([donne(c('S', 2)), poses('a', c('H', 7)), { type: 'draw-stock', playerId: 'a' }]);
     expect(ids(memory.dead)).toEqual(ids([c('S', 2)]));
     expect(ids(memory.dead)).not.toContain(cardId(c('H', 7)));
   });
@@ -141,10 +141,11 @@ describe('ce que la table a vu passer', () => {
     const log: RoundEvent[] = [
       donne(c('S', 2)),
       poses('a', c('H', 7)),
-      { type: 'draw-discard', playerId: 'b', card: c('H', 7) },
+      { type: 'draw-stock', playerId: 'a' },
       poses('b', c('D', 3)),
-      { type: 'draw-stock', playerId: 'c' },
+      { type: 'draw-discard', playerId: 'b', card: c('H', 7) },
       poses('c', c('C', 10)),
+      { type: 'draw-stock', playerId: 'c' },
     ];
     const memory = readRoundMemory(log);
     const accounted = new Set([
