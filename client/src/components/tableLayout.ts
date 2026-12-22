@@ -31,6 +31,8 @@ export interface FeltLayout {
   /** Taille réelle du tapis : sert aux animations qui partent d'un point précis. */
   width: number;
   height: number;
+  /** Ce que l'encoche mange en haut. */
+  insetTop: number;
   /** Centre de chaque siège adverse, dans l'ordre du tour à partir de moi. */
   seats: Point[];
   seatW: number;
@@ -259,6 +261,16 @@ function seatsInRow(width: number, height: number, opponents: number, insetTop: 
   return { seats, seatW, seatH, avatar, showName, seatsBelowCorners };
 }
 
+/**
+ * La donne tient-elle d'un seul tenant, le tableau des scores avant le choix ?
+ *
+ * Sinon le choix descendait derrière la ligne d'état, sur la seule décision que
+ * l'écran demande. 300 px de titre, de choix et d'explication, trente par
+ * joueur, entre les repères des coins et la ligne d'état.
+ */
+export const dealFits = (layout: FeltLayout, players: number): boolean =>
+  layout.height - layout.insetTop - CORNER_H - STATUS_H >= 300 + 30 * players;
+
 /** À partir de cette largeur de tapis, on s'assied autour de la table. */
 const WIDE = 640;
 /** Demi-largeur de l'arc : au-delà, l'œil traverse l'écran pour relier un nom et une carte. */
@@ -440,6 +452,7 @@ export function computeLayout(
   return {
     width,
     height,
+    insetTop,
     seats,
     seatW,
     seatH,

@@ -9,6 +9,7 @@ import {
   STACK_LIFT,
   TOUCH,
   computeLayout,
+  dealFits,
   discardFan,
   handLayout,
   stockRect,
@@ -216,6 +217,15 @@ describe('sièges', () => {
       expect(layout.avatar).toBeLessThanOrEqual(52);
     });
   });
+});
+
+it('fait passer le choix du donneur avant les scores quand tout ne tient pas', () => {
+  const fits = (h: number, players: number, inset = 0) => dealFits(computeLayout(390, h, players - 1, inset), players);
+  expect(fits(620, 4)).toBe(true);
+  // À six à 320 × 693, le choix se trouvait sous la jauge du minuteur.
+  expect(fits(443, 6)).toBe(false);
+  expect(fits(540, 4)).toBe(true);
+  expect(fits(540, 4, 59)).toBe(false);
 });
 
 describe('centre : pioche et défausse', () => {

@@ -20,6 +20,7 @@ import { ZapCallout } from '../components/ZapCallout';
 import {
   FELT_MAX_W,
   STATUS_H,
+  dealFits,
   tableFrame,
   useElementSize,
   useFeltLayout,
@@ -192,6 +193,7 @@ export function Table() {
   const pendingSeat = view.phase === 'dealing' ? round?.dealerSeat : round?.currentSeat;
   const pending = view.players.find((p) => p.seat === pendingSeat) ?? null;
   const myTurn = pending?.id === view.you && caller === null;
+  const shortDeal = frame.side || !dealFits(layout, view.players.length);
   const canDiscard = view.phase === 'playing' && myTurn && round?.turnStep === 'discard';
 
   const hand = round?.myHand ?? [];
@@ -381,15 +383,15 @@ export function Table() {
           {view.phase === 'dealing' && (
             <div
               className="zz-scroll absolute inset-0 overflow-y-auto"
-              // Écran couché, il n'y a pas de marge en bas : on s'arrête à la ligne d'état.
-              style={frame.side ? { bottom: STATUS_H } : undefined}
+              // Ce qui défile s'arrête à la ligne d'état, au lieu de passer dessous.
+              style={shortDeal ? { bottom: STATUS_H } : undefined}
             >
               {round?.dealChoices ? (
                 <DealPicker
                   view={view}
                   onDeal={(handSize) => void send('game:deal', { handSize })}
                   busy={busy}
-                  compact={frame.side}
+                  compact={shortDeal}
                 />
               ) : (
                 <DealWaiting dealerPseudo={pending?.pseudo ?? '…'} />
