@@ -22,9 +22,11 @@ export interface ComboOptions {
   minRun: number;
   /** Les suites doivent-elles être d'une seule couleur ? */
   sameSuitRuns: boolean;
+  /** Peut-on reprendre une carte au milieu d'une suite posée ? Absent : non. */
+  pickMiddle?: boolean;
 }
 
-export const DEFAULT_COMBO_OPTIONS: ComboOptions = { minRun: 3, sameSuitRuns: true };
+export const DEFAULT_COMBO_OPTIONS: ComboOptions = { minRun: 3, sameSuitRuns: true, pickMiddle: false };
 
 /**
  * Clé de regroupement pour les ensembles.
@@ -170,12 +172,17 @@ export function isLegalCombo(
  * Les cartes qu'on peut reprendre dans une défausse.
  *
  * Sur une suite, seules la tête et la queue — prendre au milieu casserait la
- * suite en deux et rendrait la défausse illisible pour la table. Sur un ensemble,
- * n'importe laquelle, elles sont interchangeables. Sur une carte seule, elle.
+ * suite en deux et rendrait la défausse illisible pour la table — sauf si l'hôte
+ * a ouvert toute la suite. Sur un ensemble, n'importe laquelle, elles sont
+ * interchangeables. Sur une carte seule, elle.
+ *
+ * Les réglages n'ont pas de valeur par défaut ici : les oublier ferait appliquer
+ * une autre règle que celle de la table, sans que rien ne le signale.
  */
-export function pickableFrom(combo: Combo): Card[] {
+export function pickableFrom(combo: Combo, opts: ComboOptions): Card[] {
   if (combo.kind !== 'run') return [...combo.cards];
   const sorted = [...combo.cards].sort((a, b) => a.rank - b.rank);
+  if (opts.pickMiddle) return sorted;
   const head = sorted[0];
   const tail = sorted[sorted.length - 1];
   return head === tail ? [head] : [head, tail];

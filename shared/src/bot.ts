@@ -150,7 +150,7 @@ export function chooseDraw(
 ): DrawChoice {
   if (!discard) return { source: 'stock' };
 
-  const candidates = pickableFrom(discard);
+  const candidates = pickableFrom(discard, opts);
   let best: { card: Card; gain: number } | null = null;
   const before = bestComboScore(hand, opts);
 

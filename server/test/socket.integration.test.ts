@@ -205,6 +205,26 @@ describe('salon', () => {
     if (!ack.ok) expect(ack.error.code).toBe('ILLEGAL_VARIANT');
   });
 
+  it('règle la pioche au milieu d’une suite, et accepte encore un client qui l’ignore', async () => {
+    const alice = await join('alice');
+    expectOk(await alice.emit('room:create'));
+    await alice.nextView((v) => v.phase === 'lobby');
+    expect(alice.view().variants.pickMiddle).toBe(false);
+
+    // Ce qu'envoie l'application d'avant, encore ouverte dans un onglet.
+    const { pickMiddle: _, ...before } = alice.view().variants;
+    expectOk(await alice.emit('room:setVariants', { variants: { ...before, jokers: true } }));
+    const old = await alice.nextView((v) => v.variants.jokers);
+    expect(old.variants.pickMiddle).toBe(false);
+
+    expectOk(await alice.emit('room:setVariants', { variants: { ...before, pickMiddle: true } }));
+    await alice.nextView((v) => v.variants.pickMiddle === true);
+
+    const ack = await alice.emit('room:setVariants', { variants: { ...before, pickMiddle: 'oui' } });
+    expect(ack.ok).toBe(false);
+    if (!ack.ok) expect(ack.error.code).toBe('ILLEGAL_VARIANT');
+  });
+
   it('prévient la table quand quelqu’un arrive', async () => {
     const alice = await join('alice');
     const { code } = expectOk(await alice.emit<{ code: string }>('room:create'));

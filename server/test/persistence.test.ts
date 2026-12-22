@@ -125,6 +125,26 @@ describe('au démarrage', () => {
     expect(logged).not.toHaveBeenCalled();
   });
 
+  it('garde le choix de l’hôte sur la pioche au milieu, et relit une partie d’avant ce choix', () => {
+    const { code, state } = savedGame();
+    const suit = 'S' as const;
+    /** La même partie, au moment de piocher derrière une suite de trois. */
+    const facingRun = (variants: unknown) => {
+      const cards = [4, 5, 6].map((rank) => ({ suit, rank }));
+      const round = { ...state.round, turnStep: 'draw', lastDiscard: { playerId: '', combo: { kind: 'run', cards } } };
+      put(code, { version: 2, ...state, variants, round });
+      const room = open().get(code)!;
+      const { id: playerId } = room.state.players.find((p) => p.seat === room.state.round!.currentSeat)!;
+      return room.apply({ type: 'DRAW', playerId, from: { source: 'discard', cardId: 'S5' } });
+    };
+
+    const { pickMiddle: _, ...before } = state.variants;
+    expect(facingRun(before)).toMatchObject({ ok: false, error: 'ILLEGAL_DRAW' });
+    expect(facingRun({ ...before, pickMiddle: false })).toMatchObject({ ok: false, error: 'ILLEGAL_DRAW' });
+    expect(facingRun({ ...before, pickMiddle: true })).toMatchObject({ ok: true });
+    expect(logged).not.toHaveBeenCalled();
+  });
+
   it('oublie sans bruit un salon que tout le monde a quitté', () => {
     const before = open();
     const room = before.create(profile('u_a'));

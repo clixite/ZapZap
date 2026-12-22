@@ -75,7 +75,7 @@ export function* playGame(options: PartieOptions): Generator<Step> {
       const combo = pick(findCombos(hand, comboOptions(state.variants)));
       return { type: 'DISCARD', playerId: id, cardIds: combo.cards.map(cardId) };
     }
-    const takeable = round.lastDiscard ? pickableFrom(round.lastDiscard.combo) : [];
+    const takeable = round.lastDiscard ? pickableFrom(round.lastDiscard.combo, comboOptions(state.variants)) : [];
     const blind = round.stock.length + round.discardPile.length > 0;
     if (takeable.length > 0 && (!blind || rand() < 0.5)) {
       return { type: 'DRAW', playerId: id, from: { source: 'discard', cardId: cardId(pick(takeable)) } };
@@ -104,6 +104,8 @@ export function sampleGames(count: number, prefix: string, extra: Partial<Partie
       sameSuitRuns: i % 4 < 2,
       rebound: i % 7 !== 0,
       jokers: i % 3 === 1,
+      // Une moitié des parties avec, quel que soit le réglage des suites.
+      pickMiddle: i % 8 < 4,
     },
     ...extra,
   }));
