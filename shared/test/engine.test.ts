@@ -30,7 +30,7 @@ function lobby(playerIds: string[], seed = 'graine'): GameState {
 
 /** Partie démarrée, donne faite, prête à jouer. */
 function playing(playerIds: string[], handSize = 5, seed = 'graine'): GameState {
-  let state = ok(lobby(playerIds, seed), { type: 'START_GAME', playerId: playerIds[0] });
+  const state = ok(lobby(playerIds, seed), { type: 'START_GAME', playerId: playerIds[0] });
   const dealer = state.players.find((p) => p.seat === state.round!.dealerSeat)!;
   return ok(state, { type: 'DEAL', playerId: dealer.id, handSize });
 }
@@ -50,7 +50,7 @@ function setHand(state: GameState, playerId: string, hand: Card[]): GameState {
 function playNeutralTurn(state: GameState): GameState {
   const me = current(state);
   const first = state.round!.hands[me][0];
-  let next = ok(state, { type: 'DISCARD', playerId: me, cardIds: [cardId(first)] });
+  const next = ok(state, { type: 'DISCARD', playerId: me, cardIds: [cardId(first)] });
   return ok(next, { type: 'DRAW', playerId: me, from: { source: 'stock' } });
 }
 
