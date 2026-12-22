@@ -61,6 +61,8 @@
   --color-volt-400: #3fd9f5;
   --color-volt-500: #16b8d8;
   --color-volt-600: #0e8ea8;
+  /* L'encre d'un joker éteint : pâlie, celle d'un joker ne se lisait plus assez. */
+  --color-volt-700: #0b768c;
 
   /* Foudre — accent chaud, réservé à l'urgence et à l'annonce */
   --color-flash-300: #ffe27a;
@@ -73,6 +75,8 @@
   --color-paper-300: #cbd2e2;
   /* Le même carton, hors jeu : l'indigo du feutre l'a rejoint, sans transparence. */
   --color-paper-muted: #9490b4;
+  /* Le feutre sous la main, posé derrière une carte éteinte pour qu'elle reste opaque. */
+  --color-card-ground: #241c5a;
 
   /* Sémantique */
   --color-ink: #12111c;
@@ -706,7 +710,7 @@ a {
     border-style: dashed;
   }
 
-  [data-card] {
+  [data-dimmed] > span {
     opacity: 1 !important;
   }
 
@@ -741,7 +745,7 @@ a {
     background: Highlight;
   }
 
-  [data-card] {
+  [data-dimmed] > span {
     opacity: 1 !important;
   }
 

@@ -202,9 +202,8 @@ export interface CardFaceProps {
   /**
    * Hors jeu : la carte s'assombrit, et reste opaque.
    *
-   * `dimmed` laisse deviner ce qu'il y a derrière. Sur des cartes qui se
-   * recouvrent — le milieu d'une suite —, on voyait donc la voisine à travers,
-   * et la règle ressemblait à un défaut d'affichage.
+   * Plus sombre que `dimmed`, qui veut seulement dire « pas avec celles-là » : au
+   * milieu d'une suite, aucune sélection ne rendra cette carte prenable.
    */
   muted?: boolean;
   onClick?: () => void;
@@ -219,12 +218,43 @@ export interface CardFaceProps {
   tabIndex?: number;
 }
 
+/**
+ * Éteinte veut dire « pas mariable avec ta sélection », pas « morte ».
+ *
+ * À 40 % d'opacité sur un feutre indigo, la carte virait au gris sale : son
+ * rang ne se lisait plus, et une carte qu'on ne peut plus lire est une carte
+ * dont on ne peut plus décider — alors qu'il suffit de désélectionner pour
+ * qu'elle redevienne jouable. L'écran disait « interdit » là où le jeu dit
+ * « pas avec celles-là ».
+ *
+ * Elle recule donc sans s'effacer : elle perd sa couleur et un peu de présence,
+ * garde son rang parfaitement lisible. Sans assombrissement : une carte blanche
+ * qu'on assombrit sur un feutre indigo ne devient pas discrète, elle devient
+ * grise — une autre carte, sale, et non la même en retrait.
+ *
+ * Mais c'est le feutre qu'on devine au travers, jamais la carte d'en dessous :
+ * dans un éventail serré, le 10 de cœur se lisait dans la dame de carreau. La
+ * face seule est translucide, et la carte porte derrière elle son propre feutre.
+ */
+const DIMMED = { opacity: 0.8, filter: 'saturate(0.2)' } as const;
+
 export function CardFace({ card, width, selected, dimmed, muted, onClick, label, disabled, opens, autofocus, tabIndex }: CardFaceProps) {
   const height = width * 1.5;
   // L'encre fonce avec le carton : le rang d'une carte hors jeu se lit encore.
-  const ink = muted ? `color-mix(in srgb, ${inkFor(card)} 55%, var(--color-storm-950))` : inkFor(card);
+  const own = dimmed && isJoker(card) ? 'var(--color-volt-700)' : inkFor(card);
+  const ink = muted ? `color-mix(in srgb, ${own} 55%, var(--color-storm-950))` : own;
   const glyph = SUIT_GLYPH[card.suit] ?? '?';
   const name = label ?? describeCard(card);
+
+  // Le liseré n'est pas une bordure de la carte : il l'entoure, pour qu'une
+  // carte choisie se repère dans un éventail serré sans changer de gabarit.
+  // En ombre, et non en contour : le contour est au focus, sinon le même cyan
+  // disait les deux et l'on ne savait plus sur quelle carte on était.
+  const shadow = [
+    ...(selected ? ['0 0 0 1px var(--color-storm-900)', '0 0 0 3.5px var(--color-volt-400)'] : []),
+    ...(dimmed ? [] : ['var(--zz-focus-ink, 0 0 transparent)']),
+    selected ? 'var(--shadow-card-lifted)' : 'var(--shadow-card)',
+  ].join(', ');
 
   /*
    * Un seul index, en haut à gauche.
@@ -238,10 +268,10 @@ export function CardFace({ card, width, selected, dimmed, muted, onClick, label,
    */
   const content = (
     <span
-      className={`relative flex h-full w-full flex-col rounded-[7%/4.7%] px-[6%] py-[4%] ${
+      className={`relative flex h-full w-full flex-col rounded-[7%/4.7%] px-[6%] py-[4%] transition-[filter,opacity] duration-150 ${
         muted ? 'bg-paper-muted' : 'bg-paper-50'
       }`}
-      style={{ color: ink, fontSize: width * 0.3 }}
+      style={{ color: ink, fontSize: width * 0.3, ...(dimmed ? DIMMED : undefined), boxShadow: dimmed ? shadow : undefined }}
     >
       <span className="flex shrink-0 items-baseline gap-[0.08em] font-display leading-none font-bold">
         {rankLabel(card)}
@@ -256,34 +286,11 @@ export function CardFace({ card, width, selected, dimmed, muted, onClick, label,
   const style = {
     width,
     height,
-    // Le liseré n'est pas une bordure de la carte : il l'entoure, pour qu'une
-    // carte choisie se repère dans un éventail serré sans changer de gabarit.
-    // En ombre, et non en contour : le contour est au focus, sinon le même cyan
-    // disait les deux et l'on ne savait plus sur quelle carte on était.
-    boxShadow: [
-      ...(selected ? ['0 0 0 1px var(--color-storm-900)', '0 0 0 3.5px var(--color-volt-400)'] : []),
-      'var(--zz-focus-ink, 0 0 transparent)',
-      selected ? 'var(--shadow-card-lifted)' : 'var(--shadow-card)',
-    ].join(', '),
-    /*
-     * Éteinte veut dire « pas mariable avec ta sélection », pas « morte ».
-     *
-     * À 40 % d'opacité sur un feutre indigo, la carte virait au gris sale : son
-     * rang ne se lisait plus, et une carte qu'on ne peut plus lire est une carte
-     * dont on ne peut plus décider — alors qu'il suffit de désélectionner pour
-     * qu'elle redevienne jouable. L'écran disait « interdit » là où le jeu dit
-     * « pas avec celles-là ».
-     *
-     * Elle recule maintenant sans s'effacer : elle perd sa couleur et un peu de
-     * présence, garde son rang parfaitement lisible.
-     *
-     * Sans assombrissement : une carte blanche qu'on assombrit sur un feutre
-     * indigo ne devient pas discrète, elle devient grise — une autre carte,
-     * sale, et non la même en retrait. Seules la transparence et la couleur
-     * cèdent ; la valeur claire du carton, elle, tient.
-     */
-    opacity: dimmed ? 0.8 : 1,
-    filter: dimmed ? 'saturate(0.2)' : undefined,
+    boxShadow: dimmed ? `var(--zz-focus-ink, 0 0 transparent)${selected ? ', 0 0 0 3.5px var(--color-card-ground)' : ''}` : shadow,
+    // Le feutre, derrière une carte éteinte : voir `DIMMED`. Il ne part qu'une fois
+    // la carte rallumée, sinon la voisine transparaissait le temps du fondu.
+    backgroundColor: dimmed ? 'var(--color-card-ground)' : undefined,
+    transition: dimmed ? undefined : 'background-color 0s 150ms, filter 150ms',
   } as const;
 
   if (!onClick) {
