@@ -13,8 +13,9 @@ entièrement côté serveur, aucun joueur ne voit la main d'un autre.
 ## Le jeu
 
 Le but n'est pas de faire des levées, mais d'avoir la main la plus faible
-possible pour annoncer « ZapZap » avant les autres. Le premier à 100 points est
-éliminé.
+possible pour annoncer « ZapZap » avant les autres. Dès qu'un joueur dépasse
+100 points, la partie s'arrête pour tout le monde, et le plus bas score
+l'emporte.
 
 - **Une donne qui se décide** — à chaque manche, le donneur choisit entre 3 et 7
   cartes, le même nombre pour toute la table. Court, c'est une course à qui
@@ -27,8 +28,8 @@ possible pour annoncer « ZapZap » avant les autres. Le premier à 100 points e
   dessous, vous marquez 0 et les autres comptent leur main. Quelqu'un vous égale
   ou vous bat, vous prenez 30. **L'égalité profite au contre-attaquant** : à 5
   pile, c'est un pari.
-- **Le rebond** — tomber pile sur 50 ramène à 25, pile sur 100 ramène à 50 sans
-  élimination. De quoi relancer les parties qui s'enlisent.
+- **Le rebond** — tomber pile sur 50 ramène à 25, pile sur 100 ramène à 50 et la
+  partie continue. De quoi relancer celles qui s'enlisent.
 
 De 2 à 6 joueurs, 20 à 40 minutes.
 
@@ -39,17 +40,23 @@ De 2 à 6 joueurs, 20 à 40 minutes.
 | `shared/` | Types et logique de jeu pure (cartes, combinaisons, règles, moteur, robots) |
 | `server/` | Express + Socket.IO, authentification JWT, salons, SQLite |
 | `client/` | React + Vite + Tailwind, PWA |
-| `deploy/` | Dockerfile, compose, nginx, installation automatisée |
-| `scripts/` | Bancs d'essai et tests de bout en bout (Playwright) |
+| `deploy/` | Image, installation, sauvegarde, restauration, retour arrière |
+| `scripts/` | Mise en ligne, bancs d'essai, tests de bout en bout (Playwright) |
 
 ## Développement
 
+Il faut Node 22. Aucun réglage : le serveur crée sa base dans `server/data/`.
+
 ```bash
-npm install
-npm test                 # règles, combinaisons, moteur, robots
+npm ci
+npm test                 # règles, moteur, robots, serveur, restauration
+npm run typecheck
 npm run dev:server       # serveur sur :3000
-npm run dev:client       # client Vite sur :5173 (proxy vers :3000)
+npm run dev:client       # dans un second terminal : client sur http://localhost:5173
 ```
+
+Sans configuration de messagerie, les liens de connexion par e-mail s'écrivent
+dans le terminal du serveur. Les autres réglages sont décrits dans `.env.example`.
 
 **Banc d'essai des robots** — des parties entières de robot contre robot, pour
 vérifier que les manches se terminent, que les annonces gardent leur part de
@@ -67,6 +74,7 @@ règles, profil, manifeste. Chaque histoire est autonome — une qui casse n'emp
 pas les suivantes, on obtient le bilan complet en une exécution.
 
 ```bash
+npx playwright install chromium                          # une fois
 npm run build -w client
 PORT=3111 DB_PATH=:memory: JWT_SECRET=dev npx tsx server/src/index.ts &
 BASE_URL=http://localhost:3111 npm run e2e
@@ -78,8 +86,11 @@ ONLY="salon" BASE_URL=http://localhost:3111 npm run e2e  # une seule histoire
 
 ```bash
 npm run build            # client (Vite) puis serveur (esbuild → server/dist)
-npm start                # sert l'API, les WebSockets et le client compilé
+JWT_SECRET=… npm start   # sert l'API, les WebSockets et le client compilé
 ```
+
+- [deploy/DEPLOY.md](deploy/DEPLOY.md) — déployer, régler, sauvegarder, surveiller ;
+- [deploy/INCIDENT.md](deploy/INCIDENT.md) — quand ça casse : une page, dans l'ordre.
 
 ---
 

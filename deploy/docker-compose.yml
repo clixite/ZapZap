@@ -47,6 +47,9 @@ services:
       BACKUP_MAX_MB:
       METRICS_TOKEN:
       ZAPZAP_NON_ROOT:
+      # Sans base sur le volume, le serveur refuse de démarrer. À passer à la
+      # commande pour une première installation, jamais à laisser dans le .env.
+      NEW_DATABASE:
     volumes:
       - zapzap-data:/data
     ports:

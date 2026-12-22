@@ -114,6 +114,9 @@ export const config = {
   smtpPass: str('SMTP_PASS'),
   smtpFrom: str('SMTP_FROM'),
 
+  /** Autorise la création d'une base en production : première installation seulement. Voir startup.ts. */
+  newDatabase: str('NEW_DATABASE') === '1',
+
   /*
    * Exploitation (voir deploy/DEPLOY.md). La sauvegarde quotidienne est active
    * en production sans rien régler : une protection qu'il faut penser à allumer

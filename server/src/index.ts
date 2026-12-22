@@ -15,7 +15,7 @@ import { PushService } from './push/push';
 import type { Room } from './rooms/Room';
 import { RoomManager } from './rooms/RoomManager';
 import { registerHandlers } from './sockets/handlers';
-import { warnIfDatabaseIsNew, warnIfSecretChanged } from './startup';
+import { refuseMissingDatabase, warnIfSecretChanged } from './startup';
 import { buildId } from './version';
 
 /** Une ligne de compteurs au journal toutes les cinq minutes : l'historique qu'on relit après coup. */
@@ -23,7 +23,7 @@ const REPORT_EVERY_MS = 5 * 60_000;
 /** Doit rester sous le `stop_grace_period` de docker-compose.yml, qui tue sans prévenir. */
 const SHUTDOWN_TIMEOUT_MS = 5_000;
 
-warnIfDatabaseIsNew();
+refuseMissingDatabase();
 const db = openDatabase();
 warnIfSecretChanged(db);
 const users = new UsersRepo(db);

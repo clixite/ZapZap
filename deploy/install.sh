@@ -129,10 +129,22 @@ TARGET_VOLUME="$(compose config | awk '/^volumes:/{v=1;next} /^[^ ]/{v=0} v && $
 if [[ -n "$RUNNING_VOLUME" && "$TARGET_VOLUME" != "$RUNNING_VOLUME" ]]; then
   die "Les données sont dans « ${RUNNING_VOLUME} », et cette mise à jour monterait « ${TARGET_VOLUME} », vide. Rien n'a été modifié."
 fi
+# Le bon volume, mais sans base dedans : le serveur refuserait de démarrer, une
+# version plus ancienne en créerait une vide. L'actuelle tourne peut-être encore.
+if [[ -n "$RUNNING_VOLUME" ]]; then
+  DB_FILE="$(docker inspect zapzap --format '{{range .Config.Env}}{{println .}}{{end}}' | sed -n 's/^DB_PATH=//p')"
+  docker run --rm --volumes-from zapzap --entrypoint sh "$(docker inspect zapzap --format '{{.Image}}')" \
+    -c '[ -s "$1" ]' _ "${DB_FILE:-/data/zapzap.db}" \
+    || die "« ${RUNNING_VOLUME} » ne contient pas de base. Rien n'a été modifié : voir deploy/INCIDENT.md, point 2."
+fi
+# Jamais de base neuve lors d'une mise à jour, même si un .env l'autorise encore.
+NEW_DATABASE_ASKED="${NEW_DATABASE:-0}"
+export NEW_DATABASE=0
 if [[ -z "$RUNNING_VOLUME" ]] && ! docker volume inspect "$TARGET_VOLUME" >/dev/null 2>&1; then
   OTHERS="$(docker volume ls --format '{{.Name}}' | grep -E '(^|_)zapzap-data$' || true)"
-  [[ -z "$OTHERS" || "${NEW_DATABASE:-0}" == 1 ]] \
+  [[ -z "$OTHERS" || "$NEW_DATABASE_ASKED" == 1 ]] \
     || die "« ${TARGET_VOLUME} » n'existe pas, mais il y a déjà : ${OTHERS//$'\n'/, }. Voir deploy/DEPLOY.md, ou NEW_DATABASE=1 pour repartir de zéro."
+  NEW_DATABASE=1
 fi
 echo "  Données : volume ${TARGET_VOLUME}"
 
@@ -166,13 +178,13 @@ for _ in $(seq 1 60); do
   fi
   sleep 2
 done
-curl -fsS "http://127.0.0.1:${PORT}/api/health" >/dev/null 2>&1 \
-  || die "Le serveur ne répond pas. Voir : docker logs zapzap — et deploy/INCIDENT.md pour revenir en arrière."
-HEALTH="$(curl -fsS "http://127.0.0.1:${PORT}/api/health" || true)"
-if [[ -n "$RUNNING_VOLUME" && "$HEALTH" == *new-database* ]]; then
-  # Sans attendre qu'on lise ce message : arrêté, le serveur ne fait rien oublier.
-  docker stop zapzap >/dev/null
-  die "Le serveur est reparti sur une base VIDE. Il vient d'être arrêté : voir deploy/INCIDENT.md, point 2."
+if ! curl -fsS "http://127.0.0.1:${PORT}/api/health" >/dev/null 2>&1; then
+  docker logs zapzap --tail 5 >&2 || true
+  die "Le serveur ne répond pas. Voir : docker logs zapzap — et deploy/INCIDENT.md pour revenir en arrière."
+fi
+if [[ "$NEW_DATABASE" == 1 ]]; then
+  # La base existe : on retire aussitôt l'autorisation d'en créer une.
+  NEW_DATABASE=0 compose up -d --no-build
 fi
 
 # ---------------------------------------------------------------------------

@@ -18,7 +18,14 @@ import { join } from 'node:path';
 const PORT = 3999;
 const dir = mkdtempSync(join(tmpdir(), 'zapzap-'));
 const child = spawn(process.execPath, ['server/dist/index.js'], {
-  env: { ...process.env, PORT: String(PORT), DB_PATH: join(dir, 'zapzap.db'), JWT_SECRET: 'construction', BACKUP_DAILY: '0' },
+  env: {
+    ...process.env,
+    PORT: String(PORT),
+    DB_PATH: join(dir, 'zapzap.db'),
+    NEW_DATABASE: '1',
+    JWT_SECRET: 'construction',
+    BACKUP_DAILY: '0',
+  },
   stdio: 'inherit',
 });
 const exited = new Promise((resolve) => child.once('exit', resolve));

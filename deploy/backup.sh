@@ -70,10 +70,12 @@ try {
 }
 JS
 
-if [[ "$(docker inspect "$CONTAINER" --format '{{.State.Running}}')" == true ]]; then
+# « running », et non « restarting » : un serveur qui redémarre en boucle est
+# justement celui dont on veut sauver les données, et on ne peut pas y entrer.
+if [[ "$(docker inspect "$CONTAINER" --format '{{.State.Status}}')" == running ]]; then
   run=(docker exec "$CONTAINER" node)
 else
-  info "Le conteneur est arrêté : lecture directe de ses données."
+  info "Le conteneur ne tourne pas : lecture directe de ses données."
   run=(docker run --rm --volumes-from "$CONTAINER" -e DB_PATH="$DB_PATH" --entrypoint node
     "$(docker inspect "$CONTAINER" --format '{{.Image}}')")
 fi
