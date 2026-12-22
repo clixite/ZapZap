@@ -82,6 +82,7 @@ export const pt: Messages = {
     sameSuit: 'Mesmo naipe',
     anySuit: 'Qualquer naipe',
     minRun: 'Sequência mínima',
+    pickMiddle: 'Tirar do meio',
     cards: (n) => `${n} cartas`,
     rebound: 'Ressalto aos 50 e aos 100',
     yes: 'Sim',
@@ -168,6 +169,8 @@ export const pt: Messages = {
 
   felt: {
     onlyEnds: 'De uma sequência só se leva a primeira ou a última carta.',
+    anyCard: 'De uma sequência leva-se qualquer carta.',
+    pickOne: 'Que carta leva?',
     confirm: 'Confirmar?',
     atStake: (n) => `${n} pts — falhado = +30`,
   },
@@ -220,7 +223,8 @@ export const pt: Messages = {
     turnBody: (min, same) =>
       `Baixe uma carta solta, um conjunto do mesmo valor, ou uma sequência de pelo menos ${min} cartas ${same ? 'do mesmo naipe' : 'de qualquer naipe'}. Uma combinação por vez.`,
     draw: 'Tira-se sempre uma carta',
-    drawBody: 'Às cegas do baralho, ou do descarte da vez anterior — a ponta ou a cauda de uma sequência. Nunca o seu próprio descarte.',
+    drawBody: (open) =>
+      `Às cegas do baralho, ou do descarte da vez anterior — ${open ? 'qualquer carta de uma sequência' : 'a ponta ou a cauda de uma sequência'}. Nunca o seu próprio descarte.`,
     call: 'ZapZap: a aposta',
     callBody: (n) =>
       `Mão com ${n} pontos ou menos, no início da sua vez: anuncia. Ninguém abaixo, faz 0. Alguém a par ou abaixo, leva 30.`,
@@ -456,7 +460,7 @@ export const pt: Messages = {
         title: 'A tua vez: duas ações',
         body: [
           `**1. Descarta.** Uma carta sozinha, um conjunto (par, trio, quadra) ou uma sequência de pelo menos ${v.minRun} cartas ${v.sameSuitRuns ? 'do mesmo naipe' : 'de qualquer naipe'}. O Ás é baixo: A-2-3 é sequência, D-R-A não. Uma só combinação por vez.`,
-          '**2. Tira exatamente uma carta.** Do baralho, às cegas, ou do descarte da jogada anterior. Numa sequência, só a carta da ponta. Num conjunto, qualquer uma.',
+          `**2. Tira exatamente uma carta.** Do baralho, às cegas, ou do descarte da jogada anterior. ${v.pickMiddle ? 'Numa sequência ou num conjunto, qualquer uma.' : 'Numa sequência, só a carta da ponta. Num conjunto, qualquer uma.'}`,
           '~Tiras sempre, mesmo que tenhas acabado de esvaziar a mão. É impossível acabar uma jogada sem cartas — e uma mão sem combinação nunca encurta.',
         ],
       },
@@ -572,6 +576,7 @@ export const pt: Messages = {
     orInvite: 'Ou convide alguém com este código',
     ruleZap: (n) => `Anuncia-se com ${n} pontos`,
     ruleRuns: (min, same) => `Sequências desde ${min}, ${same ? 'mesmo naipe' : 'qualquer naipe'}`,
+    ruleAnyCard: 'Leva-se qualquer carta de uma sequência',
     ruleJokers: 'Com jokers',
     ruleNoRebound: 'Sem ressalto',
     editRules: 'Alterar',

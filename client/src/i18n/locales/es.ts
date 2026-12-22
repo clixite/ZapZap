@@ -82,6 +82,7 @@ export const es: Messages = {
     sameSuit: 'Mismo palo',
     anySuit: 'Cualquier palo',
     minRun: 'Escalera mínima',
+    pickMiddle: 'Tomar del medio',
     cards: (n) => `${n} cartas`,
     rebound: 'Rebote en 50 y 100',
     yes: 'Sí',
@@ -168,6 +169,8 @@ export const es: Messages = {
 
   felt: {
     onlyEnds: 'De una escalera solo puedes llevarte la primera o la última carta.',
+    anyCard: 'De una escalera puedes llevarte cualquier carta.',
+    pickOne: '¿Qué carta te llevas?',
     confirm: '¿Confirmar?',
     atStake: (n) => `${n} pts — fallo = +30`,
   },
@@ -220,7 +223,8 @@ export const es: Messages = {
     turnBody: (min, same) =>
       `Baja una carta suelta, un grupo del mismo valor, o una escalera de al menos ${min} cartas ${same ? 'del mismo palo' : 'de cualquier palo'}. Una combinación por turno.`,
     draw: 'Siempre robas una carta',
-    drawBody: 'A ciegas del mazo, o del descarte del turno anterior — la punta o la cola de una escalera. Nunca tu propio descarte.',
+    drawBody: (open) =>
+      `A ciegas del mazo, o del descarte del turno anterior — ${open ? 'cualquier carta de una escalera' : 'la punta o la cola de una escalera'}. Nunca tu propio descarte.`,
     call: 'ZapZap: la apuesta',
     callBody: (n) =>
       `Mano de ${n} puntos o menos, al empezar tu turno: cantas. Nadie por debajo, marcas 0. Alguien igual o menor, te llevas 30.`,
@@ -456,7 +460,7 @@ export const es: Messages = {
         title: 'Tu turno: dos acciones',
         body: [
           `**1. Descarta.** Una carta suelta, un grupo (pareja, trío, póker) o una escalera de al menos ${v.minRun} cartas ${v.sameSuitRuns ? 'del mismo palo' : 'de cualquier palo'}. El As es bajo: A-2-3 es escalera, Q-K-A no. Una sola combinación por turno.`,
-          '**2. Roba exactamente una carta.** Del mazo, a ciegas, o del descarte del turno anterior. En una escalera, solo la carta de cabeza o de cola. En un grupo, cualquiera.',
+          `**2. Roba exactamente una carta.** Del mazo, a ciegas, o del descarte del turno anterior. ${v.pickMiddle ? 'En una escalera o en un grupo, cualquiera.' : 'En una escalera, solo la carta de cabeza o de cola. En un grupo, cualquiera.'}`,
           '~Siempre robas, aunque acabes de vaciar la mano. Es imposible terminar un turno sin cartas — y una mano sin combinación nunca se acorta.',
         ],
       },
@@ -572,6 +576,7 @@ export const es: Messages = {
     orInvite: 'O invita a alguien con este código',
     ruleZap: (n) => `Se canta con ${n} puntos`,
     ruleRuns: (min, same) => `Escaleras desde ${min}, ${same ? 'mismo palo' : 'cualquier palo'}`,
+    ruleAnyCard: 'Se toma cualquier carta de una escalera',
     ruleJokers: 'Con comodines',
     ruleNoRebound: 'Sin rebote',
     editRules: 'Cambiar',

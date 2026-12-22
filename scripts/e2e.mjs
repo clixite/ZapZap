@@ -948,6 +948,13 @@ story('le tutoriel et les règles de la table', async () => {
     await page.getByRole('radio', { name: value, exact: true }).click();
     await page.waitForTimeout(180);
   }
+  const middle = page.getByRole('radiogroup', { name: 'Prendre au milieu' });
+  check(
+    await eventuallyVisible(page.getByText('Dans une suite, on ne prend que la première ou la dernière carte.')),
+    'le salon dit ce qu’on prend dans une suite, avant même d’y toucher',
+  );
+  await middle.getByRole('radio', { name: 'Oui' }).click();
+  check(await eventuallyVisible(page.getByText('Dans une suite, on prend la carte qu’on veut.')), 'et ce que le réglage y change');
   await page.getByRole('button', { name: /Première partie/ }).click();
   const dialog = page.getByRole('dialog', { name: /Comment on joue/ });
   check(await eventuallyVisible(dialog), 'le salon propose le tutoriel, sans attendre son tour à table');
@@ -955,6 +962,7 @@ story('le tutoriel et les règles de la table', async () => {
   check(await eventuallyVisible(dialog.getByText(/au moins 2 cartes de toutes couleurs/)), 'il dit les suites de cette table');
   check(await eventuallyVisible(dialog.getByText(/Deux jokers/)), 'il explique les jokers quand la table en a');
   await page.getByRole('button', { name: 'Suivant' }).click();
+  check(await eventuallyVisible(dialog.getByText(/n’importe quelle carte d’une suite/)), 'il dit qu’à cette table le milieu se prend');
   await page.getByRole('button', { name: 'Suivant' }).click();
   check(await eventuallyVisible(dialog.getByText(/Main à 7 points ou moins/)), 'il dit le seuil de cette table');
   await page.getByRole('button', { name: 'Compris' }).click();
@@ -1012,12 +1020,14 @@ story('salon : code, invitation, réglages', async () => {
     ['On annonce à', '7 points'],
     ['Suites', 'Toutes couleurs'],
     ['Suite minimale', '2 cartes'],
+    ['Prendre au milieu', 'Oui'],
     ['Rebond à 50 et 100', 'Non'],
     ['Jokers', 'Avec'],
     ['Qui peut entrer', 'Tout le monde'],
     ['Rythme', 'Chacun son heure'],
   ]) {
-    const option = page.getByRole('radio', { name: value, exact: true });
+    // Deux réglages répondent par oui ou non : on cherche la réponse sous sa question.
+    const option = page.getByRole('radiogroup', { name: label, exact: true }).getByRole('radio', { name: value, exact: true });
     const before = await option.getAttribute('aria-checked');
     await option.click();
     const after = await eventually(() => option.getAttribute('aria-checked'), (checked) => checked === 'true');
@@ -1025,7 +1035,7 @@ story('salon : code, invitation, réglages', async () => {
   }
   await capture(page, 'salon-reglages');
   check(
-    await eventuallyVisible(page.getByRole('button', { name: /Annonce à 7 points.*Suites dès 2 cartes, toutes couleurs/ })),
+    await eventuallyVisible(page.getByRole('button', { name: /Annonce à 7 points.*Suites dès 2 cartes, toutes couleurs.*Toute carte d’une suite se prend/ })),
     'et le résumé suit les réglages',
   );
   await closePlayer(player);
@@ -2030,7 +2040,7 @@ async function startFastServer() {
   await new Promise((resolve, reject) => {
     const listen = (chunk) => {
       output += chunk;
-      if (output.includes('écoute sur le port')) resolve();
+      if (output.includes('"server.started"')) resolve();
     };
     const fail = (why) => reject(new Error(`${why} : ${output.slice(-600)}`));
     server.stdout.on('data', listen);

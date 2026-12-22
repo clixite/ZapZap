@@ -60,7 +60,7 @@ function legalCombosFor(state: GameState, playerId: string): Combo[] {
 function drawOptionsFor(state: GameState): DrawOption[] {
   const discard = state.round!.lastDiscard;
   if (!discard) return [];
-  return pickableFrom(discard.combo).map((card) => ({ cardId: cardId(card), card }));
+  return pickableFrom(discard.combo, comboOptions(state.variants)).map((card) => ({ cardId: cardId(card), card }));
 }
 
 /** Tailles de main que le donneur peut choisir, celles qui tiennent dans le paquet. */

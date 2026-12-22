@@ -155,27 +155,31 @@ describe('ce qu’on peut reprendre dans une défausse', () => {
   const run: Combo = { kind: 'run', cards: [c('S', 4), c('S', 5), c('S', 6)] };
 
   it('ne laisse prendre que la tête ou la queue d’une suite', () => {
-    const ids = pickableFrom(run).map(cardId);
+    const ids = pickableFrom(run, DEFAULT_COMBO_OPTIONS).map(cardId);
     expect(ids).toContain(cardId(c('S', 4)));
     expect(ids).toContain(cardId(c('S', 6)));
     expect(ids).not.toContain(cardId(c('S', 5)));
   });
 
+  it('laisse prendre toute la suite quand la table l’a choisi', () => {
+    expect(pickableFrom(run, { ...DEFAULT_COMBO_OPTIONS, pickMiddle: true }).map(cardId)).toEqual(['S4', 'S5', 'S6']);
+  });
+
   it('laisse prendre n’importe quelle carte d’un ensemble', () => {
     const set: Combo = { kind: 'set', cards: [c('S', 7), c('H', 7), c('D', 7)] };
-    expect(pickableFrom(set)).toHaveLength(3);
+    expect(pickableFrom(set, DEFAULT_COMBO_OPTIONS)).toHaveLength(3);
   });
 
   it('laisse prendre la carte d’une pose simple', () => {
-    expect(pickableFrom({ kind: 'single', cards: [c('S', 7)] })).toHaveLength(1);
+    expect(pickableFrom({ kind: 'single', cards: [c('S', 7)] }, DEFAULT_COMBO_OPTIONS)).toHaveLength(1);
   });
 
   it('ne propose qu’une carte si la suite a été réduite à une seule', () => {
     const stub: Combo = { kind: 'run', cards: [c('S', 5)] };
-    expect(pickableFrom(stub)).toHaveLength(1);
+    expect(pickableFrom(stub, DEFAULT_COMBO_OPTIONS)).toHaveLength(1);
   });
 
   it('respecte les options par défaut du jeu', () => {
-    expect(DEFAULT_COMBO_OPTIONS).toEqual({ minRun: 3, sameSuitRuns: true });
+    expect(DEFAULT_COMBO_OPTIONS).toEqual({ minRun: 3, sameSuitRuns: true, pickMiddle: false });
   });
 });

@@ -81,6 +81,7 @@ export const cs: Messages = {
     sameSuit: 'Stejná barva',
     anySuit: 'Libovolné barvy',
     minRun: 'Nejkratší postupka',
+    pickMiddle: 'Brát i zprostřed',
     cards: (n) => `${n} karty`,
     rebound: 'Odraz na 50 a 100',
     yes: 'Ano',
@@ -167,6 +168,8 @@ export const cs: Messages = {
 
   felt: {
     onlyEnds: 'Z postupky si můžeš vzít jen první nebo poslední kartu.',
+    anyCard: 'Z postupky si můžeš vzít kteroukoli kartu.',
+    pickOne: 'Kterou kartu si vezmeš?',
     confirm: 'Potvrdit?',
     atStake: (n) => `${n} b — vedle = +30`,
   },
@@ -219,7 +222,8 @@ export const cs: Messages = {
     turnBody: (min, same) =>
       `Vylož jednu kartu, skupinu stejné hodnoty nebo postupku aspoň ${min} karet ${same ? 'stejné barvy' : 'libovolných barev'}. Jedna kombinace za tah.`,
     draw: 'Vždy si lízneš jednu kartu',
-    drawBody: 'Naslepo z balíčku, nebo z odhazovací hromádky z minulého tahu — začátek či konec postupky. Nikdy vlastní odhoz.',
+    drawBody: (open) =>
+      `Naslepo z balíčku, nebo z odhazovací hromádky z minulého tahu — ${open ? 'kteroukoli kartu z postupky' : 'začátek či konec postupky'}. Nikdy vlastní odhoz.`,
     call: 'ZapZap: sázka',
     callBody: (n) =>
       `Ruka na ${n} bodů či míň, na začátku tahu: hlásíš. Nikdo níž — máš 0. Někdo stejně či níž — bereš 30.`,
@@ -454,7 +458,7 @@ export const cs: Messages = {
         title: 'Tvůj tah: dvě akce',
         body: [
           `**1. Odhoď.** Jednu kartu, skupinu (pár, trojici, čtveřici) nebo postupku aspoň ${v.minRun} karet ${v.sameSuitRuns ? 'stejné barvy' : 'libovolných barev'}. Eso je nízké: A-2-3 je postupka, D-K-A ne. Jedna kombinace za tah.`,
-          '**2. Lízni přesně jednu kartu.** Z balíčku naslepo, nebo z odhozu z minulého tahu. Z postupky jen kartu z kraje. Ze skupiny kteroukoli.',
+          `**2. Lízni přesně jednu kartu.** Z balíčku naslepo, nebo z odhozu z minulého tahu. ${v.pickMiddle ? 'Z postupky i ze skupiny kteroukoli.' : 'Z postupky jen kartu z kraje. Ze skupiny kteroukoli.'}`,
           '~Líznout musíš vždy, i když jsi právě vyprázdnil ruku. Tah tedy nikdy nekončí bez karet — a ruka bez kombinace se nikdy nezkrátí.',
         ],
       },
@@ -569,6 +573,7 @@ export const cs: Messages = {
     orInvite: 'Nebo někoho pozvi tímto kódem',
     ruleZap: (n) => `Hlásí se při ${n} bodech`,
     ruleRuns: (min, same) => `Postupky od ${min}, ${same ? 'stejná barva' : 'libovolné barvy'}`,
+    ruleAnyCard: 'Z postupky lze vzít kteroukoli kartu',
     ruleJokers: 'Se žolíky',
     ruleNoRebound: 'Bez odrazu',
     editRules: 'Změnit',

@@ -14,7 +14,11 @@ const texts = (locale: keyof typeof CATALOGUES, patch: Partial<ZapVariants> = {}
   const variants = { ...DEFAULT_VARIANTS, ...patch };
   return {
     rules: t.rules.sections(variants).flatMap((s) => [s.title, ...s.body]).join('\n'),
-    tutorial: `${t.tutorial.turnBody(variants.minRun, variants.sameSuitRuns)}\n${t.tutorial.callBody(variants.zapThreshold)}`,
+    tutorial: [
+      t.tutorial.turnBody(variants.minRun, variants.sameSuitRuns),
+      t.tutorial.drawBody(variants.pickMiddle === true),
+      t.tutorial.callBody(variants.zapThreshold),
+    ].join('\n'),
   };
 };
 
@@ -39,6 +43,19 @@ describe.each(Object.keys(CATALOGUES) as (keyof typeof CATALOGUES)[])('en %s', (
       }
       expect(seen.size).toBe(4);
     }
+  });
+
+  it('la carte du milieu se prend, ou pas, selon la table', () => {
+    for (const key of ['rules', 'tutorial'] as const) {
+      const closed = texts(locale)[key].split('\n');
+      const open = texts(locale, { pickMiddle: true })[key].split('\n');
+      // Une phrase change, et une seule : celle qui dit où l'on repioche.
+      expect(open.filter((line, i) => line !== closed[i])).toHaveLength(1);
+      expect(open).toHaveLength(closed.length);
+      expect(texts(locale, { pickMiddle: undefined })[key].split('\n')).toEqual(closed);
+    }
+    const { felt, parcours } = CATALOGUES[locale];
+    expect(new Set([felt.onlyEnds, felt.anyCard, felt.pickOne, parcours.ruleAnyCard]).size).toBe(4);
   });
 
   it('le rebond ne s’explique que là où il existe', () => {

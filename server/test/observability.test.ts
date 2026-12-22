@@ -40,7 +40,7 @@ describe('exception dans un gestionnaire', () => {
     const ack = await alice.emit('room:create');
     expect(ack).toMatchObject({ ok: false, error: { code: 'INTERNAL' } });
     expect(logged()).toMatch(/room:create/);
-    expect(logged()).toMatch(/TypeError.*\n\s+at /);
+    expect(logged()).toMatch(/TypeError.*at /);
   });
 
   it('nomme la table, jamais la main, le jeton ni le pseudo', async () => {

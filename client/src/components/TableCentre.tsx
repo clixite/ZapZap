@@ -5,6 +5,7 @@ import { useTimers } from '../hooks/useTimers';
 import { useT } from '../i18n';
 import { Avatar } from './Avatar';
 import { CardBack, CardFace, CardStack } from './CardFace';
+import { RunSpread } from './RunSpread';
 import { STACK_LIFT, discardFan, type FeltLayout } from './tableLayout';
 
 /**
@@ -18,6 +19,11 @@ import { STACK_LIFT, discardFan, type FeltLayout } from './tableLayout';
  * se voit avant de se lire : les deux bouts se soulèvent et portent « à
  * prendre », le milieu s'assombrit sans devenir transparent. Et qui touche quand
  * même le milieu obtient la raison, pas un silence.
+ *
+ * Sauf si l'hôte a ouvert toute la suite : chaque carte se prend alors, et une
+ * suite trop serrée pour le doigt se déplie en grand au premier toucher. C'est
+ * toujours `drawOptions` qui dit ce qui est prenable ; `openRuns` ne règle que la
+ * place des cartes, qui ne doit pas bouger quand vient notre tour.
  */
 
 export interface TableCentreProps {
@@ -45,6 +51,8 @@ export interface TableCentreProps {
   onDrawStock: () => void;
   onDrawDiscard: (id: string) => void;
   busy: boolean;
+  /** À cette table, toute carte d'une suite posée se prend. */
+  openRuns: boolean;
 }
 
 export function TableCentre({
@@ -58,6 +66,7 @@ export function TableCentre({
   onDrawStock,
   onDrawDiscard,
   busy,
+  openRuns,
 }: TableCentreProps) {
   const t = useT();
   const canDraw = drawOptions !== null && !busy;
@@ -69,7 +78,7 @@ export function TableCentre({
    * jamais passer sur le talon ni sortir du feutre. Toute la géométrie est dans
    * `discardFan` : elle se balaie dans un test, écran par écran.
    */
-  const fan = discardFan(layout, discardCards.length);
+  const fan = discardFan(layout, discardCards.length, openRuns && lastDiscard?.combo.kind === 'run');
   // Une suite qu'on peut prendre par les bouts, et par les bouts seulement.
   const endsOnly = canDraw && takeable.size > 0 && takeable.size < discardCards.length;
 
@@ -81,6 +90,24 @@ export function TableCentre({
     setShaking(id);
     setAsked(true);
     timers.set('why', WHY_MS, () => setAsked(false));
+  };
+
+  /** Une suite trop serrée pour le doigt, dépliée en grand le temps de choisir. */
+  const crowded = canDraw && fan.tight;
+  const [spread, setSpread] = useState(false);
+  const [settling, setSettling] = useState(false);
+  // Le tour est passé : la suite suivante ne doit pas se déplier toute seule.
+  if (spread && !crowded) setSpread(false);
+  const unfold = () => {
+    vibrate('tap');
+    setSpread(true);
+    setSettling(true);
+    timers.set('settle', SETTLE_MS, () => setSettling(false));
+  };
+  const take = (id: string) => {
+    if (settling) return;
+    setSpread(false);
+    onDrawDiscard(id);
   };
 
   return (
@@ -199,7 +226,7 @@ export function TableCentre({
                     takeable={free}
                     blocked={canDraw && !free}
                     shaking={shaking === id}
-                    onTouch={() => (free ? onDrawDiscard(id) : explain(id))}
+                    onTouch={() => (!free ? explain(id) : crowded ? unfold() : onDrawDiscard(id))}
                     onShaken={() => setShaking(null)}
                   />
                 </span>
@@ -211,6 +238,15 @@ export function TableCentre({
       </Pile>
 
       {endsOnly && <Why layout={layout} x={fan.x} below={fan.bottom} text={asked ? t.felt.onlyEnds : null} />}
+
+      {crowded && spread && (
+        <RunSpread
+          layout={layout}
+          cards={discardCards.filter((card) => takeable.has(cardId(card)))}
+          onTake={take}
+          onClose={() => settling || setSpread(false)}
+        />
+      )}
     </>
   );
 }
@@ -249,6 +285,14 @@ function DiscardCard({
 
 /** Le temps de lire une phrase, puis elle s'efface d'elle-même. */
 const WHY_MS = 4000;
+/**
+ * Le temps qu'un double appui se termine.
+ *
+ * La suite se déplie sous le doigt : sans ce délai, le second appui prendrait la
+ * carte qui vient d'apparaître là, et piocher ne se reprend pas. À côté d'une
+ * carte, il replierait aussitôt ce qu'on vient d'ouvrir.
+ */
+const SETTLE_MS = 350;
 /** Place d'une phrase de deux lignes, et des boutons de part et d'autre. */
 const WHY_H = 44;
 const WHY_SIDE = 56;

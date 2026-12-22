@@ -82,6 +82,7 @@ export const en: Messages = {
     sameSuit: 'Same suit',
     anySuit: 'Any suit',
     minRun: 'Shortest run',
+    pickMiddle: 'Take from the middle',
     cards: (n) => `${n} cards`,
     rebound: 'Bounce at 50 and 100',
     yes: 'Yes',
@@ -168,6 +169,8 @@ export const en: Messages = {
 
   felt: {
     onlyEnds: 'From a run, you can only take the first or the last card.',
+    anyCard: 'From a run, you can take any card.',
+    pickOne: 'Which card do you take?',
     confirm: 'Confirm?',
     atStake: (n) => `${n} pts — missed = +30`,
   },
@@ -220,7 +223,8 @@ export const en: Messages = {
     turnBody: (min, same) =>
       `Lay a single card, a set of the same rank, or a run of at least ${min} cards ${same ? 'in the same suit' : 'in any suit'}. One combination per turn.`,
     draw: 'You always draw one card back',
-    drawBody: 'Blind from the stock, or from the previous turn\'s discard — the head or the tail of a run. Never your own discard.',
+    drawBody: (open) =>
+      `Blind from the stock, or from the previous turn’s discard — ${open ? 'any card of a run' : 'the head or the tail of a run'}. Never your own discard.`,
     call: 'ZapZap: the bet',
     callBody: (n) =>
       `Hand at ${n} points or less, at the start of your turn: you call. Nobody below, you score 0. Anyone level or lower, you take 30.`,
@@ -456,7 +460,7 @@ export const en: Messages = {
         title: 'Your turn: two actions',
         body: [
           `**1. Discard.** A single card, a set (pair, three or four of a kind), or a run of at least ${v.minRun} cards ${v.sameSuitRuns ? 'in the same suit' : 'in any suit'}. The Ace is low: A-2-3 is a run, Q-K-A is not. One combination per turn.`,
-          '**2. Draw exactly one card.** From the stock, blind, or from the previous turn\u2019s discard. On a run, only the head or the tail card. On a set, any of them.',
+          `**2. Draw exactly one card.** From the stock, blind, or from the previous turn’s discard. ${v.pickMiddle ? 'On a run or a set, any of them.' : 'On a run, only the head or the tail card. On a set, any of them.'}`,
           '~You always draw, even if you have just emptied your hand. So you can never finish a turn with no cards — and a hand with no combination never gets shorter.',
         ],
       },
@@ -572,6 +576,7 @@ export const en: Messages = {
     orInvite: 'Or invite someone with this code',
     ruleZap: (n) => `Call at ${n} points`,
     ruleRuns: (min, same) => `Runs of ${min} or more, ${same ? 'same suit' : 'any suit'}`,
+    ruleAnyCard: 'Any card of a run can be taken',
     ruleJokers: 'With jokers',
     ruleNoRebound: 'No bounce',
     editRules: 'Change',

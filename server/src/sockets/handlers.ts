@@ -15,6 +15,8 @@ import {
   type Player,
 } from '@zapzap/shared';
 import type { UsersRepo } from '../db/users.repo';
+import { describeError, log } from '../log';
+import { metrics } from '../metrics';
 import { profileSchema } from '../profile';
 import { RateLimiter } from '../rateLimit';
 import { normalizeCode } from '../rooms/roomCodes';
@@ -87,8 +89,9 @@ function reply<T>(socket: Socket, event: string, ack: unknown, produce: () => Ac
     result = produce();
   } catch (error) {
     if (error instanceof ServerFullError) return reply(socket, event, ack, () => fail('SERVER_FULL') as Ack<T>);
-    const table = (socket.data.roomCode as string | undefined) ?? 'aucune';
-    console.error(`[${event}] table ${table} : ${error instanceof Error ? error.stack : 'exception sans pile'}`);
+    metrics.count('exceptions');
+    const table = (socket.data.roomCode as string | undefined) ?? null;
+    log('error', 'socket.handler_failed', { on: event, table, ...describeError(error) });
     result = fail('INTERNAL');
   }
   if (typeof ack === 'function') (ack as (res: Ack<T>) => void)(result);

@@ -29,6 +29,7 @@ const props = () => ({
   onDrawStock: vi.fn(),
   onDrawDiscard: vi.fn(),
   busy: false,
+  openRuns: false,
 });
 
 /** L'élément qui dessine une carte donnée de la défausse. */
@@ -79,5 +80,78 @@ describe('tête ou queue', () => {
   it('n’explique rien quand ce n’est pas à nous de piocher', () => {
     const table = mount(TableCentre, { ...props(), drawOptions: null });
     expect(shown(table)).toBe(false);
+  });
+});
+
+/*
+ * L'hôte a ouvert toute la suite.
+ *
+ * Le serveur annonce alors chaque carte comme prenable. Encore faut-il que le
+ * doigt puisse la viser : piocher ne se reprend pas, et une carte ramassée à la
+ * place d'une autre se voit de toute la table.
+ */
+describe('une suite entièrement ouverte', () => {
+  const cards = ['D3', 'D4', 'D5', 'D6', 'D7'];
+  const open = (width: number, ids = cards) => ({
+    ...props(),
+    layout: computeLayout(width, 460, 3),
+    lastDiscard: { playerId: 'lea', combo: { kind: 'run', cards: ids.map(cardFromId) } } as DiscardSlot,
+    drawOptions: ids.map((cardId) => ({ cardId })) as unknown as DrawOption[] | null,
+    openRuns: true,
+  });
+  /** La suite dépliée en grand, si elle l'est. */
+  const spread = (node: unknown): { onTake: (id: string) => void; onClose: () => void } | null => {
+    if (Array.isArray(node)) return node.map(spread).find(Boolean) ?? null;
+    if (!isValidElement<{ onTake?: unknown; children?: unknown }>(node)) return null;
+    return node.props.onTake ? (node.props as never) : spread(node.props.children);
+  };
+
+  it('se prend d’un toucher là où chaque carte laisse la place d’un doigt', () => {
+    const p = open(390, ['D3', 'D4', 'D5']);
+    const table = mount(TableCentre, p);
+    touch(table, 'D4');
+    expect(p.onDrawDiscard.mock.calls).toEqual([['D4']]);
+    expect(spread(table.output())).toBeNull();
+  });
+
+  it('se déplie d’abord quand les cartes sont trop serrées, et n’en prend aucune au passage', () => {
+    const p = open(320);
+    const table = mount(TableCentre, p);
+    touch(table, 'D5');
+    expect(p.onDrawDiscard).not.toHaveBeenCalled();
+    const picker = spread(table.output())!;
+    // Le second appui d'un double appui tombe sur une carte qu'on n'a pas choisie.
+    picker.onTake('D6');
+    expect(p.onDrawDiscard).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(500);
+    spread(table.output())!.onTake('D6');
+    expect(p.onDrawDiscard.mock.calls).toEqual([['D6']]);
+    expect(spread(table.output())).toBeNull();
+  });
+
+  it('se replie sans rien prendre, et disparaît avec le tour', () => {
+    const p = open(320);
+    const table = mount(TableCentre, p);
+    touch(table, 'D5');
+    spread(table.output())!.onClose();
+    expect(spread(table.output())).not.toBeNull();
+    vi.advanceTimersByTime(500);
+    spread(table.output())!.onClose();
+    expect(spread(table.output())).toBeNull();
+    touch(table, 'D5');
+    table.update({ drawOptions: null });
+    expect(spread(table.output())).toBeNull();
+    // Au tour suivant, la nouvelle suite ne se déplie pas toute seule.
+    table.update({ drawOptions: p.drawOptions });
+    expect(spread(table.output())).toBeNull();
+    expect(p.onDrawDiscard).not.toHaveBeenCalled();
+  });
+
+  it('n’explique plus jamais pourquoi le milieu serait bloqué', () => {
+    for (const width of [320, 390, 1024]) {
+      const table = mount(TableCentre, open(width));
+      for (const id of cards) touch(table, id);
+      expect(shown(table)).toBe(false);
+    }
   });
 });

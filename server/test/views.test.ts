@@ -8,6 +8,7 @@ import {
   type GameAction,
   type GameState,
   type GameView,
+  type ZapVariants,
 } from '@zapzap/shared';
 import { viewFor } from '../src/sockets/views';
 
@@ -64,7 +65,7 @@ const ROUND_KEYS = [
 const IDS = ['u_a', 'u_b', 'u_c', 'u_d'];
 
 /** Tous les états d'une partie entière, jouée par les robots jusqu'à son terme. */
-function* wholeGame(seed: string): Generator<GameState> {
+function* wholeGame(seed: string, variants: Partial<ZapVariants> = {}): Generator<GameState> {
   let state = createGame('ABCD', seed, 1, { id: IDS[0], pseudo: 'A', avatar: '⚡', photo: null });
   const act = (action: GameAction) => {
     const result = applyAction(state, action);
@@ -72,7 +73,7 @@ function* wholeGame(seed: string): Generator<GameState> {
     state = result.state;
   };
   for (const id of IDS.slice(1)) act({ type: 'ADD_PLAYER', player: { id, pseudo: id, avatar: '⚡', photo: null } });
-  act({ type: 'SET_VARIANTS', playerId: IDS[0], variants: { ...state.variants, jokers: true } });
+  act({ type: 'SET_VARIANTS', playerId: IDS[0], variants: { ...state.variants, jokers: true, ...variants } });
   yield state;
   act({ type: 'START_GAME', playerId: IDS[0] });
 
@@ -136,6 +137,28 @@ describe('la vue d’un joueur', () => {
         const seen = cardsIn(JSON.parse(wire) as GameView);
         expect([...seen].filter((card) => !allowed.has(card))).toEqual([]);
       }
+    }
+  });
+
+  it('annonce les cartes prenables dans la défausse, exactement celles que le moteur accepte', () => {
+    for (const pickMiddle of [true, false]) {
+      let middle = 0;
+      for (const state of wholeGame('prenables', { sameSuitRuns: false, minRun: 2, pickMiddle })) {
+        const { round } = state;
+        if (state.phase !== 'playing' || round!.turnStep !== 'draw') continue;
+        const { lastDiscard, pendingDiscard, currentSeat } = round!;
+        const playerId = state.players.find((p) => p.seat === currentSeat)!.id;
+        const accepted = [lastDiscard, pendingDiscard]
+          .flatMap((pose) => pose?.combo.cards ?? [])
+          .map(cardId)
+          .filter((id) => applyAction(state, { type: 'DRAW', playerId, from: { source: 'discard', cardId: id } }).ok);
+        const offered = viewFor(state, playerId).round!.drawOptions!.map((option) => option.cardId);
+        expect([...offered].sort()).toEqual(accepted.sort());
+        if (lastDiscard?.combo.kind === 'run') middle += Math.max(0, offered.length - 2);
+        for (const id of IDS) if (id !== playerId) expect(viewFor(state, id).round!.drawOptions).toBeNull();
+      }
+      if (pickMiddle) expect(middle).toBeGreaterThan(0);
+      else expect(middle).toBe(0);
     }
   });
 });

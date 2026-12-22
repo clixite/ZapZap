@@ -81,6 +81,7 @@ export const pl: Messages = {
     sameSuit: 'Ten sam kolor',
     anySuit: 'Dowolne kolory',
     minRun: 'Najkrótszy sekwens',
+    pickMiddle: 'Branie ze środka',
     cards: (n) => `${n} karty`,
     rebound: 'Odbicie przy 50 i 100',
     yes: 'Tak',
@@ -167,6 +168,8 @@ export const pl: Messages = {
 
   felt: {
     onlyEnds: 'Z sekwensu bierzesz tylko pierwszą albo ostatnią kartę.',
+    anyCard: 'Z sekwensu bierzesz dowolną kartę.',
+    pickOne: 'Którą kartę bierzesz?',
     confirm: 'Potwierdzasz?',
     atStake: (n) => `${n} pkt — pudło = +30`,
   },
@@ -219,7 +222,8 @@ export const pl: Messages = {
     turnBody: (min, same) =>
       `Wyłóż jedną kartę, komplet tej samej figury albo sekwens co najmniej ${min} kart ${same ? 'w tym samym kolorze' : 'w dowolnych kolorach'}. Jeden układ na kolejkę.`,
     draw: 'Zawsze dobierasz jedną kartę',
-    drawBody: 'W ciemno z talii albo ze stosu zrzutów z poprzedniej kolejki — początek lub koniec sekwensu. Nigdy własnego zrzutu.',
+    drawBody: (open) =>
+      `W ciemno z talii albo ze stosu zrzutów z poprzedniej kolejki — ${open ? 'dowolna karta sekwensu' : 'początek lub koniec sekwensu'}. Nigdy własnego zrzutu.`,
     call: 'ZapZap: zakład',
     callBody: (n) =>
       `Ręka na ${n} punktów lub mniej, na początku kolejki: ogłaszasz. Nikt niżej — masz 0. Ktoś równo lub niżej — bierzesz 30.`,
@@ -454,7 +458,7 @@ export const pl: Messages = {
         title: 'Twoja kolej: dwie czynności',
         body: [
           `**1. Zrzuć.** Pojedynczą kartę, zestaw (para, trójka, kareta) albo sekwens co najmniej ${v.minRun} kart ${v.sameSuitRuns ? 'w tym samym kolorze' : 'w dowolnych kolorach'}. As jest niski: A-2-3 to sekwens, D-K-A nie. Jedna kombinacja na turę.`,
-          '**2. Dobierz dokładnie jedną kartę.** Ze stosu, w ciemno, albo ze zrzutu z poprzedniej tury. Z sekwensu tylko kartę z początku lub z końca. Z zestawu dowolną.',
+          `**2. Dobierz dokładnie jedną kartę.** Ze stosu, w ciemno, albo ze zrzutu z poprzedniej tury. ${v.pickMiddle ? 'Z sekwensu lub z zestawu dowolną.' : 'Z sekwensu tylko kartę z początku lub z końca. Z zestawu dowolną.'}`,
           '~Dobierasz zawsze, nawet jeśli właśnie opróżniłeś rękę. Nie da się więc skończyć tury bez kart — a ręka bez kombinacji nigdy się nie skraca.',
         ],
       },
@@ -569,6 +573,7 @@ export const pl: Messages = {
     orInvite: 'Albo zaproś kogoś tym kodem',
     ruleZap: (n) => `Ogłasza się przy ${n} punktach`,
     ruleRuns: (min, same) => `Sekwensy od ${min}, ${same ? 'ten sam kolor' : 'dowolne kolory'}`,
+    ruleAnyCard: 'Z sekwensu można wziąć dowolną kartę',
     ruleJokers: 'Z jokerami',
     ruleNoRebound: 'Bez odbicia',
     editRules: 'Zmień',

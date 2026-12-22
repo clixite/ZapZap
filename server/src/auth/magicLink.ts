@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { config } from '../config';
 import type { Db } from '../db/db';
 import type { UsersRepo } from '../db/users.repo';
+import { describeError, log } from '../log';
 import type { Mailer } from '../mail/mailer';
 import { newUserId, signToken, verifyToken } from './tokens';
 
@@ -91,7 +92,8 @@ export function magicLinkRoutes(db: Db, users: UsersRepo, mailer: Mailer): Route
     try {
       await mailer.sendMagicLink(email, url);
     } catch (error) {
-      console.error('[mail] échec d’envoi du lien magique :', error);
+      // Le motif cite souvent le destinataire : describeError le masque.
+      log('error', 'mail.failed', describeError(error));
       // Le lien n'est jamais parti : le laisser en base le ferait compter dans
       // le quota pendant quinze minutes et bloquerait les tentatives suivantes
       // alors que le joueur n'a rien reçu.

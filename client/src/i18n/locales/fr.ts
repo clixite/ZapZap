@@ -102,6 +102,7 @@ export const fr = {
     sameSuit: 'Même couleur',
     anySuit: 'Toutes couleurs',
     minRun: 'Suite minimale',
+    pickMiddle: 'Prendre au milieu',
     cards: (n: number) => `${n} cartes`,
     rebound: 'Rebond à 50 et 100',
     yes: 'Oui',
@@ -197,6 +198,9 @@ export const fr = {
   felt: {
     // Pourquoi la carte du milieu ne se prend pas : dit au moment où on la touche.
     onlyEnds: 'Dans une suite, on ne prend que la première ou la dernière carte.',
+    // La même règle quand l’hôte a ouvert toute la suite, puis la question posée devant une suite dépliée.
+    anyCard: 'Dans une suite, on prend la carte qu’on veut.',
+    pickOne: 'Quelle carte prenez-vous ?',
     // ZapZap armé : ce qu'on demande, et ce qu'on risque. Deux lignes courtes,
     // dans un bouton qui ne doit pas grandir sous le doigt.
     confirm: 'Confirmer ?',
@@ -253,7 +257,8 @@ export const fr = {
     turnBody: (min: number, same: boolean) =>
       `Vous posez une carte seule, un ensemble de même rang, ou une suite d’au moins ${min} cartes ${same ? 'de même couleur' : 'de toutes couleurs'}. Une seule combinaison par tour.`,
     draw: 'On repioche toujours une carte',
-    drawBody: 'Au talon à l’aveugle, ou dans la défausse du tour précédent — la tête ou la queue d’une suite. Jamais votre propre défausse.',
+    drawBody: (open: boolean) =>
+      `Au talon à l’aveugle, ou dans la défausse du tour précédent — ${open ? 'n’importe quelle carte d’une suite' : 'la tête ou la queue d’une suite'}. Jamais votre propre défausse.`,
     call: 'ZapZap : le pari',
     callBody: (n: number) =>
       `Main à ${n} points ou moins, en début de tour : vous annoncez. Personne en dessous, vous marquez 0. Quelqu’un vous égale ou vous bat, vous prenez 30.`,
@@ -499,7 +504,7 @@ export const fr = {
         title: 'Votre tour : deux actions',
         body: [
           `**1. Défaussez.** Une carte seule, un ensemble (paire, brelan, carré), ou une suite d’au moins ${v.minRun} cartes ${v.sameSuitRuns ? 'de même couleur' : 'de toutes couleurs'}. L’As est bas : A-2-3 est une suite, Dame-Roi-As non. Une seule combinaison par tour.`,
-          '**2. Repiochez exactement une carte.** Au talon, à l’aveugle, ou dans la défausse du tour précédent. Sur une suite, seulement la carte de tête ou de queue. Sur un ensemble, n’importe laquelle.',
+          `**2. Repiochez exactement une carte.** Au talon, à l’aveugle, ou dans la défausse du tour précédent. ${v.pickMiddle ? 'Sur une suite ou un ensemble, n’importe laquelle.' : 'Sur une suite, seulement la carte de tête ou de queue. Sur un ensemble, n’importe laquelle.'}`,
           '~Vous repiochez toujours, même si vous venez de vider votre main. Il est donc impossible de finir un tour sans carte — et une main sans combinaison ne raccourcit jamais.',
         ],
       },
@@ -648,6 +653,7 @@ export const fr = {
     // Les règles de la table en une ligne, au salon.
     ruleZap: (n: number) => `Annonce à ${n} points`,
     ruleRuns: (min: number, same: boolean) => `Suites dès ${min} cartes, ${same ? 'même couleur' : 'toutes couleurs'}`,
+    ruleAnyCard: 'Toute carte d’une suite se prend',
     ruleJokers: 'Avec jokers',
     ruleNoRebound: 'Sans rebond',
     editRules: 'Modifier',
