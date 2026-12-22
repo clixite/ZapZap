@@ -5,6 +5,7 @@ import { useTitle } from '../hooks/useTitle';
 import { useT } from '../i18n';
 import { keepTrying, type Retrying } from '../retry';
 import { useSession } from '../store/session';
+import { buttonClass } from '../components/Button';
 import { IconBolt } from '../components/icons';
 import { Reconnecting } from '../components/Reconnecting';
 import { ReplaceAccount } from '../components/ReplaceAccount';
@@ -105,7 +106,7 @@ export function VerifyEmail() {
           <p className="text-sm text-paper-300">
             {t.verify.invalidDetail}
           </p>
-          <Link to="/" className="mt-2 inline-flex min-h-11 items-center px-2 text-sm underline underline-offset-4">
+          <Link to="/" className={buttonClass({ tone: 'quiet', className: 'mt-2' })}>
             {t.verify.home}
           </Link>
         </>
