@@ -122,6 +122,45 @@
    * ballottement à l'arrivée.
    */
   --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+
+  /* Une transition qui ne précise rien répond au doigt. */
+  --default-transition-duration: var(--time-touch);
+  --default-transition-timing-function: var(--ease-out-quint);
+}
+
+/*
+ * Le vocabulaire de mouvement du jeu.
+ *
+ * Quatre durées, pas une de plus — c'est ce qui fait qu'un ensemble d'animations
+ * se lit comme une seule intention plutôt que comme une collection d'effets.
+ * Au-delà, le joueur attend l'animation au lieu de jouer.
+ *
+ * Hors de `@theme`, qui n'émet que ce que la feuille elle-même emploie : le vol
+ * des cartes les lit d'ici (`motion.ts`).
+ */
+:root {
+  /* Ce qui répond au doigt : un appui, une carte qui se lève. */
+  --time-touch: 160ms;
+  /* Ce qui se déplace : mon geste, une secousse, une carte qui se pose. */
+  --time-quick: 250ms;
+  /* Ce qui entre : une feuille, une main distribuée, le geste d'un autre. */
+  --time-enter: 350ms;
+  /* Ce qui se raconte : l'annonce. */
+  --time-strong: 450ms;
+
+  /* À part, parce qu'elles ne ponctuent pas un geste : l'éclair, et ce qui bat tant que ça dure. */
+  --time-strike: 720ms;
+  --time-pulse: 2s;
+  --time-alarm: 1.4s;
+  /* Une réponse qui arrive avant n'a pas à se faire attendre à l'écran. */
+  --time-patience: 300ms;
+
+  /* Ce qui traverse la table : départ franc, arrivée douce, la carte quitte le doigt sans attendre. */
+  --ease-travel: cubic-bezier(0.3, 0.2, 0.2, 1);
+  /* Ce qui tombe : les confettis. */
+  --ease-fall: cubic-bezier(0.25, 0.6, 0.5, 1);
+
+  --motion: full;
 }
 
 /*
@@ -327,15 +366,6 @@ a {
   }
 }
 
-@keyframes zz-sheet-in {
-  from {
-    transform: translateY(101%);
-  }
-  to {
-    transform: translateY(0);
-  }
-}
-
 /* « C'est ton tour » : pulsation lente, jamais clignotante */
 /*
  * La lueur du tour — et sa couleur, désormais paramétrable.
@@ -466,17 +496,6 @@ a {
   }
 }
 
-/*
- * Le vocabulaire de mouvement du jeu.
- *
- * Trois durées, pas une de plus — c'est ce qui fait qu'un ensemble d'animations
- * se lit comme une seule intention plutôt que comme une collection d'effets :
- *   · 140 ms pour ce qui répond au doigt (sélection, appui) ;
- *   · 240 ms pour ce qui se déplace (une carte qui part, un panneau) ;
- *   · 380 ms pour ce qui se raconte (annonce, distribution, fin de manche).
- * Au-delà, le joueur attend l'animation au lieu de jouer.
- */
-
 /** Une carte qui arrive sur la table : elle tombe et se pose. */
 @keyframes zz-card-in {
   from {
@@ -501,31 +520,16 @@ a {
   }
 }
 
-/** Le tas de pioche quand on y puise : un léger enfoncement. */
-@keyframes zz-press {
-  50% {
-    transform: scale(0.94);
-  }
-}
-
 .zz-fade-up {
-  animation: zz-fade-up 0.32s var(--ease-out-quint) both;
+  animation: zz-fade-up var(--time-enter) var(--ease-out-quint) both;
 }
 
 .zz-card-in {
-  animation: zz-card-in 0.24s var(--ease-out-quint) both;
+  animation: zz-card-in var(--time-quick) var(--ease-out-quint) both;
 }
 
 .zz-deal-in {
-  animation: zz-deal-in 0.38s var(--ease-out-quint) both;
-}
-
-.zz-press {
-  animation: zz-press 0.14s ease-out;
-}
-
-.zz-sheet-in {
-  animation: zz-sheet-in 0.34s var(--ease-out-quint) both;
+  animation: zz-deal-in var(--time-enter) var(--ease-out-quint) both;
 }
 
 /*
@@ -554,7 +558,7 @@ a {
   pointer-events: none;
   opacity: 0;
   box-shadow: 0 0 18px 2px var(--zz-glow-halo, rgb(63 217 245 / 0.5));
-  animation: zz-glow 2s ease-in-out infinite;
+  animation: zz-glow var(--time-pulse) ease-in-out infinite;
 }
 
 .zz-drain {
@@ -622,15 +626,15 @@ a {
 }
 
 .zz-alert::after {
-  animation-duration: 1.4s;
+  animation-duration: var(--time-alarm);
 }
 
 .zz-shake {
-  animation: zz-shake 0.26s ease-out;
+  animation: zz-shake var(--time-quick) var(--ease-out-quint);
 }
 
 .zz-zap {
-  animation: zz-zap 0.44s var(--ease-out-expo) both;
+  animation: zz-zap var(--time-strong) var(--ease-out-expo) both;
 }
 
 /*
@@ -665,7 +669,7 @@ a {
     rgb(63 217 245 / 0.12) 52%,
     transparent 70%
   );
-  animation: zz-strike 0.72s var(--ease-out-expo) both;
+  animation: zz-strike var(--time-strike) var(--ease-out-expo) both;
 }
 
 /*
@@ -880,11 +884,16 @@ a {
 
 .zz-confetti-piece {
   animation-name: zz-confetti-fall;
-  animation-timing-function: cubic-bezier(0.25, 0.6, 0.5, 1);
+  animation-timing-function: var(--ease-fall);
   animation-fill-mode: both;
 }
 
+/* Le seul endroit où l'on demande au joueur s'il veut du mouvement. */
 @media (prefers-reduced-motion: reduce) {
+  :root {
+    --motion: none;
+  }
+
   *,
   *::before,
   *::after {

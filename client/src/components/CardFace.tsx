@@ -268,7 +268,7 @@ export function CardFace({ card, width, selected, dimmed, muted, onClick, label,
    */
   const content = (
     <span
-      className={`relative flex h-full w-full flex-col rounded-[7%/4.7%] px-[6%] py-[4%] transition-[filter,opacity] duration-150 ${
+      className={`relative flex h-full w-full flex-col rounded-[7%/4.7%] px-[6%] py-[4%] transition-[filter,opacity] ${
         muted ? 'bg-paper-muted' : 'bg-paper-50'
       }`}
       style={{ color: ink, fontSize: width * 0.3, ...(dimmed ? DIMMED : undefined), boxShadow: dimmed ? shadow : undefined }}
@@ -290,7 +290,7 @@ export function CardFace({ card, width, selected, dimmed, muted, onClick, label,
     // Le feutre, derrière une carte éteinte : voir `DIMMED`. Il ne part qu'une fois
     // la carte rallumée, sinon la voisine transparaissait le temps du fondu.
     backgroundColor: dimmed ? 'var(--color-card-ground)' : undefined,
-    transition: dimmed ? undefined : 'background-color 0s 150ms, filter 150ms',
+    transition: dimmed ? undefined : 'background-color 0s var(--time-touch), filter var(--time-touch)',
   } as const;
 
   if (!onClick) {
@@ -307,7 +307,7 @@ export function CardFace({ card, width, selected, dimmed, muted, onClick, label,
          * est la décision centrale de chaque tour.
          */
         role="img"
-        className="block rounded-[7%/4.7%] transition-[filter,opacity] duration-150"
+        className="block rounded-[7%/4.7%] transition-[filter,opacity]"
         style={style}
         aria-label={name}
       >
@@ -330,7 +330,7 @@ export function CardFace({ card, width, selected, dimmed, muted, onClick, label,
       aria-disabled={muted}
       aria-haspopup={opens ? 'dialog' : undefined}
       aria-label={name}
-      className="block rounded-[7%/4.7%] transition-[filter,opacity] duration-150 active:brightness-95 disabled:cursor-not-allowed"
+      className="block rounded-[7%/4.7%] transition-[filter,opacity] active:brightness-95 disabled:cursor-not-allowed"
       style={style}
     >
       {content}

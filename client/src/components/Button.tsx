@@ -42,13 +42,13 @@ const SIZES: Record<Size, string> = {
 };
 
 /*
- * Occupé, il pâlit au bout de 300 ms : la plupart des envois reviennent avant,
+ * Occupé, il attend un peu avant de pâlir : la plupart des envois reviennent avant,
  * et le bouton clignotait à chaque coup joué. Seule l'opacité attend, le
  * bouton se relève tout de suite sous le doigt.
  */
 const PRESSED = 'transition-transform active:scale-[0.98]';
 const OFF =
-  'disabled:opacity-40 aria-busy:opacity-40 aria-busy:[transition:scale_150ms,opacity_150ms_300ms]';
+  'disabled:opacity-40 aria-busy:opacity-40 aria-busy:[transition:scale_var(--time-touch),opacity_var(--time-touch)_var(--time-patience)]';
 
 /** L'aspect seul, pour un lien qui se présente comme un bouton. */
 export function buttonClass({ tone, size = 'md', className = '' }: Look): string {

@@ -215,7 +215,7 @@ export function TableCentre({
               return (
                 <span
                   key={id}
-                  className={`absolute transition-transform duration-200 ease-out ${id === taken ? 'invisible' : ''}`}
+                  className={`absolute transition-transform ${id === taken ? 'invisible' : ''}`}
                   style={{
                     left: at.x - fan.left - fan.cardW / 2,
                     top: at.y - fan.top - fan.cardH / 2,

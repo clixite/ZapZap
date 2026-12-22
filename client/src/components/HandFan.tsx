@@ -209,7 +209,7 @@ export function HandFan({
           return (
             <span
               key={id}
-              className={`absolute origin-bottom transition-transform duration-200 ease-out ${
+              className={`absolute origin-bottom transition-transform ${
                 dealing ? 'zz-deal-in' : ''
               }`}
               style={{
