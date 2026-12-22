@@ -11,9 +11,8 @@
  * violation sur une page où le son n'a jamais été demandé ne prouverait rien.
  * Et il commence par en provoquer une, pour s'assurer que l'alarme sonne.
  *
- * Usage — le serveur joue à la place du joueur, ce qui mène à la fin seul :
- *   PORT=3111 DB_PATH=:memory: BOT_DELAY_MS=20 TURN_TIMEOUT_MS=150 SCORING_AUTO_ADVANCE_MS=500 \
- *     npx tsx server/src/index.ts
+ * Usage — le joueur se met en pause, et les robots mènent la partie à sa fin :
+ *   PORT=3111 DB_PATH=:memory: BOT_DELAY_MS=20 SCORING_AUTO_ADVANCE_MS=500 npx tsx server/src/index.ts
  *   BASE_URL=http://localhost:3111 node scripts/csp-check.mjs
  *   BROWSER=webkit BASE_URL=… node scripts/csp-check.mjs   # ou firefox
  *
@@ -154,6 +153,11 @@ check(
     .then((n) => n > 0),
   'le tapis se dessine, styles posés par React compris',
 );
+
+// Seul face à des robots, personne ne joue à notre place : le minuteur de tour ne
+// court que si un autre humain attend. En pause, un robot tient le siège.
+await button('Menu de la partie').click();
+await button(/Faire une pause/).click();
 
 const started = Date.now();
 while (!page.url().includes('/fin/') && Date.now() - started < GAME_MS) {
