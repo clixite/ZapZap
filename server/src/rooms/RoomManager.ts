@@ -3,6 +3,7 @@ import { isBotId, type ActiveGame, type GameState, type OpenTable, type Player }
 import { config } from '../config';
 import type { Db } from '../db/db';
 import { Room, type RoomOptions } from './Room';
+import { RoomIndex } from './RoomIndex';
 import { generateCode } from './roomCodes';
 
 type HostInfo = Pick<Player, 'id' | 'pseudo' | 'avatar'> & { photo?: string | null };
@@ -17,6 +18,7 @@ type HostInfo = Pick<Player, 'id' | 'pseudo' | 'avatar'> & { photo?: string | nu
  */
 export class RoomManager {
   private rooms = new Map<string, Room>();
+  private index = new RoomIndex();
   private sweepTimer: ReturnType<typeof setInterval>;
 
   constructor(
@@ -130,13 +132,17 @@ export class RoomManager {
           room.apply({ type: 'SET_CONNECTED', playerId: player.id, connected: false });
         }
       }
+      // Une table reprise s'est déjà annoncée par `onChanged` : elle est indexée.
       this.rooms.set(room.code, room);
     }
   }
 
   private callbacks() {
     return {
-      onChanged: (room: Room) => this.persist(room),
+      onChanged: (room: Room) => {
+        this.index.update(room);
+        this.persist(room);
+      },
       onGameOver: (room: Room) => {
         // Fin de partie : on écrit tout de suite, c'est l'état qu'on ne veut
         // perdre sous aucun prétexte.
@@ -176,6 +182,7 @@ export class RoomManager {
     const code = generateCode((c) => this.rooms.has(c));
     const room = new Room(this.io, code, host, this.callbacks(), this.roomOptions);
     this.rooms.set(code, room);
+    this.index.update(room);
     this.persist(room);
     return room;
   }
@@ -192,27 +199,38 @@ export class RoomManager {
    * l'écran de fin : il faut pouvoir retrouver cette table-là.
    */
   findRoomOf(userId: string): Room | undefined {
-    for (const room of this.rooms.values()) {
-      if (room.isMember(userId)) return room;
-    }
-    return undefined;
+    return this.index.roomsOf(userId)[0];
   }
 
   remove(code: string, reason: string): void {
     const room = this.rooms.get(code);
     if (!room) return;
     room.close(reason);
-    this.rooms.delete(code);
-    this.forget(code);
+    this.drop(room);
+  }
+
+  /**
+   * Oublie une table partout où elle est connue.
+   *
+   * L'écriture groupée en fait partie : une table fermée dans les deux secondes
+   * qui suivent son dernier changement attendait encore d'être écrite, et le
+   * minuteur la remettait en base juste après qu'on l'en avait effacée. Elle
+   * revenait alors au redémarrage suivant.
+   */
+  private drop(room: Room): void {
+    this.rooms.delete(room.code);
+    this.index.delete(room);
+    this.dirty.delete(room.code);
+    this.forget(room.code);
   }
 
   /** Les tables où ce joueur est assis, et lesquelles l'attendent. */
   gamesOf(userId: string): ActiveGame[] {
     const games: ActiveGame[] = [];
-    for (const room of this.rooms.values()) {
+    for (const room of this.index.roomsOf(userId)) {
       const state = room.state;
-      if (state.phase === 'game-over' || !room.isMember(userId)) continue;
-      const me = state.players.find((p) => p.id === userId)!;
+      const me = state.players.find((p) => p.id === userId);
+      if (state.phase === 'game-over' || !me) continue;
 
       const round = state.round;
       const pendingSeat =
@@ -239,24 +257,10 @@ export class RoomManager {
   /* Tables publiques                                                  */
   /* ---------------------------------------------------------------- */
 
-  /** Une table joignable par n'importe qui : publique, au salon, pas pleine. */
-  private isOpen(room: Room): boolean {
-    const state = room.state;
-    return (
-      state.visibility === 'public' &&
-      state.phase === 'lobby' &&
-      state.players.length < state.maxPlayers &&
-      room.humanCount() >= 1
-    );
-  }
-
   openTables(): OpenTable[] {
-    const tables: OpenTable[] = [];
-    for (const room of this.rooms.values()) {
-      if (!this.isOpen(room)) continue;
-      const state = room.state;
+    const tables = this.index.openRooms().map(({ state }): OpenTable => {
       const host = state.players.find((p) => p.id === state.hostId);
-      tables.push({
+      return {
         code: state.code,
         hostPseudo: host?.pseudo ?? '?',
         hostAvatar: host?.avatar ?? '⚡',
@@ -265,8 +269,8 @@ export class RoomManager {
         variants: state.variants,
         pace: state.pace,
         createdAt: state.createdAt,
-      });
-    }
+      };
+    });
     // La plus remplie d'abord : on complète une table plutôt que d'en semer.
     return tables.sort((a, b) => b.playersCount - a.playersCount || a.createdAt - b.createdAt);
   }
@@ -296,7 +300,7 @@ export class RoomManager {
   /* ---------------------------------------------------------------- */
 
   sweep(now = Date.now()): void {
-    for (const [code, room] of this.rooms) {
+    for (const room of this.rooms.values()) {
       if (room.connectedCount() > 0) continue;
       // Une partie asynchrone est vide par nature : la fermer parce que
       // personne n'est en ligne serait exactement l'inverse du mode.
@@ -304,8 +308,7 @@ export class RoomManager {
       const finished = room.state.phase === 'game-over';
       if (finished || now - room.updatedAt > idleMs) {
         room.dispose();
-        this.rooms.delete(code);
-        this.forget(code);
+        this.drop(room);
       }
     }
   }
@@ -319,5 +322,6 @@ export class RoomManager {
     this.flush();
     for (const room of this.rooms.values()) room.dispose();
     this.rooms.clear();
+    this.index.clear();
   }
 }
