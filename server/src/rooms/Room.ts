@@ -14,6 +14,7 @@ import {
   type EngineResult,
   type GameAction,
   type GameState,
+  type GameView,
   type Player,
   type TransientEvent,
 } from '@zapzap/shared';
@@ -159,7 +160,9 @@ export class Room {
       for (const player of restored.players) {
         if (isBotId(player.id)) continue;
         player.connected = false;
-        if (restored.phase === 'lobby') this.startGrace(player.id);
+        // Un déploiement coupe tout le monde d'un coup : chacun a le temps
+        // ordinaire pour revenir. En asynchrone il n'y a rien à attendre.
+        if (restored.phase === 'lobby' || restored.pace === 'live') this.startGrace(player.id);
       }
       this.restoreDelayMs = Math.floor(Math.random() * (this.options.restoreSpreadMs ?? RESTORE_SPREAD_MS));
       this.afterChange();
@@ -250,9 +253,7 @@ export class Room {
   /** Diffusion, minuteur, robots, sauvegarde : dans cet ordre, après chaque coup. */
   private afterChange(): void {
     if (this.disposed) return;
-    this.armTurnTimer();
-    this.broadcastViews();
-    this.scheduleAutoplay();
+    this.rearm();
     this.notifyAwaitedPlayer();
     this.callbacks.onChanged?.(this);
     // Sur le front montant uniquement : après la fin, une simple reconnexion
@@ -261,6 +262,18 @@ export class Room {
       this.gameOverNotified = true;
       this.callbacks.onGameOver?.(this);
     }
+  }
+
+  /**
+   * Remet les minuteurs d'accord avec la table, et la montre à tous.
+   *
+   * Séparé de la sauvegarde parce qu'une grâce qui expire change qui joue sans
+   * rien changer à la partie : la date de dernière activité ne doit pas bouger.
+   */
+  private rearm(): void {
+    this.armTurnTimer();
+    this.broadcastViews();
+    this.scheduleAutoplay();
   }
 
   private gameOverNotified = false;
@@ -274,9 +287,15 @@ export class Room {
     // vide par nature, et `viewFor` n'est pas gratuit.
     if (this.sockets.size === 0) return;
     for (const [userId, sockets] of this.sockets) {
-      const view = viewFor(this.state, userId, this.turnDeadline);
+      const view = this.viewOf(userId);
       for (const socket of sockets) socket.emit('game:view', view);
     }
+  }
+
+  /** Un robot n'a pas de compte à rebours, même quand il tient le siège d'un humain. */
+  private viewOf(userId: string): GameView {
+    const pending = this.pendingPlayer();
+    return viewFor(this.state, userId, pending && this.playsItself(pending) ? null : this.turnDeadline);
   }
 
   emitEvent(event: TransientEvent): void {
@@ -323,7 +342,8 @@ export class Room {
    * propre délai.
    */
   private armTurnTimer(): void {
-    const key = this.turnKey();
+    // Une table que tout le monde a quittée n'a pas de temps à compter.
+    const key = this.isDormant() ? null : this.turnKey();
     if (key === this.lastTurnKey) return;
     this.lastTurnKey = key;
 
@@ -332,7 +352,7 @@ export class Room {
     this.turnDeadline = null;
 
     const pending = this.pendingPlayer();
-    if (!pending || this.state.pace === 'async' || isBotId(pending.id)) return;
+    if (!key || !pending || this.state.pace === 'async' || isBotId(pending.id)) return;
 
     const delay = this.options.turnTimeoutMs ?? config.turnTimeoutMs;
     this.turnDeadline = Date.now() + delay;
@@ -386,14 +406,28 @@ export class Room {
   /* ---------------------------------------------------------------- */
 
   /**
-   * Qui laisse la machine jouer : les robots, et les joueurs en pause.
+   * Qui laisse la machine jouer : les robots, les joueurs en pause, les absents.
    *
    * Le remplaçant d'un joueur en pause est le même robot que les adversaires
    * artificiels — il lit le journal public, pas la main des autres. Ce n'est
    * donc pas un avantage : c'est exactement ce que la table sait déjà.
    */
-  private playsItself(player: { id: string; away?: boolean }): boolean {
-    return isBotId(player.id) || player.away === true;
+  private playsItself(player: Player): boolean {
+    return isBotId(player.id) || player.away || this.isAbsent(player);
+  }
+
+  /**
+   * En direct, coupé et pas revenu dans les temps : un robot tient le siège.
+   *
+   * L'absence se **déduit** de la connexion, elle ne s'enregistre pas à côté de
+   * la pause. L'une est subie, l'autre choisie : se reconnecter met fin à la
+   * première d'elle-même et ne peut pas annuler la seconde par accident.
+   *
+   * En asynchrone il n'y a pas d'absent — n'avoir l'application ouverte que de
+   * temps en temps est le principe du mode, et personne n'y est remplacé.
+   */
+  private isAbsent(player: Player): boolean {
+    return this.state.pace === 'live' && !isBotId(player.id) && !this.isAround(player);
   }
 
   /**
@@ -431,9 +465,9 @@ export class Room {
     return !host.connected && this.isWatched() ? host : null;
   }
 
-  /** Un humain a la table sous les yeux. */
+  /** Un humain a la table sous les yeux. Celui qui a abandonné est parti pour de bon. */
   private isWatched(): boolean {
-    return this.state.players.some((p) => !isBotId(p.id) && p.connected);
+    return this.state.players.some((p) => !isBotId(p.id) && !p.forfeited && p.connected);
   }
 
   /** Un humain encore en jeu et qui tient sa place : la partie peut l'attendre. */
@@ -456,11 +490,14 @@ export class Room {
    * s'arrête sur lui et le fait prévenir. S'arrêter avant, c'était laisser la
    * partie en suspens sur un robot que personne n'attendait plus.
    *
-   * En temps réel on continue : la table est vide parce que quelqu'un a perdu
-   * sa connexion trente secondes, et elle doit tourner pour lui.
+   * En temps réel on continue le temps de la grâce : la table est vide parce que
+   * quelqu'un a perdu sa connexion trente secondes, et elle doit tourner pour
+   * lui. Au-delà, tout le monde est parti. Continuer reviendrait à finir la
+   * partie entre robots et à inscrire une défaite à des joueurs absents ; elle
+   * attend plutôt le premier qui revient, ou le balayage.
    */
   private isDormant(): boolean {
-    if (this.state.pace !== 'async') return false;
+    if (this.state.pace === 'live') return !this.state.players.some((p) => this.isAround(p));
     return !this.isWatched() && !this.state.players.some((p) => this.isAwake(p));
   }
 
@@ -683,7 +720,7 @@ export class Room {
     this.relieveAbsentHost();
 
     void socket.join(this.code);
-    socket.emit('game:view', viewFor(this.state, userId, this.turnDeadline));
+    socket.emit('game:view', this.viewOf(userId));
   }
 
   /**
@@ -734,7 +771,8 @@ export class Room {
    * Le joueur n'est pas revenu dans les temps.
    *
    * Une partie commencée ne perd pas un joueur : le retirer décalerait les
-   * sièges et fausserait les scores. Au salon, son siège lui reste encore un
+   * sièges et fausserait les scores. En direct, un robot prend le relais et
+   * rend le siège dès qu'il revient. Au salon, son siège lui reste encore un
    * bon moment, mais la barre passe : les autres n'attendent pas après lui.
    */
   private onGraceExpired(userId: string, graceMs: number): void {
@@ -747,6 +785,9 @@ export class Room {
         this.releaseSeat(userId);
       }, Math.max(0, lobbyMs - graceMs));
       this.seatTimers.set(userId, timer);
+    } else {
+      // Le siège change de mains : à un robot, ou à personne si la table est vide.
+      this.rearm();
     }
     if (this.connectedCount() === 0) this.callbacks.onEmpty?.(this);
   }
@@ -782,7 +823,8 @@ export class Room {
 
   /** Un humain connecté, ou coupé depuis trop peu de temps pour le compter absent. */
   private isAround(player: Player): boolean {
-    return !isBotId(player.id) && (player.connected || this.graceTimers.has(player.id));
+    if (isBotId(player.id) || player.forfeited) return false;
+    return player.connected || this.graceTimers.has(player.id);
   }
 
   removePlayer(userId: string): { ok: true } | { ok: false; error: EngineErrorCode } {

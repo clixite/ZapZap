@@ -45,7 +45,9 @@ describe('retour de l’hôte pendant l’enchaînement automatique', () => {
 /* Propriété                                                           */
 /* ------------------------------------------------------------------ */
 
-const BOT_MS = 800;
+// Plus lent qu’en production : ce qui compte est l’ordre des échéances, pas le
+// nombre de coups que les robots enchaînent pendant une absence.
+const BOT_MS = 3_000;
 const SCORING_MS = 6_000;
 const TURN_MS = 45_000;
 const GRACE_MS = 60_000;
@@ -58,11 +60,11 @@ const fakeSocket = () =>
  * Qui la table attend-elle ? Écrit à partir des règles, pas de `Room` : c'est
  * l'arbitre du test, il ne doit pas partager les raisonnements qu'il juge.
  */
-function awaits(state: GameState): 'personne' | 'un humain' | 'le serveur' {
+function awaits(state: GameState, gone: (p: Player) => boolean): 'personne' | 'un humain' | 'le serveur' {
   if (state.phase === 'lobby' || state.phase === 'game-over') return 'personne';
   const human = (p: Player) => !isBotId(p.id);
   const holdsSeat = (p: Player) => human(p) && !p.eliminated && !p.away;
-  const watched = state.players.some((p) => human(p) && p.connected);
+  const watched = state.players.some((p) => human(p) && !p.forfeited && p.connected);
 
   if (state.pace === 'async') {
     if (!watched && !state.players.some(holdsSeat)) return 'personne';
@@ -74,7 +76,8 @@ function awaits(state: GameState): 'personne' | 'un humain' | 'le serveur' {
     const host = state.players.find((p) => p.id === state.hostId)!;
     return holdsSeat(host) && host.connected ? 'un humain' : 'le serveur';
   }
-  return holdsSeat(pending(state)!) ? 'un humain' : 'le serveur';
+  // En direct, une coupure qui dure confie le siège à un robot.
+  return holdsSeat(pending(state)!) && !gone(pending(state)!) ? 'un humain' : 'le serveur';
 }
 
 /** Une table pilotée au hasard : chaque geste est de ceux qu'un joueur peut faire. */
@@ -82,6 +85,7 @@ class Drive {
   readonly room: Room;
   readonly history: string[] = [];
   private sockets = new Map<string, Socket>();
+  private cutAt = new Map<string, number>();
   private rand: () => number;
 
   constructor(seed: number) {
@@ -111,7 +115,24 @@ class Drive {
     return Math.floor(this.rand() * n);
   }
 
+  awaits(): ReturnType<typeof awaits> {
+    return awaits(this.room.state, (p) => Date.now() - (this.cutAt.get(p.id) ?? Infinity) >= GRACE_MS);
+  }
+
+  /** Tout le monde ferme l'application. */
+  everyoneLeaves(): void {
+    for (const id of [...this.sockets.keys()]) this.cut(id);
+  }
+
+  private cut(id: string): void {
+    const socket = this.sockets.get(id)!;
+    this.sockets.delete(id);
+    this.cutAt.set(id, Date.now());
+    this.room.detach(id, socket);
+  }
+
   private connect(id: string): void {
+    this.cutAt.delete(id);
     const socket = fakeSocket();
     this.sockets.set(id, socket);
     this.room.attach(id, socket);
@@ -136,15 +157,12 @@ class Drive {
         add(`${p.id} revient`, () => this.connect(p.id), 2);
         continue;
       }
-      add(`${p.id} coupé`, () => {
-        this.sockets.delete(p.id);
-        room.detach(p.id, socket);
-      }, 2);
+      add(`${p.id} coupé`, () => this.cut(p.id), 2);
       if (p.eliminated) continue;
       add(`${p.id} ${p.away ? 'reprend' : 'en pause'}`, () => {
         room.apply({ type: 'SET_AWAY', playerId: p.id, away: !p.away });
       }, 2);
-      if (this.rand() < 0.1) {
+      if (this.rand() < 0.3) {
         add(`${p.id} abandonne`, () => {
           this.sockets.delete(p.id);
           room.forfeit(p.id, socket);
@@ -185,12 +203,12 @@ describe('après n’importe quelle suite de gestes', () => {
       const steps = 5 + (seed % 40);
       for (let i = 0; i < steps && room.state.phase !== 'game-over'; i++) {
         drive.step();
-        if (awaits(room.state) !== 'le serveur') continue;
+        if (drive.awaits() !== 'le serveur') continue;
         const armed = (room as unknown as { autoplayTimer: unknown }).autoplayTimer !== null;
         if (!armed) throw new Error(drive.explain(`graine ${seed} : le serveur est attendu, aucun minuteur armé`));
       }
       // Et le minuteur armé est le bon : sans un geste de plus, la table bouge.
-      if (awaits(room.state) === 'le serveur') {
+      if (drive.awaits() === 'le serveur') {
         waits += 1;
         const before = describeState(room.state);
         const sizeBefore = activePlayers(room.state).length;
@@ -203,6 +221,46 @@ describe('après n’importe quelle suite de gestes', () => {
     }
     // Le hasard doit vraiment visiter le cas qu'on prétend vérifier.
     expect(waits).toBeGreaterThan(30);
+  });
+
+  it('une table que tout le monde a quittée finit par se taire', () => {
+    for (let seed = 1; seed <= 80; seed++) {
+      const drive = new Drive(seed);
+      const { room } = drive;
+      for (let i = 0; i < 3 + (seed % 20) && room.state.phase !== 'game-over'; i++) drive.step();
+      drive.everyoneLeaves();
+      vi.advanceTimersByTime(5 * 60_000);
+      const { updatedAt } = room;
+      vi.advanceTimersByTime(60 * 60_000);
+      // Le balayage ferme sur cette date : si elle bouge, il ne ferme jamais.
+      if (room.updatedAt !== updatedAt) throw new Error(drive.explain(`graine ${seed} : la table tourne à vide`));
+      room.dispose();
+    }
+  });
+
+  it.each(['live', 'async'] as const)('celui qui a abandonné ne compte plus comme spectateur (%s)', (pace) => {
+    const room = new Room(fakeIo, 'TEST', { id: 'u_0', pseudo: '0', avatar: '⚡' }, {}, {
+      botDelayMs: BOT_MS,
+      disconnectGraceMs: GRACE_MS,
+    });
+    room.apply({ type: 'ADD_PLAYER', player: { id: 'u_1', pseudo: '1', avatar: '⚡' } });
+    room.addBot();
+    room.addBot();
+    const sockets = [fakeSocket(), fakeSocket()];
+    room.attach('u_0', sockets[0]);
+    room.attach('u_1', sockets[1]);
+    room.apply({ type: 'SET_PACE', playerId: 'u_0', pace });
+    room.apply({ type: 'START_GAME', playerId: 'u_0' });
+
+    room.forfeit('u_0', sockets[0]);
+    room.apply({ type: 'SET_AWAY', playerId: 'u_1', away: true });
+    room.detach('u_1', sockets[1]);
+    vi.advanceTimersByTime(2 * GRACE_MS);
+    const { updatedAt } = room;
+    vi.advanceTimersByTime(GRACE_MS);
+    expect(room.state.phase).not.toBe('game-over');
+    expect(room.updatedAt).toBe(updatedAt);
+    room.dispose();
   });
 
   it('un tour expiré que le serveur n’a pas pu jouer est repris au délai suivant', () => {
