@@ -23,7 +23,8 @@
     "icons": "node scripts/icons.mjs",
     "bench:bots": "tsx scripts/bot-benchmark.mjs",
     "deploy": "node scripts/deploy.mjs",
-    "lint": "eslint . --max-warnings 14"
+    "lint": "eslint . --max-warnings 14",
+    "audit:prod": "node scripts/audit.mjs"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
