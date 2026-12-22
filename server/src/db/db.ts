@@ -79,6 +79,21 @@ export function openDatabase(path = config.dbPath): Database.Database {
     CREATE INDEX IF NOT EXISTS idx_magic_links_expiry ON magic_links(expires_at);
 
     /*
+     * Le compte qui passe de Safari à l'application installée, voir
+     * auth/handoff.ts. L'empreinte seulement, comme pour les liens.
+     */
+    CREATE TABLE IF NOT EXISTS handoffs (
+      ticket_hash TEXT PRIMARY KEY,
+      user_id     TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      expires_at  INTEGER NOT NULL,
+      used_at     INTEGER,
+      proof_hash  TEXT
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_handoffs_user ON handoffs(user_id);
+    CREATE INDEX IF NOT EXISTS idx_handoffs_expiry ON handoffs(expires_at);
+
+    /*
      * Les parties en cours.
      *
      * Une partie asynchrone peut durer des jours : elle doit survivre à un

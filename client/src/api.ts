@@ -144,11 +144,15 @@ export type MeReply =
 const ANSWER_TIMEOUT_MS = 8_000;
 
 /** Un appel qui ne lève jamais : le statut et le corps, ou `null` sans réponse lisible. */
-async function ask(url: string, headers?: Record<string, string>): Promise<{ status: number; body: unknown } | null> {
+async function ask(
+  url: string,
+  headers?: Record<string, string>,
+  method = 'GET',
+): Promise<{ status: number; body: unknown } | null> {
   const abort = new AbortController();
   const timer = setTimeout(() => abort.abort(), ANSWER_TIMEOUT_MS);
   try {
-    const res = await fetch(url, { headers, signal: abort.signal });
+    const res = await fetch(url, { method, headers, signal: abort.signal });
     // La page d'erreur d'un proxy est du HTML : `json()` lève, et c'est une panne.
     return { status: res.status, body: await res.json() };
   } catch {
@@ -318,15 +322,15 @@ export async function requestMagicLink(email: string): Promise<string | null> {
   }
 }
 
-/** Le verdict du serveur sur un lien magique — avec la même distinction que `MeReply`. */
-export type LinkReply =
+/** Un compte retrouvé par un lien ou une reprise — avec la même distinction que `MeReply`. */
+export type FoundReply =
   | { kind: 'known'; token: string; user: PublicUser }
   | { kind: 'refused' }
   | { kind: 'unreachable' };
 
 const PROOF_KEY = 'zapzap.link-proof';
 let volatileProof: LinkProof | null = null;
-/** `link` n'est que la fin du lien : de quoi le reconnaître, pas de quoi l'ouvrir. */
+/** `link` n'est que la fin du lien (ou `HANDOFF`) : de quoi le reconnaître, pas de quoi l'ouvrir. */
 interface LinkProof {
   link: string;
   proof: string;
@@ -363,12 +367,36 @@ function linkProof(link: string): string {
   return proof;
 }
 
-export async function verifyMagicLink(link: string): Promise<LinkReply> {
+export async function verifyMagicLink(link: string): Promise<FoundReply> {
   const reply = await ask(`/api/auth/verify?t=${encodeURIComponent(link)}`, { 'x-zapzap-device': linkProof(link) });
-  const body = reply?.body as { token?: string; user?: PublicUser; error?: string } | null | undefined;
+  const body = reply?.body as { error?: string } | null | undefined;
   if (reply?.status === 400 && body?.error) return { kind: 'refused' };
+  return found(reply);
+}
+
+function found(reply: { status: number; body: unknown } | null): FoundReply {
+  const body = reply?.body as { token?: string; user?: PublicUser } | null | undefined;
   if (reply?.status === 200 && body?.token && body.user?.id) {
     return { kind: 'known', token: body.token, user: body.user };
   }
   return { kind: 'unreachable' };
+}
+
+/** Le cookie n'est pas lisible d'ici : un seul nom suffit à sa preuve. */
+const HANDOFF = 'handoff';
+
+/** Depuis Safari : tenir prêt le passage vers l'application installée. Rend le statut, `null` sans réponse. */
+export async function postHandoff(): Promise<number | null> {
+  return fetch('/api/auth/handoff', { method: 'POST', headers: authHeaders() }).then(
+    (res) => res.status,
+    () => null,
+  );
+}
+
+/** Depuis l'application installée : le compte que Safari lui a laissé, s'il y en a un. */
+export async function claimHandoff(): Promise<FoundReply> {
+  const reply = await ask('/api/auth/handoff/claim', { 'x-zapzap-device': linkProof(HANDOFF) }, 'POST');
+  const body = reply?.body as { error?: string } | null | undefined;
+  if (reply?.status === 404 && body?.error === 'NO_HANDOFF') return { kind: 'refused' };
+  return found(reply);
 }

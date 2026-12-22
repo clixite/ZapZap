@@ -75,7 +75,7 @@ export function isInstalled(): boolean {
   );
 }
 
-function isIos(): boolean {
+export function isIos(): boolean {
   const ua = navigator.userAgent;
   // `MacIntel` + écran tactile : c'est un iPad sous iPadOS, qui se déclare Mac
   // depuis iPadOS 13 et passait donc entre les mailles du filet.

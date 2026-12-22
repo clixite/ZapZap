@@ -39,7 +39,7 @@ const MAX_ACTIVE_LINKS = 3;
 
 const emailSchema = z.object({ email: z.string().trim().toLowerCase().email() });
 
-function hashToken(token: string): string {
+export function hashToken(token: string): string {
   return crypto.createHash('sha256').update(token).digest('hex');
 }
 
@@ -53,12 +53,12 @@ interface LinkRow {
 }
 
 /** L'empreinte de la preuve présentée, ou `null` — toujours, pour un ancien client. */
-function proofHash(req: Request): string | null {
+export function proofHash(req: Request): string | null {
   const proof = req.header('x-zapzap-device') ?? '';
   return PROOF.test(proof) ? hashToken(proof) : null;
 }
 
-function bearerUserId(req: Request): string | null {
+export function bearerUserId(req: Request): string | null {
   const header = req.header('authorization') ?? '';
   const token = header.startsWith('Bearer ') ? header.slice(7) : '';
   return token ? verifyToken(token) : null;

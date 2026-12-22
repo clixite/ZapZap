@@ -605,6 +605,10 @@ export const fr = {
       'Le serveur ne répond pas pour l’instant, ou vous êtes hors connexion. Votre compte est bien gardé sur cet appareil, et on réessaie tout seul.',
     notKept:
       'Ce navigateur n’enregistre rien. Vous pouvez jouer, mais votre compte sera perdu dès que vous fermerez ou rechargerez cette page.',
+    leftInSafari:
+      'Vous jouiez déjà dans Safari ? Votre compte y est resté. Pour le reprendre ici, ouvrez ZapZap dans Safari, puis ajoutez-le de nouveau à l’écran d’accueil.',
+    leftInOldSafari:
+      'Vous jouiez déjà dans Safari ? Votre compte y est resté, et cette version d’iOS ne permet pas de l’apporter ici. Pour le garder, continuez dans Safari.',
     retry: 'Réessayer maintenant',
     linkWaiting: 'Le lien ne peut pas encore être vérifié',
     linkWaitingDetail:

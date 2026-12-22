@@ -3,10 +3,11 @@ import type { Db } from './db';
 /**
  * Le ménage de ce qui ne sert plus à personne.
  *
- * Deux tables ne faisaient que grossir, et toutes deux parlent de quelqu'un :
+ * Ces tables ne feraient que grossir, et toutes parlent de quelqu'un :
  *
  *  - les liens de connexion, qui portent une adresse e-mail. Passé leur quart
  *    d'heure ils n'ouvrent plus rien, qu'ils aient servi ou non ;
+ *  - les passages vers l'application installée, périmés au bout d'un jour ;
  *  - les parties mises de côté faute de savoir les relire, avec les pseudos de
  *    toute la tablée. On les garde le temps de comprendre pourquoi, pas plus.
  *
@@ -30,8 +31,9 @@ export function sweepStale(db: Db, now: number): boolean {
       .run(before).changes;
 
   const links = remove('magic_links', 'expires_at', now);
+  const handoffs = remove('handoffs', 'expires_at', now);
   const aside = remove('live_rooms_aside', 'aside_at', now - ASIDE_RETENTION_MS);
-  return links === PAGE || aside === PAGE;
+  return [links, handoffs, aside].includes(PAGE);
 }
 
 /** Lance le ménage, toutes les heures. Rend de quoi l'arrêter avant de fermer la base. */

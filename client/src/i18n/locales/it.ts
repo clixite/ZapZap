@@ -532,6 +532,10 @@ export const it: Messages = {
       'Il server per ora non risponde, oppure sei offline. Il tuo account è al sicuro su questo dispositivo e continuiamo a riprovare da soli.',
     notKept:
       'Questo browser non salva nulla. Puoi giocare, ma perderai il tuo account appena chiudi o ricarichi questa pagina.',
+    leftInSafari:
+      'Giocavi già in Safari? Il tuo account è ancora lì. Per riaverlo qui, apri ZapZap in Safari e aggiungilo di nuovo alla schermata Home.',
+    leftInOldSafari:
+      'Giocavi già in Safari? Il tuo account è ancora lì, e questa versione di iOS non permette di portarlo qui. Per non perderlo, continua in Safari.',
     retry: 'Riprova adesso',
     linkWaiting: 'Il link non può ancora essere verificato',
     linkWaitingDetail:

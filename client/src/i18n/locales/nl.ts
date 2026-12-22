@@ -532,6 +532,10 @@ export const nl: Messages = {
       'De server antwoordt even niet, of je bent offline. Je account staat veilig op dit toestel en we blijven het zelf proberen.',
     notKept:
       'Deze browser bewaart niets. Je kunt spelen, maar je account is weg zodra je deze pagina sluit of opnieuw laadt.',
+    leftInSafari:
+      'Speelde je al in Safari? Je account staat daar nog. Wil je het hier terug, open ZapZap dan in Safari en zet het opnieuw op je beginscherm.',
+    leftInOldSafari:
+      'Speelde je al in Safari? Je account staat daar nog, en deze versie van iOS kan het niet hierheen brengen. Wil je het houden, speel dan verder in Safari.',
     retry: 'Nu opnieuw proberen',
     linkWaiting: 'De link kan nog niet worden gecontroleerd',
     linkWaitingDetail:
