@@ -745,6 +745,43 @@ story('cartes passées et réactions', async () => {
   await closePlayer(player);
 });
 
+story('le panneau des cartes passées suit la partie', async () => {
+  // Deux humains, et non des robots : c'est nous qui décidons quand l'autre
+  // joue, donc le coup tombe forcément pendant que le panneau est ouvert.
+  const host = await newPlayer('Marc');
+  await host.page.getByRole('button', { name: /Créer une table/ }).click();
+  await host.page.waitForURL(/\/salon\//, { timeout: SETUP_TIMEOUT });
+  const guest = await newPlayer('Nour');
+  await guest.page.goto(`/j/${codeOf(host.page)}`);
+  await guest.page.waitForURL(/\/salon\//, { timeout: SETUP_TIMEOUT });
+  await host.page.getByRole('button', { name: 'Commencer' }).click();
+  for (const { page } of [host, guest]) await page.waitForURL(/\/table\//, { timeout: SETUP_TIMEOUT });
+  // L'un des deux donne ; l'autre n'a sa main qu'ensuite.
+  for (const { page } of [host, guest]) await dismissTutorial(page);
+  const picker = (page) => page.getByRole('button', { name: /^\s*5\s*cartes\s*$/ }).first();
+  const dealer = (await picker(host.page).isVisible()) ? host : guest;
+  await passDealing(dealer.page);
+
+  // Après la donne, c'est au tour de l'autre : le donneur regarde.
+  const player = dealer === host ? guest : host;
+  await dealer.page.getByLabel('Voir les cartes déjà passées').click();
+  await dealer.page.getByText('Ce qui court encore').waitFor();
+  const buried = dealer.page.getByText(/^Enterré — /);
+  const before = await buried.textContent({ timeout: 1_000 }).catch(() => 'rien');
+  await playOneTurn(player.page);
+  const followed = await dealer.page
+    .waitForFunction((old) => {
+      const title = [...document.querySelectorAll('h3')].find((h) => h.textContent.startsWith('Enterré'));
+      return title && title.textContent !== old;
+    }, before, { timeout: 5_000 })
+    .then(() => true)
+    .catch(() => false);
+  check(followed, `un coup joué pendant qu’il est ouvert s’y ajoute (avant : ${before})`);
+
+  await closePlayer(guest);
+  await closePlayer(host);
+});
+
 story('quitter une table et la retrouver', async () => {
   const { player, code } = await tableWithBots('Revenant');
   const { page } = player;
