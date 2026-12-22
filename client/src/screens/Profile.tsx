@@ -5,6 +5,7 @@ import { AvatarPicker } from '../components/AvatarPicker';
 import { CardBackPicker } from '../components/CardBackPicker';
 import { LocalePicker } from '../components/LocalePicker';
 import { PushToggle } from '../components/PushToggle';
+import { useTitle } from '../hooks/useTitle';
 import { useT } from '../i18n';
 import { toAvatarPhoto } from '../photo';
 import { useSession } from '../store/session';
@@ -22,6 +23,7 @@ import { useSession } from '../store/session';
  */
 export function Profile({ back }: { back?: React.ReactNode }) {
   const t = useT();
+  useTitle(back ? null : t.profile.title);
   const user = useSession((s) => s.user);
   const setUser = useSession((s) => s.setUser);
   const [pseudo, setPseudo] = useState(user?.pseudo ?? '');

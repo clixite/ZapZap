@@ -425,6 +425,7 @@ export const cs: Messages = {
 
   spoken: {
     table: (code) => `Stůl ${code}`,
+    lobby: (code) => `Předsálí ${code}`,
     card: (rank, suit) => `${rank} ${suit}`,
     joker: 'Žolík',
     yourDiscard: 'Jsi na řadě, vylož karty.',

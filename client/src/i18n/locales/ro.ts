@@ -424,6 +424,7 @@ export const ro: Messages = {
 
   spoken: {
     table: (code) => `Masa ${code}`,
+    lobby: (code) => `Sala ${code}`,
     card: (rank, suit) => `${rank} de ${suit}`,
     joker: 'Joker',
     yourDiscard: 'E rândul tău să lași cărți.',

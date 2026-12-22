@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { play } from '../audio';
 import { vibrate } from '../haptics';
+import { useFocusFollow } from '../hooks/useFocusFollow';
+import { useTitle } from '../hooks/useTitle';
 import { useT } from '../i18n';
 import { Avatar } from '../components/Avatar';
 import { Confetti } from '../components/Confetti';
@@ -21,6 +23,10 @@ export function GameOver() {
   const [shared, setShared] = useState(false);
 
   useGameChannel();
+  useTitle(t.gameOver.title);
+  // La table a disparu avec son dernier bouton : sans cela, l'écran s'ouvrait en
+  // silence, sans dire qui a gagné.
+  useFocusFollow(view ? 'end' : null, true);
 
   // La revanche a basculé la table sur une nouvelle partie : la vue redevient
   // un salon, on suit — que l'on soit l'hôte qui a cliqué ou un invité qui a

@@ -48,7 +48,7 @@ export class ErrorBoundary extends Component<Props, { failed: boolean }> {
 function Crashed() {
   const t = useT();
   return (
-    <main className="zz-safe mx-auto flex min-h-full w-full max-w-sm flex-col items-center justify-center gap-4 pb-10 text-center">
+    <div className="zz-safe mx-auto flex min-h-full w-full max-w-sm flex-col items-center justify-center gap-4 pb-10 text-center">
       <IconBolt size={36} className="text-volt-300" />
       <div role="alert" className="flex flex-col gap-2">
         <h1 className="font-display text-xl font-bold">{t.session.crashed}</h1>
@@ -65,6 +65,6 @@ function Crashed() {
       <a href="/" className="flex min-h-11 items-center text-sm text-paper-300 underline underline-offset-4">
         {t.history.home}
       </a>
-    </main>
+    </div>
   );
 }

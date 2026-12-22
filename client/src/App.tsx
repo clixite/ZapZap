@@ -88,6 +88,8 @@ export function App() {
           {t.app.updateReady}
         </button>
       )}
+      {/* Une seule zone principale, pour tous les écrans : les règles et le profil s'ouvrent aussi dans la table. */}
+      <main className="h-full">
       <Guarded>
         <Suspense fallback={<div className="h-full" />}>
           <Routes>
@@ -148,6 +150,7 @@ export function App() {
           </Routes>
         </Suspense>
       </Guarded>
+      </main>
     </Router>
   );
 }

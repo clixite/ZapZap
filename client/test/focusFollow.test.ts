@@ -27,7 +27,7 @@ const element = (name: string, disabled = false) => {
 type Fake = ReturnType<typeof element>;
 
 let doc: { body: Fake; activeElement: Fake; querySelector: (selector: string) => Fake | null };
-let screen: { title: Fake; card: Fake; stock: Fake; hand: Fake; modal: Fake | null };
+let screen: { result: Fake; title: Fake; card: Fake; stock: Fake; hand: Fake; modal: Fake | null };
 
 function follow(stage: Stage, ready = true) {
   return mount((props: { stage: Stage; ready: boolean }) => void useFocusFollow(props.stage, props.ready), {
@@ -37,13 +37,14 @@ function follow(stage: Stage, ready = true) {
 }
 
 beforeEach(() => {
-  screen = { title: element('titre'), card: element('carte'), stock: element('pioche'), hand: element('main'), modal: null };
+  screen = { result: element('résultat'), title: element('titre'), card: element('carte'), stock: element('pioche'), hand: element('main'), modal: null };
   const body = element('page');
   doc = {
     body,
     activeElement: body,
     querySelector: (selector) => {
       if (selector.includes('aria-modal')) return screen.modal;
+      if (selector.includes('h1')) return screen.result;
       if (selector.includes('h2')) return screen.title;
       if (selector.includes('data-card')) return screen.card;
       if (selector.includes('data-stock')) return screen.stock;
@@ -67,6 +68,11 @@ describe('le focus, d’un coup à l’autre', () => {
     expect(doc.activeElement.name).toBe('main');
     table.update({ stage: 'discard' });
     expect(doc.activeElement.name).toBe('carte');
+  });
+
+  it('va au résultat quand la partie est finie', () => {
+    follow('end');
+    expect(doc.activeElement.name).toBe('résultat');
   });
 
   it('va au titre du décompte et de la donne', () => {

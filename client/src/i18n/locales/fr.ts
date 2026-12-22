@@ -460,6 +460,7 @@ export const fr = {
   // Des phrases courtes : elles s’enchaînent, et le joueur attend la fin pour jouer.
   spoken: {
     table: (code: string) => `Table ${code}`,
+    lobby: (code: string) => `Salon ${code}`,
     card: (rank: string, suit: string) => `${rank} de ${suit}`,
     joker: 'Joker',
     yourDiscard: 'À vous de défausser.',

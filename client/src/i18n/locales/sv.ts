@@ -423,6 +423,7 @@ export const sv: Messages = {
 
   spoken: {
     table: (code) => `Bord ${code}`,
+    lobby: (code) => `Lobby ${code}`,
     card: (rank, suit) => `${rank} i ${suit}`,
     joker: 'Joker',
     yourDiscard: 'Din tur att lägga.',

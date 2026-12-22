@@ -5,6 +5,7 @@ import { fetchHistory, fetchMe, readCachedHistory, storedToken } from '../api';
 import { IconTrophy } from '../components/icons';
 import { Leaderboard } from '../components/Leaderboard';
 import { shownPseudo } from '../deletedPlayer';
+import { useTitle } from '../hooks/useTitle';
 import { useLocale, useT } from '../i18n';
 import { useSession } from '../store/session';
 
@@ -18,6 +19,7 @@ import { useSession } from '../store/session';
  */
 export function History() {
   const t = useT();
+  useTitle(t.history.yourGames);
   // La date suit la langue choisie, pas le fuseau du navigateur : « 3 janv. »
   // pour qui joue en français, « Jan 3 » pour qui joue en anglais.
   const loc = useLocale();

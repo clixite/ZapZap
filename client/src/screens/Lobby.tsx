@@ -7,6 +7,7 @@ import { DeadInvite } from '../components/DeadInvite';
 import { InviteButtons } from '../components/InviteButtons';
 import { PageSheet, usePageSheet } from '../components/PageSheet';
 import { IconBolt } from '../components/icons';
+import { useTitle } from '../hooks/useTitle';
 import { useT } from '../i18n';
 import { useInviteStatus } from '../invite';
 import { request } from '../socket';
@@ -26,6 +27,7 @@ import { walkRadios } from '../walk';
 export function Lobby() {
   const t = useT();
   const { code } = useParams<{ code: string }>();
+  useTitle(t.spoken.lobby(code ?? ''));
   const [params] = useSearchParams();
   const navigate = useNavigate();
   const error = useGame((s) => s.error);
@@ -143,6 +145,7 @@ export function Lobby() {
 
   return (
     <div className="flex h-full flex-col">
+      <h1 className="sr-only">{t.spoken.lobby(view.code)}</h1>
       <div className="zz-scroll min-h-0 flex-1 overflow-y-auto">
         <div className="zz-safe mx-auto flex w-full max-w-md flex-col gap-5 pb-6">
           {/*
@@ -493,9 +496,11 @@ function Choice<T extends string>({
  * n'existe plus ne passe pas ici, le store ramène à l'accueil qui le dit.
  */
 function Refused({ code, reason, onRetry }: { code: string; reason: string; onRetry: () => void }) {
+  const t = useT();
   const { status, recheck } = useInviteStatus(code);
   return (
     <div className="zz-safe mx-auto flex min-h-full w-full max-w-sm flex-col justify-center">
+      <h1 className="sr-only">{t.spoken.lobby(code)}</h1>
       <DeadInvite
         code={code}
         // Une place vient de se libérer : ce n'est plus « complète », et réessayer suffit.

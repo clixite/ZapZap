@@ -7,6 +7,7 @@ import { IconBolt } from '../components/icons';
 import { InstallPrompt } from '../components/InstallPrompt';
 import { SignIn } from '../components/SignIn';
 import { unseenExpulsions } from '../expulsions';
+import { useTitle } from '../hooks/useTitle';
 import { useT } from '../i18n';
 import { errorText } from '../i18n/errors';
 import { CODE_LENGTH, readCode } from '../invite';
@@ -40,6 +41,7 @@ import { useSession } from '../store/session';
  */
 export function Home() {
   const t = useT();
+  useTitle('');
   const { user, loading, signIn } = useSession();
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();

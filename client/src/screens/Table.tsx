@@ -31,6 +31,7 @@ import { vibrate } from '../haptics';
 import { useFocusFollow, type Stage } from '../hooks/useFocusFollow';
 import { useNarration } from '../hooks/useNarration';
 import { useStagedView } from '../hooks/useStagedView';
+import { useTitle } from '../hooks/useTitle';
 import { useTableSounds } from '../hooks/useTableSounds';
 import { useWakeLock } from '../hooks/useWakeLock';
 import { useGame, useGameChannel } from '../store/game';
@@ -186,6 +187,7 @@ export function Table() {
   }, [view?.phase, view?.code, navigate]);
 
   useFocusFollow(stageOf(view, caller !== null), !busy);
+  useTitle(view && caller === null && awaitsMe(view) ? t.home.yourTurn : t.spoken.table(code ?? ''));
 
   const [screenRef, screen] = useElementSize({ width: 360, height: 640 });
   const frame = tableFrame(screen.width, screen.height);
@@ -256,7 +258,7 @@ export function Table() {
   };
 
   return (
-    <main
+    <div
       ref={screenRef}
       // Couché, l'encoche passe sur les côtés et la barre d'accueil sous le
       // tapis : le panneau de la main ne les absorbe plus à lui seul.
@@ -328,6 +330,8 @@ export function Table() {
                 la chercher.
               */}
               <span
+                // Un `span` nu n'a pas droit à un libellé : les lecteurs d'écran l'ignorent.
+                role="img"
                 aria-label={t.table.myScoreSpoken(me.totalScore, ELIMINATION_SCORE - me.totalScore)}
                 className={`flex h-11 items-center rounded-xl px-3 font-display text-sm font-bold tabular-nums ${
                   ELIMINATION_SCORE - me.totalScore <= 15
@@ -581,17 +585,26 @@ export function Table() {
         attire l'œil là où le message est.
       */}
       {error && (
-        <button
-          type="button"
-          onClick={() => setError(null)}
-          role="alert"
-          className="zz-fade-up zz-shake fixed inset-x-4 bottom-24 z-50 mx-auto max-w-md rounded-xl bg-danger-solid px-4 py-3 text-sm font-medium text-white shadow-lg"
-        >
-          {error}
-        </button>
+        <div role="alert" className="zz-fade-up zz-shake fixed inset-x-4 bottom-24 z-50 mx-auto max-w-md">
+          <button
+            type="button"
+            onClick={() => setError(null)}
+            className="w-full rounded-xl bg-danger-solid px-4 py-3 text-sm font-medium text-white shadow-lg"
+          >
+            {error}
+          </button>
+        </div>
       )}
-    </main>
+    </div>
   );
+}
+
+/** La table m'attend : à moi de donner ou de jouer. En pause, le serveur joue pour moi. */
+function awaitsMe(view: GameView): boolean {
+  const me = view.players.find((p) => p.id === view.you);
+  if (!me || me.away || !view.round) return false;
+  if (view.phase === 'dealing') return view.round.dealerSeat === me.seat;
+  return view.phase === 'playing' && view.round.currentSeat === me.seat;
 }
 
 /** Ce qu'on attend de moi, pour que le focus sache où aller : voir `useFocusFollow`. */
@@ -599,9 +612,7 @@ function stageOf(view: GameView | null, suspense: boolean): Stage {
   const round = view?.round;
   if (!view || !round) return null;
   if (view.phase === 'round-scoring') return 'recap';
-  const me = view.players.find((p) => p.id === view.you);
-  const seat = view.phase === 'dealing' ? round.dealerSeat : round.currentSeat;
-  const mine = me !== undefined && me.seat === seat && !me.away && !suspense;
+  const mine = !suspense && awaitsMe(view);
   if (view.phase === 'dealing') return mine && round.dealChoices ? 'deal' : null;
   if (view.phase !== 'playing') return null;
   if (!mine) return 'watch';

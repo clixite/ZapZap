@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { verifyMagicLink } from '../api';
+import { useTitle } from '../hooks/useTitle';
 import { useT } from '../i18n';
 import { keepTrying, type Retrying } from '../retry';
 import { useSession } from '../store/session';
@@ -25,6 +26,7 @@ export function VerifyEmail() {
   const adopt = useSession((s) => s.adopt);
   const [state, setState] = useState<'pending' | 'unreachable' | 'refused'>('pending');
   const verifying = useRef<Retrying | null>(null);
+  useTitle(state === 'refused' ? t.verify.invalid : t.verify.checking);
 
   useEffect(() => {
     const token = params.get('t');
@@ -62,7 +64,7 @@ export function VerifyEmail() {
       {state === 'pending' ? (
         <>
           <IconBolt size={30} className="text-volt-300" />
-          <p className="text-paper-300">{t.verify.checking}</p>
+          <h1 className="text-paper-300">{t.verify.checking}</h1>
         </>
       ) : (
         <>
@@ -70,7 +72,7 @@ export function VerifyEmail() {
           <p className="text-sm text-paper-300">
             {t.verify.invalidDetail}
           </p>
-          <Link to="/" className="mt-2 text-sm underline underline-offset-4">
+          <Link to="/" className="mt-2 inline-flex min-h-11 items-center px-2 text-sm underline underline-offset-4">
             {t.verify.home}
           </Link>
         </>

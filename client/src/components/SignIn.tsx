@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { ApiFailure } from '../api';
+import { useTitle } from '../hooks/useTitle';
 import { useT } from '../i18n';
 import { errorText, type ErrorKey } from '../i18n/errors';
 import { useInviteStatus } from '../invite';
@@ -31,6 +32,7 @@ export function SignIn({
   intro?: React.ReactNode;
 }) {
   const t = useT();
+  useTitle('');
   const [pseudo, setPseudo] = useState('');
   const [avatar, setAvatar] = useState(randomAvatar);
   const [busy, setBusy] = useState(false);

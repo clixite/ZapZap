@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 
 /** Où en est la partie, du point de vue de celui qui la joue au clavier. */
-export type Stage = 'deal' | 'discard' | 'draw' | 'watch' | 'recap' | null;
+export type Stage = 'deal' | 'discard' | 'draw' | 'watch' | 'recap' | 'end' | null;
 
 /**
  * Ce qui reçoit le focus à chaque étape.
@@ -12,6 +12,7 @@ export type Stage = 'deal' | 'discard' | 'draw' | 'watch' | 'recap' | null;
 const TARGETS: Record<Exclude<Stage, null>, string> = {
   deal: 'main h2',
   recap: 'main h2',
+  end: 'main h1',
   discard: '[data-hand] [data-card][tabindex="0"]:not(:disabled)',
   draw: '[data-stock]:not(:disabled)',
   watch: '[data-hand]',
@@ -41,7 +42,7 @@ export function useFocusFollow(stage: Stage, ready: boolean): void {
     const target = document.querySelector<HTMLElement>(TARGETS[stage]);
     if (!target || target === now) return;
     // Un titre ne reçoit pas le focus de lui-même ; Tab continue ensuite de là.
-    if (stage === 'deal' || stage === 'recap') target.tabIndex = -1;
+    if (target.tagName !== 'BUTTON') target.tabIndex = -1;
     target.focus({ preventScroll: true });
     placed.current = target;
   }, [stage, ready]);

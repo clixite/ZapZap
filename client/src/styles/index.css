@@ -768,7 +768,7 @@ a[role='button'] {
  * un clic ou un tap, certains navigateurs le cernent quand même : on n'affiche
  * l'anneau que si le dernier geste vient du clavier. Voir `inputMode.ts`.
  */
-:root[data-input='pointer'] main :is(h2, [data-hand], [data-card], [data-stock]):focus-visible {
+:root[data-input='pointer'] main :is(h1, h2, [data-hand], [data-card], [data-stock]):focus-visible {
   outline: none;
 }
 

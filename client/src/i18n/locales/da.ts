@@ -423,6 +423,7 @@ export const da: Messages = {
 
   spoken: {
     table: (code) => `Bord ${code}`,
+    lobby: (code) => `Lobby ${code}`,
     card: (rank, suit) => `${rank} i ${suit}`,
     joker: 'Joker',
     yourDiscard: 'Din tur til at lægge af.',
