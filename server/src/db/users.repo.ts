@@ -1,5 +1,5 @@
 import { BOT_AVATARS, shownAvatar, type GameHistoryEntry, type LeaderboardRow, type PublicUser, type UserStats } from '@zapzap/shared';
-import { newUserId } from '../auth/tokens';
+import { newUserId, type TokenPayload } from '../auth/tokens';
 import type { Db } from './db';
 import { eraseFromGame, eraseFromStandings, lineOf, type Seat } from './erase';
 import { HIDDEN_NAME, ModerationRepo } from './moderation.repo';
@@ -13,6 +13,10 @@ export interface UserRow {
   photo: string | null;
   email: string | null;
   is_guest: number;
+  /** Les jetons délivrés jusqu'à cette seconde n'ouvrent plus le compte. Zéro : aucun n'a été retiré. */
+  tokens_since: number;
+  /** Le numéro du seul qui échappe à cette date. */
+  kept_token: string | null;
 }
 
 /** Une ligne d'une partie finie. Un robot a les siens, et qui a supprimé son compte garde sa silhouette. */
@@ -48,6 +52,37 @@ export class UsersRepo {
   get(id: string): PublicUser | null {
     const row = this.selectById.get(id) as UserRow | undefined;
     return row ? this.toPublic(row) : null;
+  }
+
+  /**
+   * Le compte que ce jeton ouvre ; `signed-out` si le joueur a déconnecté cet
+   * appareil depuis un autre.
+   *
+   * À chaque appel et à chaque connexion : la même lecture que `get`, pas une de plus.
+   */
+  openedBy(token: TokenPayload | null): PublicUser | 'signed-out' | null {
+    const row = token && (this.selectById.get(token.sub) as UserRow | undefined);
+    if (!row) return null;
+    const stands = !row.tokens_since || (token.iat ?? 0) > row.tokens_since || (token.jti ?? '') === row.kept_token;
+    return stands ? this.toPublic(row) : 'signed-out';
+  }
+
+  tokensSince(id: string): number {
+    return (this.selectById.get(id) as UserRow | undefined)?.tokens_since ?? 0;
+  }
+
+  /** Aucun jeton délivré jusqu'ici n'ouvre plus le compte, sauf celui-là. */
+  keepOnly(id: string, keptToken: string): void {
+    this.db
+      .prepare('UPDATE users SET tokens_since = max(tokens_since + 1, ?), kept_token = ? WHERE id = ?')
+      .run(Math.floor(Date.now() / 1000), keptToken, id);
+  }
+
+  /** Les liens de connexion qu'il a demandés, ou qui mènent à son adresse. */
+  dropLinks(id: string): void {
+    this.db
+      .prepare('DELETE FROM magic_links WHERE user_id = @id OR email = (SELECT email FROM users WHERE id = @id)')
+      .run({ id });
   }
 
   create(id: string, pseudo: string, avatar: string): PublicUser {
@@ -175,9 +210,7 @@ export class UsersRepo {
    */
   deleteAccount(id: string): void {
     this.db.transaction(() => {
-      this.db
-        .prepare('DELETE FROM magic_links WHERE user_id = @id OR email = (SELECT email FROM users WHERE id = @id)')
-        .run({ id });
+      this.dropLinks(id);
       this.rewriteHistory(id, eraseFromStandings);
       this.eraseFromSavedGames(id);
       this.db.prepare('DELETE FROM users WHERE id = ?').run(id);

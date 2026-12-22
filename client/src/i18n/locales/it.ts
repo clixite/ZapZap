@@ -573,6 +573,16 @@ export const it: Messages = {
     replace: (name) => `Sostituisci con ${name}`,
   },
 
+  devices: {
+    explain:
+      'Il tuo account resterà aperto qui e verrà chiuso altrove. Per riaprirlo su un altro dispositivo o nell’app installata servirà un nuovo codice.',
+    signOut: 'Disconnetti gli altri dispositivi',
+    done: 'Fatto: ora il tuo account è aperto solo qui.',
+    away:
+      'Da un altro dispositivo, il tuo account è stato disconnesso qui. Per ritrovarlo, mostra un codice dove è ancora aperto, poi tocca “Ho già un account”.',
+    awayMail: 'Oppure scegli un nome, poi chiedi nel tuo profilo un link al tuo indirizzo e-mail.',
+  },
+
   verify: {
     checking: 'Verifica del link…',
     invalid: 'Link non valido o scaduto',

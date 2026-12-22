@@ -7,7 +7,7 @@ import { dirname, join } from 'node:path';
 import express from 'express';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { LINK_RETRY_MS, magicLinkRoutes } from '../src/auth/magicLink';
-import { verifyToken } from '../src/auth/tokens';
+import { readToken } from '../src/auth/tokens';
 import { openDatabase, type Db } from '../src/db/db';
 import { sweepStale } from '../src/db/housekeeping';
 import { UsersRepo } from '../src/db/users.repo';
@@ -62,7 +62,7 @@ async function receiveLink(email = 'nico@exemple.be'): Promise<string> {
 async function open(token: string, proof?: string): Promise<string> {
   const res = await fetch(`${url}/api/auth/verify?t=${token}`, { headers: proof ? { 'x-zapzap-device': proof } : {} });
   const body = (await res.json()) as { token?: string; error?: string };
-  return body.token ? verifyToken(body.token)! : `${res.status} ${body.error}`;
+  return body.token ? readToken(body.token)!.sub : `${res.status} ${body.error}`;
 }
 const EXPIRED = '400 LINK_EXPIRED';
 

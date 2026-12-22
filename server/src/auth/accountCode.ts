@@ -6,7 +6,8 @@ import type { Db } from '../db/db';
 import type { UsersRepo } from '../db/users.repo';
 import { log } from '../log';
 import { addressKey, RateLimiter } from '../rateLimit';
-import { bearerUserId, LINK_RETRY_MS, proofHash } from './magicLink';
+import { requireUser } from './bearer';
+import { LINK_RETRY_MS, proofHash } from './magicLink';
 import { signToken } from './tokens';
 
 /**
@@ -92,16 +93,9 @@ export function accountCodeRoutes(
     throw new Error('Impossible de tirer un code libre');
   }
 
-  const requester = (req: Request, res: Response): string | null => {
-    const userId = bearerUserId(req);
-    if (userId && users.get(userId)) return userId;
-    res.status(401).json({ error: 'INVALID_TOKEN' });
-    return null;
-  };
-
   /** « Afficher un code » : le précédent s'éteint. Ceux qui ont servi restent, pour le dire. */
   router.post('/auth/code', (req, res) => {
-    const userId = requester(req, res);
+    const userId = requireUser(req, res, users)?.id;
     if (!userId) return;
     if (!shows.allow(userId)) {
       res.status(429).json({ error: 'RATE_LIMITED' });
@@ -127,7 +121,7 @@ export function accountCodeRoutes(
    * donner le code ne peut donc ni lire cette réponse à sa place, ni l'effacer.
    */
   router.get('/auth/code/:id', (req, res) => {
-    const userId = requester(req, res);
+    const userId = requireUser(req, res, users)?.id;
     if (!userId) return;
     const row = db.prepare('SELECT * FROM account_codes WHERE id = ? AND user_id = ?').get(req.params.id, userId) as
       | CodeRow
@@ -173,7 +167,7 @@ export function accountCodeRoutes(
 
   /** Avant de remplacer un compte : à qui est ce code, et ce que l'on quitte. Ne consomme rien. */
   router.post('/auth/code/peek', (req, res) => {
-    const userId = requester(req, res);
+    const userId = requireUser(req, res, users)?.id;
     if (!userId) return;
     const found = present(req, res);
     if (!found) return;
@@ -200,7 +194,7 @@ export function accountCodeRoutes(
         found.row.id,
       );
     }
-    res.json({ token: signToken(found.user.id), user: found.user });
+    res.json({ token: signToken(found.user.id, users.tokensSince(found.user.id)), user: found.user });
   });
 
   return router;

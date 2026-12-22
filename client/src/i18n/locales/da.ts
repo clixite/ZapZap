@@ -571,6 +571,16 @@ export const da: Messages = {
     replace: (name) => `Skift til ${name}`,
   },
 
+  devices: {
+    explain:
+      'Så forbliver din konto åben her og bliver lukket alle andre steder. For at åbne den igen på en anden enhed eller i den installerede app skal du bruge en ny kode.',
+    signOut: 'Log andre enheder ud',
+    done: 'Færdig: din konto er nu kun åben her.',
+    away:
+      'Din konto blev logget ud på denne enhed fra en anden enhed. Få den tilbage ved at vise en kode dér, hvor den stadig er åben, og tryk så på “Jeg har allerede en konto”.',
+    awayMail: 'Eller vælg et navn, og bed så i din profil om et link til din e-mailadresse.',
+  },
+
   verify: {
     checking: 'Kontrollerer linket…',
     invalid: 'Ugyldigt eller udløbet link',

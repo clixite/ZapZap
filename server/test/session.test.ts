@@ -3,7 +3,7 @@ import type { AddressInfo } from 'node:net';
 import jwt from 'jsonwebtoken';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createApp } from '../src/app';
-import { renewedToken, signToken, verifyToken } from '../src/auth/tokens';
+import { renewedToken, signToken, readToken } from '../src/auth/tokens';
 import { config } from '../src/config';
 import { openDatabase, type Db } from '../src/db/db';
 import { UsersRepo } from '../src/db/users.repo';
@@ -23,13 +23,13 @@ function tokenAged(age: number, userId = 'u_a'): string {
 
 describe('jeton', () => {
   it('se relit', () => {
-    expect(verifyToken(signToken('u_a'))).toBe('u_a');
+    expect(readToken(signToken('u_a'))?.sub).toBe('u_a');
   });
 
   it('n’accepte que l’algorithme avec lequel on signe', () => {
     // Signé avec le bon secret, donc refusé pour son algorithme et rien d'autre.
     const other = jwt.sign({ sub: 'u_a' }, config.jwtSecret, { algorithm: 'HS512', expiresIn: '365d' });
-    expect(verifyToken(other)).toBeNull();
+    expect(readToken(other)).toBeNull();
   });
 
   it('reste le même pendant la première moitié de sa vie', () => {
@@ -86,7 +86,7 @@ describe('/api/me', () => {
   it('rend un jeton neuf quand le sien a passé la moitié de sa durée', async () => {
     const res = await me(tokenAged(200));
     const body = (await res.json()) as { user: { id: string }; token?: string };
-    expect(verifyToken(body.token!)).toBe('u_a');
+    expect(readToken(body.token!)?.sub).toBe('u_a');
     // Une réponse qui porte une clé ne reste dans aucun cache.
     expect(res.headers.get('cache-control')).toBe('no-store');
     // L'ancien vaut toujours : un autre onglet le tient peut-être encore.

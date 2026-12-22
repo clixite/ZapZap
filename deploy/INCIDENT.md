@@ -61,16 +61,23 @@ joueurs qui ne se sont pas connectés entre-temps retrouvent leur compte. S'il e
 perdu, seuls pourront revenir ceux qui ont rattaché une adresse e-mail, et ceux
 qui jouent sur un appareil Apple : leur navigateur garde un billet de reprise.
 
-**S'il a fuité**, le changer ne suffit pas : ces billets rouvriraient des comptes
-sans lui. Mettez le nouveau secret dans `.env`, relancez `bash deploy/install.sh`,
-puis videz-les :
+**Un seul compte est pris**, sans que le secret soit en cause : n'y touchez pas.
+Le joueur ouvre son profil et choisit « Déconnecter les autres appareils ».
+
+**S'il a fuité**, ce bouton ne protège personne : qui a le secret signe un jeton à
+la date qu'il veut. Il faut le changer, et cela ne suffit pas : les billets de
+reprise et les liens déjà envoyés rouvriraient des comptes sans lui, et des
+notifications partiraient encore vers des appareils étrangers. Mettez le nouveau
+secret dans `.env`, relancez `bash deploy/install.sh`, puis videz-les :
 
 ```bash
-docker exec zapzap node -e "require('better-sqlite3')(process.env.DB_PATH || '/data/zapzap.db').exec('DELETE FROM handoffs')"
+docker exec zapzap node -e "require('better-sqlite3')(process.env.DB_PATH || '/data/zapzap.db').exec('DELETE FROM handoffs; DELETE FROM magic_links; DELETE FROM push_subscriptions')"
 ```
 
 Tout le monde repart alors de l'inscription, sauf les comptes rattachés à une
-adresse e-mail. C'est le prix : ne le faites que si la fuite est certaine.
+adresse e-mail. C'est le prix : ne le faites que si la fuite est certaine. Les
+codes à recopier s'éteignent avec le secret, et chaque appareil se réabonne de
+lui-même aux notifications.
 
 ## 4. Revenir à la version précédente
 
@@ -105,11 +112,12 @@ S'il ne reste aucune version sur la machine, l'annulation est la seule voie :
 ### Et la base, que la nouvelle version a déjà transformée ?
 
 **N'y touchez pas : l'ancienne version sait la lire.** Comptes, parties en cours
-et historique sont là, y compris ce qui a été joué entre-temps. Deux détails :
+et historique sont là, y compris ce qui a été joué entre-temps. Trois détails :
 les photos de profil des joueurs passés par la nouvelle version laissent un rond
-vide, et l'historique d'une partie jouée sous un code déjà servi peut s'ajouter au
-lieu de remplacer. Rien n'est perdu : les photos reviennent avec la nouvelle
-version.
+vide, l'historique d'une partie jouée sous un code déjà servi peut s'ajouter au
+lieu de remplacer, et un appareil déconnecté depuis un autre retrouve son compte
+tant que l'ancienne version tourne. Rien n'est perdu : les photos reviennent avec
+la nouvelle version.
 
 La copie d'avant la transformation, `avant-mise-a-jour-<date>.db`, ne sert que si
 la transformation elle-même a abîmé quelque chose. La remettre **efface tout ce

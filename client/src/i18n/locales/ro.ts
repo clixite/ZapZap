@@ -568,6 +568,16 @@ export const ro: Messages = {
     replace: (name) => `Înlocuiește cu ${name}`,
   },
 
+  devices: {
+    explain:
+      'Contul tău va rămâne deschis aici și se va închide peste tot în rest. Ca să îl deschizi din nou pe alt dispozitiv sau în aplicația instalată, va fi nevoie de un cod nou.',
+    signOut: 'Deconectează celelalte dispozitive',
+    done: 'Gata: contul tău este deschis acum numai aici.',
+    away:
+      'De pe alt dispozitiv, contul tău a fost deconectat aici. Ca să îl regăsești, arată un cod acolo unde este încă deschis, apoi atinge „Am deja un cont”.',
+    awayMail: 'Sau alege un nume, apoi cere din profilul tău un link la adresa ta de e-mail.',
+  },
+
   verify: {
     checking: 'Se verifică linkul…',
     invalid: 'Link invalid sau expirat',
