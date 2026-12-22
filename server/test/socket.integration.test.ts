@@ -551,8 +551,10 @@ describe('robots', () => {
     expectOk(await alice.emit('room:setPace', { pace: 'async' }));
     expectOk(await alice.emit('game:start'));
 
-    const dealing = await alice.nextView((v) => v.phase === 'dealing');
-    const dealerId = dealing.players.find((p) => p.seat === dealing.round!.dealerSeat)!.id;
+    // Pas « la vue de la donne » : un robot donneur distribue en une milliseconde,
+    // et elle est parfois déjà remplacée quand on commence à l'attendre.
+    const started = await alice.nextView((v) => v.round !== null);
+    const dealerId = started.players.find((p) => p.seat === started.round!.dealerSeat)!.id;
     if (dealerId === alice.id) expectOk(await alice.emit('game:deal', { handSize: 3 }));
 
     // Les robots enchaînent jusqu'à ce que la main revienne à Alice.
