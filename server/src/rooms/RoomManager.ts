@@ -1,4 +1,3 @@
-import type { Server } from 'socket.io';
 import {
   isBotId,
   type ActiveGame,
@@ -13,6 +12,7 @@ import type { Db } from '../db/db';
 import { eraseFromGame } from '../db/erase';
 import { UsersRepo } from '../db/users.repo';
 import { metrics } from '../metrics';
+import type { Broadcaster, OpenTabs } from '../sockets/contract';
 import { Room, type RoomOptions } from './Room';
 import { RoomIndex } from './RoomIndex';
 import { generateCode } from './roomCodes';
@@ -90,7 +90,7 @@ export class RoomManager {
   private sweepTimer: ReturnType<typeof setInterval>;
 
   constructor(
-    private io: Server,
+    private io: Broadcaster & OpenTabs,
     private db: Db | null = null,
     private roomOptions: RoomOptions = {},
     /** Appelé une fois par partie, au passage en fin de partie : stats, historique. */
@@ -446,7 +446,7 @@ export class RoomManager {
     }
     // Ses onglets, avant la première diffusion : aucune place ne leur répond plus.
     for (const socket of this.io.sockets.sockets.values()) {
-      if ((socket.data as { userId?: string }).userId === userId) socket.disconnect(true);
+      if (socket.data.userId === userId) socket.disconnect(true);
     }
     for (const { room, ghostId } of seats) {
       const seat = room.state.players.find((p) => p.id === ghostId)!;

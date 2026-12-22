@@ -1,11 +1,26 @@
 import { io, type Socket } from 'socket.io-client';
-import type { Ack, ClientToServerEvents, ErrorCode, ServerToClientEvents } from '@zapzap/shared';
+import {
+  PROTOCOL_VERSION,
+  type Ack,
+  type ClientToServerEvents,
+  type ErrorCode,
+  type ServerToClientEvents,
+} from '@zapzap/shared';
 
 export type GameSocket = Socket<ServerToClientEvents, ClientToServerEvents>;
 
 let socket: GameSocket | null = null;
 /** La connexion a-t-elle déjà abouti une fois ? Sépare « elle s'ouvre » de « elle est coupée ». */
 let opened = false;
+let outdated: (version: number) => void = () => {};
+
+/** Qui prévenir quand le serveur parle un protocole plus récent que cette page. */
+export function whenOutdated(listener: (version: number) => void): void {
+  outdated = listener;
+}
+
+/** Ce qu'on présente à la poignée de main : qui l'on est, et quel protocole on parle. */
+const introduction = (token: string) => ({ token, v: PROTOCOL_VERSION });
 
 /**
  * La connexion temps réel, unique pour toute l'application.
@@ -19,7 +34,7 @@ let opened = false;
  */
 export function connectSocket(token: string, restart = false): GameSocket {
   if (socket) {
-    socket.auth = { token };
+    socket.auth = introduction(token);
     if (restart) socket.disconnect();
     // `active` : ouverte ou en train de s'ouvrir. Insister pendant l'ouverture
     // présente le jeton deux fois, et le serveur raccroche au nez du second.
@@ -27,7 +42,7 @@ export function connectSocket(token: string, restart = false): GameSocket {
     return socket;
   }
   const created: GameSocket = io({
-    auth: { token },
+    auth: introduction(token),
     transports: ['websocket', 'polling'],
     // Un téléphone qui change de réseau doit réessayer sans se décourager :
     // c'est la situation normale, pas une panne.
@@ -50,6 +65,7 @@ export function connectSocket(token: string, restart = false): GameSocket {
   created.on('disconnect', () => {
     created.sendBuffer = [];
   });
+  created.on('app:outdated', ({ version }) => outdated(version));
   socket = created;
   return created;
 }

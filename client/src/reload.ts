@@ -26,6 +26,33 @@ export function reloadOnce(): boolean {
   return true;
 }
 
+const SOUGHT = 'zapzap.soughtVersion';
+
+/** A-t-on déjà rechargé pour ce protocole ? Sans moyen de s'en souvenir, c'est oui : rien n'arrêterait la boucle. */
+export function alreadySought(version: number): boolean {
+  try {
+    return Number(sessionStorage.getItem(SOUGHT)) >= version;
+  } catch {
+    return true;
+  }
+}
+
+/**
+ * Recharger pour obtenir ce protocole-là, une fois et jamais deux.
+ *
+ * La page peut revenir aussi ancienne qu'avant, si un intermédiaire l'a gardée :
+ * on joue alors avec elle.
+ */
+export function reloadFor(version: number): void {
+  if (navigator.onLine === false || alreadySought(version)) return;
+  try {
+    sessionStorage.setItem(SOUGHT, String(version));
+  } catch {
+    return;
+  }
+  window.location.reload();
+}
+
 /**
  * Un écran chargé à la demande, dont le fichier peut avoir disparu.
  *

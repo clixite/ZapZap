@@ -9,6 +9,7 @@ import { openDatabase, type Db } from '../../src/db/db';
 import { UsersRepo } from '../../src/db/users.repo';
 import type { Room, RoomOptions } from '../../src/rooms/Room';
 import { RoomManager } from '../../src/rooms/RoomManager';
+import type { GameServer } from '../../src/sockets/contract';
 import { registerHandlers } from '../../src/sockets/handlers';
 
 /**
@@ -21,7 +22,7 @@ export interface TestServer {
   db: Db;
   users: UsersRepo;
   rooms: RoomManager;
-  io: Server;
+  io: GameServer;
   stop: () => Promise<void>;
 }
 
@@ -29,7 +30,7 @@ export async function startServer(options: RoomOptions = {}, onGameOver?: (room:
   const db = openDatabase(':memory:');
   const users = new UsersRepo(db);
   const http = createServer(createApp(db, () => rooms));
-  const io = new Server(http, { cors: { origin: false } });
+  const io: GameServer = new Server(http, { cors: { origin: false } });
   const rooms: RoomManager = new RoomManager(io, db, { botDelayMs: 1, ...options }, onGameOver);
   registerHandlers({ io, rooms, users });
   await new Promise<void>((resolve) => http.listen(0, resolve));

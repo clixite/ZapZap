@@ -16,6 +16,7 @@ import { UsersRepo } from '../src/db/users.repo';
 import { describeError } from '../src/log';
 import { Metrics, metrics, observeSockets } from '../src/metrics';
 import { RoomManager } from '../src/rooms/RoomManager';
+import type { GameServer } from '../src/sockets/contract';
 import { registerHandlers } from '../src/sockets/handlers';
 import { killServers, startServer } from './serverProcess';
 
@@ -124,7 +125,7 @@ describe('les compteurs', () => {
     const users = new UsersRepo(db);
     users.create('u_alice', 'Alice', '⚡');
     http = createServer(createApp(db));
-    const io = new Server(http);
+    const io: GameServer = new Server(http);
     const rooms = new RoomManager(io, db, { botDelayMs: 1, turnTimeoutMs: 60_000 });
     observeSockets(io);
     registerHandlers({ io, rooms, users });

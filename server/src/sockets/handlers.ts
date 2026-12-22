@@ -1,8 +1,8 @@
-import type { Server, Socket } from 'socket.io';
 import { z } from 'zod';
 import {
   DEAL_MAX,
   DEAL_MIN,
+  PROTOCOL_VERSION,
   isBotId,
   isEmoteId,
   isGamePace,
@@ -23,6 +23,7 @@ import { normalizeCode } from '../rooms/roomCodes';
 import { ServerFullError, type RoomManager } from '../rooms/RoomManager';
 import type { Room } from '../rooms/Room';
 import { verifyToken } from '../auth/tokens';
+import type { GameServer, GameSocket, ReceivedEvent, ReceivedEvents } from './contract';
 
 /**
  * Le protocole, côté serveur.
@@ -71,6 +72,15 @@ const MESSAGES: Record<ErrorCode, string> = {
   OFFLINE: 'Pas de connexion au serveur.',
 };
 
+/** Où répondre. Le contrat le promet, le réseau pas toujours : on vérifie avant d'appeler. */
+type Reply<T = unknown> = (res: Ack<T>) => void;
+
+/** Les clients d'avant mettent l'accusé en premier, sans charge utile. */
+function split(args: unknown[]): { payload: unknown; ack: Reply } {
+  const ack = args.find((arg) => typeof arg === 'function') as Reply;
+  return { payload: args[0] === ack ? undefined : args[0], ack };
+}
+
 function fail(code: ErrorCode): Ack<never> {
   return { ok: false, error: { code, message: MESSAGES[code] } };
 }
@@ -83,18 +93,18 @@ function fail(code: ErrorCode): Ack<never> {
  * son propre code, et elle est écrite au journal — l'événement, la table, la
  * pile. Ni la charge utile, ni la main, ni le jeton, ni le pseudo.
  */
-function reply<T>(socket: Socket, event: string, ack: unknown, produce: () => Ack<T>): void {
+function reply<T>(socket: GameSocket, event: ReceivedEvent, ack: Reply<T>, produce: () => Ack<T>): void {
   let result: Ack<T>;
   try {
     result = produce();
   } catch (error) {
     if (error instanceof ServerFullError) return reply(socket, event, ack, () => fail('SERVER_FULL') as Ack<T>);
     metrics.count('exceptions');
-    const table = (socket.data.roomCode as string | undefined) ?? null;
+    const table = socket.data.roomCode ?? null;
     log('error', 'socket.handler_failed', { on: event, table, ...describeError(error) });
     result = fail('INTERNAL');
   }
-  if (typeof ack === 'function') (ack as (res: Ack<T>) => void)(result);
+  if (typeof ack === 'function') ack(result);
 }
 
 const cardIdSchema = z.string().regex(/^[SHDCX](?:[0-9]|1[0-3])$/);
@@ -115,7 +125,7 @@ const targetSchema = z.object({
 const MAX_ACTIVE_ROOMS = 5;
 
 export interface HandlerDeps {
-  io: Server;
+  io: GameServer;
   rooms: RoomManager;
   users: UsersRepo;
 }
@@ -151,7 +161,13 @@ export function registerHandlers({ io, rooms, users }: HandlerDeps): void {
   });
 
   io.on('connection', (socket) => {
-    const userId = socket.data.userId as string;
+    const { userId } = socket.data;
+    // Invitée, jamais refusée : à la mise en ligne, toutes les applications
+    // ouvertes sont anciennes, et leurs parties sont en cours.
+    const spoken: unknown = socket.handshake.auth.v;
+    if (!(typeof spoken === 'number' && spoken >= PROTOCOL_VERSION)) {
+      socket.emit('app:outdated', { version: PROTOCOL_VERSION });
+    }
     try {
       users.touch(userId);
     } catch (error) {
@@ -161,7 +177,7 @@ export function registerHandlers({ io, rooms, users }: HandlerDeps): void {
     }
 
     /** Comme `reply`, avec le seau de jetons devant : un flot d'appels est rejeté, pas traité. */
-    const limited = <T,>(event: string, ack: unknown, produce: () => Ack<T>): void =>
+    const limited = <T,>(event: ReceivedEvent, ack: Reply<T>, produce: () => Ack<T>): void =>
       reply(socket, event, ack, () => (actionLimiter.allow(userId) ? produce() : (fail('RATE_LIMITED') as Ack<T>)));
 
     /**
@@ -187,7 +203,7 @@ export function registerHandlers({ io, rooms, users }: HandlerDeps): void {
        * la nouvelle — le joueur y reste membre, il n'y a simplement plus d'œil
        * dessus, ce qui est exactement la vérité.
        */
-      const previous = socket.data.roomCode as string | undefined;
+      const previous = socket.data.roomCode;
       if (previous && previous !== room.code) rooms.get(previous)?.detach(userId, socket);
       socket.data.roomCode = room.code;
       return room;
@@ -195,7 +211,7 @@ export function registerHandlers({ io, rooms, users }: HandlerDeps): void {
 
     /** La table que l'onglet a dit regarder, si elle existe encore et qu'il y est assis. */
     const focusedRoom = (): Room | undefined => {
-      const room = rooms.get((socket.data.roomCode as string | undefined) ?? '');
+      const room = rooms.get(socket.data.roomCode ?? '');
       return room?.isMember(userId) ? room : undefined;
     };
 
@@ -223,9 +239,8 @@ export function registerHandlers({ io, rooms, users }: HandlerDeps): void {
      * change une fois à table, et un départ parti trop tôt est refusé au lieu
      * de sortir le joueur d'une partie qu'il ne visait pas.
      */
-    const leaveTable = (event: string, args: unknown[], leave: (room: Room) => Ack<object>): void => {
-      const ack = args.find((arg) => typeof arg === 'function');
-      const payload = args[0] === ack ? undefined : args[0];
+    const leaveTable = (event: 'room:leave' | 'room:forfeit', args: unknown[], leave: (room: Room) => Ack): void => {
+      const { payload, ack } = split(args);
       limited(event, ack, () => {
         let room = focusedRoom();
         if (payload !== undefined && payload !== null) {
@@ -257,13 +272,12 @@ export function registerHandlers({ io, rooms, users }: HandlerDeps): void {
      * comme toujours.
      */
     const playMove = (
-      event: string,
+      event: 'game:deal' | 'game:discard' | 'game:draw' | 'game:zap',
       args: unknown[],
       read: (payload: unknown) => GameAction | null,
       guess: () => Room | undefined = myRoom,
     ): void => {
-      const ack = args.find((arg) => typeof arg === 'function');
-      const payload = args[0] === ack ? undefined : args[0];
+      const { payload, ack } = split(args);
       limited(event, ack, () => {
         const target = targetSchema.safeParse(payload ?? {});
         if (!target.success) return fail('INVALID_PAYLOAD');
@@ -287,314 +301,298 @@ export function registerHandlers({ io, rooms, users }: HandlerDeps): void {
       return { id: user.id, pseudo: user.pseudo, avatar: user.avatar, photo: user.photo };
     };
 
-    /* -------------------------------------------------------------- */
-    /* Salon                                                           */
-    /* -------------------------------------------------------------- */
+    /*
+     * Tout le contrat, et rien que lui : un événement ajouté, retiré ou renommé
+     * dans le protocole ne compile plus ici tant qu'on n'a pas suivi.
+     */
+    const received: ReceivedEvents = {
+      /* -------------------------------------------------------------- */
+      /* Salon                                                           */
+      /* -------------------------------------------------------------- */
 
-    socket.on('room:create', (ack) =>
-      limited('room:create', ack, () => {
-        if (rooms.gamesOf(userId).length >= MAX_ACTIVE_ROOMS) return fail('TOO_MANY_ROOMS');
-        const room = focusOn(rooms.create(profile()));
-        room.attach(userId, socket);
-        return { ok: true, code: room.code };
-      }),
-    );
+      'room:create': (ack) =>
+        limited('room:create', ack, () => {
+          if (rooms.gamesOf(userId).length >= MAX_ACTIVE_ROOMS) return fail('TOO_MANY_ROOMS');
+          const room = focusOn(rooms.create(profile()));
+          room.attach(userId, socket);
+          return { ok: true, code: room.code };
+        }),
 
-    socket.on('room:join', (payload, ack) =>
-      limited('room:join', ack, () => {
-        const parsed = joinSchema.safeParse(payload);
-        if (!parsed.success) return fail('INVALID_PAYLOAD');
-        const room = rooms.get(normalizeCode(parsed.data.code));
-        if (!room) return fail('ROOM_NOT_FOUND');
+      'room:join': (payload, ack) =>
+        limited('room:join', ack, () => {
+          const parsed = joinSchema.safeParse(payload);
+          if (!parsed.success) return fail('INVALID_PAYLOAD');
+          const room = rooms.get(normalizeCode(parsed.data.code));
+          if (!room) return fail('ROOM_NOT_FOUND');
 
-        if (!room.isMember(userId)) {
-          if (room.hasExpelled(userId)) return fail('EXPELLED');
-          if (room.state.phase !== 'lobby') return fail('GAME_ALREADY_STARTED');
-          const result = room.apply({ type: 'ADD_PLAYER', player: profile() });
-          if (!result.ok) return fail(result.error);
-          room.emitEvent({ type: 'player-joined', playerId: userId, pseudo: profile().pseudo });
-        }
-        focusOn(room).attach(userId, socket);
-        return { ok: true, code: room.code };
-      }),
-    );
-
-    socket.on('room:quickMatch', (ack) =>
-      limited('room:quickMatch', ack, () => {
-        /*
-         * Une table où l'on est déjà **assis à attendre** n'est pas à quitter :
-         * y renvoyer, c'est reprendre sa place. Une partie déjà lancée, si —
-         * « partie rapide » veut dire « trouve-moi une table maintenant », et
-         * renvoyer vers un jeu en cours donnait l'impression que le bouton ne
-         * faisait rien. Les parties en cours ont leur propre liste à l'accueil.
-         */
-        const existing = focusedRoom() ?? rooms.findRoomOf(userId);
-        if (existing && existing.state.phase === 'lobby') {
-          focusOn(existing).attach(userId, socket);
-          return { ok: true, code: existing.code, created: false };
-        }
-        if (rooms.gamesOf(userId).length >= MAX_ACTIVE_ROOMS) return fail('TOO_MANY_ROOMS');
-        const { room, created } = rooms.quickMatch(profile());
-        if (!created) room.emitEvent({ type: 'player-joined', playerId: userId, pseudo: profile().pseudo });
-        focusOn(room).attach(userId, socket);
-        return { ok: true, code: room.code, created };
-      }),
-    );
-
-    socket.on('room:openTables', (ack) =>
-      reply(socket, 'room:openTables', ack, () =>
-        readLimiter.allow(userId) ? { ok: true, tables: rooms.openTables() } : fail('RATE_LIMITED'),
-      ),
-    );
-
-    socket.on('room:leave', (...args) =>
-      leaveTable('room:leave', args, (room) => {
-        room.leave(userId, socket);
-        return { ok: true };
-      }),
-    );
-
-    socket.on('room:forfeit', (...args) =>
-      leaveTable('room:forfeit', args, (room) => {
-        const result = room.forfeit(userId, socket);
-        return result.ok ? { ok: true } : fail(result.error);
-      }),
-    );
-
-    socket.on('game:away', (payload, ack) =>
-      limited('game:away', ack, () => {
-        const room = myRoom();
-        if (!room) return fail('NOT_IN_ROOM');
-        const away = (payload as { away?: unknown } | undefined)?.away;
-        if (typeof away !== 'boolean') return fail('INVALID_PAYLOAD');
-        const result = room.apply({ type: 'SET_AWAY', playerId: userId, away });
-        if (!result.ok) return fail(result.error);
-        room.emitEvent({ type: 'player-away', playerId: userId, away });
-        return { ok: true };
-      }),
-    );
-
-    socket.on('room:addBot', (ack) =>
-      limited('room:addBot', ack, () => {
-        const room = myRoom();
-        if (!room) return fail('NOT_IN_ROOM');
-        if (room.state.hostId !== userId) return fail('NOT_HOST');
-        const result = room.addBot();
-        if (!result.ok) return fail(result.error);
-        room.emitEvent({ type: 'player-joined', playerId: result.player.id, pseudo: result.player.pseudo });
-        return { ok: true, playerId: result.player.id };
-      }),
-    );
-
-    socket.on('room:removeBot', (payload, ack) =>
-      limited('room:removeBot', ack, () => {
-        const room = myRoom();
-        if (!room) return fail('NOT_IN_ROOM');
-        if (room.state.hostId !== userId) return fail('NOT_HOST');
-        const playerId = (payload as { playerId?: unknown } | undefined)?.playerId;
-        // Un robot, et rien d'autre. Sans ce contrôle, « retirer un robot »
-        // acceptait n'importe quel identifiant : l'hôte pouvait exclure un
-        // humain par la porte de service, sans passer par `room:kick` ni par
-        // l'événement qui prévient l'intéressé.
-        if (typeof playerId !== 'string' || !isBotId(playerId)) return fail('INVALID_PAYLOAD');
-        const result = room.removePlayer(playerId);
-        return result.ok ? { ok: true } : fail(result.error);
-      }),
-    );
-
-    socket.on('room:kick', (payload, ack) =>
-      limited('room:kick', ack, () => {
-        const room = myRoom();
-        if (!room) return fail('NOT_IN_ROOM');
-        if (room.state.hostId !== userId) return fail('NOT_HOST');
-        const playerId = (payload as { playerId?: unknown } | undefined)?.playerId;
-        if (typeof playerId !== 'string' || playerId === userId) return fail('INVALID_PAYLOAD');
-        // L'échec remonte tel quel : hors salon, retirer quelqu'un ne fait
-        // rien, et l'hôte doit le savoir plutôt que de croire le joueur parti.
-        const result = room.removePlayer(playerId);
-        return result.ok ? { ok: true } : fail(result.error);
-      }),
-    );
-
-    socket.on('room:rematch', (ack) =>
-      limited('room:rematch', ack, () => {
-        const room = myRoom();
-        if (!room) return fail('NOT_IN_ROOM');
-        if (!room.isMember(userId)) return fail('NOT_IN_ROOM');
-        if (room.state.phase !== 'game-over') return fail('BAD_PHASE');
-
-        /*
-         * La revanche n'appartient pas à l'hôte.
-         *
-         * Elle lui était réservée, et l'hôte est précisément celui qui ferme
-         * son onglet le premier quand la partie est finie : les quatre autres
-         * restaient devant un écran de fin avec un seul bouton, « retour à
-         * l'accueil », et devaient remonter une table et se réinviter à la
-         * main. C'est le moment où l'on perd une tablée entière.
-         *
-         * Deux qui cliquent en même temps ne font pas deux tables : la première
-         * demande retient le code sur l'ancienne table, la seconde le retrouve
-         * et rejoint. C'est ce qui rend l'ouverture sûre.
-         */
-        const existing = room.rematchCode ? rooms.get(room.rematchCode) : undefined;
-        if (existing && existing.state.phase === 'lobby') {
-          if (!existing.isMember(userId)) {
-            const joined = existing.apply({ type: 'ADD_PLAYER', player: profile() });
-            if (!joined.ok) return fail(joined.error);
-            existing.emitEvent({ type: 'player-joined', playerId: userId, pseudo: profile().pseudo });
+          if (!room.isMember(userId)) {
+            if (room.hasExpelled(userId)) return fail('EXPELLED');
+            if (room.state.phase !== 'lobby') return fail('GAME_ALREADY_STARTED');
+            const result = room.apply({ type: 'ADD_PLAYER', player: profile() });
+            if (!result.ok) return fail(result.error);
+            room.emitEvent({ type: 'player-joined', playerId: userId, pseudo: profile().pseudo });
           }
-          // L'appel est passé avant qu'il n'arrive. Son écran n'affiche que la
-          // table qu'il a demandée : sans le refaire pour lui seul, il restait
-          // devant les scores alors que la nouvelle table le comptait assis.
-          socket.emit('game:event', { type: 'rematch', code: existing.code });
-          focusOn(existing).attach(userId, socket);
-          return { ok: true, code: existing.code };
-        }
+          focusOn(room).attach(userId, socket);
+          return { ok: true, code: room.code };
+        }),
 
-        // Une toute nouvelle table, avec son ouvreur seul dedans. L'événement
-        // `rematch` est diffusé à l'ancienne : chaque client encore connecté
-        // rejoint la nouvelle de lui-même — c'est ce qui fait basculer toute
-        // la tablée sans que personne n'ait à retaper un code.
-        const next = rooms.create(profile());
-        room.rematchCode = next.code;
-        room.emitEvent({ type: 'rematch', code: next.code });
-        focusOn(next).attach(userId, socket);
-        return { ok: true, code: next.code };
-      }),
-    );
+      'room:quickMatch': (ack) =>
+        limited('room:quickMatch', ack, () => {
+          /*
+           * Une table où l'on est déjà **assis à attendre** n'est pas à quitter :
+           * y renvoyer, c'est reprendre sa place. Une partie déjà lancée, si —
+           * « partie rapide » veut dire « trouve-moi une table maintenant », et
+           * renvoyer vers un jeu en cours donnait l'impression que le bouton ne
+           * faisait rien. Les parties en cours ont leur propre liste à l'accueil.
+           */
+          const existing = focusedRoom() ?? rooms.findRoomOf(userId);
+          if (existing && existing.state.phase === 'lobby') {
+            focusOn(existing).attach(userId, socket);
+            return { ok: true, code: existing.code, created: false };
+          }
+          if (rooms.gamesOf(userId).length >= MAX_ACTIVE_ROOMS) return fail('TOO_MANY_ROOMS');
+          const { room, created } = rooms.quickMatch(profile());
+          if (!created) room.emitEvent({ type: 'player-joined', playerId: userId, pseudo: profile().pseudo });
+          focusOn(room).attach(userId, socket);
+          return { ok: true, code: room.code, created };
+        }),
 
-    /* -------------------------------------------------------------- */
-    /* Réglages de la table                                            */
-    /* -------------------------------------------------------------- */
+      'room:openTables': (ack) =>
+        reply(socket, 'room:openTables', ack, () =>
+          readLimiter.allow(userId) ? { ok: true, tables: rooms.openTables() } : fail('RATE_LIMITED'),
+        ),
 
-    socket.on('room:setVariants', (payload, ack) =>
-      limited('room:setVariants', ack, () => {
-        const room = myRoom();
-        if (!room) return fail('NOT_IN_ROOM');
-        const variants = (payload as { variants?: unknown } | undefined)?.variants;
-        if (!isZapVariants(variants)) return fail('ILLEGAL_VARIANT');
-        const result = room.apply({ type: 'SET_VARIANTS', playerId: userId, variants });
-        return result.ok ? { ok: true } : fail(result.error);
-      }),
-    );
+      'room:leave': (...args) =>
+        leaveTable('room:leave', args, (room) => {
+          room.leave(userId, socket);
+          return { ok: true };
+        }),
 
-    socket.on('room:setPace', (payload, ack) =>
-      limited('room:setPace', ack, () => {
-        const room = myRoom();
-        if (!room) return fail('NOT_IN_ROOM');
-        const pace = (payload as { pace?: unknown } | undefined)?.pace;
-        if (!isGamePace(pace)) return fail('ILLEGAL_VARIANT');
-        const result = room.apply({ type: 'SET_PACE', playerId: userId, pace });
-        return result.ok ? { ok: true } : fail(result.error);
-      }),
-    );
+      'room:forfeit': (...args) =>
+        leaveTable('room:forfeit', args, (room) => {
+          const result = room.forfeit(userId, socket);
+          return result.ok ? { ok: true } : fail(result.error);
+        }),
 
-    socket.on('room:setVisibility', (payload, ack) =>
-      limited('room:setVisibility', ack, () => {
-        const room = myRoom();
-        if (!room) return fail('NOT_IN_ROOM');
-        const visibility = (payload as { visibility?: unknown } | undefined)?.visibility;
-        if (!isVisibility(visibility)) return fail('ILLEGAL_VARIANT');
-        const result = room.apply({ type: 'SET_VISIBILITY', playerId: userId, visibility });
-        return result.ok ? { ok: true } : fail(result.error);
-      }),
-    );
+      'game:away': (payload, ack) =>
+        limited('game:away', ack, () => {
+          const room = myRoom();
+          if (!room) return fail('NOT_IN_ROOM');
+          const away = (payload as { away?: unknown } | undefined)?.away;
+          if (typeof away !== 'boolean') return fail('INVALID_PAYLOAD');
+          const result = room.apply({ type: 'SET_AWAY', playerId: userId, away });
+          if (!result.ok) return fail(result.error);
+          room.emitEvent({ type: 'player-away', playerId: userId, away });
+          return { ok: true };
+        }),
 
-    /* -------------------------------------------------------------- */
-    /* Le jeu                                                          */
-    /* -------------------------------------------------------------- */
+      'room:addBot': (ack) =>
+        limited('room:addBot', ack, () => {
+          const room = myRoom();
+          if (!room) return fail('NOT_IN_ROOM');
+          if (room.state.hostId !== userId) return fail('NOT_HOST');
+          const result = room.addBot();
+          if (!result.ok) return fail(result.error);
+          room.emitEvent({ type: 'player-joined', playerId: result.player.id, pseudo: result.player.pseudo });
+          return { ok: true, playerId: result.player.id };
+        }),
 
-    socket.on('game:start', (ack) =>
-      limited('game:start', ack, () => {
-        const room = myRoom();
-        if (!room) return fail('NOT_IN_ROOM');
-        const result = room.apply({ type: 'START_GAME', playerId: userId });
-        return result.ok ? { ok: true } : fail(result.error);
-      }),
-    );
+      'room:removeBot': (payload, ack) =>
+        limited('room:removeBot', ack, () => {
+          const room = myRoom();
+          if (!room) return fail('NOT_IN_ROOM');
+          if (room.state.hostId !== userId) return fail('NOT_HOST');
+          const playerId = (payload as { playerId?: unknown } | undefined)?.playerId;
+          // Un robot, et rien d'autre. Sans ce contrôle, « retirer un robot »
+          // acceptait n'importe quel identifiant : l'hôte pouvait exclure un
+          // humain par la porte de service, sans passer par `room:kick` ni par
+          // l'événement qui prévient l'intéressé.
+          if (typeof playerId !== 'string' || !isBotId(playerId)) return fail('INVALID_PAYLOAD');
+          const result = room.removePlayer(playerId);
+          return result.ok ? { ok: true } : fail(result.error);
+        }),
 
-    socket.on('game:deal', (...args) =>
-      playMove('game:deal', args, (payload) => {
-        const handSize = (payload as { handSize?: unknown } | undefined)?.handSize;
-        return typeof handSize === 'number' ? { type: 'DEAL', playerId: userId, handSize } : null;
-      }),
-    );
+      'room:kick': (payload, ack) =>
+        limited('room:kick', ack, () => {
+          const room = myRoom();
+          if (!room) return fail('NOT_IN_ROOM');
+          if (room.state.hostId !== userId) return fail('NOT_HOST');
+          const playerId = (payload as { playerId?: unknown } | undefined)?.playerId;
+          if (typeof playerId !== 'string' || playerId === userId) return fail('INVALID_PAYLOAD');
+          // L'échec remonte tel quel : hors salon, retirer quelqu'un ne fait
+          // rien, et l'hôte doit le savoir plutôt que de croire le joueur parti.
+          const result = room.removePlayer(playerId);
+          return result.ok ? { ok: true } : fail(result.error);
+        }),
 
-    socket.on('game:discard', (...args) =>
-      playMove('game:discard', args, (payload) => {
-        const parsed = discardSchema.safeParse(payload);
-        return parsed.success ? { type: 'DISCARD', playerId: userId, cardIds: parsed.data.cardIds } : null;
-      }),
-    );
+      'room:rematch': (ack) =>
+        limited('room:rematch', ack, () => {
+          const room = myRoom();
+          if (!room) return fail('NOT_IN_ROOM');
+          if (!room.isMember(userId)) return fail('NOT_IN_ROOM');
+          if (room.state.phase !== 'game-over') return fail('BAD_PHASE');
 
-    socket.on('game:draw', (...args) =>
-      playMove('game:draw', args, (payload) => {
-        const parsed = drawSchema.safeParse(payload);
-        return parsed.success ? { type: 'DRAW', playerId: userId, from: parsed.data } : null;
-      }),
-    );
+          /*
+           * La revanche n'appartient pas à l'hôte.
+           *
+           * Elle lui était réservée, et l'hôte est précisément celui qui ferme
+           * son onglet le premier quand la partie est finie : les quatre autres
+           * restaient devant un écran de fin avec un seul bouton, « retour à
+           * l'accueil », et devaient remonter une table et se réinviter à la
+           * main. C'est le moment où l'on perd une tablée entière.
+           *
+           * Deux qui cliquent en même temps ne font pas deux tables : la première
+           * demande retient le code sur l'ancienne table, la seconde le retrouve
+           * et rejoint. C'est ce qui rend l'ouverture sûre.
+           */
+          const existing = room.rematchCode ? rooms.get(room.rematchCode) : undefined;
+          if (existing && existing.state.phase === 'lobby') {
+            if (!existing.isMember(userId)) {
+              const joined = existing.apply({ type: 'ADD_PLAYER', player: profile() });
+              if (!joined.ok) return fail(joined.error);
+              existing.emitEvent({ type: 'player-joined', playerId: userId, pseudo: profile().pseudo });
+            }
+            // L'appel est passé avant qu'il n'arrive. Son écran n'affiche que la
+            // table qu'il a demandée : sans le refaire pour lui seul, il restait
+            // devant les scores alors que la nouvelle table le comptait assis.
+            socket.emit('game:event', { type: 'rematch', code: existing.code });
+            focusOn(existing).attach(userId, socket);
+            return { ok: true, code: existing.code };
+          }
 
-    // L'annonce et les éliminations sont diffusées par `Room.apply`, qui seul
-    // voit celles qui viennent d'arriver. Trente points si elle échoue : sans
-    // table nommée, elle ne part que de celle qu'on regarde.
-    socket.on('game:zap', (...args) =>
-      playMove('game:zap', args, () => ({ type: 'CALL_ZAP', playerId: userId }), focusedRoom),
-    );
+          // Une toute nouvelle table, avec son ouvreur seul dedans. L'événement
+          // `rematch` est diffusé à l'ancienne : chaque client encore connecté
+          // rejoint la nouvelle de lui-même — c'est ce qui fait basculer toute
+          // la tablée sans que personne n'ait à retaper un code.
+          const next = rooms.create(profile());
+          room.rematchCode = next.code;
+          room.emitEvent({ type: 'rematch', code: next.code });
+          focusOn(next).attach(userId, socket);
+          return { ok: true, code: next.code };
+        }),
 
-    socket.on('game:nextRound', (ack) =>
-      limited('game:nextRound', ack, () => {
-        const room = myRoom();
-        if (!room) return fail('NOT_IN_ROOM');
-        const result = room.apply({ type: 'NEXT_ROUND', playerId: userId });
-        return result.ok ? { ok: true } : fail(result.error);
-      }),
-    );
+      /* -------------------------------------------------------------- */
+      /* Réglages de la table                                            */
+      /* -------------------------------------------------------------- */
 
-    socket.on('game:log', (ack) =>
-      reply(socket, 'game:log', ack, () => {
-        if (!readLimiter.allow(userId)) return fail('RATE_LIMITED');
-        const room = myRoom();
-        if (!room) return fail('NOT_IN_ROOM');
-        if (!room.isMember(userId)) return fail('NOT_IN_ROOM');
-        // Journal strictement public : qui a donné, posé, ramassé, pioché à
-        // l'aveugle. Aucune main, aucune carte de la pioche.
-        return { ok: true, log: room.state.round?.log ?? [] };
-      }),
-    );
+      'room:setVariants': (payload, ack) =>
+        limited('room:setVariants', ack, () => {
+          const room = myRoom();
+          if (!room) return fail('NOT_IN_ROOM');
+          const variants = (payload as { variants?: unknown } | undefined)?.variants;
+          if (!isZapVariants(variants)) return fail('ILLEGAL_VARIANT');
+          const result = room.apply({ type: 'SET_VARIANTS', playerId: userId, variants });
+          return result.ok ? { ok: true } : fail(result.error);
+        }),
 
-    socket.on('game:emote', (payload, ack) =>
-      reply(socket, 'game:emote', ack, () => {
-        // Seau dédié, plus strict : l'émote se diffuse à toute la table sans
-        // limite naturelle de tour, c'est la seule voie de spam possible.
-        if (!emoteLimiter.allow(userId)) return fail('RATE_LIMITED');
-        const room = myRoom();
-        if (!room) return fail('NOT_IN_ROOM');
-        const emote = (payload as { emote?: unknown } | undefined)?.emote;
-        if (!isEmoteId(emote)) return fail('INVALID_PAYLOAD');
-        room.emitEvent({ type: 'emote', playerId: userId, emote });
-        return { ok: true };
-      }),
-    );
+      'room:setPace': (payload, ack) =>
+        limited('room:setPace', ack, () => {
+          const room = myRoom();
+          if (!room) return fail('NOT_IN_ROOM');
+          const pace = (payload as { pace?: unknown } | undefined)?.pace;
+          if (!isGamePace(pace)) return fail('ILLEGAL_VARIANT');
+          const result = room.apply({ type: 'SET_PACE', playerId: userId, pace });
+          return result.ok ? { ok: true } : fail(result.error);
+        }),
 
-    /* -------------------------------------------------------------- */
-    /* Profil                                                          */
-    /* -------------------------------------------------------------- */
+      'room:setVisibility': (payload, ack) =>
+        limited('room:setVisibility', ack, () => {
+          const room = myRoom();
+          if (!room) return fail('NOT_IN_ROOM');
+          const visibility = (payload as { visibility?: unknown } | undefined)?.visibility;
+          if (!isVisibility(visibility)) return fail('ILLEGAL_VARIANT');
+          const result = room.apply({ type: 'SET_VISIBILITY', playerId: userId, visibility });
+          return result.ok ? { ok: true } : fail(result.error);
+        }),
 
-    socket.on('profile:update', (payload, ack) =>
-      limited('profile:update', ack, () => {
-        const parsed = profileSchema.safeParse(payload);
-        if (!parsed.success) return fail('INVALID_PAYLOAD');
-        users.updateProfile(userId, parsed.data.pseudo, parsed.data.avatar);
-        const room = focusedRoom() ?? rooms.findRoomOf(userId);
-        room?.apply({
-          type: 'UPDATE_PROFILE',
-          playerId: userId,
-          pseudo: parsed.data.pseudo,
-          avatar: parsed.data.avatar,
-        });
-        return { ok: true };
-      }),
-    );
+      /* -------------------------------------------------------------- */
+      /* Le jeu                                                          */
+      /* -------------------------------------------------------------- */
+
+      'game:start': (ack) =>
+        limited('game:start', ack, () => {
+          const room = myRoom();
+          if (!room) return fail('NOT_IN_ROOM');
+          const result = room.apply({ type: 'START_GAME', playerId: userId });
+          return result.ok ? { ok: true } : fail(result.error);
+        }),
+
+      'game:deal': (...args) =>
+        playMove('game:deal', args, (payload) => {
+          const handSize = (payload as { handSize?: unknown } | undefined)?.handSize;
+          return typeof handSize === 'number' ? { type: 'DEAL', playerId: userId, handSize } : null;
+        }),
+
+      'game:discard': (...args) =>
+        playMove('game:discard', args, (payload) => {
+          const parsed = discardSchema.safeParse(payload);
+          return parsed.success ? { type: 'DISCARD', playerId: userId, cardIds: parsed.data.cardIds } : null;
+        }),
+
+      'game:draw': (...args) =>
+        playMove('game:draw', args, (payload) => {
+          const parsed = drawSchema.safeParse(payload);
+          return parsed.success ? { type: 'DRAW', playerId: userId, from: parsed.data } : null;
+        }),
+
+      // L'annonce et les éliminations sont diffusées par `Room.apply`, qui seul
+      // voit celles qui viennent d'arriver. Trente points si elle échoue : sans
+      // table nommée, elle ne part que de celle qu'on regarde.
+      'game:zap': (...args) =>
+        playMove('game:zap', args, () => ({ type: 'CALL_ZAP', playerId: userId }), focusedRoom),
+
+      'game:nextRound': (ack) =>
+        limited('game:nextRound', ack, () => {
+          const room = myRoom();
+          if (!room) return fail('NOT_IN_ROOM');
+          const result = room.apply({ type: 'NEXT_ROUND', playerId: userId });
+          return result.ok ? { ok: true } : fail(result.error);
+        }),
+
+      'game:log': (ack) =>
+        reply(socket, 'game:log', ack, () => {
+          if (!readLimiter.allow(userId)) return fail('RATE_LIMITED');
+          const room = myRoom();
+          if (!room) return fail('NOT_IN_ROOM');
+          if (!room.isMember(userId)) return fail('NOT_IN_ROOM');
+          // Journal strictement public : qui a donné, posé, ramassé, pioché à
+          // l'aveugle. Aucune main, aucune carte de la pioche.
+          return { ok: true, log: room.state.round?.log ?? [] };
+        }),
+
+      'game:emote': (payload, ack) =>
+        reply(socket, 'game:emote', ack, () => {
+          // Seau dédié, plus strict : l'émote se diffuse à toute la table sans
+          // limite naturelle de tour, c'est la seule voie de spam possible.
+          if (!emoteLimiter.allow(userId)) return fail('RATE_LIMITED');
+          const room = myRoom();
+          if (!room) return fail('NOT_IN_ROOM');
+          const emote = (payload as { emote?: unknown } | undefined)?.emote;
+          if (!isEmoteId(emote)) return fail('INVALID_PAYLOAD');
+          room.emitEvent({ type: 'emote', playerId: userId, emote });
+          return { ok: true };
+        }),
+
+      /* -------------------------------------------------------------- */
+      /* Profil                                                          */
+      /* -------------------------------------------------------------- */
+
+      'profile:update': (payload, ack) =>
+        limited('profile:update', ack, () => {
+          const parsed = profileSchema.safeParse(payload);
+          if (!parsed.success) return fail('INVALID_PAYLOAD');
+          users.updateProfile(userId, parsed.data.pseudo, parsed.data.avatar);
+          const room = focusedRoom() ?? rooms.findRoomOf(userId);
+          room?.apply({
+            type: 'UPDATE_PROFILE',
+            playerId: userId,
+            pseudo: parsed.data.pseudo,
+            avatar: parsed.data.avatar,
+          });
+          return { ok: true };
+        }),
+    };
+    for (const event of Object.keys(received) as ReceivedEvent[]) socket.on(event, received[event]);
 
     socket.on('disconnect', () => {
       /*
@@ -607,7 +605,7 @@ export function registerHandlers({ io, rooms, users }: HandlerDeps): void {
        * en mémoire et en base. Une soirée de parties finies suffisait à faire
        * grossir le processus sans rien qui puisse le faire redescendre.
        */
-      const code = socket.data.roomCode as string | undefined;
+      const code = socket.data.roomCode;
       if (code) rooms.get(code)?.detach(userId, socket);
     });
   });
