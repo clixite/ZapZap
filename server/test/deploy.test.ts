@@ -12,6 +12,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 const SHA = 'abcdef1234567890abcdef1234567890abcdef12';
 
+const STAMP_BEFORE = '0.8.0 · 01/01 10:00';
 let server: Server;
 let url: string;
 let world: {
@@ -50,7 +51,7 @@ beforeEach(async () => {
     }
     if (path === '/api/health') return json(world.health);
     if (path === '/api/auth/mail-status') return json({ enabled: false, provider: 'none' });
-    if (path.endsWith('.js')) return res.end(`v="${world.restarts > 0 ? world.stamp : '0.8.0 · 01/01 10:00'}"`);
+    if (path.endsWith('.js')) return res.end(`v="${world.restarts > 0 ? world.stamp : STAMP_BEFORE}"`);
     return res.end('<script src="/assets/index-abc.js"></script>');
   });
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
@@ -132,7 +133,7 @@ describe('npm run deploy', () => {
   });
 
   it('s’arrête dès que le déployeur renonce, même si l’ancienne version est revenue', async () => {
-    const failed = (at: string) => [`ZAPZAP_DEPLOY_DEBUT ${at} abcdef1`, '✗ La construction a échoué.', 'ZAPZAP_DEPLOY_ECHEC'];
+    const failed = (at: string) => ['✗ La construction a échoué.', `ZAPZAP_DEPLOY_ECHEC 2026-01-01T${at}:00Z`];
     world.log = [failed('10:00'), [...failed('10:00'), ...failed('11:00')]];
     world.health = { ...world.health, uptimeS: 0 };
     const { code, output } = await deploy();
@@ -141,8 +142,15 @@ describe('npm run deploy', () => {
   });
 
   it('ne prend pas l’échec d’un passage précédent pour le sien', async () => {
-    const old = ['ZAPZAP_DEPLOY_DEBUT 10:00 abcdef1', 'ZAPZAP_DEPLOY_ECHEC'];
+    const old = ['ZAPZAP_DEPLOY_ECHEC 2026-01-01T10:00:00Z'];
     world.log = [old, old];
+    expect((await deploy()).code).toBe(0);
+  });
+
+  it('croit le déployeur quand il n’y avait rien à changer', async () => {
+    world.stamp = STAMP_BEFORE;
+    world.health = { ...world.health, uptimeS: 9_999 };
+    world.log = [[], ['ZAPZAP_DEPLOY_OK 2026-01-01T10:00:00Z']];
     expect((await deploy()).code).toBe(0);
   });
 

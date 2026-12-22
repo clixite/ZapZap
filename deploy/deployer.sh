@@ -7,21 +7,12 @@
 #   ACTION=            met en ligne l'état de la branche (par défaut)
 #   ACTION=retour      remet la version précédente, sans rien construire
 #   ACTION=restaurer   remet la sauvegarde FICHIER ; sans FICHIER, les énumère
-#
-# Chaque passage commence par ZAPZAP_DEPLOY_DEBUT et finit par ZAPZAP_DEPLOY_OK
-# ou ZAPZAP_DEPLOY_ECHEC : c'est ce que lit scripts/deploy.mjs.
 
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 
 step() { printf '▸ %s\n' "$1"; }
-die() {
-  trap - EXIT
-  printf '✗ %s\nZAPZAP_DEPLOY_ECHEC\n' "$1" >&2
-  exit 1
-}
-# Une commande qui échoue sans passer par `die` doit se voir aussi.
-trap 'code=$?; [[ $code == 0 ]] || { echo ZAPZAP_DEPLOY_ECHEC >&2; exit "$code"; }' EXIT
+die() { printf '✗ %s\n' "$1" >&2; exit 1; }
 # shellcheck source=deploy/safeguards.sh
 source deploy/safeguards.sh
 
@@ -33,13 +24,15 @@ export NEW_DATABASE=0
 
 version() { docker run --rm --entrypoint cat "$1" BUILD_ID 2>/dev/null || echo 'version sans estampille'; }
 
-# Le serveur répond-il, base comprise ? Depuis son propre conteneur.
+# Le serveur répond-il, base comprise ? Depuis son propre conteneur. Trois
+# redémarrages d'affilée valent réponse : attendre davantage prolonge la coupure.
 healthy() {
   for _ in $(seq 1 45); do
     if docker exec zapzap node -e \
       "fetch('http://127.0.0.1:3000/api/health').then((r)=>process.exit(r.ok?0:1),()=>process.exit(1))" 2>/dev/null; then
       return 0
     fi
+    [[ "$(docker container inspect zapzap --format '{{.RestartCount}}')" -lt 3 ]] || return 1
     sleep 2
   done
   return 1
@@ -98,7 +91,6 @@ rollback() {
   put_back "$target" || die "Cette version ne répond pas. Voir deploy/INCIDENT.md."
 }
 
-echo "ZAPZAP_DEPLOY_DEBUT $(date -u +%Y-%m-%dT%H:%M:%SZ) $(git rev-parse --short HEAD) ${ACTION:-}"
 case "${ACTION:-}" in
   '' | deployer) update ;;
   retour) rollback ;;
@@ -106,4 +98,3 @@ case "${ACTION:-}" in
   *) die "Action inconnue : ${ACTION}" ;;
 esac
 step "En service : $(version "$(docker container inspect zapzap --format '{{.Image}}')")"
-echo ZAPZAP_DEPLOY_OK

@@ -92,8 +92,9 @@ info "Comptes : ${users}, tables en cours : ${rooms}, $(du -h "$file" | cut -f1)
 info "Le JWT_SECRET du .env n'est PAS dans ce fichier. Sans lui, une base restaurée"
 info "ne reconnaît plus aucun joueur : gardez-le ailleurs, séparément."
 
-# On ne fait le ménage qu'une fois la nouvelle copie en place.
-find "$BACKUP_DIR" -maxdepth 1 -name 'zapzap-*.db' -printf '%f\n' | sort -r | tail -n "+$((KEEP + 1))" \
+# On ne fait le ménage qu'une fois la nouvelle copie en place. Sans `find
+# -printf`, que l'Alpine du déployeur ne connaît pas.
+ls -1 "$BACKUP_DIR" | grep '^zapzap-.*\.db$' | sort -r | tail -n "+$((KEEP + 1))" \
   | while read -r old; do rm -f "${BACKUP_DIR}/${old}"; done
 
 echo "$file"

@@ -32,10 +32,15 @@ services:
       # Hors du volume de données : ces copies survivent à sa perte.
       - /var/backups/zapzap:/var/backups/zapzap
     entrypoint: ['sh', '-ec']
+    # scripts/deploy.mjs lit la dernière ligne ; la date la distingue de celle du
+    # passage précédent. Les délais : un miroir qui se tait figerait le déployeur
+    # sans un mot. L'image fournit déjà git et compose.
     command:
       - |
-        apk add --no-cache bash git docker-cli-compose
+        trap '[ $$? = 0 ] || echo "ZAPZAP_DEPLOY_ECHEC $$(date -u +%FT%TZ)"' EXIT
+        timeout 120 apk add --no-cache bash
         git config --global safe.directory /opt/zapzap
-        git fetch origin "$$BRANCH"
+        timeout 120 git fetch origin "$$BRANCH"
         git reset --hard "origin/$$BRANCH"
-        exec bash deploy/deployer.sh
+        bash deploy/deployer.sh
+        echo "ZAPZAP_DEPLOY_OK $$(date -u +%FT%TZ)"

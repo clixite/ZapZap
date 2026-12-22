@@ -99,14 +99,16 @@ async function deployerLog() {
 }
 
 /**
- * Le dernier passage du déployeur, depuis la ligne qui l'ouvre.
+ * Le verdict que le déployeur vient d'écrire, ou `undefined`.
  *
- * Vide avec un déployeur antérieur à deploy/deployer.sh, qui n'en écrit pas : on
- * s'en remet alors à la version servie, comme avant.
+ * Daté, il ne se confond pas avec celui du passage précédent, qui traîne encore
+ * au journal. Un déployeur antérieur à deploy/deployer.yml ne date rien : on s'en
+ * remet alors à la version servie. De même si le journal n'a pas pu être lu
+ * avant : on ne saurait pas ce qui est nouveau.
  */
-function lastRun(lines) {
-  const start = lines.findLastIndex((line) => line.includes('ZAPZAP_DEPLOY_DEBUT'));
-  return start < 0 ? [] : lines.slice(start);
+function verdict(lines, before) {
+  if (!before) return undefined;
+  return lines.findLast((line) => /ZAPZAP_DEPLOY_(OK|ECHEC) \d/.test(line) && !before.includes(line));
 }
 
 /**
@@ -138,7 +140,7 @@ async function readHealth() {
 }
 
 const before = await servedVersion();
-const [runBefore] = lastRun(await deployerLog().catch(() => []));
+const logBefore = await deployerLog().catch(() => null);
 console.log(`▸ Déploiement sur ${SITE}`);
 console.log(`  Version en place : ${before ?? 'inconnue'}`);
 
@@ -167,16 +169,17 @@ for (let tour = 1; Date.now() - started < TIMEOUT_MS; tour++) {
   // mais le serveur est plus jeune que notre demande.
   const uptime = (await readHealth())?.uptimeS;
   const log = await deployerLog().catch(() => []);
-  const run = lastRun(log);
+  const said = verdict(log, logBefore);
   // Le déployeur dit lui-même qu'il a renoncé, et dans quel état il a laissé le
   // service. Avant de conclure sur la version servie : après un retour
   // automatique, c'est l'ancienne, avec l'air d'avoir redémarré.
-  if (run.length > 0 && run[0] !== runBefore && run.some((line) => line.includes('ZAPZAP_DEPLOY_ECHEC'))) {
+  if (said?.includes('ECHEC')) {
     console.error('✗ Le déployeur a échoué. Son journal :');
-    for (const line of run.slice(-25)) console.error(`    ${line}`);
+    for (const line of log.slice(-25)) console.error(`    ${line}`);
     process.exit(1);
   }
-  replaced = Boolean(now) && (now !== before || (uptime !== undefined && uptime < elapsed));
+  // Et rien n'avait changé du tout : seul le déployeur peut dire qu'il a fini.
+  replaced = Boolean(now) && (now !== before || Boolean(said) || (uptime !== undefined && uptime < elapsed));
   if (replaced) break;
   process.stdout.write(`  ${elapsed}s — ${now === null ? 'bascule en cours' : 'toujours l’ancienne version'}\n`);
   // Un déployeur ancien ne dit pas qu'il échoue : sa dernière ligne le montre.
