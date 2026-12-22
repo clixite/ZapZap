@@ -1,5 +1,7 @@
 import { useState } from 'react';
+import { ApiFailure } from '../api';
 import { useT } from '../i18n';
+import { errorText, type ErrorKey } from '../i18n/errors';
 import { LocalePicker } from './LocalePicker';
 import { AVATAR_CHOICES, randomAvatar } from '../store/session';
 
@@ -25,7 +27,7 @@ export function SignIn({
   const [pseudo, setPseudo] = useState('');
   const [avatar, setAvatar] = useState(randomAvatar);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<ErrorKey | null>(null);
 
   return (
     <form
@@ -38,10 +40,10 @@ export function SignIn({
         try {
           await onSubmit(pseudo.trim(), avatar);
         } catch (cause) {
-          // Le message vient de l'API quand elle en a un — « trop de comptes
+          // L'API dit ce qui a manqué quand elle le sait — « trop de comptes
           // depuis cette connexion » se répare en attendant, « impossible de
           // créer le compte » non : les confondre, c'est faire abandonner.
-          setError(cause instanceof Error ? cause.message : t.signIn.failed);
+          setError(cause instanceof ApiFailure ? cause.code : 'ACCOUNT_FAILED');
         } finally {
           setBusy(false);
         }
@@ -82,7 +84,7 @@ export function SignIn({
         ))}
       </div>
 
-      {error && <p className="text-center text-sm text-danger">{error}</p>}
+      {error && <p className="text-center text-sm text-danger">{errorText(error)}</p>}
 
       <button
         type="submit"
