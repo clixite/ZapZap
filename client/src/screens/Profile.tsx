@@ -5,6 +5,7 @@ import { deleteAccount, mailEnabled, requestMagicLink, updateProfile, uploadPhot
 import { AccountCode } from '../components/AccountCode';
 import { AvatarPicker } from '../components/AvatarPicker';
 import { CardBackPicker } from '../components/CardBackPicker';
+import { Centered } from '../components/Centered';
 import { HiddenPlayers } from '../components/HiddenPlayers';
 import { LocalePicker } from '../components/LocalePicker';
 import { NotKept } from '../components/NotKept';
@@ -73,11 +74,11 @@ export function Profile({ back }: { back?: React.ReactNode }) {
 
   if (!user) {
     return (
-      <div className="flex h-full items-center justify-center px-6 text-center text-paper-300">
+      <Centered>
         <Link to="/" className="flex min-h-11 items-center px-2 underline underline-offset-4">
           {t.history.home}
         </Link>
-      </div>
+      </Centered>
     );
   }
 

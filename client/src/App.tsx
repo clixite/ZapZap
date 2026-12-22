@@ -37,7 +37,8 @@ export function App() {
   const user = useSession((s) => s.user);
   const updateReady = usePwa((s) => s.updateReady);
   const applyUpdate = usePwa((s) => s.apply);
-  const phase = useView()?.phase;
+  // La phase seule : abonnée à toute la vue, l'application se redessinait à chaque coup.
+  const phase = useGame((s) => s.serverView?.phase);
 
   const disconnected = useLasting(user !== null && !connected, 1_000);
 

@@ -6,6 +6,7 @@ import { useFocusFollow } from '../hooks/useFocusFollow';
 import { useTitle } from '../hooks/useTitle';
 import { useT } from '../i18n';
 import { Avatar } from '../components/Avatar';
+import { Centered } from '../components/Centered';
 import { Confetti } from '../components/Confetti';
 import { IconShare } from '../components/icons';
 import { PlayerSheet, othersAt } from '../components/PlayerSheet';
@@ -174,8 +175,4 @@ export function GameOver() {
       {problem && <PlayerSheet view={view} onClose={() => setProblem(false)} />}
     </div>
   );
-}
-
-function Centered({ children }: { children: React.ReactNode }) {
-  return <div className="flex h-full items-center justify-center px-6 text-center text-paper-300">{children}</div>;
 }
