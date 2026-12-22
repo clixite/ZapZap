@@ -480,6 +480,26 @@ export const it: Messages = {
     ],
   },
 
+  session: {
+    recovering: 'Stiamo ritrovando il tuo account',
+    recoveringDetail:
+      'Il server per ora non risponde, oppure sei offline. Il tuo account è al sicuro su questo dispositivo e continuiamo a riprovare da soli.',
+    retry: 'Riprova adesso',
+    linkWaiting: 'Il link non può ancora essere verificato',
+    linkWaitingDetail:
+      'Il server per ora non risponde, oppure sei offline. Tieni aperta questa pagina, continuiamo a riprovare da soli.',
+    removed: 'Sei stato rimosso dal tavolo.',
+    closed: 'Questo tavolo è stato chiuso.',
+    unknownError: 'Qualcosa non ha funzionato. Riprova.',
+    invalidEmail: 'Questo indirizzo e-mail non è valido.',
+    mailDisabled: 'L’invio di e-mail al momento non è disponibile.',
+    mailBusy: 'Troppe richieste. Riprova tra qualche minuto.',
+    crashed: 'Questa schermata si è bloccata',
+    crashedDetail:
+      'Ricarica la pagina. Se hai una partita in corso, continua sul server e ci ritorni subito.',
+    reload: 'Ricarica',
+  },
+
   verify: {
     checking: 'Verifica del link…',
     invalid: 'Link non valido o scaduto',
@@ -516,6 +536,7 @@ export const it: Messages = {
     RATE_LIMITED: 'Piano! Riprova tra un istante.',
     INVALID_TOKEN: 'Sessione scaduta, ricarica la pagina.',
     INVALID_PAYLOAD: 'Richiesta non valida.',
+    INTERNAL: 'Qualcosa è andato storto da parte nostra. Riprova.',
     OFFLINE: 'Nessuna connessione al server.',
     TIMEOUT: 'Il server non risponde.',
     TOO_MANY_ACCOUNTS: 'Sono stati appena creati molti account dalla tua connessione. Riprova tra un minuto.',

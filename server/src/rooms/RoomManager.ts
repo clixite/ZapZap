@@ -1,9 +1,18 @@
 import type { Server } from 'socket.io';
-import { isBotId, type ActiveGame, type GameState, type OpenTable, type Player } from '@zapzap/shared';
+import { isBotId, type ActiveGame, type OpenTable, type Player } from '@zapzap/shared';
 import { config } from '../config';
 import type { Db } from '../db/db';
+import { UsersRepo } from '../db/users.repo';
 import { Room, type RoomOptions } from './Room';
+import { RoomIndex } from './RoomIndex';
 import { generateCode } from './roomCodes';
+import { decodeState, encodeState } from './savedState';
+
+interface SavedRow {
+  code: string;
+  state: string;
+  updated_at: number;
+}
 
 type HostInfo = Pick<Player, 'id' | 'pseudo' | 'avatar'> & { photo?: string | null };
 
@@ -17,6 +26,7 @@ type HostInfo = Pick<Player, 'id' | 'pseudo' | 'avatar'> & { photo?: string | nu
  */
 export class RoomManager {
   private rooms = new Map<string, Room>();
+  private index = new RoomIndex();
   private sweepTimer: ReturnType<typeof setInterval>;
 
   constructor(
@@ -49,6 +59,8 @@ export class RoomManager {
   /** Tables dont l'état a changé et attend d'être écrit. */
   private dirty = new Map<string, Room>();
   private flushTimer: ReturnType<typeof setTimeout> | null = null;
+  /** Tables que la base refuse d'écrire : dit une fois au journal, pas toutes les deux secondes. */
+  private unsaved = new Set<string>();
 
   /**
    * L'état part sur le disque, mais pas à chaque coup.
@@ -65,24 +77,52 @@ export class RoomManager {
    */
   private persist(room: Room, immediate = false): void {
     if (!this.db) return;
-    if (immediate) {
-      this.dirty.delete(room.code);
-      this.write(room);
-      return;
-    }
     this.dirty.set(room.code, room);
-    if (this.flushTimer) return;
+    if (immediate) this.save([room]);
+    this.scheduleFlush();
+  }
+
+  private scheduleFlush(): void {
+    if (this.flushTimer || this.dirty.size === 0) return;
     this.flushTimer = setTimeout(() => {
       this.flushTimer = null;
       this.flush();
+      this.scheduleFlush();
     }, 2_000);
     this.flushTimer.unref?.();
   }
 
   /** Écrit tout ce qui attend. Appelé par le minuteur et à l'arrêt. */
   private flush(): void {
-    for (const room of this.dirty.values()) this.write(room);
-    this.dirty.clear();
+    this.save(this.dirty.values());
+  }
+
+  /**
+   * Écrit ces tables. Celles que le disque refuse restent en attente.
+   *
+   * Un disque plein ne doit rien arrêter d'autre que la sauvegarde : l'exception
+   * remontait jusqu'au coup qui venait d'être joué, privait la fin de partie de
+   * ses statistiques et empêchait le serveur de s'éteindre. Le journal n'a
+   * qu'une ligne par lot, et ne redit pas une table déjà signalée : ce n'est pas
+   * le moment de remplir le disque.
+   */
+  private save(rooms: Iterable<Room>): void {
+    const refused: string[] = [];
+    let reason: unknown;
+    for (const room of rooms) {
+      try {
+        this.write(room);
+        this.dirty.delete(room.code);
+        if (this.unsaved.delete(room.code)) console.log(`[room ${room.code}] enregistrée de nouveau.`);
+      } catch (error) {
+        if (!this.unsaved.has(room.code)) refused.push(room.code);
+        this.unsaved.add(room.code);
+        reason = error;
+      }
+    }
+    if (refused.length === 0) return;
+    const some = refused.slice(0, 10).join(', ') + (refused.length > 10 ? '…' : '');
+    console.error(`${refused.length} table(s) non sauvegardée(s), ${some} :`, String(reason));
   }
 
   private write(room: Room): void {
@@ -91,52 +131,87 @@ export class RoomManager {
       `INSERT INTO live_rooms (code, state, updated_at) VALUES (?, ?, ?)
        ON CONFLICT(code) DO UPDATE SET state = excluded.state, updated_at = excluded.updated_at`,
     );
-    this.writeStmt.run(room.code, JSON.stringify(room.state), room.updatedAt);
+    this.writeStmt.run(room.code, encodeState(room.state), room.updatedAt);
   }
 
   private forget(code: string): void {
-    this.db?.prepare('DELETE FROM live_rooms WHERE code = ?').run(code);
+    // Sans quoi une écriture en attente ferait renaître la table effacée.
+    this.dirty.delete(code);
+    this.unsaved.delete(code);
+    try {
+      this.db?.prepare('DELETE FROM live_rooms WHERE code = ?').run(code);
+    } catch (error) {
+      // Elle reviendra au prochain démarrage, et sera balayée à nouveau.
+      console.error(`Table ${code} non effacée :`, String(error));
+    }
   }
 
   private restore(): void {
     if (!this.db) return;
-    const rows = this.db.prepare('SELECT code, state, updated_at FROM live_rooms').all() as {
-      code: string;
-      state: string;
-      updated_at: number;
-    }[];
+    const users = new UsersRepo(this.db);
+    const rows = this.db.prepare('SELECT code, state, updated_at FROM live_rooms').all() as SavedRow[];
 
     for (const row of rows) {
-      let state: GameState;
+      let room: Room | undefined;
       try {
-        state = JSON.parse(row.state) as GameState;
-      } catch {
-        // Un état illisible vient d'une version antérieure du format : on
-        // l'oublie plutôt que de faire échouer tout le démarrage.
-        this.forget(row.code);
-        continue;
-      }
-      const host = state.players.find((p) => p.id === state.hostId) ?? state.players[0];
-      if (!host) {
-        this.forget(row.code);
-        continue;
-      }
-      const room = new Room(this.io, state.code, host, this.callbacks(), this.roomOptions, state);
-      room.updatedAt = row.updated_at;
-      // Personne n'est connecté au redémarrage : l'état persisté peut affirmer
-      // le contraire, il faut le remettre d'équerre avant la première diffusion.
-      for (const player of state.players) {
-        if (!isBotId(player.id) && player.connected) {
-          room.apply({ type: 'SET_CONNECTED', playerId: player.id, connected: false });
+        const state = decodeState(row.state);
+        const host = state.players.find((p) => p.id === state.hostId) ?? state.players[0];
+        if (!host) {
+          this.forget(row.code);
+          continue;
         }
+        // La photo se reprend du compte, pas de la sauvegarde : une version
+        // antérieure y écrivait l'image entière, et le joueur a pu en changer —
+        // ou supprimer son compte — pendant que le serveur était arrêté.
+        for (const player of state.players) {
+          if (!isBotId(player.id)) player.photo = users.get(player.id)?.photo ?? null;
+        }
+        room = new Room(this.io, state.code, host, this.callbacks(), this.roomOptions, state);
+        room.updatedAt = row.updated_at;
+        // Personne n'est connecté au redémarrage : l'état persisté peut affirmer
+        // le contraire, il faut le remettre d'équerre avant la première diffusion.
+        for (const player of state.players) {
+          if (!isBotId(player.id) && player.connected) {
+            room.apply({ type: 'SET_CONNECTED', playerId: player.id, connected: false });
+          }
+        }
+        // Une table reprise s'est déjà annoncée par `onChanged` : elle est indexée.
+        this.rooms.set(room.code, room);
+      } catch (error) {
+        // Une table qu'on ne sait pas relire ne doit pas empêcher les autres de
+        // revenir — c'est arrivé jusqu'au refus de démarrer.
+        if (room) {
+          room.dispose();
+          this.index.delete(room);
+          this.dirty.delete(room.code);
+        }
+        this.setAside(row, error instanceof Error ? error.message : String(error));
       }
-      this.rooms.set(room.code, room);
+    }
+  }
+
+  /** Range une partie illisible hors du chemin, sans rien en perdre. */
+  private setAside(row: SavedRow, reason: string): void {
+    console.error(`Table ${row.code} illisible, mise de côté : ${reason}`);
+    try {
+      this.db?.transaction(() => {
+        this.db
+          ?.prepare('INSERT INTO live_rooms_aside (code, state, updated_at, reason, aside_at) VALUES (?, ?, ?, ?, ?)')
+          .run(row.code, row.state, row.updated_at, reason, Date.now());
+        this.db?.prepare('DELETE FROM live_rooms WHERE code = ?').run(row.code);
+      })();
+    } catch (error) {
+      // Elle reste où elle est : on la retrouvera au prochain démarrage.
+      console.error(`Table ${row.code} non rangée :`, String(error));
     }
   }
 
   private callbacks() {
     return {
-      onChanged: (room: Room) => this.persist(room),
+      onChanged: (room: Room) => {
+        this.index.update(room);
+        this.persist(room);
+      },
       onGameOver: (room: Room) => {
         // Fin de partie : on écrit tout de suite, c'est l'état qu'on ne veut
         // perdre sous aucun prétexte.
@@ -176,6 +251,7 @@ export class RoomManager {
     const code = generateCode((c) => this.rooms.has(c));
     const room = new Room(this.io, code, host, this.callbacks(), this.roomOptions);
     this.rooms.set(code, room);
+    this.index.update(room);
     this.persist(room);
     return room;
   }
@@ -192,27 +268,38 @@ export class RoomManager {
    * l'écran de fin : il faut pouvoir retrouver cette table-là.
    */
   findRoomOf(userId: string): Room | undefined {
-    for (const room of this.rooms.values()) {
-      if (room.isMember(userId)) return room;
-    }
-    return undefined;
+    return this.index.roomsOf(userId)[0];
   }
 
   remove(code: string, reason: string): void {
     const room = this.rooms.get(code);
     if (!room) return;
     room.close(reason);
-    this.rooms.delete(code);
-    this.forget(code);
+    this.drop(room);
+  }
+
+  /**
+   * Oublie une table partout où elle est connue.
+   *
+   * L'écriture groupée en fait partie : une table fermée dans les deux secondes
+   * qui suivent son dernier changement attendait encore d'être écrite, et le
+   * minuteur la remettait en base juste après qu'on l'en avait effacée. Elle
+   * revenait alors au redémarrage suivant.
+   */
+  private drop(room: Room): void {
+    this.rooms.delete(room.code);
+    this.index.delete(room);
+    this.dirty.delete(room.code);
+    this.forget(room.code);
   }
 
   /** Les tables où ce joueur est assis, et lesquelles l'attendent. */
   gamesOf(userId: string): ActiveGame[] {
     const games: ActiveGame[] = [];
-    for (const room of this.rooms.values()) {
+    for (const room of this.index.roomsOf(userId)) {
       const state = room.state;
-      if (state.phase === 'game-over' || !room.isMember(userId)) continue;
-      const me = state.players.find((p) => p.id === userId)!;
+      const me = state.players.find((p) => p.id === userId);
+      if (state.phase === 'game-over' || !me) continue;
 
       const round = state.round;
       const pendingSeat =
@@ -235,35 +322,28 @@ export class RoomManager {
     return games.sort((a, b) => Number(b.myTurn) - Number(a.myTurn) || b.updatedAt - a.updatedAt);
   }
 
+  /**
+   * Le profil a changé ailleurs qu'à table : toutes ses tables l'apprennent.
+   *
+   * Rien n'est rediffusé à celles qui affichent déjà la bonne identité.
+   */
+  profileChanged(user: HostInfo): void {
+    const { id: playerId, pseudo, avatar, photo = null } = user;
+    for (const room of this.index.roomsOf(playerId)) {
+      const me = room.state.players.find((p) => p.id === playerId);
+      if (!me || (me.pseudo === pseudo && me.avatar === avatar && (me.photo ?? null) === photo)) continue;
+      room.apply({ type: 'UPDATE_PROFILE', playerId, pseudo, avatar, photo });
+    }
+  }
+
   /* ---------------------------------------------------------------- */
   /* Tables publiques                                                  */
   /* ---------------------------------------------------------------- */
 
-  /**
-   * Une table joignable par n'importe qui : publique, au salon, pas pleine — et
-   * où quelqu'un attend vraiment.
-   *
-   * Un joueur parti sans fermer garde son siège le temps du délai de grâce. Sa
-   * table a l'air ouverte, mais y envoyer le suivant l'assoit en face d'un hôte
-   * absent, sans rien pour lancer la partie.
-   */
-  private isOpen(room: Room): boolean {
-    const state = room.state;
-    return (
-      state.visibility === 'public' &&
-      state.phase === 'lobby' &&
-      state.players.length < state.maxPlayers &&
-      state.players.some((p) => p.connected && !isBotId(p.id))
-    );
-  }
-
   openTables(): OpenTable[] {
-    const tables: OpenTable[] = [];
-    for (const room of this.rooms.values()) {
-      if (!this.isOpen(room)) continue;
-      const state = room.state;
+    const tables = this.index.openRooms().map(({ state }): OpenTable => {
       const host = state.players.find((p) => p.id === state.hostId);
-      tables.push({
+      return {
         code: state.code,
         hostPseudo: host?.pseudo ?? '?',
         hostAvatar: host?.avatar ?? '⚡',
@@ -272,8 +352,8 @@ export class RoomManager {
         variants: state.variants,
         pace: state.pace,
         createdAt: state.createdAt,
-      });
-    }
+      };
+    });
     // La plus remplie d'abord : on complète une table plutôt que d'en semer.
     return tables.sort((a, b) => b.playersCount - a.playersCount || a.createdAt - b.createdAt);
   }
@@ -303,7 +383,8 @@ export class RoomManager {
   /* ---------------------------------------------------------------- */
 
   sweep(now = Date.now()): void {
-    for (const [code, room] of this.rooms) {
+    for (const room of this.rooms.values()) {
+      room.checkStalled(now);
       if (room.connectedCount() > 0) continue;
       // Une partie asynchrone est vide par nature : la fermer parce que
       // personne n'est en ligne serait exactement l'inverse du mode.
@@ -311,20 +392,19 @@ export class RoomManager {
       const finished = room.state.phase === 'game-over';
       if (finished || now - room.updatedAt > idleMs) {
         room.dispose();
-        this.rooms.delete(code);
-        this.forget(code);
+        this.drop(room);
       }
     }
   }
 
   stop(): void {
     clearInterval(this.sweepTimer);
-    if (this.flushTimer) clearTimeout(this.flushTimer);
-    this.flushTimer = null;
     // Rien ne doit rester en attente d'écriture quand le processus s'arrête :
     // c'est le seul moment où le regroupement pourrait coûter une partie.
     this.flush();
+    this.dirty.clear();
     for (const room of this.rooms.values()) room.dispose();
     this.rooms.clear();
+    this.index.clear();
   }
 }

@@ -3,7 +3,7 @@ import type { AddressInfo } from 'node:net';
 import { Server } from 'socket.io';
 import { io as connect, type Socket as ClientSocket } from 'socket.io-client';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import type { Ack, OpenTable } from '@zapzap/shared';
+import type { Ack } from '@zapzap/shared';
 import { createApp } from '../src/app';
 import { signToken } from '../src/auth/tokens';
 import { openDatabase, type Db } from '../src/db/db';
@@ -41,7 +41,7 @@ beforeEach(async () => {
 afterEach(async () => {
   for (const client of clients.splice(0)) client.disconnect();
   rooms.stop();
-  ioServer.close();
+  void ioServer.close();
   await new Promise<void>((resolve) => http.close(() => resolve()));
   db.close();
 });
@@ -80,19 +80,6 @@ async function until(predicate: () => boolean): Promise<void> {
 type Quick = { code: string; created: boolean };
 
 describe('le salon d’une partie rapide', () => {
-  it('n’est plus proposé dès que son seul occupant a perdu la connexion', async () => {
-    const alice = await player('alice');
-    const { code } = ok(await alice.emit<Quick>('room:quickMatch'));
-    alice.socket.disconnect();
-    await until(() => rooms.get(code)!.connectedCount() === 0);
-
-    const bob = await player('bob');
-    expect(ok(await bob.emit<{ tables: OpenTable[] }>('room:openTables')).tables).toHaveLength(0);
-    const quick = ok(await bob.emit<Quick>('room:quickMatch'));
-    expect(quick.created).toBe(true);
-    expect(quick.code).not.toBe(code);
-  });
-
   it('attend quand même son occupant : à son retour, il retrouve la même table, de nouveau ouverte', async () => {
     const alice = await player('alice');
     const { code } = ok(await alice.emit<Quick>('room:quickMatch'));

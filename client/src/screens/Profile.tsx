@@ -40,6 +40,8 @@ export function Profile({ back }: { back?: React.ReactNode }) {
     if (user.avatar !== avatar) setAvatar(user.avatar);
   }
   const [saved, setSaved] = useState(false);
+  /** Ce qui n'a pas abouti : le bouton concerné le dit, au lieu de ne rien faire. */
+  const [failed, setFailed] = useState<'save' | 'delete' | null>(null);
   const [email, setEmail] = useState('');
   const [mailState, setMailState] = useState<'idle' | 'sending' | 'sent' | string>('idle');
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -64,7 +66,7 @@ export function Profile({ back }: { back?: React.ReactNode }) {
     return (
       <div className="flex h-full items-center justify-center px-6 text-center text-paper-300">
         <Link to="/" className="underline underline-offset-4">
-          {t.table.backHome}
+          {t.history.home}
         </Link>
       </div>
     );
@@ -72,6 +74,7 @@ export function Profile({ back }: { back?: React.ReactNode }) {
 
   const save = async () => {
     const updated = await updateProfile(pseudo.trim() || user.pseudo, avatar);
+    setFailed(updated ? null : 'save');
     if (updated) {
       setUser(updated);
       setSaved(true);
@@ -103,6 +106,7 @@ export function Profile({ back }: { back?: React.ReactNode }) {
       return;
     }
     if (await deleteAccount()) location.assign('/');
+    else setFailed('delete');
   };
 
   return (
@@ -195,6 +199,7 @@ export function Profile({ back }: { back?: React.ReactNode }) {
         >
           {saved ? t.profile.saved : t.profile.save}
         </button>
+        {failed === 'save' && <Failed />}
       </section>
 
       {(canMail !== false || user.email) && (
@@ -257,6 +262,7 @@ export function Profile({ back }: { back?: React.ReactNode }) {
         >
           {confirmDelete ? t.profile.confirmDeleteFinal : t.profile.danger}
         </button>
+        {failed === 'delete' && <Failed />}
         {confirmDelete && (
           <button
             type="button"
@@ -268,5 +274,14 @@ export function Profile({ back }: { back?: React.ReactNode }) {
         )}
       </section>
     </div>
+  );
+}
+
+function Failed() {
+  const t = useT();
+  return (
+    <p role="alert" className="text-center text-sm text-danger">
+      {t.session.unknownError}
+    </p>
   );
 }

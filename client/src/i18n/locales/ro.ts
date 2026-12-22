@@ -477,6 +477,25 @@ export const ro: Messages = {
     ],
   },
 
+  session: {
+    recovering: 'Îți regăsim contul',
+    recoveringDetail:
+      'Serverul nu răspunde momentan sau nu ai conexiune. Contul tău e păstrat pe acest dispozitiv, iar noi încercăm singuri în continuare.',
+    retry: 'Încearcă acum',
+    linkWaiting: 'Linkul nu poate fi verificat încă',
+    linkWaitingDetail:
+      'Serverul nu răspunde momentan sau nu ai conexiune. Lasă pagina deschisă, încercăm singuri în continuare.',
+    removed: 'Ai fost scos de la masă.',
+    closed: 'Această masă a fost închisă.',
+    unknownError: 'Ceva nu a mers. Încearcă din nou.',
+    invalidEmail: 'Această adresă de e-mail nu e validă.',
+    mailDisabled: 'Trimiterea de e-mailuri nu e disponibilă momentan.',
+    mailBusy: 'Prea multe cereri. Încearcă peste câteva minute.',
+    crashed: 'Ecranul s-a blocat',
+    crashedDetail: 'Reîncarcă pagina. Dacă ești într-un joc, el continuă pe server și revii imediat la el.',
+    reload: 'Reîncarcă',
+  },
+
   verify: {
     checking: 'Se verifică linkul…',
     invalid: 'Link invalid sau expirat',
@@ -513,6 +532,7 @@ export const ro: Messages = {
     RATE_LIMITED: 'Încet! Încearcă peste o clipă.',
     INVALID_TOKEN: 'Sesiune expirată, reîncarcă pagina.',
     INVALID_PAYLOAD: 'Cerere nevalidă.',
+    INTERNAL: 'Ceva n-a mers la noi. Încearcă din nou.',
     OFFLINE: 'Nicio conexiune la server.',
     TIMEOUT: 'Serverul nu răspunde.',
     TOO_MANY_ACCOUNTS: 'Tocmai s-au creat multe conturi de pe conexiunea ta. Încearcă peste un minut.',

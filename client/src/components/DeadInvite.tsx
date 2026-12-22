@@ -13,13 +13,13 @@ import type { InviteStatus } from '../invite';
 export function DeadInvite({
   code,
   status,
-  message,
+  reason,
   onRetry,
 }: {
   code: string;
   status: InviteStatus | null;
-  /** Ce que le serveur a répondu, quand la raison n'est pas l'une des trois. */
-  message?: string;
+  /** Ce que le serveur a répondu, quand ce n'est pas l'une des trois raisons. */
+  reason?: string;
   onRetry: () => void;
 }) {
   const t = useT();
@@ -31,7 +31,7 @@ export function DeadInvite({
         ? [p.inviteFull(code), p.inviteFullDetail]
         : status === 'started'
           ? [p.inviteStarted(code), p.inviteStartedDetail]
-          : [message ?? p.inviteUnknown(code), null];
+          : [reason ?? p.inviteUnknown(code), null];
 
   return (
     <div className="flex flex-col gap-3 text-center">

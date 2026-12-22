@@ -6,6 +6,7 @@ import { IconBolt } from '../components/icons';
 import { InstallPrompt } from '../components/InstallPrompt';
 import { SignIn } from '../components/SignIn';
 import { useT } from '../i18n';
+import { errorText } from '../i18n/errors';
 import { CODE_LENGTH, readCode } from '../invite';
 import { request } from '../socket';
 import { useGame } from '../store/game';
@@ -43,7 +44,12 @@ export function Home() {
   const clear = useGame((s) => s.clear);
   const [busy, setBusy] = useState(false);
   const [code, setCode] = useState('');
-  const [error, setError] = useState<string | null>(null);
+  // Exclu d'une table, on arrive ici : c'est le seul endroit où le dire, et le
+  // ménage de l'effet ci-dessous l'effacerait avant qu'on l'ait lu.
+  const [error, setError] = useState<string | null>(() => {
+    const { denied, error: why } = useGame.getState();
+    return denied ? why : null;
+  });
   /** Le refus porte sur le code tapé : il se dit sous le champ, et le désigne. */
   const [codeRefused, setCodeRefused] = useState(false);
   const codeField = useRef<HTMLInputElement>(null);
@@ -80,7 +86,7 @@ export function Home() {
      */
     let timer: ReturnType<typeof setInterval> | null = null;
     const start = () => {
-      if (timer === null) timer = setInterval(refresh, 5_000);
+      if (timer === null) timer = setInterval(() => void refresh(), 5_000);
     };
     const stop = () => {
       if (timer !== null) clearInterval(timer);
@@ -134,7 +140,7 @@ export function Home() {
       setError(null);
       const ack = await request<{ code: string; created?: boolean }>(event);
       setBusy(false);
-      if (!ack.ok) return setError(ack.error.message);
+      if (!ack.ok) return setError(errorText(ack.error.code));
       /*
        * « Jouer maintenant » doit faire jouer.
        *
@@ -187,13 +193,13 @@ export function Home() {
     const created = await request<{ code: string }>('room:create');
     if (!created.ok) {
       setBusy(false);
-      return setError(created.error.message);
+      return setError(errorText(created.error.code));
     }
     for (let i = 0; i < 2; i++) {
       const bot = await request('room:addBot');
       if (!bot.ok) {
         setBusy(false);
-        return setError(bot.error.message);
+        return setError(errorText(bot.error.code));
       }
     }
     const start = await request('game:start');
@@ -201,7 +207,7 @@ export function Home() {
     // Si le coup d'envoi échoue, le salon existe : on y va, l'hôte finira à la
     // main plutôt que de se retrouver devant un message sans issue.
     if (!start.ok) {
-      setError(start.error.message);
+      setError(errorText(start.error.code));
       return navigate(`/salon/${created.code}`);
     }
     navigate(`/table/${created.code}`);
@@ -212,7 +218,7 @@ export function Home() {
     setError(null);
     const ack = await request<{ code: string }>('room:join', { code: raw });
     setBusy(false);
-    if (!ack.ok) return setError(ack.error.message);
+    if (!ack.ok) return setError(errorText(ack.error.code));
     navigate(`/salon/${ack.code}`);
   };
 

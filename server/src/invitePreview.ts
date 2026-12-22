@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import express, { type Router } from 'express';
 import type { GameState } from '@zapzap/shared';
 import { config } from './config';
-import { RateLimiter } from './rateLimit';
+import { RateLimiter, addressKey } from './rateLimit';
 import { isRoomCode, normalizeCode } from './rooms/roomCodes';
 
 /**
@@ -183,26 +183,27 @@ export function inviteRoutes(
    * avatar, c'est la pire première impression possible.
    */
   router.get('/api/invite/:code', (req, res) => {
-    res.set('Cache-Control', 'no-store');
-    if (!asks.allow(req.ip ?? 'unknown')) {
+    if (!asks.allow(addressKey(req.ip))) {
       res.status(429).json({ error: 'RATE_LIMITED' });
       return;
     }
     res.json({ status: statusOf(getRooms(), normalizeCode(req.params.code)) });
   });
 
-  router.get('/j/:code', async (req, res, next) => {
-    // Relu à chaque fois : un en-tête gardé d'avant une compilation nommerait
-    // des fichiers qui n'existent plus. Client absent : au suivant de répondre.
-    const html = await readFile(join(dist, 'index.html'), 'utf8').catch(() => null);
-    if (html === null) return next();
-
+  router.get('/j/:code', (req, res, next) => {
     const code = normalizeCode(req.params.code);
     const lang = typeof req.query.l === 'string' && Object.hasOwn(WORDS, req.query.l) ? req.query.l : 'fr';
     // Trop de demandes : la page s'ouvre quand même, elle cesse seulement de
     // dire quels codes existent.
-    const open = previews.allow(req.ip ?? 'unknown') && statusOf(getRooms(), code) === 'open';
-    res.set('Cache-Control', 'no-cache').type('html').send(withPreview(html, site, lang, open ? code : null));
+    const open = previews.allow(addressKey(req.ip)) && statusOf(getRooms(), code) === 'open';
+    // Relue à chaque fois : gardée d'avant une mise en ligne, elle nommerait des
+    // fichiers qui n'existent plus.
+    readFile(join(dist, 'index.html'), 'utf8')
+      .then((html) => {
+        res.set('Cache-Control', 'no-cache').type('html').send(withPreview(html, site, lang, open ? code : null));
+      })
+      // Un aperçu manqué ne ferme pas la porte : la page ordinaire suit.
+      .catch(() => next());
   });
 
   return router;

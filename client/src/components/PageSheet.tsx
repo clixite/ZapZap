@@ -48,7 +48,7 @@ export function usePageSheet(onClosed?: () => void): { page: SheetPage | null; o
 export function PageSheet({ page, view }: { page: SheetPage; view: GameView }) {
   const t = useT();
   const navigate = useNavigate();
-  const close = useCallback(() => navigate(-1), [navigate]);
+  const close = useCallback(() => void navigate(-1), [navigate]);
   const panel = useModal<HTMLDivElement>(close);
 
   const seat = view.players.find((p) => p.id === view.you);

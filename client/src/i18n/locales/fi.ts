@@ -480,6 +480,26 @@ export const fi: Messages = {
     ],
   },
 
+  session: {
+    recovering: 'Etsitään tiliäsi',
+    recoveringDetail:
+      'Palvelin ei juuri nyt vastaa, tai olet offline-tilassa. Tilisi on tallessa tällä laitteella, ja yritämme itse uudelleen.',
+    retry: 'Yritä heti uudelleen',
+    linkWaiting: 'Linkkiä ei voi vielä tarkistaa',
+    linkWaitingDetail:
+      'Palvelin ei juuri nyt vastaa, tai olet offline-tilassa. Pidä tämä sivu auki, yritämme itse uudelleen.',
+    removed: 'Sinut poistettiin pöydästä.',
+    closed: 'Tämä pöytä on suljettu.',
+    unknownError: 'Jokin meni pieleen. Yritä uudelleen.',
+    invalidEmail: 'Tämä sähköpostiosoite ei kelpaa.',
+    mailDisabled: 'Sähköpostien lähetys ei ole juuri nyt käytössä.',
+    mailBusy: 'Liian monta pyyntöä. Yritä muutaman minuutin päästä.',
+    crashed: 'Tämä näkymä pysähtyi',
+    crashedDetail:
+      'Lataa sivu uudelleen. Jos peli on kesken, se jatkuu palvelimella ja pääset heti takaisin mukaan.',
+    reload: 'Lataa uudelleen',
+  },
+
   verify: {
     checking: 'Tarkistetaan linkkiä…',
     invalid: 'Virheellinen tai vanhentunut linkki',
@@ -516,6 +536,7 @@ export const fi: Messages = {
     RATE_LIMITED: 'Rauhassa! Yritä hetken päästä.',
     INVALID_TOKEN: 'Istunto vanhentui, lataa sivu uudelleen.',
     INVALID_PAYLOAD: 'Virheellinen pyyntö.',
+    INTERNAL: 'Meillä meni jokin vikaan. Yritä uudelleen.',
     OFFLINE: 'Ei yhteyttä palvelimeen.',
     TIMEOUT: 'Palvelin ei vastaa.',
     TOO_MANY_ACCOUNTS: 'Yhteydestäsi luotiin juuri monta tiliä. Yritä minuutin päästä.',

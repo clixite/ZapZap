@@ -1,12 +1,15 @@
-import { Suspense, lazy, useEffect } from 'react';
-import { Navigate, Route, BrowserRouter as Router, Routes, useParams } from 'react-router-dom';
+import { Suspense, useEffect, useState } from 'react';
+import { Navigate, Route, BrowserRouter as Router, Routes, useLocation, useParams } from 'react-router-dom';
+import { ErrorBoundary } from './components/ErrorBoundary';
+import { Reconnecting } from './components/Reconnecting';
 import { SignIn } from './components/SignIn';
 import { useT } from './i18n';
-import { isLaunching, usePwa } from './pwa';
+import { usePwa } from './pwa';
+import { inRound, lazyScreen, mayReload } from './reload';
 import { Home } from './screens/Home';
 import { Lobby } from './screens/Lobby';
 import { Table } from './screens/Table';
-import { useView } from './store/game';
+import { useGame, useView } from './store/game';
 import { useSession } from './store/session';
 
 /*
@@ -17,11 +20,12 @@ import { useSession } from './store/session';
  * partie, vérification d'e-mail — ne sont visités qu'occasionnellement et
  * n'ont aucune raison de retarder l'affichage du jeu.
  */
-const GameOver = lazy(() => import('./screens/GameOver').then((m) => ({ default: m.GameOver })));
-const History = lazy(() => import('./screens/History').then((m) => ({ default: m.History })));
-const Profile = lazy(() => import('./screens/Profile').then((m) => ({ default: m.Profile })));
-const Rules = lazy(() => import('./screens/Rules').then((m) => ({ default: m.Rules })));
-const VerifyEmail = lazy(() => import('./screens/VerifyEmail').then((m) => ({ default: m.VerifyEmail })));
+const loadGameOver = () => import('./screens/GameOver').then((m) => ({ default: m.GameOver }));
+const GameOver = lazyScreen(loadGameOver);
+const History = lazyScreen(() => import('./screens/History').then((m) => ({ default: m.History })));
+const Profile = lazyScreen(() => import('./screens/Profile').then((m) => ({ default: m.Profile })));
+const Rules = lazyScreen(() => import('./screens/Rules').then((m) => ({ default: m.Rules })));
+const VerifyEmail = lazyScreen(() => import('./screens/VerifyEmail').then((m) => ({ default: m.VerifyEmail })));
 
 export function App() {
   const t = useT();
@@ -30,14 +34,11 @@ export function App() {
   const user = useSession((s) => s.user);
   const updateReady = usePwa((s) => s.updateReady);
   const applyUpdate = usePwa((s) => s.apply);
-  // La mise à jour attend la fin de la manche : recharger en plein tour ferait
-  // perdre la sélection de cartes et le tour de jeu.
-  const view = useView();
-  const inGame = view !== null && view.phase !== 'lobby' && view.phase !== 'game-over';
+  const phase = useView()?.phase;
 
-  useEffect(() => {
-    void restore();
-  }, [restore]);
+  const disconnected = useLasting(user !== null && !connected, 1_000);
+
+  useEffect(() => restore(), [restore]);
 
   /*
    * La nouvelle version s'installe d'elle-même.
@@ -47,16 +48,12 @@ export function App() {
    * versions anciennes chez ceux qui répondent non, ou qui ne lisent pas le
    * bandeau.
    *
-   * **Au lancement, c'est sans condition** : c'est précisément le moment où l'on
-   * veut la certitude de tourner sur la dernière version, et il n'y a rien à
-   * perdre — pas de sélection de cartes en cours, pas de tour entamé. Passé les
-   * premières secondes, la prudence revient : une version qui arrive en pleine
-   * manche attend la fin de la partie, et cet effet se redéclenche quand
-   * `inGame` retombe.
+   * **Quand**, c'est `mayReload` qui le dit : tout de suite au lancement ou hors
+   * d'une manche ; sinon au décompte, qui rejoue cet effet en changeant la phase.
    */
   useEffect(() => {
-    if (updateReady && (isLaunching() || !inGame)) applyUpdate();
-  }, [updateReady, inGame, applyUpdate]);
+    if (updateReady && mayReload(phase)) applyUpdate();
+  }, [updateReady, phase, applyUpdate]);
 
   return (
     <Router>
@@ -64,8 +61,11 @@ export function App() {
         La perte de connexion est signalée en permanence plutôt qu'en fugace :
         sur un téléphone qui change de réseau, le joueur doit comprendre
         pourquoi ses coups ne partent pas, sans avoir à deviner.
+
+        Une seconde de patience, pourtant : l'accueil s'ouvre avant que la
+        connexion ne soit faite, et le bandeau clignoterait à chaque lancement.
       */}
-      {user && !connected && (
+      {disconnected && (
         <div
           className="fixed inset-x-0 top-0 z-50 bg-flash-400 py-1 text-center text-xs font-medium text-storm-950"
           role="status"
@@ -74,10 +74,10 @@ export function App() {
         </div>
       )}
       {/*
-        En pleine partie, la version prête ne s'installe pas : on la signale, et
+        En pleine manche, la version prête ne s'installe pas : on la signale, et
         celui qui préfère ne pas attendre la fin peut la prendre tout de suite.
       */}
-      {updateReady && inGame && (
+      {updateReady && inRound(phase) && (
         <button
           type="button"
           onClick={applyUpdate}
@@ -86,9 +86,17 @@ export function App() {
           {t.app.updateReady}
         </button>
       )}
-      <Suspense fallback={<div className="h-full" />}>
+      <Guarded>
+        <Suspense fallback={<div className="h-full" />}>
           <Routes>
-          <Route path="/" element={<Home />} />
+          <Route
+            path="/"
+            element={
+              <WhileUnreachable>
+                <Home />
+              </WhileUnreachable>
+            }
+          />
           <Route
             path="/salon/:code"
             element={
@@ -101,7 +109,7 @@ export function App() {
             path="/table/:code"
             element={
               <RequireAccount>
-                <Table />
+                <AtTable />
               </RequireAccount>
             }
           />
@@ -109,7 +117,7 @@ export function App() {
             path="/fin/:code"
             element={
               <RequireAccount>
-                <GameOver />
+                <AtEnd />
               </RequireAccount>
             }
           />
@@ -135,15 +143,83 @@ export function App() {
         {/* Lien d'invitation court : /j/CODE ouvre directement le salon. */}
           <Route path="/j/:code" element={<InviteLink />} />
           <Route path="*" element={<Navigate to="/" replace />} />
-        </Routes>
-      </Suspense>
+          </Routes>
+        </Suspense>
+      </Guarded>
     </Router>
+  );
+}
+
+/**
+ * L'écran de fin, qui sait aussi s'ouvrir tout seul.
+ *
+ * Il n'affichait que la vue laissée par la table : rechargé, il ne montrait
+ * plus aucun score. Il redemande donc sa table, comme les autres écrans.
+ */
+function AtEnd() {
+  const { code } = useParams<{ code: string }>();
+  const { join, denied } = useGame();
+  const connected = useSession((s) => s.connected);
+  const view = useView();
+  useEffect(() => {
+    if (connected && code && !view && denied !== code) void join(code);
+  }, [connected, code, view, join, denied]);
+  return <GameOver />;
+}
+
+/** Une erreur ne coûte que l'écran où elle est née : en changer suffit à repartir. */
+function Guarded({ children }: { children: React.ReactNode }) {
+  return <ErrorBoundary place={useLocation().pathname}>{children}</ErrorBoundary>;
+}
+
+/**
+ * La table, avec son propre filet.
+ *
+ * Une erreur y vient presque toujours d'une vue que cet écran ne sait pas lire.
+ * On l'oublie et on redemande la table : le serveur a l'état, rien ne se perd.
+ */
+function AtTable() {
+  // L'écran de fin se charge pendant qu'on joue. Demandé seulement au dernier
+  // coup, il pouvait manquer : réseau coupé, ou nouvelle version entre-temps.
+  useEffect(() => void loadGameOver().catch(() => {}), []);
+  return (
+    <ErrorBoundary recover={useGame.getState().clear}>
+      <Table />
+    </ErrorBoundary>
   );
 }
 
 function InviteLink() {
   const { code } = useParams<{ code: string }>();
   return <Navigate to={`/salon/${(code ?? '').toUpperCase()}`} replace />;
+}
+
+/** Vrai quand la condition dure depuis `ms`, et faux dès qu'elle cesse. */
+function useLasting(condition: boolean, ms: number): boolean {
+  const [lasting, setLasting] = useState(false);
+  useEffect(() => {
+    if (!condition) return;
+    const timer = setTimeout(() => setLasting(true), ms);
+    return () => {
+      clearTimeout(timer);
+      setLasting(false);
+    };
+  }, [condition, ms]);
+  return condition && lasting;
+}
+
+/**
+ * Un jeton est là, le serveur se tait, et l'on n'a aucun profil à montrer.
+ *
+ * L'inscription n'a pas sa place ici : elle proposerait de créer un compte à
+ * quelqu'un qui en a déjà un, et l'accepter écraserait la seule clé du premier.
+ */
+function WhileUnreachable({ children }: { children: React.ReactNode }) {
+  const t = useT();
+  const waiting = useSession((s) => s.loading && s.unreachable);
+  const retry = useSession((s) => s.retry);
+  if (!waiting) return <>{children}</>;
+  return <Reconnecting title={t.session.recovering} detail={t.session.recoveringDetail} onRetry={retry} />;
 }
 
 /**
@@ -166,7 +242,11 @@ function RequireAccount({ children }: { children: React.ReactNode }) {
   const { code } = useParams<{ code: string }>();
 
   if (loading) {
-    return <div className="flex h-full items-center justify-center text-paper-300">{t.app.loading}</div>;
+    return (
+      <WhileUnreachable>
+        <div className="flex h-full items-center justify-center text-paper-300">{t.app.loading}</div>
+      </WhileUnreachable>
+    );
   }
   if (user) return <>{children}</>;
 

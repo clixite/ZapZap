@@ -65,6 +65,8 @@ export type GameAction =
   | { type: 'SET_CONNECTED'; playerId: string; connected: boolean }
   | { type: 'SET_AWAY'; playerId: string; away: boolean }
   | { type: 'FORFEIT'; playerId: string }
+  /** Confier la table à un humain : décidé par le serveur, jamais demandé par un joueur. */
+  | { type: 'PASS_HOST'; playerId: string }
   | { type: 'SET_VARIANTS'; playerId: string; variants: ZapVariants }
   | { type: 'SET_PACE'; playerId: string; pace: GamePace }
   | { type: 'SET_VISIBILITY'; playerId: string; visibility: Visibility }
@@ -135,6 +137,31 @@ function nextActiveSeat(state: GameState, seat: number): number {
 }
 
 /* ------------------------------------------------------------------ */
+/* L'hôte                                                              */
+/* ------------------------------------------------------------------ */
+
+/** À qui revient la table : un humain présent, sinon un humain, sinon un robot. */
+function heirOf(state: GameState): Player | undefined {
+  const candidates = activePlayers(state);
+  const humans = candidates.filter((p) => !isBotId(p.id));
+  return humans.find((p) => p.connected && !p.away) ?? humans[0] ?? candidates[0];
+}
+
+/**
+ * Reprend la barre à un robot, ou à quelqu'un qui n'est plus à table, dès qu'un
+ * humain est là pour la tenir.
+ *
+ * Un robot n'en hérite que quand il ne reste personne, et il ne sait ni lancer,
+ * ni régler, ni inviter : s'il la gardait à l'arrivée d'un humain, la table
+ * serait perdue pour tout le monde. Un hôte disparu, c'est pareil.
+ */
+function relieveBotHost(state: GameState): void {
+  if (!isBotId(state.hostId) && state.players.some((p) => p.id === state.hostId)) return;
+  const heir = heirOf(state);
+  if (heir) state.hostId = heir.id;
+}
+
+/* ------------------------------------------------------------------ */
 /* Cycle de la manche                                                  */
 /* ------------------------------------------------------------------ */
 
@@ -164,8 +191,7 @@ function openDealing(state: GameState, roundIndex: number, dealerSeat: number): 
 function dealRound(state: GameState, handSize: number): void {
   const round = state.round!;
   const players = activePlayers(state);
-  const rand = mulberry32(hashSeed(`${state.seed}:round:${round.roundIndex}`));
-  const deck = shuffle(fullDeck(state.variants.jokers), rand);
+  const deck = shuffle(fullDeck(state.variants.jokers), `${state.seed}:round:${round.roundIndex}`);
 
   const hands: RoundState['hands'] = {};
   players.forEach((p, i) => {
@@ -338,6 +364,7 @@ export function applyAction(prev: GameState, action: GameAction): EngineResult {
         eliminated: false,
         away: false,
       });
+      relieveBotHost(state);
       return { ok: true, state };
     }
 
@@ -349,8 +376,7 @@ export function applyAction(prev: GameState, action: GameAction): EngineResult {
       state.players.forEach((p, i) => (p.seat = i));
       if (state.hostId === action.playerId && state.players.length > 0) {
         // Un robot ne devient jamais hôte tant qu'il reste un humain.
-        const human = state.players.find((p) => !isBotId(p.id));
-        state.hostId = (human ?? state.players[0]).id;
+        state.hostId = (heirOf(state) ?? state.players[0]).id;
       }
       return { ok: true, state };
     }
@@ -368,6 +394,7 @@ export function applyAction(prev: GameState, action: GameAction): EngineResult {
       const p = state.players.find((pl) => pl.id === action.playerId);
       if (!p) return err('PLAYER_NOT_FOUND');
       p.connected = action.connected;
+      if (p.connected) relieveBotHost(state);
       return { ok: true, state };
     }
 
@@ -375,6 +402,13 @@ export function applyAction(prev: GameState, action: GameAction): EngineResult {
       const p = state.players.find((pl) => pl.id === action.playerId);
       if (!p) return err('PLAYER_NOT_FOUND');
       p.away = action.away;
+      return { ok: true, state };
+    }
+
+    case 'PASS_HOST': {
+      const p = activePlayers(state).find((pl) => pl.id === action.playerId && !isBotId(pl.id));
+      if (!p) return err('PLAYER_NOT_FOUND');
+      state.hostId = p.id;
       return { ok: true, state };
     }
 
@@ -413,9 +447,7 @@ export function applyAction(prev: GameState, action: GameAction): EngineResult {
        * l'hôte, mais il ne s'applique qu'au salon.
        */
       if (state.hostId === p.id) {
-        const heir =
-          activePlayers(state).find((other) => other.id !== p.id && !isBotId(other.id)) ??
-          activePlayers(state).find((other) => other.id !== p.id);
+        const heir = heirOf(state);
         if (heir) state.hostId = heir.id;
       }
       // Dernier du classement parmi ceux encore en lice au moment du départ.
@@ -549,7 +581,9 @@ export function applyAction(prev: GameState, action: GameAction): EngineResult {
       round.hands[action.playerId] = sortHand(remaining);
       round.pendingDiscard = { playerId: action.playerId, combo };
       round.turnStep = 'draw';
-      round.log.push({ type: 'discard', playerId: action.playerId, combo });
+      // Le journal garde sa propre copie : c'est une archive, et la pose, elle,
+      // continue de vivre sur la table, où le joueur suivant peut y puiser.
+      round.log.push({ type: 'discard', playerId: action.playerId, combo: { kind, cards: [...combo.cards] } });
       return { ok: true, state };
     }
 
@@ -564,8 +598,10 @@ export function applyAction(prev: GameState, action: GameAction): EngineResult {
           // Pioche épuisée : on remélange les cartes enterrées. La défausse
           // ramassable reste sur la table, elle est encore en jeu.
           if (round.discardPile.length === 0) return err('ILLEGAL_DRAW');
-          const rand = mulberry32(hashSeed(`${state.seed}:reshuffle:${round.roundIndex}:${round.log.length}`));
-          round.stock = shuffle(round.discardPile, rand);
+          round.stock = shuffle(
+            round.discardPile,
+            `${state.seed}:reshuffle:${round.roundIndex}:${round.log.length}`,
+          );
           round.log.push({ type: 'reshuffle', cards: round.discardPile.length });
           round.discardPile = [];
         }
@@ -574,11 +610,17 @@ export function applyAction(prev: GameState, action: GameAction): EngineResult {
         round.log.push({ type: 'draw-stock', playerId: action.playerId });
       } else {
         if (!round.lastDiscard) return err('ILLEGAL_DRAW');
+        const { playerId: author, combo } = round.lastDiscard;
         const wanted = cardFromId(action.from.cardId);
-        const pickable = pickableFrom(round.lastDiscard.combo);
-        if (!pickable.some((c) => sameCard(c, wanted))) return err('ILLEGAL_DRAW');
-        const idx = round.lastDiscard.combo.cards.findIndex((c) => sameCard(c, wanted));
-        const [card] = round.lastDiscard.combo.cards.splice(idx, 1);
+        const card = pickableFrom(combo).find((c) => sameCard(c, wanted));
+        if (!card) return err('ILLEGAL_DRAW');
+        // Une pose neuve plutôt qu'un retrait en place : `structuredClone`
+        // conserve les partages, donc rogner ce tableau rognerait aussi tout ce
+        // qui le référence ailleurs dans l'état.
+        round.lastDiscard = {
+          playerId: author,
+          combo: { ...combo, cards: combo.cards.filter((c) => c !== card) },
+        };
         round.hands[action.playerId] = sortHand([...(round.hands[action.playerId] ?? []), card]);
         round.log.push({ type: 'draw-discard', playerId: action.playerId, card });
       }

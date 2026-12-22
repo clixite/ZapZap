@@ -69,34 +69,6 @@ export function Lobby() {
   }, [view?.phase, view?.code, navigate, view]);
 
   /*
-   * Renoncer à une partie rapide que personne n'a rejointe, c'est la fermer.
-   *
-   * Revenir à l'accueil garde d'ordinaire le siège : on y a des amis qui
-   * arrivent. Ici il n'y a que des inconnus à venir, et la table resterait
-   * proposée à tous — le suivant s'assoirait face à un hôte reparti lire
-   * l'accueil. Au démontage plutôt que sur le lien « Menu principal », parce
-   * qu'on repart aussi avec le geste retour du téléphone.
-   */
-  const abandonable = useRef(false);
-  abandonable.current = false;
-  useEffect(
-    () => () => {
-      if (abandonable.current && location.pathname === '/') void request('room:leave');
-    },
-    [],
-  );
-
-  if (!view || !user) {
-    // `?rapide=1` : l'accueil sait déjà que personne n'attendait. On l'annonce
-    // sans attendre la vue du salon, qui le confirmera.
-    const waiting = params.has('rapide') ? t.parcours.searching : t.lobby.connecting;
-    if (error && code) return <Refused code={code} message={error} onRetry={() => void join(code)} />;
-    return <div className="flex h-full items-center justify-center px-6 text-center text-paper-300">{waiting}</div>;
-  }
-
-  const isHost = view.hostId === view.you;
-  const enough = view.players.length >= MIN_PLAYERS;
-  /*
    * Une table ouverte à tous où personne n'est encore venu.
    *
    * C'est l'état du salon qui décide, pas le paramètre d'URL : retoucher
@@ -105,8 +77,40 @@ export function Lobby() {
    * d'elle-même dès qu'un humain s'assoit.
    */
   const searching =
-    isHost && view.visibility === 'public' && view.players.filter((p) => !isBotId(p.id)).length === 1;
-  abandonable.current = searching && params.has('rapide');
+    view?.hostId === view?.you &&
+    view?.visibility === 'public' &&
+    view.players.filter((p) => !isBotId(p.id)).length === 1;
+
+  /*
+   * Renoncer à une partie rapide que personne n'a rejointe, c'est la fermer.
+   *
+   * Revenir à l'accueil garde d'ordinaire le siège : on y a des amis qui
+   * arrivent. Ici il n'y a que des inconnus à venir, et la table resterait
+   * proposée à tous — le suivant s'assoirait face à un hôte reparti lire
+   * l'accueil. Au démontage plutôt que sur le lien « Menu principal », parce
+   * qu'on repart aussi avec le geste retour du téléphone.
+   */
+  const abandoned = useRef<string | null>(null);
+  useEffect(() => {
+    abandoned.current = view && searching && params.has('rapide') ? view.code : null;
+  });
+  useEffect(
+    () => () => {
+      if (abandoned.current && location.pathname === '/') void request('room:leave', { code: abandoned.current });
+    },
+    [],
+  );
+
+  if (!view || !user) {
+    // `?rapide=1` : l'accueil sait déjà que personne n'attendait. On l'annonce
+    // sans attendre la vue du salon, qui le confirmera.
+    const waiting = params.has('rapide') ? t.parcours.searching : t.lobby.connecting;
+    if (error && code) return <Refused code={code} reason={error} onRetry={() => void join(code)} />;
+    return <div className="flex h-full items-center justify-center px-6 text-center text-paper-300">{waiting}</div>;
+  }
+
+  const isHost = view.hostId === view.you;
+  const enough = view.players.length >= MIN_PLAYERS;
   const alone = searching && view.players.length === 1;
 
   const rulesLine = rulesSummary(t, view).join(' · ');
@@ -441,17 +445,20 @@ export function Lobby() {
 
 function Choice<T extends string>({
   label,
+  note,
   value,
   options,
   onChange,
 }: {
   label: string;
+  /** Ce que le réglage choisi entraîne, quand son nom ne suffit pas à le dire. */
+  note?: string;
   value: T;
   options: [T, string][];
   onChange: (value: T) => void;
 }) {
   return (
-    <div className="flex items-center justify-between gap-3 rounded-xl bg-storm-800 px-3 py-2">
+    <div className="flex flex-wrap items-center justify-between gap-x-3 rounded-xl bg-storm-800 px-3 py-2">
       <span className="min-w-0 flex-1 truncate text-sm">{label}</span>
       <div className="flex shrink-0 gap-1" role="radiogroup" aria-label={label}>
         {options.map(([key, text]) => (
@@ -469,20 +476,19 @@ function Choice<T extends string>({
           </button>
         ))}
       </div>
+      {note && <p className="w-full pt-1.5 text-xs text-balance text-paper-300">{note}</p>}
     </div>
   );
 }
 
-/*
- * Un écran d'attente qui échoue doit offrir une porte.
+/**
+ * Le salon n'a pas voulu de moi : pourquoi, et où jouer à la place.
  *
- * Un code périmé, une partie déjà commencée, une table fermée : le message
- * s'affichait seul au milieu de l'écran, sans rien à toucher. Il n'y a pas de
- * barre de navigation dans une application plein écran — sans ce lien, le seul
- * recours était de fermer l'application.
+ * Il n'y a pas de barre de navigation dans une application plein écran : un
+ * refus sans porte n'a d'autre issue que de fermer l'application. Une table qui
+ * n'existe plus ne passe pas ici, le store ramène à l'accueil qui le dit.
  */
-/** Le salon n'a pas voulu de moi : pourquoi, et où jouer à la place. */
-function Refused({ code, message, onRetry }: { code: string; message: string; onRetry: () => void }) {
+function Refused({ code, reason, onRetry }: { code: string; reason: string; onRetry: () => void }) {
   const { status, recheck } = useInviteStatus(code);
   return (
     <div className="zz-safe mx-auto flex min-h-full w-full max-w-sm flex-col justify-center">
@@ -490,7 +496,7 @@ function Refused({ code, message, onRetry }: { code: string; message: string; on
         code={code}
         // Une place vient de se libérer : ce n'est plus « complète », et réessayer suffit.
         status={status === 'open' ? null : status}
-        message={message}
+        reason={reason}
         onRetry={() => {
           recheck();
           onRetry();
