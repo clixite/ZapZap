@@ -38,6 +38,8 @@ export interface RoomOptions {
   botDelayMs?: number;
   turnTimeoutMs?: number;
   disconnectGraceMs?: number;
+  /** Au salon, temps laissé avant de libérer un siège. Voir `LOBBY_GRACE_FACTOR`. */
+  lobbyGraceMs?: number;
   scoringAutoAdvanceMs?: number;
   /** Étalement des tables relues au démarrage, voir `RESTORE_SPREAD_MS`. */
   restoreSpreadMs?: number;
@@ -51,6 +53,15 @@ export interface RoomOptions {
  * temps d'une reconnexion, personne ne le remarque.
  */
 const RESTORE_SPREAD_MS = 3_000;
+
+/**
+ * Au salon, un siège attend dix fois plus longtemps qu'en jeu.
+ *
+ * Personne n'y attend le tour de l'absent, et l'absence y est le parcours
+ * normal : on quitte l'application pour coller le code dans une messagerie, on
+ * choisit à qui l'envoyer, on revient. Une minute n'y suffisait pas.
+ */
+const LOBBY_GRACE_FACTOR = 10;
 
 /** Plafond de l'attente entre deux essais d'un coup automatique qui ne passe pas. */
 const AUTOPLAY_RETRY_MAX_MS = 60_000;
@@ -77,7 +88,10 @@ export class Room {
   state: GameState;
 
   private sockets = new Map<string, Set<Socket>>();
+  /** Coupures récentes : le joueur est encore considéré comme là. */
   private graceTimers = new Map<string, ReturnType<typeof setTimeout>>();
+  /** Au salon, sièges gardés au-delà de la grâce ordinaire. */
+  private seatTimers = new Map<string, ReturnType<typeof setTimeout>>();
   private autoplayTimer: ReturnType<typeof setTimeout> | null = null;
   /** Le coup pour lequel ce minuteur est armé. */
   private autoplayKey: string | null = null;
@@ -143,7 +157,9 @@ export class Room {
       // après : une table où tout le monde est en pause se croyait regardée et
       // repartait toute seule.
       for (const player of restored.players) {
-        if (!isBotId(player.id)) player.connected = false;
+        if (isBotId(player.id)) continue;
+        player.connected = false;
+        if (restored.phase === 'lobby') this.startGrace(player.id);
       }
       this.restoreDelayMs = Math.floor(Math.random() * (this.options.restoreSpreadMs ?? RESTORE_SPREAD_MS));
       this.afterChange();
@@ -647,11 +663,7 @@ export class Room {
   }
 
   attach(userId: string, socket: Socket): void {
-    const grace = this.graceTimers.get(userId);
-    if (grace) {
-      clearTimeout(grace);
-      this.graceTimers.delete(userId);
-    }
+    this.clearAbsence(userId);
     // Le socket d'abord, l'état ensuite : c'est le changement d'état qui
     // relance la table, et elle ne repart que si quelqu'un la regarde.
     // Dans l'autre ordre, elle se croyait encore vide et ne repartait jamais.
@@ -668,6 +680,7 @@ export class Room {
       this.apply({ type: 'SET_CONNECTED', playerId: userId, connected: true });
       this.emitEvent({ type: 'player-reconnected', playerId: userId });
     }
+    this.relieveAbsentHost();
 
     void socket.join(this.code);
     socket.emit('game:view', viewFor(this.state, userId, this.turnDeadline));
@@ -688,28 +701,88 @@ export class Room {
     this.sockets.delete(userId);
     if (!this.isMember(userId)) return;
 
+    // La grâce s'ouvre avant que la table n'apprenne la coupure : c'est elle
+    // qui dit si le joueur est encore attendu ou déjà remplacé.
+    const graceMs = this.startGrace(userId);
     this.apply({ type: 'SET_CONNECTED', playerId: userId, connected: false });
-    const graceMs = this.options.disconnectGraceMs ?? config.disconnectGraceMs;
     this.emitEvent({
       type: 'player-disconnected',
       playerId: userId,
       graceSeconds: Math.round(graceMs / 1000),
     });
-
-    const timer = setTimeout(() => {
-      this.graceTimers.delete(userId);
-      this.onGraceExpired(userId);
-    }, graceMs);
-    this.graceTimers.set(userId, timer);
   }
 
-  private onGraceExpired(userId: string): void {
+  private startGrace(userId: string): number {
+    this.clearAbsence(userId);
+    const graceMs = this.options.disconnectGraceMs ?? config.disconnectGraceMs;
+    const timer = setTimeout(() => {
+      this.graceTimers.delete(userId);
+      this.onGraceExpired(userId, graceMs);
+    }, graceMs);
+    this.graceTimers.set(userId, timer);
+    return graceMs;
+  }
+
+  private clearAbsence(userId: string): void {
+    for (const timers of [this.graceTimers, this.seatTimers]) {
+      clearTimeout(timers.get(userId));
+      timers.delete(userId);
+    }
+  }
+
+  /**
+   * Le joueur n'est pas revenu dans les temps.
+   *
+   * Une partie commencée ne perd pas un joueur : le retirer décalerait les
+   * sièges et fausserait les scores. Au salon, son siège lui reste encore un
+   * bon moment, mais la barre passe : les autres n'attendent pas après lui.
+   */
+  private onGraceExpired(userId: string, graceMs: number): void {
     if (this.disposed || this.sockets.has(userId)) return;
-    // Une partie commencée ne perd pas un joueur : le retirer décalerait les
-    // sièges et fausserait les scores. Il reste à table, marqué déconnecté, et
-    // son tour finit par se jouer tout seul.
-    if (this.state.phase === 'lobby') this.removePlayer(userId);
+    if (this.state.phase === 'lobby') {
+      this.relieveAbsentHost();
+      const lobbyMs = this.options.lobbyGraceMs ?? graceMs * LOBBY_GRACE_FACTOR;
+      const timer = setTimeout(() => {
+        this.seatTimers.delete(userId);
+        this.releaseSeat(userId);
+      }, Math.max(0, lobbyMs - graceMs));
+      this.seatTimers.set(userId, timer);
+    }
     if (this.connectedCount() === 0) this.callbacks.onEmpty?.(this);
+  }
+
+  /**
+   * Au salon, rend le siège d'un joueur parti depuis longtemps — sauf le dernier.
+   *
+   * Un salon vidé de ses humains est un code d'invitation qui ne mène plus à
+   * personne. Le dernier garde sa place ; si nul ne revient, le balayage ferme
+   * la table entière.
+   */
+  private releaseSeat(userId: string): void {
+    if (this.disposed || this.state.phase !== 'lobby' || this.sockets.has(userId)) return;
+    if (this.state.players.some((p) => !isBotId(p.id) && p.id !== userId)) this.removePlayer(userId);
+  }
+
+  /**
+   * Au salon, la barre d'un hôte parti passe à un humain présent.
+   *
+   * Lui seul peut lancer la partie : puisque son siège l'attend dix minutes, la
+   * tablée attendrait autant. En jeu il n'y a rien à faire, la table relance
+   * elle-même la manche d'un hôte absent.
+   */
+  private relieveAbsentHost(): void {
+    if (this.state.phase !== 'lobby') return;
+    const host = this.state.players.find((p) => p.id === this.state.hostId);
+    if (host && this.isAround(host)) return;
+    const heir = this.state.players.find((p) => !isBotId(p.id) && p.connected);
+    if (!heir) return;
+    this.apply({ type: 'PASS_HOST', playerId: heir.id });
+    this.emitEvent({ type: 'host-changed', hostId: heir.id });
+  }
+
+  /** Un humain connecté, ou coupé depuis trop peu de temps pour le compter absent. */
+  private isAround(player: Player): boolean {
+    return !isBotId(player.id) && (player.connected || this.graceTimers.has(player.id));
   }
 
   removePlayer(userId: string): { ok: true } | { ok: false; error: EngineErrorCode } {
@@ -721,6 +794,7 @@ export class Room {
     // commencée ne fait rien (les sièges et les scores en dépendent), et
     // répondre ok:true à l'hôte lui ferait croire le contraire.
     if (!result.ok) return result;
+    this.clearAbsence(userId);
 
     // Les connexions de l'exclu sont libérées, sinon il continuerait de
     // recevoir les vues et les événements d'une table où il n'est plus.
@@ -790,9 +864,14 @@ export class Room {
     return this.sockets.size;
   }
 
-  /** Joueurs humains présents : sert à décider si une table publique est joignable. */
+  /**
+   * Joueurs humains présents : sert à décider si une table publique est joignable.
+   *
+   * Présents, pas seulement assis : un siège gardé pour quelqu'un qui est parti
+   * depuis cinq minutes ne fait pas une table où envoyer un inconnu.
+   */
   humanCount(): number {
-    return this.state.players.filter((p) => !isBotId(p.id)).length;
+    return this.state.players.filter((p) => this.isAround(p)).length;
   }
 
   /* ---------------------------------------------------------------- */
@@ -808,8 +887,10 @@ export class Room {
     this.disposed = true;
     if (this.autoplayTimer) clearTimeout(this.autoplayTimer);
     if (this.turnTimer) clearTimeout(this.turnTimer);
-    for (const timer of this.graceTimers.values()) clearTimeout(timer);
-    this.graceTimers.clear();
+    for (const timers of [this.graceTimers, this.seatTimers]) {
+      for (const timer of timers.values()) clearTimeout(timer);
+      timers.clear();
+    }
     this.autoplayTimer = null;
     this.turnTimer = null;
     for (const sockets of this.sockets.values()) {

@@ -65,6 +65,8 @@ export type GameAction =
   | { type: 'SET_CONNECTED'; playerId: string; connected: boolean }
   | { type: 'SET_AWAY'; playerId: string; away: boolean }
   | { type: 'FORFEIT'; playerId: string }
+  /** Confier la table à un humain : décidé par le serveur, jamais demandé par un joueur. */
+  | { type: 'PASS_HOST'; playerId: string }
   | { type: 'SET_VARIANTS'; playerId: string; variants: ZapVariants }
   | { type: 'SET_PACE'; playerId: string; pace: GamePace }
   | { type: 'SET_VISIBILITY'; playerId: string; visibility: Visibility }
@@ -132,6 +134,30 @@ function nextActiveSeat(state: GameState, seat: number): number {
     if (!playerBySeat(state, candidate).eliminated) return candidate;
   }
   return seat;
+}
+
+/* ------------------------------------------------------------------ */
+/* L'hôte                                                              */
+/* ------------------------------------------------------------------ */
+
+/** À qui revient la table : un humain présent, sinon un humain, sinon un robot. */
+function heirOf(state: GameState): Player | undefined {
+  const candidates = activePlayers(state);
+  const humans = candidates.filter((p) => !isBotId(p.id));
+  return humans.find((p) => p.connected && !p.away) ?? humans[0] ?? candidates[0];
+}
+
+/**
+ * Reprend la barre à un robot dès qu'un humain est là pour la tenir.
+ *
+ * Un robot n'en hérite que quand il ne reste personne, et il ne sait ni lancer,
+ * ni régler, ni inviter : s'il la gardait à l'arrivée d'un humain, la table
+ * serait perdue pour tout le monde.
+ */
+function relieveBotHost(state: GameState): void {
+  if (!isBotId(state.hostId)) return;
+  const heir = heirOf(state);
+  if (heir) state.hostId = heir.id;
 }
 
 /* ------------------------------------------------------------------ */
@@ -338,6 +364,7 @@ export function applyAction(prev: GameState, action: GameAction): EngineResult {
         eliminated: false,
         away: false,
       });
+      relieveBotHost(state);
       return { ok: true, state };
     }
 
@@ -349,8 +376,7 @@ export function applyAction(prev: GameState, action: GameAction): EngineResult {
       state.players.forEach((p, i) => (p.seat = i));
       if (state.hostId === action.playerId && state.players.length > 0) {
         // Un robot ne devient jamais hôte tant qu'il reste un humain.
-        const human = state.players.find((p) => !isBotId(p.id));
-        state.hostId = (human ?? state.players[0]).id;
+        state.hostId = (heirOf(state) ?? state.players[0]).id;
       }
       return { ok: true, state };
     }
@@ -368,6 +394,7 @@ export function applyAction(prev: GameState, action: GameAction): EngineResult {
       const p = state.players.find((pl) => pl.id === action.playerId);
       if (!p) return err('PLAYER_NOT_FOUND');
       p.connected = action.connected;
+      if (p.connected) relieveBotHost(state);
       return { ok: true, state };
     }
 
@@ -375,6 +402,13 @@ export function applyAction(prev: GameState, action: GameAction): EngineResult {
       const p = state.players.find((pl) => pl.id === action.playerId);
       if (!p) return err('PLAYER_NOT_FOUND');
       p.away = action.away;
+      return { ok: true, state };
+    }
+
+    case 'PASS_HOST': {
+      const p = activePlayers(state).find((pl) => pl.id === action.playerId && !isBotId(pl.id));
+      if (!p) return err('PLAYER_NOT_FOUND');
+      state.hostId = p.id;
       return { ok: true, state };
     }
 
@@ -413,9 +447,7 @@ export function applyAction(prev: GameState, action: GameAction): EngineResult {
        * l'hôte, mais il ne s'applique qu'au salon.
        */
       if (state.hostId === p.id) {
-        const heir =
-          activePlayers(state).find((other) => other.id !== p.id && !isBotId(other.id)) ??
-          activePlayers(state).find((other) => other.id !== p.id);
+        const heir = heirOf(state);
         if (heir) state.hostId = heir.id;
       }
       // Dernier du classement parmi ceux encore en lice au moment du départ.
