@@ -26,7 +26,6 @@
     "@types/jsonwebtoken": "^9.0.7",
     "@types/web-push": "^3.6.4",
     "esbuild": "^0.28.2",
-    "socket.io-client": "^4.8.1",
-    "tsx": "^4.19.2"
+    "socket.io-client": "^4.8.1"
   }
 }
