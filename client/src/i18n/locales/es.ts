@@ -532,6 +532,10 @@ export const es: Messages = {
       'El servidor no responde por ahora, o no tienes conexión. Tu cuenta está guardada en este dispositivo y seguimos intentándolo solos.',
     notKept:
       'Este navegador no guarda nada. Puedes jugar, pero perderás tu cuenta en cuanto cierres o recargues esta página.',
+    leftInSafari:
+      '¿Ya jugabas en Safari? Tu cuenta sigue allí. Para recuperarla aquí, abre ZapZap en Safari y vuelve a añadirlo a la pantalla de inicio.',
+    leftInOldSafari:
+      '¿Ya jugabas en Safari? Tu cuenta sigue allí, y esta versión de iOS no permite traerla aquí. Para conservarla, sigue jugando en Safari.',
     retry: 'Reintentar ahora',
     linkWaiting: 'Aún no se puede comprobar el enlace',
     linkWaitingDetail:

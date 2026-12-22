@@ -532,6 +532,10 @@ export const pt: Messages = {
       'O servidor não responde de momento, ou está sem ligação. A sua conta está guardada neste dispositivo e continuamos a tentar sozinhos.',
     notKept:
       'Este navegador não guarda nada. Pode jogar, mas a sua conta perde-se assim que fechar ou recarregar esta página.',
+    leftInSafari:
+      'Já jogava no Safari? A sua conta continua lá. Para a recuperar aqui, abra o ZapZap no Safari e adicione-o de novo ao ecrã principal.',
+    leftInOldSafari:
+      'Já jogava no Safari? A sua conta continua lá, e esta versão do iOS não permite trazê-la para aqui. Para a manter, continue no Safari.',
     retry: 'Tentar agora',
     linkWaiting: 'A ligação ainda não pode ser verificada',
     linkWaitingDetail:

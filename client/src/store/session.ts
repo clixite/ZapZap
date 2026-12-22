@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import type { PublicUser } from '@zapzap/shared';
 import {
+  claimHandoff,
   clearToken,
   createGuest,
   fetchMe,
@@ -9,6 +10,7 @@ import {
   storedProfile,
   storedToken,
 } from '../api';
+import { expectsHandoff, offerHandoff } from '../handoff';
 import { followAccount } from '../push';
 import { backoffMs, keepTrying, type Retrying } from '../retry';
 import { closeSocket, connectSocket, type GameSocket } from '../socket';
@@ -70,7 +72,8 @@ export const useSession = create<SessionState>((set, get) => ({
   restore: () => {
     const token = storedToken();
     if (!token) {
-      set({ loading: false });
+      if (expectsHandoff()) claim();
+      else set({ loading: false });
       return;
     }
     const profile = storedProfile(token);
@@ -101,6 +104,7 @@ export const useSession = create<SessionState>((set, get) => ({
     storeProfile(token, user);
     attach(token);
     void followAccount();
+    offerHandoff();
     set({ user, loading: false, unreachable: false });
   },
 
@@ -149,6 +153,25 @@ function recognise(token: string, user: PublicUser, renewed?: string): void {
   useSession.setState({ user: same ? shown : user, loading: false, unreachable: false });
   // Un changement de compte que le serveur n'a pas appris à temps se rattrape ici.
   void followAccount();
+  offerHandoff();
+}
+
+/**
+ * L'application vient d'être installée : reprendre le compte joué dans Safari.
+ *
+ * L'inscription attend la réponse, panne comprise : la proposer trop tôt, c'est
+ * faire repartir de zéro quelqu'un dont le compte arrivait.
+ */
+function claim(): void {
+  checking?.stop();
+  checking = keepTrying(claimHandoff, (reply) => {
+    const { restore, adopt } = useSession.getState();
+    // Un compte rangé ici entre-temps ne se remplace pas.
+    if (storedToken()) restore();
+    else if (reply.kind === 'known') adopt(reply.token, reply.user);
+    else useSession.setState(reply.kind === 'refused' ? { loading: false, unreachable: false } : { unreachable: true });
+    return storedToken() !== null || reply.kind !== 'unreachable';
+  });
 }
 
 /** L'API a refusé ce jeton en toutes lettres : on repart de l'inscription. */

@@ -531,6 +531,10 @@ export const de: Messages = {
       'Der Server antwortet gerade nicht, oder du bist offline. Dein Konto ist auf diesem Gerät gespeichert, und wir versuchen es von selbst weiter.',
     notKept:
       'Dieser Browser speichert nichts. Du kannst spielen, aber dein Konto ist weg, sobald du diese Seite schließt oder neu lädst.',
+    leftInSafari:
+      'Hast du schon in Safari gespielt? Dein Konto ist noch dort. Um es hierher zu holen, öffne ZapZap in Safari und füge es noch einmal zum Home-Bildschirm hinzu.',
+    leftInOldSafari:
+      'Hast du schon in Safari gespielt? Dein Konto ist noch dort, und diese iOS-Version kann es nicht hierher holen. Um es zu behalten, spiel in Safari weiter.',
     retry: 'Jetzt erneut versuchen',
     linkWaiting: 'Der Link lässt sich noch nicht prüfen',
     linkWaitingDetail:

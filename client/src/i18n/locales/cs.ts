@@ -530,6 +530,10 @@ export const cs: Messages = {
       'Server zatím neodpovídá, nebo jsi offline. Tvůj účet je uložený v tomto zařízení a zkoušíme to dál sami.',
     notKept:
       'Tenhle prohlížeč nic neukládá. Hrát můžeš, ale o účet přijdeš, jakmile tuhle stránku zavřeš nebo načteš znovu.',
+    leftInSafari:
+      'Hraješ už v Safari? Tvůj účet tam zůstal. Chceš-li ho mít i tady, otevři ZapZap v Safari a znovu ho přidej na plochu.',
+    leftInOldSafari:
+      'Hraješ už v Safari? Tvůj účet tam zůstal a tahle verze iOS ho sem přenést neumí. Chceš-li si ho nechat, hraj dál v Safari.',
     retry: 'Zkusit hned',
     linkWaiting: 'Odkaz zatím nejde ověřit',
     linkWaitingDetail:

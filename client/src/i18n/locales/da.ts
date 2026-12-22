@@ -528,6 +528,10 @@ export const da: Messages = {
       'Serveren svarer ikke lige nu, eller også er du offline. Din konto er gemt på denne enhed, og vi prøver selv igen.',
     notKept:
       'Denne browser gemmer ikke noget. Du kan spille, men din konto er væk, så snart du lukker eller genindlæser siden.',
+    leftInSafari:
+      'Har du allerede spillet i Safari? Din konto er der stadig. Vil du have den her, så åbn ZapZap i Safari og føj det til hjemmeskærmen igen.',
+    leftInOldSafari:
+      'Har du allerede spillet i Safari? Din konto er der stadig, og denne version af iOS kan ikke hente den hertil. Vil du beholde den, så spil videre i Safari.',
     retry: 'Prøv igen nu',
     linkWaiting: 'Linket kan ikke kontrolleres endnu',
     linkWaitingDetail:

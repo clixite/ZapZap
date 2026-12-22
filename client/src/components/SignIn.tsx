@@ -7,6 +7,7 @@ import { errorText, type ErrorKey } from '../i18n/errors';
 import { useInviteStatus } from '../invite';
 import { AvatarPicker } from './AvatarPicker';
 import { DeadInvite } from './DeadInvite';
+import { LeftInSafari } from './LeftInSafari';
 import { LocalePicker } from './LocalePicker';
 import { NotKept } from './NotKept';
 import { randomAvatar } from '../store/session';
@@ -81,6 +82,7 @@ export function SignIn({
         <p className="text-center text-sm text-paper-300">{t.signIn.intro}</p>
       )}
       <NotKept />
+      <LeftInSafari />
 
       <input
         ref={field}

@@ -528,6 +528,10 @@ export const sv: Messages = {
       'Servern svarar inte just nu, eller så är du offline. Ditt konto finns kvar på den här enheten, och vi försöker själva igen.',
     notKept:
       'Den här webbläsaren sparar ingenting. Du kan spela, men ditt konto försvinner så fort du stänger eller laddar om sidan.',
+    leftInSafari:
+      'Har du redan spelat i Safari? Ditt konto finns kvar där. För att få hit det öppnar du ZapZap i Safari och lägger till det på hemskärmen igen.',
+    leftInOldSafari:
+      'Har du redan spelat i Safari? Ditt konto finns kvar där, och den här versionen av iOS kan inte ta hit det. Vill du behålla det, fortsätt i Safari.',
     retry: 'Försök igen nu',
     linkWaiting: 'Länken kan inte kontrolleras ännu',
     linkWaitingDetail:

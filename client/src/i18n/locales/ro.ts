@@ -528,6 +528,10 @@ export const ro: Messages = {
       'Serverul nu răspunde momentan sau nu ai conexiune. Contul tău e păstrat pe acest dispozitiv, iar noi încercăm singuri în continuare.',
     notKept:
       'Acest browser nu salvează nimic. Poți juca, dar îți pierzi contul imediat ce închizi sau reîncarci pagina.',
+    leftInSafari:
+      'Jucai deja în Safari? Contul tău a rămas acolo. Ca să îl ai și aici, deschide ZapZap în Safari și adaugă-l din nou pe ecranul principal.',
+    leftInOldSafari:
+      'Jucai deja în Safari? Contul tău a rămas acolo, iar această versiune de iOS nu îl poate aduce aici. Ca să îl păstrezi, continuă în Safari.',
     retry: 'Încearcă acum',
     linkWaiting: 'Linkul nu poate fi verificat încă',
     linkWaitingDetail:
