@@ -1,0 +1,11 @@
+# Surcouche Traefik de la préproduction. Voir docker-compose.traefik.yml.
+
+services:
+  preprod:
+    networks:
+      - default
+      - proxy
+
+networks:
+  proxy:
+    external: true
