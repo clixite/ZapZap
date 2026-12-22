@@ -53,7 +53,7 @@ interface LinkRow {
 }
 
 /** L'empreinte de la preuve présentée, ou `null` — toujours, pour un ancien client. */
-export function proofHash(req: Request): string | null {
+function proofHash(req: Request): string | null {
   const proof = req.header('x-zapzap-device') ?? '';
   return PROOF.test(proof) ? hashToken(proof) : null;
 }
