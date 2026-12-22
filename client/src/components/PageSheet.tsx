@@ -3,6 +3,7 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import type { GameView } from '@zapzap/shared';
 import { useModal } from '../hooks/useModal';
 import { useT } from '../i18n';
+import { isMine } from '../narration';
 import { SheetVoice } from './Narrator';
 
 // À la demande : ni les règles ni le profil n'ont à alourdir l'arrivée à table.
@@ -61,9 +62,6 @@ export function PageSheet({ page, view }: { page: SheetPage; view: GameView }) {
   const close = useCallback(() => void navigate(-1), [navigate]);
   const panel = useModal<HTMLDivElement>(close);
 
-  const seat = view.players.find((p) => p.id === view.you);
-  const myTurn = view.phase === 'playing' && !seat?.away && view.round?.currentSeat === seat?.seat;
-
   return (
     <div
       ref={panel}
@@ -74,9 +72,9 @@ export function PageSheet({ page, view }: { page: SheetPage; view: GameView }) {
     >
       <Suspense fallback={null}>
         {page === 'regles' ? (
-          <Rules table={view} back={<BackButton view={view} onClick={close} myTurn={myTurn} />} />
+          <Rules table={view} back={<BackButton view={view} onClick={close} />} />
         ) : (
-          <Profile back={<BackButton view={view} onClick={close} myTurn={myTurn} />} />
+          <Profile back={<BackButton view={view} onClick={close} />} />
         )}
       </Suspense>
       <SheetVoice />
@@ -85,7 +83,7 @@ export function PageSheet({ page, view }: { page: SheetPage; view: GameView }) {
 }
 
 /** Le retour, collé en haut : une page de règles se lit en défilant. */
-function BackButton({ view, onClick, myTurn }: { view: GameView; onClick: () => void; myTurn: boolean }) {
+function BackButton({ view, onClick }: { view: GameView; onClick: () => void }) {
   const t = useT();
   return (
     <div className="sticky top-0 z-10 -mx-5 -mt-5 -mb-4 flex items-center justify-between gap-3 bg-storm-900 px-5 pt-[max(0.25rem,env(safe-area-inset-top))] pb-1">
@@ -100,8 +98,10 @@ function BackButton({ view, onClick, myTurn }: { view: GameView; onClick: () => 
         La table ne s'est pas arrêtée : lire les règles ne doit pas coûter son
         tour. Pour l'œil seulement : la voix du jeu le dit déjà, en mieux.
       */}
-      {myTurn && (
-        <span className="rounded-full bg-flash-400 px-3 py-1 text-xs font-bold text-storm-950">{t.home.yourTurn}</span>
+      {isMine(view) && (
+        <span className="rounded-full bg-flash-400 px-3 py-1 text-xs font-bold text-storm-950">
+          {view.phase === 'dealing' ? t.table.yourDeal : t.home.yourTurn}
+        </span>
       )}
     </div>
   );

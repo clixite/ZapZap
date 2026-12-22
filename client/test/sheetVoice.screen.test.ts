@@ -90,6 +90,27 @@ describe('mon tour arrive pendant que je lis les règles', () => {
   });
 });
 
+it('à moi de donner : la pastille le dit aussi, et s’efface quand la table joue pour moi', async () => {
+  sheet = true;
+  const dealing = (dealerSeat: number, away = false) => {
+    const view = table(1);
+    return {
+      ...view, phase: 'dealing', round: { ...view.round, dealerSeat },
+      players: view.players.map((p) => ({ ...p, away: away && p.id === view.you })),
+    } as GameView;
+  };
+  useGame.setState({ serverView: dealing(0) });
+  const app = openScreen(App);
+  await settle();
+  // Rien n'a changé depuis l'ouverture : la voix se tait, il n'y a que la pastille.
+  expect(app.voices().all).toEqual([]);
+  expect(app.text()).toContain('À vous de donner');
+  await show(dealing(1));
+  expect(app.text()).not.toContain('À vous');
+  await show(dealing(0, true));
+  expect(app.text()).not.toContain('À vous');
+});
+
 it('la feuille refermée, la racine reprend la parole sans rien redire', async () => {
   sheet = true;
   useGame.setState({ serverView: table(1) });

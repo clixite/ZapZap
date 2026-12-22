@@ -241,7 +241,7 @@ function pendingId(view: GameView): string | null {
 }
 
 /** À moi d'agir — et pas au robot qui joue pour moi pendant ma pause. */
-function isMine(view: GameView): boolean {
+export function isMine(view: GameView): boolean {
   if (view.phase !== 'dealing' && view.phase !== 'playing') return false;
   return pendingId(view) === view.you && !view.players.find((p) => p.id === view.you)?.away;
 }
