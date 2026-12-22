@@ -499,6 +499,7 @@ export const fi: Messages = {
     RATE_LIMITED: 'Rauhassa! Yritä hetken päästä.',
     INVALID_TOKEN: 'Istunto vanhentui, lataa sivu uudelleen.',
     INVALID_PAYLOAD: 'Virheellinen pyyntö.',
+    INTERNAL: 'Meillä meni jokin vikaan. Yritä uudelleen.',
     OFFLINE: 'Ei yhteyttä palvelimeen.',
     TIMEOUT: 'Palvelin ei vastaa.',
     TOO_MANY_ACCOUNTS: 'Yhteydestäsi luotiin juuri monta tiliä. Yritä minuutin päästä.',

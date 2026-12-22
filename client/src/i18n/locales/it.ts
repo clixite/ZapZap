@@ -501,6 +501,7 @@ export const it: Messages = {
     RATE_LIMITED: 'Piano! Riprova tra un istante.',
     INVALID_TOKEN: 'Sessione scaduta, ricarica la pagina.',
     INVALID_PAYLOAD: 'Richiesta non valida.',
+    INTERNAL: 'Qualcosa è andato storto da parte nostra. Riprova.',
     OFFLINE: 'Nessuna connessione al server.',
     TIMEOUT: 'Il server non risponde.',
     TOO_MANY_ACCOUNTS: 'Sono stati appena creati molti account dalla tua connessione. Riprova tra un minuto.',

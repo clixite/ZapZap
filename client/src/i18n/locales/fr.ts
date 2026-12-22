@@ -558,6 +558,7 @@ export const fr = {
     RATE_LIMITED: 'Doucement ! Réessayez dans un instant.',
     INVALID_TOKEN: 'Session expirée, rechargez la page.',
     INVALID_PAYLOAD: 'Requête invalide.',
+    INTERNAL: 'Un souci de notre côté. Réessayez.',
     OFFLINE: 'Pas de connexion au serveur.',
     TIMEOUT: 'Le serveur ne répond pas.',
     TOO_MANY_ACCOUNTS:

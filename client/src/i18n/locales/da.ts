@@ -499,6 +499,7 @@ export const da: Messages = {
     RATE_LIMITED: 'Rolig! Prøv igen om lidt.',
     INVALID_TOKEN: 'Sessionen er udløbet, genindlæs siden.',
     INVALID_PAYLOAD: 'Ugyldig forespørgsel.',
+    INTERNAL: 'Noget gik galt hos os. Prøv igen.',
     OFFLINE: 'Ingen forbindelse til serveren.',
     TIMEOUT: 'Serveren svarer ikke.',
     TOO_MANY_ACCOUNTS: 'Der er lige oprettet mange konti fra din forbindelse. Prøv igen om et minut.',

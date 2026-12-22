@@ -57,6 +57,7 @@ const MESSAGES: Record<ErrorCode, string> = {
   RATE_LIMITED: 'Doucement ! Réessayez dans un instant.',
   INVALID_TOKEN: 'Session expirée, rechargez la page.',
   INVALID_PAYLOAD: 'Requête invalide.',
+  INTERNAL: 'Un souci de notre côté. Réessayez.',
   // Le serveur n'émet jamais ces deux-là — ils décrivent son silence, et c'est
   // le client qui les fabrique. Ils figurent ici pour que la table reste
   // exhaustive : c'est ce qui garantit qu'aucun code n'arrive sans message.
@@ -68,14 +69,24 @@ function fail(code: ErrorCode): Ack<never> {
   return { ok: false, error: { code, message: MESSAGES[code] } };
 }
 
-/** Enveloppe un accusé de réception pour qu'une exception ne laisse jamais le client en attente. */
-function reply<T>(ack: unknown, produce: () => Ack<T>): void {
-  const respond = typeof ack === 'function' ? (ack as (res: Ack<T>) => void) : () => {};
+/**
+ * Enveloppe un accusé de réception pour qu'une exception ne laisse jamais le client en attente.
+ *
+ * Une exception ici est une panne du serveur, pas une faute du joueur : les
+ * charges utiles invalides sont refusées avant, sans rien lever. Elle a donc
+ * son propre code, et elle est écrite au journal — l'événement, la table, la
+ * pile. Ni la charge utile, ni la main, ni le jeton, ni le pseudo.
+ */
+function reply<T>(socket: Socket, event: string, ack: unknown, produce: () => Ack<T>): void {
+  let result: Ack<T>;
   try {
-    respond(produce());
-  } catch {
-    respond(fail('INVALID_PAYLOAD') as Ack<T>);
+    result = produce();
+  } catch (error) {
+    const table = (socket.data.roomCode as string | undefined) ?? 'aucune';
+    console.error(`[${event}] table ${table} : ${error instanceof Error ? error.stack : 'exception sans pile'}`);
+    result = fail('INTERNAL');
   }
+  if (typeof ack === 'function') (ack as (res: Ack<T>) => void)(result);
 }
 
 const cardIdSchema = z.string().regex(/^[SHDCX](?:[0-9]|1[0-3])$/);
@@ -129,8 +140,8 @@ export function registerHandlers({ io, rooms, users }: HandlerDeps): void {
     users.touch(userId);
 
     /** Comme `reply`, avec le seau de jetons devant : un flot d'appels est rejeté, pas traité. */
-    const limited = <T,>(ack: unknown, produce: () => Ack<T>): void =>
-      reply(ack, () => (actionLimiter.allow(userId) ? produce() : (fail('RATE_LIMITED') as Ack<T>)));
+    const limited = <T,>(event: string, ack: unknown, produce: () => Ack<T>): void =>
+      reply(socket, event, ack, () => (actionLimiter.allow(userId) ? produce() : (fail('RATE_LIMITED') as Ack<T>)));
 
     /**
      * La table que **ce socket** regarde.
@@ -180,7 +191,7 @@ export function registerHandlers({ io, rooms, users }: HandlerDeps): void {
     /* -------------------------------------------------------------- */
 
     socket.on('room:create', (ack) =>
-      limited(ack, () => {
+      limited('room:create', ack, () => {
         if (rooms.gamesOf(userId).length >= MAX_ACTIVE_ROOMS) return fail('TOO_MANY_ROOMS');
         const room = focusOn(rooms.create(profile()));
         room.attach(userId, socket);
@@ -189,7 +200,7 @@ export function registerHandlers({ io, rooms, users }: HandlerDeps): void {
     );
 
     socket.on('room:join', (payload, ack) =>
-      limited(ack, () => {
+      limited('room:join', ack, () => {
         const parsed = joinSchema.safeParse(payload);
         if (!parsed.success) return fail('INVALID_PAYLOAD');
         const room = rooms.get(normalizeCode(parsed.data.code));
@@ -207,7 +218,7 @@ export function registerHandlers({ io, rooms, users }: HandlerDeps): void {
     );
 
     socket.on('room:quickMatch', (ack) =>
-      limited(ack, () => {
+      limited('room:quickMatch', ack, () => {
         /*
          * Une table où l'on est déjà **assis à attendre** n'est pas à quitter :
          * y renvoyer, c'est reprendre sa place. Une partie déjà lancée, si —
@@ -228,10 +239,10 @@ export function registerHandlers({ io, rooms, users }: HandlerDeps): void {
       }),
     );
 
-    socket.on('room:openTables', (ack) => reply(ack, () => ({ ok: true, tables: rooms.openTables() })));
+    socket.on('room:openTables', (ack) => reply(socket, 'room:openTables', ack, () => ({ ok: true, tables: rooms.openTables() })));
 
     socket.on('room:leave', (ack) =>
-      limited(ack, () => {
+      limited('room:leave', ack, () => {
         const room = myRoom();
         if (!room) return fail('NOT_IN_ROOM');
         room.leave(userId, socket);
@@ -241,7 +252,7 @@ export function registerHandlers({ io, rooms, users }: HandlerDeps): void {
     );
 
     socket.on('room:forfeit', (ack) =>
-      limited(ack, () => {
+      limited('room:forfeit', ack, () => {
         const room = myRoom();
         if (!room) return fail('NOT_IN_ROOM');
         const result = room.forfeit(userId, socket);
@@ -251,7 +262,7 @@ export function registerHandlers({ io, rooms, users }: HandlerDeps): void {
     );
 
     socket.on('game:away', (payload, ack) =>
-      limited(ack, () => {
+      limited('game:away', ack, () => {
         const room = myRoom();
         if (!room) return fail('NOT_IN_ROOM');
         const away = (payload as { away?: unknown } | undefined)?.away;
@@ -264,7 +275,7 @@ export function registerHandlers({ io, rooms, users }: HandlerDeps): void {
     );
 
     socket.on('room:addBot', (ack) =>
-      limited(ack, () => {
+      limited('room:addBot', ack, () => {
         const room = myRoom();
         if (!room) return fail('NOT_IN_ROOM');
         if (room.state.hostId !== userId) return fail('NOT_HOST');
@@ -276,7 +287,7 @@ export function registerHandlers({ io, rooms, users }: HandlerDeps): void {
     );
 
     socket.on('room:removeBot', (payload, ack) =>
-      limited(ack, () => {
+      limited('room:removeBot', ack, () => {
         const room = myRoom();
         if (!room) return fail('NOT_IN_ROOM');
         if (room.state.hostId !== userId) return fail('NOT_HOST');
@@ -292,7 +303,7 @@ export function registerHandlers({ io, rooms, users }: HandlerDeps): void {
     );
 
     socket.on('room:kick', (payload, ack) =>
-      limited(ack, () => {
+      limited('room:kick', ack, () => {
         const room = myRoom();
         if (!room) return fail('NOT_IN_ROOM');
         if (room.state.hostId !== userId) return fail('NOT_HOST');
@@ -306,7 +317,7 @@ export function registerHandlers({ io, rooms, users }: HandlerDeps): void {
     );
 
     socket.on('room:rematch', (ack) =>
-      limited(ack, () => {
+      limited('room:rematch', ack, () => {
         const room = myRoom();
         if (!room) return fail('NOT_IN_ROOM');
         if (!room.isMember(userId)) return fail('NOT_IN_ROOM');
@@ -353,7 +364,7 @@ export function registerHandlers({ io, rooms, users }: HandlerDeps): void {
     /* -------------------------------------------------------------- */
 
     socket.on('room:setVariants', (payload, ack) =>
-      limited(ack, () => {
+      limited('room:setVariants', ack, () => {
         const room = myRoom();
         if (!room) return fail('NOT_IN_ROOM');
         const variants = (payload as { variants?: unknown } | undefined)?.variants;
@@ -364,7 +375,7 @@ export function registerHandlers({ io, rooms, users }: HandlerDeps): void {
     );
 
     socket.on('room:setPace', (payload, ack) =>
-      limited(ack, () => {
+      limited('room:setPace', ack, () => {
         const room = myRoom();
         if (!room) return fail('NOT_IN_ROOM');
         const pace = (payload as { pace?: unknown } | undefined)?.pace;
@@ -375,7 +386,7 @@ export function registerHandlers({ io, rooms, users }: HandlerDeps): void {
     );
 
     socket.on('room:setVisibility', (payload, ack) =>
-      limited(ack, () => {
+      limited('room:setVisibility', ack, () => {
         const room = myRoom();
         if (!room) return fail('NOT_IN_ROOM');
         const visibility = (payload as { visibility?: unknown } | undefined)?.visibility;
@@ -390,7 +401,7 @@ export function registerHandlers({ io, rooms, users }: HandlerDeps): void {
     /* -------------------------------------------------------------- */
 
     socket.on('game:start', (ack) =>
-      limited(ack, () => {
+      limited('game:start', ack, () => {
         const room = myRoom();
         if (!room) return fail('NOT_IN_ROOM');
         const result = room.apply({ type: 'START_GAME', playerId: userId });
@@ -399,7 +410,7 @@ export function registerHandlers({ io, rooms, users }: HandlerDeps): void {
     );
 
     socket.on('game:deal', (payload, ack) =>
-      limited(ack, () => {
+      limited('game:deal', ack, () => {
         const room = myRoom();
         if (!room) return fail('NOT_IN_ROOM');
         const handSize = (payload as { handSize?: unknown } | undefined)?.handSize;
@@ -412,7 +423,7 @@ export function registerHandlers({ io, rooms, users }: HandlerDeps): void {
     );
 
     socket.on('game:discard', (payload, ack) =>
-      limited(ack, () => {
+      limited('game:discard', ack, () => {
         const room = myRoom();
         if (!room) return fail('NOT_IN_ROOM');
         const parsed = discardSchema.safeParse(payload);
@@ -425,7 +436,7 @@ export function registerHandlers({ io, rooms, users }: HandlerDeps): void {
     );
 
     socket.on('game:draw', (payload, ack) =>
-      limited(ack, () => {
+      limited('game:draw', ack, () => {
         const room = myRoom();
         if (!room) return fail('NOT_IN_ROOM');
         const parsed = drawSchema.safeParse(payload);
@@ -448,7 +459,7 @@ export function registerHandlers({ io, rooms, users }: HandlerDeps): void {
     );
 
     socket.on('game:zap', (ack) =>
-      limited(ack, () => {
+      limited('game:zap', ack, () => {
         const room = myRoom();
         if (!room) return fail('NOT_IN_ROOM');
         const result = room.apply({ type: 'CALL_ZAP', playerId: userId });
@@ -465,7 +476,7 @@ export function registerHandlers({ io, rooms, users }: HandlerDeps): void {
     );
 
     socket.on('game:nextRound', (ack) =>
-      limited(ack, () => {
+      limited('game:nextRound', ack, () => {
         const room = myRoom();
         if (!room) return fail('NOT_IN_ROOM');
         const result = room.apply({ type: 'NEXT_ROUND', playerId: userId });
@@ -474,7 +485,7 @@ export function registerHandlers({ io, rooms, users }: HandlerDeps): void {
     );
 
     socket.on('game:log', (ack) =>
-      reply(ack, () => {
+      reply(socket, 'game:log', ack, () => {
         const room = myRoom();
         if (!room) return fail('NOT_IN_ROOM');
         if (!room.isMember(userId)) return fail('NOT_IN_ROOM');
@@ -485,7 +496,7 @@ export function registerHandlers({ io, rooms, users }: HandlerDeps): void {
     );
 
     socket.on('game:emote', (payload, ack) =>
-      reply(ack, () => {
+      reply(socket, 'game:emote', ack, () => {
         // Seau dédié, plus strict : l'émote se diffuse à toute la table sans
         // limite naturelle de tour, c'est la seule voie de spam possible.
         if (!emoteLimiter.allow(userId)) return fail('RATE_LIMITED');
@@ -503,7 +514,7 @@ export function registerHandlers({ io, rooms, users }: HandlerDeps): void {
     /* -------------------------------------------------------------- */
 
     socket.on('profile:update', (payload, ack) =>
-      limited(ack, () => {
+      limited('profile:update', ack, () => {
         const parsed = profileSchema.safeParse(payload);
         if (!parsed.success) return fail('INVALID_PAYLOAD');
         users.updateProfile(userId, parsed.data.pseudo, parsed.data.avatar);

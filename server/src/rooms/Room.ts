@@ -64,6 +64,9 @@ const RESTORE_SPREAD_MS = 3_000;
  */
 const LOBBY_GRACE_FACTOR = 10;
 
+/** Sans rien de nouveau depuis si longtemps, une table qui attend le serveur est figée. */
+const STALLED_AFTER_MS = 3 * 60_000;
+
 /** Plafond de l'attente entre deux essais d'un coup automatique qui ne passe pas. */
 const AUTOPLAY_RETRY_MAX_MS = 60_000;
 
@@ -95,6 +98,9 @@ interface Autoplay {
  * réarmement de minuteur suivent forcément chaque coup.
  */
 export class Room {
+  /** Tables trouvées figées et relancées depuis le démarrage : zéro est la seule bonne valeur. */
+  static stalledTables = 0;
+
   state: RoomState;
 
   private sockets = new Map<string, Set<Socket>>();
@@ -632,6 +638,53 @@ export class Room {
       }
     }
     this.scheduleAutoplay();
+  }
+
+  /**
+   * Le chien de garde, appelé à chaque balayage.
+   *
+   * Trois gels ont vécu en production sans une ligne au journal. Celui-ci
+   * regarde une table en direct que quelqu'un a sous les yeux, et qui n'a pas
+   * bougé depuis trois minutes alors que c'est au serveur de jouer : il
+   * l'écrit, il compte, et il joue le coup par défaut.
+   *
+   * Il relit l'état lui-même plutôt que de demander à `nextAutoplay` : dans
+   * deux de ces gels sur trois, le programmateur croyait n'avoir rien à faire.
+   */
+  checkStalled(now = Date.now()): void {
+    if (this.disposed || this.state.pace !== 'live' || !this.isWatched()) return;
+    // Un tour minuté a le droit de durer jusqu'à son échéance, et pas au-delà.
+    const deadline = this.isTurnTimed() ? this.turnDeadline : null;
+    if (now - Math.max(this.updatedAt, deadline ?? 0) <= STALLED_AFTER_MS) return;
+    if (!this.awaitsServer()) return;
+
+    Room.stalledTables += 1;
+    const seconds = Math.round((now - this.updatedAt) / 1000);
+    console.error(
+      `[room ${this.code}] table figée depuis ${seconds} s (${this.turnKey() ?? this.state.phase}), relancée — ` +
+        `${Room.stalledTables} depuis le démarrage`,
+    );
+    const before = this.state;
+    this.autoplayFailures = 0;
+    this.autoplayKey = null;
+    this.lastTurnKey = null;
+    try {
+      if (this.state.phase === 'round-scoring') this.apply({ type: 'NEXT_ROUND', playerId: this.state.hostId });
+      else this.forceDefaultMove();
+      if (this.state === before) this.rearm();
+    } catch (error) {
+      // Le balayage continue : une table malade ne prive pas les autres.
+      console.error(`[room ${this.code}] relance impossible`, error);
+    }
+  }
+
+  /** Est-ce au serveur de faire avancer la table, et non à un humain qui est là ? */
+  private awaitsServer(): boolean {
+    const { phase, players, hostId } = this.state;
+    if (phase === 'lobby' || phase === 'game-over') return false;
+    if (this.isTurnTimed()) return true; // son temps est écoulé depuis longtemps
+    const expected = phase === 'round-scoring' ? players.find((p) => p.id === hostId) : this.pendingPlayer();
+    return !expected || !this.isAwake(expected) || !expected.connected;
   }
 
   /**

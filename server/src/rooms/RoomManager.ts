@@ -297,6 +297,7 @@ export class RoomManager {
 
   sweep(now = Date.now()): void {
     for (const [code, room] of this.rooms) {
+      room.checkStalled(now);
       if (room.connectedCount() > 0) continue;
       // Une partie asynchrone est vide par nature : la fermer parce que
       // personne n'est en ligne serait exactement l'inverse du mode.

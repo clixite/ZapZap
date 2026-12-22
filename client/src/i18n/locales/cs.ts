@@ -499,6 +499,7 @@ export const cs: Messages = {
     RATE_LIMITED: 'Pomalu! Zkus to za chvíli.',
     INVALID_TOKEN: 'Sezení vypršelo, načti stránku znovu.',
     INVALID_PAYLOAD: 'Neplatný požadavek.',
+    INTERNAL: 'Na naší straně se něco pokazilo. Zkuste to znovu.',
     OFFLINE: 'Žádné spojení se serverem.',
     TIMEOUT: 'Server neodpovídá.',
     TOO_MANY_ACCOUNTS: 'Z tvého připojení právě vzniklo hodně účtů. Zkus to za minutu.',

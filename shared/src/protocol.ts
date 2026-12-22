@@ -13,6 +13,8 @@ export type ErrorCode =
   | 'RATE_LIMITED'
   | 'INVALID_TOKEN'
   | 'INVALID_PAYLOAD'
+  /** Le serveur a échoué, pas le joueur : la demande était recevable. */
+  | 'INTERNAL'
   /*
    * Les deux seuls codes que le serveur n'émet jamais : ils décrivent son
    * silence. Le client fabrique lui-même l'accusé de réception quand la
