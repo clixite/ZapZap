@@ -25,7 +25,7 @@ df -h / ; docker stats --no-stream zapzap
 | Cassé depuis un déploiement | la nouvelle version | 4 |
 | `event-loop-busy`, `event-loop-lag`, `many-connections` | un seuil de capacité est franchi | 6 |
 | `stalledTables` monte | des tables figées, relancées par le chien de garde : un défaut du jeu | journal : `grep figée`, puis un ticket |
-| Redémarre en boucle | mémoire, ou réglage refusé | `docker inspect zapzap --format '{{.State.OOMKilled}} {{.State.Error}}'` |
+| Redémarre en boucle | mémoire, ou réglage refusé | `docker container inspect zapzap --format '{{.State.OOMKilled}} {{.State.Error}}'` |
 | « Session expirée » pour tous | 2 ou 3 | |
 | Les coups mettent une seconde | WebSocket perdu, retombé en interrogation | en-têtes `Upgrade` du proxy (nginx) |
 
@@ -42,7 +42,7 @@ antérieure à ce garde-fou), arrêtez-le avant de comprendre :
 ```bash
 docker stop zapzap
 docker volume ls | grep zapzap          # où sont les vraies données ?
-docker inspect zapzap --format '{{range .Mounts}}{{.Name}}{{end}}'    # et celles qu'il monte ?
+docker container inspect zapzap --format '{{range .Mounts}}{{.Name}}{{end}}'    # et celles qu'il monte ?
 ```
 
 Le volume est préfixé par le nom de projet Compose (`deploy_zapzap-data`

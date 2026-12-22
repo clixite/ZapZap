@@ -16,15 +16,15 @@ cd "$(dirname "${BASH_SOURCE[0]}")/.."
 die() { printf '\033[1;31m  ✗ %s\033[0m\n' "$1" >&2; exit 1; }
 version() { docker run --rm --entrypoint cat "$1" BUILD_ID 2>/dev/null || echo 'version antérieure à l’estampille'; }
 
-docker inspect zapzap >/dev/null 2>&1 || die "Pas de conteneur « zapzap » sur cette machine."
-CURRENT="$(docker inspect zapzap --format '{{.Image}}')"
+docker container inspect zapzap >/dev/null 2>&1 || die "Pas de conteneur « zapzap » sur cette machine."
+CURRENT="$(docker container inspect zapzap --format '{{.Image}}')"
 
 if [[ $# -eq 0 ]]; then
   # Étiquetées « zapzap », ou marquées par le Dockerfile quand un autre outil a
   # construit par-dessus et leur a pris leur étiquette.
   { docker images -a --no-trunc -q zapzap; docker images -a --no-trunc -q --filter label=org.opencontainers.image.title=ZapZap; } \
     | sort -u | while read -r id; do
-      printf '%s\t%s\t%s\t%s\n' "$(docker inspect "$id" --format '{{.Created}}' | cut -c1-16)" \
+      printf '%s\t%s\t%s\t%s\n' "$(docker image inspect "$id" --format '{{.Created}}' | cut -c1-16)" \
         "$(cut -d: -f2 <<<"$id" | cut -c1-12)" "$(version "$id")" "$([[ "$id" == "$CURRENT" ]] && echo '← en service' || true)"
     done | sort -r
   exit 0

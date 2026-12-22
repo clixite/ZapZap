@@ -16,14 +16,14 @@ avant d'appuyer sur le bouton :
 cd /opt/zapzap && git pull
 
 # 1. Le vrai volume de la production. Notez-le.
-docker inspect zapzap --format '{{range .Mounts}}{{.Name}} → {{.Destination}}{{end}}'
+docker container inspect zapzap --format '{{range .Mounts}}{{.Name}} → {{.Destination}}{{end}}'
 
 # 2. Une sauvegarde vérifiée, hors du conteneur. Marche avec la version en place.
 bash deploy/backup.sh
 
 # 3. Un second nom pour l'image en service : sans lui, la prochaine construction
 #    lui prend le sien, et il n'y a plus rien vers quoi revenir.
-docker tag "$(docker inspect zapzap --format '{{.Image}}')" zapzap:avant-exploitation
+docker tag "$(docker container inspect zapzap --format '{{.Image}}')" zapzap:avant-exploitation
 ```
 
 Mettez aussi en lieu sûr, **hors du serveur**, le `JWT_SECRET` de
@@ -216,8 +216,9 @@ docker logs zapzap 2>&1 | grep '"event":"metrics"'              # une ligne tout
 ```
 
 `stalledTables` compte les tables que le chien de garde a trouvées figées et
-relancées : zéro est la seule bonne valeur. Les compteurs repartent de zéro à chaque démarrage. Les journaux ne dépassent
-pas 50 Mo et ne contiennent ni pseudo, ni adresse, ni jeton.
+relancées : zéro est la seule bonne valeur. Les compteurs repartent de zéro à
+chaque démarrage. Les journaux ne dépassent pas 50 Mo et ne contiennent ni
+pseudo, ni adresse, ni jeton.
 
 ## Abandonner les droits de root
 

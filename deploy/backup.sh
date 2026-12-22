@@ -25,12 +25,12 @@ KEEP="${KEEP:-14}"
 info() { printf '  %s\n' "$1" >&2; }
 die() { printf '\033[1;31m  ✗ %s\033[0m\n' "$1" >&2; exit 1; }
 
-docker inspect "$CONTAINER" >/dev/null 2>&1 || die "Pas de conteneur « ${CONTAINER} » sur cette machine."
+docker container inspect "$CONTAINER" >/dev/null 2>&1 || die "Pas de conteneur « ${CONTAINER} » sur cette machine."
 
 # L'emplacement exact de la base, tel que le conteneur le connaît.
-DB_PATH="$(docker inspect "$CONTAINER" --format '{{range .Config.Env}}{{println .}}{{end}}' | sed -n 's/^DB_PATH=//p')"
+DB_PATH="$(docker container inspect "$CONTAINER" --format '{{range .Config.Env}}{{println .}}{{end}}' | sed -n 's/^DB_PATH=//p')"
 [[ -n "$DB_PATH" ]] || die "Le conteneur ne déclare pas DB_PATH."
-info "Volume : $(docker inspect "$CONTAINER" --format '{{range .Mounts}}{{if eq .Destination "/data"}}{{or .Name .Source}}{{end}}{{end}}')"
+info "Volume : $(docker container inspect "$CONTAINER" --format '{{range .Mounts}}{{if eq .Destination "/data"}}{{or .Name .Source}}{{end}}{{end}}')"
 
 umask 077
 mkdir -p "$BACKUP_DIR"
@@ -72,12 +72,12 @@ JS
 
 # « running », et non « restarting » : un serveur qui redémarre en boucle est
 # justement celui dont on veut sauver les données, et on ne peut pas y entrer.
-if [[ "$(docker inspect "$CONTAINER" --format '{{.State.Status}}')" == running ]]; then
+if [[ "$(docker container inspect "$CONTAINER" --format '{{.State.Status}}')" == running ]]; then
   run=(docker exec "$CONTAINER" node)
 else
   info "Le conteneur ne tourne pas : lecture directe de ses données."
   run=(docker run --rm --volumes-from "$CONTAINER" -e DB_PATH="$DB_PATH" --entrypoint node
-    "$(docker inspect "$CONTAINER" --format '{{.Image}}')")
+    "$(docker container inspect "$CONTAINER" --format '{{.Image}}')")
 fi
 "${run[@]}" -e "$EXPORT" >"$draft" 2>"$report" || { cat "$report" >&2; die "La copie a échoué."; }
 

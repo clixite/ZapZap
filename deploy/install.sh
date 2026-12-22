@@ -65,7 +65,7 @@ info "Secrets"
 # Le secret du conteneur en service, s'il y en a un. Il vaut tous les comptes : un
 # autre outil a pu le lire ailleurs que dans ce .env, et en générer un second ici
 # les effacerait tous.
-RUNNING_SECRET="$(docker inspect zapzap --format '{{range .Config.Env}}{{println .}}{{end}}' 2>/dev/null \
+RUNNING_SECRET="$(docker container inspect zapzap --format '{{range .Config.Env}}{{println .}}{{end}}' 2>/dev/null \
   | sed -n 's/^JWT_SECRET=//p' || true)"
 if [[ -f "$ENV_FILE" ]] && grep -q '^JWT_SECRET=' "$ENV_FILE"; then
   echo "  .env existant conservé — le secret n'est pas régénéré."
@@ -113,10 +113,10 @@ export PORT_BINDING="127.0.0.1:${PORT}:3000"
 # Le nom de projet décide du nom du volume. Un conteneur déjà en service impose
 # le sien, quel que soit l'outil qui l'a créé.
 RUNNING_VOLUME=""
-if docker inspect zapzap >/dev/null 2>&1; then
-  PROJECT="$(docker inspect zapzap --format '{{index .Config.Labels "com.docker.compose.project"}}')"
+if docker container inspect zapzap >/dev/null 2>&1; then
+  PROJECT="$(docker container inspect zapzap --format '{{index .Config.Labels "com.docker.compose.project"}}')"
   [[ -z "$PROJECT" ]] || COMPOSE_FILES+=(-p "$PROJECT")
-  RUNNING_VOLUME="$(docker inspect zapzap \
+  RUNNING_VOLUME="$(docker container inspect zapzap \
     --format '{{range .Mounts}}{{if eq .Destination "/data"}}{{or .Name .Source}}{{end}}{{end}}')"
 fi
 compose() { docker compose "${COMPOSE_FILES[@]}" --env-file "$ENV_FILE" "$@"; }
@@ -132,8 +132,8 @@ fi
 # Le bon volume, mais sans base dedans : le serveur refuserait de démarrer, une
 # version plus ancienne en créerait une vide. L'actuelle tourne peut-être encore.
 if [[ -n "$RUNNING_VOLUME" ]]; then
-  DB_FILE="$(docker inspect zapzap --format '{{range .Config.Env}}{{println .}}{{end}}' | sed -n 's/^DB_PATH=//p')"
-  docker run --rm --volumes-from zapzap --entrypoint sh "$(docker inspect zapzap --format '{{.Image}}')" \
+  DB_FILE="$(docker container inspect zapzap --format '{{range .Config.Env}}{{println .}}{{end}}' | sed -n 's/^DB_PATH=//p')"
+  docker run --rm --volumes-from zapzap --entrypoint sh "$(docker container inspect zapzap --format '{{.Image}}')" \
     -c '[ -s "$1" ]' _ "${DB_FILE:-/data/zapzap.db}" \
     || die "« ${RUNNING_VOLUME} » ne contient pas de base. Rien n'a été modifié : voir deploy/INCIDENT.md, point 2."
 fi
@@ -156,7 +156,7 @@ fi
 if [[ -n "$RUNNING_VOLUME" ]]; then
   # L'image en service perd son étiquette à la construction suivante : on lui en
   # donne une seconde, c'est elle que deploy/rollback.sh remettra.
-  docker tag "$(docker inspect zapzap --format '{{.Image}}')" "zapzap:avant-$(date -u +%Y%m%d-%H%M%S)" \
+  docker tag "$(docker container inspect zapzap --format '{{.Image}}')" "zapzap:avant-$(date -u +%Y%m%d-%H%M%S)" \
     || warn "L'image en service n'a pas pu être mise de côté."
   # Trois versions suffisent pour revenir en arrière, et le disque est partagé.
   docker images zapzap --format '{{.Tag}}' | { grep '^avant-' || true; } | sort -r | tail -n +4 \

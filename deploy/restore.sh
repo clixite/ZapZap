@@ -21,10 +21,10 @@ info() { printf '  %s\n' "$1"; }
 step() { printf '\n\033[1;36m▸ %s\033[0m\n' "$1"; }
 die() { printf '\033[1;31m  ✗ %s\033[0m\n' "$1" >&2; exit 1; }
 
-docker inspect "$CONTAINER" >/dev/null 2>&1 \
+docker container inspect "$CONTAINER" >/dev/null 2>&1 \
   || die "Pas de conteneur « ${CONTAINER} ». Sur une machine neuve : bash deploy/install.sh d'abord."
-IMAGE="$(docker inspect "$CONTAINER" --format '{{.Image}}')"
-DB_PATH="$(docker inspect "$CONTAINER" --format '{{range .Config.Env}}{{println .}}{{end}}' | sed -n 's/^DB_PATH=//p')"
+IMAGE="$(docker container inspect "$CONTAINER" --format '{{.Image}}')"
+DB_PATH="$(docker container inspect "$CONTAINER" --format '{{range .Config.Env}}{{println .}}{{end}}' | sed -n 's/^DB_PATH=//p')"
 [[ -n "$DB_PATH" ]] || die "Le conteneur ne déclare pas DB_PATH."
 DATA="$(dirname "$DB_PATH")"
 
