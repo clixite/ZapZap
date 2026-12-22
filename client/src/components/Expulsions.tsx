@@ -1,4 +1,5 @@
 import type { ExpulsionNotice } from '@zapzap/shared';
+import { shownPseudo } from '../deletedPlayer';
 import { markExpulsionSeen } from '../expulsions';
 import { useT } from '../i18n';
 
@@ -10,14 +11,14 @@ import { useT } from '../i18n';
  */
 export function Expulsions({ notices, onSeen }: { notices: ExpulsionNotice[]; onSeen: (code: string) => void }) {
   const t = useT();
-  return notices.map(({ code, pseudo }) => (
+  return notices.map(({ code, pseudo, deleted }) => (
     <section
       key={code}
       role="status"
       className="flex items-center gap-3 rounded-2xl border border-flash-400/40 bg-storm-800/80 p-3"
     >
       <p className="min-w-0 flex-1 text-sm">
-        {pseudo === null ? t.home.expelled(code) : t.home.endedByExpulsion(code, pseudo)}
+        {pseudo === null ? t.home.expelled(code) : t.home.endedByExpulsion(code, shownPseudo({ pseudo, deleted }))}
       </p>
       <button
         type="button"

@@ -368,7 +368,7 @@ export class RoomManager {
       // Classé deuxième, il ne restait plus qu'un joueur : c'est ce qui a fini la
       // partie. Exclu plus tôt, la suite s'est jouée normalement, et à table.
       const last = state.players.find((p) => p.expelled && p.finishRank === 2);
-      if (last) notices.push({ code: state.code, pseudo: last.pseudo });
+      if (last) notices.push({ code: state.code, pseudo: last.pseudo, ...(last.deleted && { deleted: true }) });
     }
     return notices;
   }

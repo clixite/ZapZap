@@ -382,6 +382,8 @@ export interface ExpulsionNotice {
   code: string;
   /** Qui a été exclu, ce qui a mis fin à la partie. `null` : c'est vous. */
   pseudo: string | null;
+  /** Il a supprimé son compte depuis. Voir `Player.deleted`. */
+  deleted?: boolean;
 }
 
 export interface ActiveGame {
