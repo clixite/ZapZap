@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cardFromId, cardId, DEFAULT_VARIANTS, type Card } from '@zapzap/shared';
 import { CardFace } from '../src/components/CardFace';
 import { HandFan } from '../src/components/HandFan';
+import { LOCALES, setLocale, t } from '../src/i18n';
 import { useNarrator } from '../src/store/narrator';
 import { find, mount } from './miniReact';
 
@@ -63,6 +64,29 @@ describe('la sélection, à l’oreille', () => {
     fan.update({ selected: ['S4', 'H4'] });
     vi.advanceTimersByTime(1_000);
     expect(said()).toEqual(['Ensemble — 8 points lâchés']);
+  });
+});
+
+describe('la phrase d’aide', () => {
+  afterEach(() => setLocale('fr', false));
+
+  it('ne fait pas remonter la table quand elle passe sur deux lignes', () => {
+    // Sous 390 px, elle partage la rangée du tri, dont la hauteur ne varie pas.
+    for (const [width, shared] of [[320, true], [384, true], [390, false]] as const) {
+      const fan = mount(HandFan, { ...props, width, selected: ['S4', 'D9'] });
+      const row = find(fan.output(), (node) => /\bh-9 w-full\b/.test(String(node.props.className)))[0];
+      const inside = find(row.props.children, (node) => 'handTotal' in node.props);
+      expect(inside, `${width} px`).toHaveLength(shared ? 1 : 0);
+    }
+  });
+
+  it.each(LOCALES)('%s : tient sur une ligne à partir de 390 px', async (locale) => {
+    await setLocale(locale, false);
+    // Mesuré : soixante signes tiennent dans les 366 px qui lui restent.
+    const { choose, whyJoker, whyFour, whyPair, whySuit, whyAce, whyGap } = t().hand;
+    for (const text of [choose, whyJoker, whyFour, whyPair, whySuit, whyAce, whyGap]) {
+      expect(text.length, text).toBeLessThanOrEqual(60);
+    }
   });
 });
 

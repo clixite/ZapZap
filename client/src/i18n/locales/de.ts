@@ -189,7 +189,7 @@ export const de: Messages = {
     worth: (n) => `Deine Hand ist ${count.point(n)} wert.`,
     whyJoker: 'Ein Joker geht allein, oder als Jokerpaar.',
     whyFour: 'Höchstens vier Karten für einen Vierling.',
-    whyPair: 'Zwei Karten sind nur ein Paar, wenn sie den gleichen Wert haben.',
+    whyPair: 'Zwei Karten sind nur bei gleichem Wert ein Paar.',
     whySuit: 'Eine Folge muss aus einer Farbe sein.',
     whyAce: 'Das Ass ist niedrig: A-2-3 ja, Dame-König-Ass nein.',
     whyGap: 'Es fehlt eine Karte, damit die Folge hält.',

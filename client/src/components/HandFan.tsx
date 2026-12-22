@@ -61,6 +61,8 @@ export interface HandFanProps {
   dealing?: boolean;
 }
 
+/** À partir de là, la plus longue des phrases tient sur une ligne, en treize langues. */
+const HINT_LINE_W = 390;
 /** Le temps de finir sa sélection : on ne commente pas chaque carte au passage. */
 const HINT_MS = 700;
 /** La phrase sous la main, que « Défausser » cite comme sa description. */
@@ -74,9 +76,15 @@ export function HandFan({
   variants,
   width,
   cardMax,
-  compact = false,
+  compact: besideFelt = false,
   dealing,
 }: HandFanProps) {
+  /*
+   * La phrase d'aide à côté du tri, et non dessous, dès qu'elle ne tient plus sur
+   * une ligne : « Deux cartes ne font une paire… » en prenait deux sur un petit
+   * téléphone, et toute la table remontait de vingt pixels à chaque refus.
+   */
+  const compact = besideFelt || width < HINT_LINE_W;
   /*
    * La main, rangée comme le joueur la tient.
    *
@@ -256,7 +264,7 @@ export function HandFan({
 
       {compact ? (
         <div
-          className={`flex min-h-9 w-full items-center gap-2 px-3 leading-tight [&_p]:px-0 [&_p]:text-xs ${
+          className={`flex h-9 w-full items-center gap-2 px-3 leading-tight [&_p]:px-0 [&_p]:text-xs ${
             sort ? 'justify-between' : 'justify-center'
           }`}
         >
