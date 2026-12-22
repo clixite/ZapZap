@@ -449,6 +449,8 @@ export interface DiscardFan extends Rect {
   cards: FanCard[];
   /** De combien une carte prenable se soulève au-dessus des autres. */
   lift: number;
+  /** Toutes les cartes se prennent, et au moins une n'a pas la place d'un doigt. */
+  tight: boolean;
   /** Place laissée à l'étiquette avant de toucher celle du talon ou le bord. */
   labelW: number;
 }
@@ -496,22 +498,32 @@ function tilted(cardW: number, degrees: number): { w: number; h: number } {
  *     suite : elles gardent chacune la place d'un doigt ;
  *  3. les cartes du milieu se resserrent d'abord, jusqu'à ne montrer que leur
  *     rang ; c'est seulement ensuite que toute la pose rapetisse.
+ *
+ * `open` : l'hôte a ouvert toute la suite. Aucune carte ne passe avant les
+ * autres, elles s'étalent donc régulièrement — d'abord avec la place d'un doigt
+ * chacune, quitte à rapetisser. Si le tapis est trop étroit, elles gardent leur
+ * taille, se serrent, et la pose le dit (`tight`) : elle se dépliera.
  */
-export function discardFan(layout: FeltLayout, count: number): DiscardFan {
+export function discardFan(layout: FeltLayout, count: number, open = false): DiscardFan {
   const n = Math.max(1, count);
   const minX = stockRect(layout).right + STOCK_CLEARANCE;
   const maxX = layout.fanRight;
   const room = maxX - minX;
   const slotH = layout.cardH + STACK_LIFT;
   const edge = n > 1 ? FAN_ANGLE : 0;
-  const lift = n > 2 ? TAKE_LIFT : 0;
+  const lift = n > 2 && !open ? TAKE_LIFT : 0;
   // Un cheveu de plus que le doigt : la voisine, inclinée, mord sur la tête.
   const headMin = TOUCH + 2;
 
   let cardW = Math.max(TOUCH, layout.cardW);
   let head = 0;
   let mid = 0;
-  for (; n > 1; cardW--) {
+  const evenly = open && n > 1 ? evenFan(room, slotH, n, cardW, headMin) : null;
+  if (evenly) {
+    cardW = evenly.cardW;
+    head = mid = evenly.step;
+  }
+  for (; n > 1 && !evenly; cardW--) {
     const box = tilted(cardW, edge);
     // Ce qu'il reste à répartir une fois la dernière carte posée en entier.
     const steps = room - box.w;
@@ -549,8 +561,57 @@ export function discardFan(layout: FeltLayout, count: number): DiscardFan {
     cardH: cardW * CARD_RATIO,
     cards,
     lift,
+    tight: evenly !== null && evenly.step < headMin,
     labelW: Math.max(TOUCH, 2 * Math.min(x - minX + STOCK_CLEARANCE / 2, maxX + PAD / 2 - x)),
   };
+}
+
+/** Plus petites que ça à côté du talon, les cartes ne se liraient plus : on préfère les serrer. */
+const FAN_SHRINK = 0.55;
+
+/** Des cartes toutes au même pas : la place d'un doigt chacune si possible, leur rang sinon. */
+function evenFan(room: number, slotH: number, n: number, largest: number, finger: number) {
+  const stepAt = (cardW: number) =>
+    Math.min(Math.max(cardW * FAN_STEP, finger), (room - tilted(cardW, FAN_ANGLE).w) / (n - 1));
+  const largestWith = (floor: number, enough: (cardW: number) => number) => {
+    for (let cardW = largest; cardW >= Math.max(TOUCH, floor); cardW--) {
+      const step = stepAt(cardW);
+      if (step >= enough(cardW) && tilted(cardW, FAN_ANGLE).h <= slotH) return { cardW, step };
+    }
+    return null;
+  };
+  const direct = largestWith(largest * FAN_SHRINK, () => finger);
+  const packed = direct ?? largestWith(TOUCH, (cardW) => cardW * PEEK);
+  if (packed) return packed;
+  return { cardW: TOUCH, step: Math.max(0, stepAt(TOUCH)) };
+}
+
+export interface SpreadLayout {
+  cardW: number;
+  perRow: number;
+  /** Air entre deux cartes, dans les deux sens. */
+  gap: number;
+  /** Place de la phrase au-dessus des cartes. */
+  titleH: number;
+}
+
+/** Plus grand, les cartes couvriraient le tapis sans se lire mieux. */
+const SPREAD_W_MAX = 88;
+/** En dessous, mieux vaut deux rangées qu'une ligne de cartes minuscules. */
+const SPREAD_W_ONE_ROW = 56;
+
+/** Une suite trop serrée, dépliée sur toute la largeur du tapis. */
+export function spreadLayout(layout: FeltLayout, count: number): SpreadLayout {
+  const gap = 6;
+  const titleH = 32;
+  const cardWIn = (rows: number) => {
+    const perRow = Math.ceil(count / rows);
+    const wide = (layout.width - PAD * 2 - gap * (perRow - 1)) / perRow;
+    const high = ((layout.height - PAD - titleH) / rows - gap) / CARD_RATIO;
+    return { cardW: Math.floor(Math.min(SPREAD_W_MAX, wide, high)), perRow };
+  };
+  const line = cardWIn(1);
+  return { ...(line.cardW >= SPREAD_W_ONE_ROW ? line : cardWIn(2)), gap, titleH };
 }
 
 /* ------------------------------------------------------------------ */

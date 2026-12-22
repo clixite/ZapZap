@@ -82,6 +82,7 @@ export const it: Messages = {
     sameSuit: 'Stesso seme',
     anySuit: 'Semi misti',
     minRun: 'Scala minima',
+    pickMiddle: 'Prendere in mezzo',
     cards: (n) => `${n} carte`,
     rebound: 'Rimbalzo a 50 e 100',
     yes: 'Sì',
@@ -169,6 +170,8 @@ export const it: Messages = {
 
   felt: {
     onlyEnds: 'Da una scala si prende solo la prima o l’ultima carta.',
+    anyCard: 'Da una scala si prende la carta che si vuole.',
+    pickOne: 'Quale carta prendi?',
   },
 
   hand: {
@@ -219,7 +222,8 @@ export const it: Messages = {
     turnBody: (min, same) =>
       `Cala una carta singola, un tris dello stesso valore, o una scala di almeno ${min} carte ${same ? 'dello stesso seme' : 'di semi qualsiasi'}. Una combinazione per turno.`,
     draw: 'Peschi sempre una carta',
-    drawBody: 'Alla cieca dal mazzo, o dagli scarti del turno precedente — testa o coda di una scala. Mai il tuo stesso scarto.',
+    drawBody: (open) =>
+      `Alla cieca dal mazzo, o dagli scarti del turno precedente — ${open ? 'una carta qualsiasi di una scala' : 'testa o coda di una scala'}. Mai il tuo stesso scarto.`,
     call: 'ZapZap: la scommessa',
     callBody: (n) =>
       `Mano a ${n} punti o meno, a inizio turno: dichiari. Nessuno sotto, fai 0. Qualcuno alla pari o sotto, prendi 30.`,
@@ -455,7 +459,7 @@ export const it: Messages = {
         title: 'Il tuo turno: due azioni',
         body: [
           `**1. Scarta.** Una carta singola, un gruppo (coppia, tris, poker) o una scala di almeno ${v.minRun} carte ${v.sameSuitRuns ? 'dello stesso seme' : 'di semi qualsiasi'}. L’Asso è basso: A-2-3 è una scala, D-R-A no. Una sola combinazione per turno.`,
-          '**2. Pesca esattamente una carta.** Dal tallone, alla cieca, o dagli scarti del turno precedente. Su una scala, solo la carta di testa o di coda. Su un gruppo, una qualsiasi.',
+          `**2. Pesca esattamente una carta.** Dal tallone, alla cieca, o dagli scarti del turno precedente. ${v.pickMiddle ? 'Su una scala o su un gruppo, una qualsiasi.' : 'Su una scala, solo la carta di testa o di coda. Su un gruppo, una qualsiasi.'}`,
           '~Peschi sempre, anche se hai appena svuotato la mano. È quindi impossibile finire un turno senza carte — e una mano senza combinazioni non si accorcia mai.',
         ],
       },
@@ -571,6 +575,7 @@ export const it: Messages = {
     orInvite: 'Oppure invita qualcuno con questo codice',
     ruleZap: (n) => `Si dichiara a ${n} punti`,
     ruleRuns: (min, same) => `Scale da ${min}, ${same ? 'stesso seme' : 'semi misti'}`,
+    ruleAnyCard: 'Di una scala si prende qualsiasi carta',
     ruleJokers: 'Con jolly',
     ruleNoRebound: 'Senza rimbalzo',
     editRules: 'Modifica',

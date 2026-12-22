@@ -22,7 +22,8 @@ possible pour annoncer « ZapZap » avant les autres. Le premier à 100 points e
   tourne, chacun exerce ce pouvoir à son tour.
 - **Deux actions par tour** — on défausse une carte, un ensemble ou une suite,
   puis on repioche exactement une carte : au talon, ou dans la défausse du tour
-  précédent — tête ou queue d'une suite, jamais le milieu.
+  précédent — tête ou queue d'une suite, ou la carte qu'on veut si l'hôte l'a
+  choisi.
 - **L'annonce** — main à 5 points ou moins, en début de tour. Personne en
   dessous, vous marquez 0 et les autres comptent leur main. Quelqu'un vous égale
   ou vous bat, vous prenez 30. **L'égalité profite au contre-attaquant** : à 5

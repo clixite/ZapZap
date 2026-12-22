@@ -82,6 +82,7 @@ export const fi: Messages = {
     sameSuit: 'Sama maa',
     anySuit: 'Kaikki maat',
     minRun: 'Lyhin suora',
+    pickMiddle: 'Ota myös keskeltä',
     cards: (n) => `${n} korttia`,
     rebound: 'Kimmotus 50:ssä ja 100:ssa',
     yes: 'Kyllä',
@@ -169,6 +170,8 @@ export const fi: Messages = {
 
   felt: {
     onlyEnds: 'Suorasta voit ottaa vain ensimmäisen tai viimeisen kortin.',
+    anyCard: 'Suorasta voit ottaa minkä tahansa kortin.',
+    pickOne: 'Minkä kortin otat?',
   },
 
   hand: {
@@ -219,7 +222,8 @@ export const fi: Messages = {
     turnBody: (min, same) =>
       `Laske yksi kortti, samanarvoinen sarja tai vähintään ${min} kortin suora ${same ? 'samaa maata' : 'mistä tahansa maista'}. Yksi yhdistelmä per vuoro.`,
     draw: 'Nostat aina yhden kortin takaisin',
-    drawBody: 'Sokkona pakasta tai edellisen vuoron poistopinosta — suoran alku tai loppu. Ei koskaan omaa pudotustasi.',
+    drawBody: (open) =>
+      `Sokkona pakasta tai edellisen vuoron poistopinosta — ${open ? 'mikä tahansa suoran kortti' : 'suoran alku tai loppu'}. Ei koskaan omaa pudotustasi.`,
     call: 'ZapZap: veto',
     callBody: (n) =>
       `Käsi ${n} pisteessä tai alle, vuorosi alussa: huudat. Kukaan ei alempana — saat 0. Joku tasoissa tai alempana — otat 30.`,
@@ -455,7 +459,7 @@ export const fi: Messages = {
         title: 'Vuorosi: kaksi tekoa',
         body: [
           `**1. Poista kortti.** Yksittäinen kortti, sarja (pari, kolmoset, neloset) tai vähintään ${v.minRun} kortin suora ${v.sameSuitRuns ? 'samaa maata' : 'mistä tahansa maista'}. Ässä on matala: A-2-3 on suora, R-K-A ei. Yksi yhdistelmä vuorossa.`,
-          '**2. Nosta täsmälleen yksi kortti.** Pakasta sokkona tai edellisen vuoron poistopinosta. Suorasta vain pään tai hännän kortti. Sarjasta mikä tahansa.',
+          `**2. Nosta täsmälleen yksi kortti.** Pakasta sokkona tai edellisen vuoron poistopinosta. ${v.pickMiddle ? 'Suorasta tai sarjasta mikä tahansa.' : 'Suorasta vain pään tai hännän kortti. Sarjasta mikä tahansa.'}`,
           '~Nostat aina, vaikka olisit juuri tyhjentänyt kätesi. Vuoroa ei siis voi lopettaa ilman kortteja — eikä käsi ilman yhdistelmää lyhene koskaan.',
         ],
       },
@@ -571,6 +575,7 @@ export const fi: Messages = {
     orInvite: 'Tai kutsu joku tällä koodilla',
     ruleZap: (n) => `Huuto ${n} pisteessä`,
     ruleRuns: (min, same) => `Suorat vähintään ${min}, ${same ? 'sama maa' : 'kaikki maat'}`,
+    ruleAnyCard: 'Suorasta saa ottaa minkä tahansa kortin',
     ruleJokers: 'Jokerit mukana',
     ruleNoRebound: 'Ei kimmotusta',
     editRules: 'Muuta',

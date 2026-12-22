@@ -46,6 +46,7 @@ describe('l’étiquette de la défausse', () => {
         onDrawStock: () => {},
         onDrawDiscard: () => {},
         busy: false,
+        openRuns: false,
       }),
     );
 
