@@ -199,9 +199,9 @@ function Replace({
           {erase ? t.profile.deleteWarning : t.accountCode.lost}
         </p>
       )}
-      <button
-        type="button"
-        disabled={busy}
+      <Button
+        tone="ask"
+        busy={busy}
         aria-describedby={reopens ? undefined : 'code-lost'}
         onClick={async () => {
           setBusy(true);
@@ -215,10 +215,10 @@ function Replace({
             setBusy(false);
           }
         }}
-        className="rounded-xl bg-storm-800 px-3 py-3 font-display font-bold wrap-anywhere text-danger disabled:opacity-40"
+        className="wrap-anywhere"
       >
         {erase ? t.accountCode.eraseAndOpen(user.pseudo, opens.pseudo) : t.accountCode.replace(opens.pseudo)}
-      </button>
+      </Button>
       {error && (
         <p role="alert" className="text-center text-sm text-danger">
           {errorText(error)}

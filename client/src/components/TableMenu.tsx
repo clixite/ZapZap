@@ -110,13 +110,9 @@ function MenuPanel({
             {inGame ? t.menu.quitInGame : t.menu.quitLobby}
           </p>
           <div className="mt-2 flex gap-2">
-            <button
-              type="button"
-              onClick={() => void onQuit()}
-              className="min-h-11 flex-1 rounded-lg bg-danger-solid px-3 font-bold text-white"
-            >
+            <Button tone="danger" size="sm" onClick={() => void onQuit()} className="flex-1">
               {t.menu.quitConfirm}
-            </button>
+            </Button>
             <button
               ref={undo}
               type="button"
