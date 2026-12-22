@@ -106,7 +106,7 @@ export const it: Messages = {
     detail:
       'Il gioco si apre a schermo intero, senza barra degli indirizzi — e a un tocco la volta dopo.',
     iosBefore: 'Tocca ',
-    iosAfter: ' in basso in Safari, poi “Aggiungi a Home”. Il gioco si aprirà a schermo intero.',
+    iosAfter: ' in Safari, se serve sotto “•••”, poi “Aggiungi alla schermata Home”. Il gioco si aprirà a schermo intero.',
     action: 'Aggiungi',
     dismiss: 'Nascondi questo suggerimento',
   },
@@ -530,6 +530,8 @@ export const it: Messages = {
     recovering: 'Stiamo ritrovando il tuo account',
     recoveringDetail:
       'Il server per ora non risponde, oppure sei offline. Il tuo account è al sicuro su questo dispositivo e continuiamo a riprovare da soli.',
+    notKept:
+      'Questo browser non salva nulla. Puoi giocare, ma perderai il tuo account appena chiudi o ricarichi questa pagina.',
     retry: 'Riprova adesso',
     linkWaiting: 'Il link non può ancora essere verificato',
     linkWaitingDetail:
@@ -621,6 +623,10 @@ export const it: Messages = {
     inviteStarted: (code) => `Al tavolo ${code} la partita è già cominciata`,
     inviteStartedDetail: 'Non ci si siede a partita in corso. Chiedi il codice della prossima, o gioca a un altro tavolo.',
     retry: 'Riprova',
+    iosWhy: 'Su iPhone, Safari ti avvisa solo se ZapZap è nella schermata Home. Si fa così:',
+    iosShare: 'Tocca ◻ “Condividi”, nella barra di Safari o sotto “•••”.',
+    iosAdd: 'Scegli “Aggiungi alla schermata Home”, poi “Aggiungi”.',
+    iosOpen: 'Apri ZapZap dalla nuova icona: questo stesso pulsante, nel tuo profilo, attiverà le notifiche.',
   },
 };
 

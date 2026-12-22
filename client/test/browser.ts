@@ -12,6 +12,8 @@ export function fakeBrowser() {
   const page = Object.assign(new EventTarget(), {
     visibilityState: 'visible' as 'visible' | 'hidden',
     documentElement: { lang: 'fr', dataset: {} as Record<string, string> },
+    // Rien n'est dessiné : qui cherche un élément n'en trouve pas.
+    querySelector: () => null,
   });
   const view = Object.assign(new EventTarget(), { location: { reload: vi.fn() } });
 

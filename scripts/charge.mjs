@@ -200,10 +200,10 @@ function filesDebordees() {
 /* Les joueurs                                                         */
 /* ------------------------------------------------------------------ */
 
-/** Des octets au hasard derrière la signature JPEG, que le serveur contrôle ; le poids d'une vraie photo. */
+/** Des octets au hasard derrière un en-tête JPEG de 96 px, que le serveur contrôle ; le poids d'une vraie photo. */
 function photo() {
   const octets = randomBytes(Math.floor((P.photoOctets - 23) / 4) * 3);
-  octets.set([0xff, 0xd8, 0xff]);
+  octets.set([0xff, 0xd8, 0xff, 0xc0, 0, 17, 8, 0, 96, 0, 96, 3]);
   return `data:image/jpeg;base64,${octets.toString('base64')}`;
 }
 
@@ -220,7 +220,7 @@ async function creerCompte(i) {
   if (P.photoOctets > 0) {
     const reponse = await fetch(`${HTTP}/api/me/photo`, {
       method: 'PUT',
-      headers: { ...json, authorization: `Bearer ${token}` },
+      headers: { ...json, 'x-forwarded-for': adresse, authorization: `Bearer ${token}` },
       body: JSON.stringify({ photo: photo() }),
     });
     if (!reponse.ok) throw new Error(`photo refusée : ${reponse.status}`);

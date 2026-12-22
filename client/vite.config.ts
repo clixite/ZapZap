@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { defineConfig } from 'vite';
+import { createServer, defineConfig, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 import { VitePWA } from 'vite-plugin-pwa';
@@ -15,6 +15,39 @@ const pad = (n: number) => String(n).padStart(2, '0');
 const buildStamp =
   process.env.BUILD_ID ??
   `${version} · ${pad(d.getDate())}/${pad(d.getMonth() + 1)} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+
+const alias = {
+  '@zapzap/shared': fileURLToPath(new URL('../shared/src/index.ts', import.meta.url)),
+};
+
+/**
+ * Les règles, rendues dans chaque langue et rangées dans `dist/pages.json`.
+ *
+ * Le serveur les insère dans la page qu'il répond (server/src/sitePages.ts) : il
+ * n'a ni React ni les traductions, et n'a pas à les avoir. L'adresse du site n'y
+ * figure pas : elle n'est connue qu'à l'exécution.
+ */
+const readablePages = (): Plugin => ({
+  name: 'zapzap-pages',
+  apply: 'build',
+  async generateBundle() {
+    const server = await createServer({
+      configFile: false,
+      root: fileURLToPath(new URL('.', import.meta.url)),
+      logLevel: 'error',
+      appType: 'custom',
+      resolve: { alias },
+      server: { middlewareMode: true, hmr: false, watch: null },
+      optimizeDeps: { noDiscovery: true },
+    });
+    try {
+      const { rulesPages } = await server.ssrLoadModule('/src/prerender.tsx');
+      this.emitFile({ type: 'asset', fileName: 'pages.json', source: JSON.stringify(await rulesPages()) });
+    } finally {
+      await server.close();
+    }
+  },
+});
 
 export default defineConfig({
   define: {
@@ -31,14 +64,11 @@ export default defineConfig({
      */
     target: ['es2020', 'edge88', 'firefox78', 'chrome87', 'safari14'],
   },
-  resolve: {
-    alias: {
-      '@zapzap/shared': fileURLToPath(new URL('../shared/src/index.ts', import.meta.url)),
-    },
-  },
+  resolve: { alias },
   plugins: [
     react(),
     tailwindcss(),
+    readablePages(),
     VitePWA({
       // `prompt` : la nouvelle version attend qu'on la déclenche. En
       // `autoUpdate`, les fichiers basculaient silencieusement au milieu d'une
@@ -137,7 +167,7 @@ export default defineConfig({
         // généré : on garde la mise en cache du plugin sans la réécrire.
         importScripts: ['/push-sw.js'],
         navigateFallback: '/index.html',
-        navigateFallbackDenylist: [/^\/api/, /^\/socket\.io/],
+        navigateFallbackDenylist: [/^\/api/, /^\/socket\.io/, /^\/(robots\.txt|sitemap\.xml)$/],
         /*
          * Les douze traductions qu'on ne parle pas ne se téléchargent pas.
          *

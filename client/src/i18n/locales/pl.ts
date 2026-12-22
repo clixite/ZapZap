@@ -105,7 +105,7 @@ export const pl: Messages = {
     detail:
       'Gra otworzy się wtedy na pełnym ekranie, bez paska adresu — i będzie o jedno dotknięcie stąd.',
     iosBefore: 'Dotknij ',
-    iosAfter: ' na dole Safari, a potem „Do ekranu początkowego”. Gra otworzy się na pełnym ekranie.',
+    iosAfter: ' w Safari, w razie potrzeby pod „•••”, a potem „Do ekranu głównego”. Gra otworzy się na pełnym ekranie.',
     action: 'Dodaj',
     dismiss: 'Ukryj tę podpowiedź',
   },
@@ -528,6 +528,8 @@ export const pl: Messages = {
     recovering: 'Odzyskujemy Twoje konto',
     recoveringDetail:
       'Serwer na razie nie odpowiada albo jesteś offline. Twoje konto jest zapisane na tym urządzeniu, a my sami próbujemy dalej.',
+    notKept:
+      'Ta przeglądarka niczego nie zapisuje. Możesz grać, ale stracisz konto, gdy tylko zamkniesz lub odświeżysz tę stronę.',
     retry: 'Spróbuj teraz',
     linkWaiting: 'Nie można jeszcze sprawdzić linku',
     linkWaitingDetail:
@@ -618,6 +620,10 @@ export const pl: Messages = {
     inviteStarted: (code) => `Przy stole ${code} gra już się zaczęła`,
     inviteStartedDetail: 'W trakcie gry nie można się dosiąść. Poproś o kod następnej albo zagraj przy innym stole.',
     retry: 'Spróbuj ponownie',
+    iosWhy: 'Na iPhonie Safari powiadamia tylko wtedy, gdy ZapZap jest na ekranie głównym. Oto jak to zrobić:',
+    iosShare: 'Dotknij ◻ „Udostępnij”, na pasku Safari albo pod „•••”.',
+    iosAdd: 'Wybierz „Do ekranu głównego”, a potem „Dodaj”.',
+    iosOpen: 'Otwórz ZapZap nową ikoną: ten sam przycisk, w twoim profilu, włączy powiadomienia.',
   },
 };
 

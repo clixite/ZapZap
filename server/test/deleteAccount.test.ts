@@ -13,6 +13,7 @@ import { UsersRepo } from '../src/db/users.repo';
 import { RoomManager } from '../src/rooms/RoomManager';
 import type { Room } from '../src/rooms/Room';
 import { recordGameOver } from '../src/rooms/recordGameOver';
+import type { GameServer } from '../src/sockets/contract';
 import { registerHandlers } from '../src/sockets/handlers';
 
 /**
@@ -26,7 +27,7 @@ import { registerHandlers } from '../src/sockets/handlers';
 let db: Db;
 let users: UsersRepo;
 let rooms: RoomManager;
-let io: Server;
+let io: GameServer;
 let http: HttpServer;
 let url: string;
 let awaited: { code: string; playerId: string }[];
@@ -350,7 +351,7 @@ describe('un compte supprimé', () => {
     const twin = newUserId();
     users.create(twin, 'Zébulon', '🦊');
     finish(playing([twin, gone, bob], bob, 'live'));
-    db.prepare('INSERT INTO magic_links VALUES (?, ?, ?, ?, NULL)').run('autre', bob, 'bob@exemple.be', 9e15);
+    db.prepare('INSERT INTO magic_links (token_hash, user_id, email, expires_at, used_at) VALUES (?, ?, ?, ?, NULL)').run('autre', bob, 'bob@exemple.be', 9e15);
 
     await api('/api/me', gone, 'DELETE');
     const [game] = users.getHistory(twin);

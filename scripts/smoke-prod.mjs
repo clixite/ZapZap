@@ -31,11 +31,10 @@
  *   BASE_URL=https://… node scripts/smoke-prod.mjs
  */
 
-import { existsSync } from 'node:fs';
-import { chromium, devices } from 'playwright';
+import { devices } from 'playwright';
+import { launchBrowser } from './browser.mjs';
 
 const BASE_URL = process.env.BASE_URL ?? 'https://zapzap.clixite-prod.cloud';
-const PRESET_CHROME = '/opt/pw-browsers/chromium-1194/chrome-linux/chrome';
 const phone = devices['iPhone 13'];
 
 const results = [];
@@ -66,10 +65,7 @@ const seen = (locator, timeout = 12_000) =>
  */
 const isLocal = ['localhost', '127.0.0.1'].includes(new URL(BASE_URL).hostname);
 const proxy = isLocal ? undefined : process.env.HTTPS_PROXY || process.env.HTTP_PROXY;
-const browser = await chromium.launch({
-  ...(existsSync(PRESET_CHROME) ? { executablePath: PRESET_CHROME } : {}),
-  ...(proxy ? { proxy: { server: proxy } } : {}),
-});
+const browser = await launchBrowser(proxy ? { proxy: { server: proxy } } : {});
 const context = await browser.newContext({
   ...phone,
   baseURL: BASE_URL,

@@ -73,11 +73,15 @@ function playGame(seed) {
   }
 
   if (state.phase !== 'game-over') throw new Error(`Partie ${seed} non terminée après ${MAX_STEPS} coups`);
-  const winner = state.players.find((p) => p.finishRank === 1);
-  return { ...stats, winnerSeat: winner.seat };
+  const winnerSeats = state.players.filter((p) => p.finishRank === 1).map((p) => p.seat);
+  return { ...stats, winnerSeats };
 }
 
+// À total égal la victoire est partagée, et chacun la compte entière, comme dans
+// ses statistiques : la somme des sièges dépasse cent pour cent d'autant. N'en
+// compter qu'un donnait l'avantage au premier assis.
 const wins = new Array(PLAYERS).fill(0);
+let shared = 0;
 let rounds = 0;
 let zapsCalled = 0;
 let zapsWon = 0;
@@ -86,7 +90,8 @@ const roundLengths = [];
 const started = process.hrtime.bigint();
 for (let i = 0; i < GAMES; i++) {
   const r = playGame(`bench-${PLAYERS}-${i}`);
-  wins[r.winnerSeat] += 1;
+  for (const seat of r.winnerSeats) wins[seat] += 1;
+  if (r.winnerSeats.length > 1) shared += 1;
   rounds += r.rounds;
   zapsCalled += r.zapsCalled;
   zapsWon += r.zapsWon;
@@ -106,6 +111,7 @@ console.log(`Manches par partie      ${(rounds / GAMES).toFixed(1)}`);
 console.log(`Tours par manche        ${mean(roundLengths).toFixed(1)} (médiane ${pct(roundLengths, 50)}, p95 ${pct(roundLengths, 95)}, max ${roundLengths.at(-1)})`);
 console.log(`Annonces réussies       ${((100 * zapsWon) / zapsCalled).toFixed(0)} %`);
 console.log(`Victoires par siège     ${winRates.map((r) => `${r.toFixed(0)} %`).join('  ')}`);
+console.log(`Victoires partagées     ${((100 * shared) / GAMES).toFixed(1)} % des parties`);
 console.log(`Écart entre sièges      ${spread.toFixed(0)} points\n`);
 
 // Seuils volontairement larges : le banc doit signaler un jeu cassé, pas

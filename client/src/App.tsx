@@ -5,6 +5,7 @@ import { Narrator } from './components/Narrator';
 import { Reconnecting } from './components/Reconnecting';
 import { SignIn } from './components/SignIn';
 import { useT } from './i18n';
+import { pageAt } from './i18n/addresses';
 import { usePwa } from './pwa';
 import { inRound, lazyScreen, mayReload } from './reload';
 import { Home } from './screens/Home';
@@ -146,7 +147,7 @@ export function App() {
           <Route path="/verify" element={<VerifyEmail />} />
         {/* Lien d'invitation court : /j/CODE ouvre directement le salon. */}
           <Route path="/j/:code" element={<InviteLink />} />
-          <Route path="*" element={<Navigate to="/" replace />} />
+          <Route path="*" element={<Elsewhere />} />
           </Routes>
         </Suspense>
       </Guarded>
@@ -192,6 +193,19 @@ function AtTable() {
       <Table />
     </ErrorBoundary>
   );
+}
+
+/** `/nl`, `/nl/spelregels` : les adresses par langue. Toute autre ramène à l'accueil. */
+function Elsewhere() {
+  const page = pageAt(useLocation().pathname)?.page;
+  if (page === 'rules') return <Rules />;
+  if (page === 'home')
+    return (
+      <WhileUnreachable>
+        <Home />
+      </WhileUnreachable>
+    );
+  return <Navigate to="/" replace />;
 }
 
 function InviteLink() {

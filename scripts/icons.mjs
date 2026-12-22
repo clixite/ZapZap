@@ -11,18 +11,8 @@
  * Usage : node scripts/icons.mjs
  */
 
-import { existsSync, mkdirSync } from 'node:fs';
-import { chromium } from 'playwright';
-
-/**
- * Chromium préinstallé.
- *
- * Certains environnements fournissent le navigateur à un emplacement fixe sans
- * que la version corresponde à celle que Playwright irait chercher. On l'utilise
- * s'il est là, plutôt que de télécharger 150 Mo à chaque génération d'icône.
- */
-const PRESET_CHROME = '/opt/pw-browsers/chromium-1194/chrome-linux/chrome';
-const launchOptions = existsSync(PRESET_CHROME) ? { executablePath: PRESET_CHROME } : {};
+import { mkdirSync } from 'node:fs';
+import { launchBrowser } from './browser.mjs';
 
 const OUT = new URL('../client/public/icons/', import.meta.url);
 /*
@@ -72,7 +62,7 @@ function markup(size, { maskable = false, transparent = false } = {}) {
 mkdirSync(OUT, { recursive: true });
 mkdirSync(STORE_OUT, { recursive: true });
 
-const browser = await chromium.launch(launchOptions);
+const browser = await launchBrowser();
 const page = await browser.newPage();
 
 const targets = [

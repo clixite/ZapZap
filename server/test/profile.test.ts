@@ -8,6 +8,7 @@ import { openDatabase, type Db } from '../src/db/db';
 import { UsersRepo } from '../src/db/users.repo';
 import { cleanDisplayText, profileSchema } from '../src/profile';
 import { RoomManager } from '../src/rooms/RoomManager';
+import type { GameServer } from '../src/sockets/contract';
 import { registerHandlers } from '../src/sockets/handlers';
 
 /**
@@ -135,7 +136,7 @@ describe('les trois portes d’entrée', () => {
   });
 
   it('la modification depuis une table aussi', async () => {
-    const io = new Server(http);
+    const io: GameServer = new Server(http);
     const rooms = new RoomManager(io, db);
     registerHandlers({ io, rooms, users: new UsersRepo(db) });
     const created = await send('POST', '/api/guest', { pseudo: 'Nico', avatar: '⚡' });
