@@ -179,3 +179,10 @@ process.on('unhandledRejection', (reason) => {
   metrics.count('exceptions');
   log('error', 'exception.unhandled_rejection', describeError(reason));
 });
+
+/*
+ * Écrire au journal ne doit jamais être une panne de plus. Sortie standard
+ * fermée, chaque ligne lève une erreur, que le filet journalise, ce qui en lève
+ * une autre : le processus tournait sur lui-même sans plus servir personne.
+ */
+for (const stream of [process.stdout, process.stderr]) stream.on('error', () => {});

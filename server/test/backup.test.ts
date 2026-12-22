@@ -1,7 +1,4 @@
-import { spawn } from 'node:child_process';
 import { copyFileSync, existsSync, mkdtempSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
-import { createServer } from 'node:http';
-import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import Database from 'better-sqlite3';
@@ -12,6 +9,7 @@ import { backupDatabase, backupDirFor, backupDue, backupsToPrune, startDailyBack
 import { openDatabase } from '../src/db/db';
 import { UsersRepo } from '../src/db/users.repo';
 import { metrics } from '../src/metrics';
+import { killServers, startServer } from './serverProcess';
 
 let dir: string;
 let dbPath: string;
@@ -24,6 +22,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  killServers();
   vi.restoreAllMocks();
   rmSync(dir, { recursive: true, force: true });
 });
@@ -170,33 +169,6 @@ describe('la sauvegarde quotidienne', () => {
  * avait dans son téléphone.
  */
 describe('la restauration', () => {
-  const secret = 'secret-de-test';
-
-  async function startServer(jwtSecret = secret) {
-    const probe = createServer().listen(0);
-    const { port } = probe.address() as AddressInfo;
-    await new Promise((resolve) => probe.close(resolve));
-    const child = spawn(process.execPath, ['--import', 'tsx', 'server/src/index.ts'], {
-      env: { ...process.env, PORT: String(port), DB_PATH: dbPath, JWT_SECRET: jwtSecret, MAIL_PROVIDER: 'none' },
-      stdio: ['ignore', 'pipe', 'pipe'],
-    });
-    let output = '';
-    child.stdout.on('data', (chunk) => (output += chunk));
-    child.stderr.on('data', (chunk) => (output += chunk));
-    const url = `http://127.0.0.1:${port}`;
-    for (let i = 0; ; i++) {
-      if (await fetch(`${url}/api/health`).then((r) => r.ok, () => false)) break;
-      if (i > 150) throw new Error(`le serveur ne démarre pas :\n${output}`);
-      await new Promise((resolve) => setTimeout(resolve, 100));
-    }
-    const stop = (signal: NodeJS.Signals) =>
-      new Promise<number | null>((resolve) => {
-        child.once('exit', resolve);
-        child.kill(signal);
-      });
-    return { url, stop, output: () => output };
-  }
-
   async function sitDown(url: string, token: string): Promise<{ socket: Socket; view: (p: (v: GameView) => boolean) => Promise<GameView> }> {
     const socket = connect(url, { auth: { token }, transports: ['websocket'], reconnection: false });
     let latest: GameView | undefined;
@@ -218,7 +190,7 @@ describe('la restauration', () => {
   }
 
   it('rend son compte et sa partie en cours à un joueur', async () => {
-    const first = await startServer();
+    const first = await startServer({ DB_PATH: dbPath });
     const guest = await fetch(`${first.url}/api/guest`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
@@ -245,7 +217,7 @@ describe('la restauration', () => {
     for (const suffix of ['', '-wal', '-shm']) rmSync(dbPath + suffix, { force: true });
 
     copyFileSync(backup, dbPath);
-    const second = await startServer();
+    const second = await startServer({ DB_PATH: dbPath });
     expect(await fetch(`${second.url}/api/health`).then((r) => r.json())).toMatchObject({ ok: true, rooms: 1, concerns: [] });
 
     const back = await sitDown(second.url, token);
@@ -258,7 +230,7 @@ describe('la restauration', () => {
 
     // La même base avec un autre secret : tous les comptes sont orphelins, et
     // le serveur doit le dire au lieu de se déclarer en pleine forme.
-    const third = await startServer('un-autre-secret');
+    const third = await startServer({ DB_PATH: dbPath, JWT_SECRET: 'un-autre-secret' });
     expect((await fetch(`${third.url}/api/me`, { headers: { authorization: `Bearer ${token}` } })).status).toBe(401);
     expect(await fetch(`${third.url}/api/health`).then((r) => r.json())).toMatchObject({ concerns: ['secret-changed'] });
     expect(third.output()).toContain('secret.changed');

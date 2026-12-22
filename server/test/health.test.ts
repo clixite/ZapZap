@@ -16,6 +16,7 @@ import { describeError } from '../src/log';
 import { metrics, observeSockets } from '../src/metrics';
 import { RoomManager } from '../src/rooms/RoomManager';
 import { registerHandlers } from '../src/sockets/handlers';
+import { killServers, startServer } from './serverProcess';
 
 let http: HttpServer;
 let url: string;
@@ -155,6 +156,29 @@ describe('les compteurs', () => {
 });
 
 describe('le journal', () => {
+  afterEach(killServers);
+
+  it('n’emballe pas le serveur quand plus personne ne le lit', async () => {
+    http = createServer().listen(0);
+    // Sous NODE_ENV=test, Express n'écrit rien et le test ne prouverait rien.
+    const server = await startServer({ DB_PATH: ':memory:', NODE_ENV: 'production' });
+    server.child.stdout!.destroy();
+    server.child.stderr!.destroy();
+    // Un corps illisible fait écrire une erreur, sur une sortie qui n'existe plus.
+    for (let i = 0; i < 3; i++) {
+      const res = await fetch(`${server.url}/api/guest`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: '{',
+        signal: AbortSignal.timeout(5_000),
+      });
+      expect(res.status).toBe(400);
+      await new Promise((resolve) => setTimeout(resolve, 200));
+    }
+    const body = await fetch(`${server.url}/api/metrics`, { signal: AbortSignal.timeout(5_000) }).then((r) => r.json());
+    expect(body).toMatchObject({ exceptions: 0 });
+  }, 60_000);
+
   it('ne laisse passer ni adresse ni jeton', () => {
     const { message } = describeError(new Error('refusé pour alice@exemple.be, jeton eyJhbGciOi.eyJzdWIi.c2lnbmF0dXJl'));
     expect(message).toBe('Error: refusé pour <adresse>, jeton <jeton>');
