@@ -984,6 +984,26 @@ story('accueil', async () => {
   await page.getByLabel(/On vous a envoyé un code/).fill('ZZZZ');
   await page.getByRole('button', { name: 'Entrer' }).click();
   check(await eventuallyVisible(page.getByText(/introuvable|existe pas/i)), 'un code inconnu affiche une erreur claire');
+
+  // La liste des tables ouvertes est en bas, le refus s'écrit en haut : on doit le lire quand même.
+  await page.setViewportSize({ width: 320, height: 568 });
+  const host = await newPlayer('Fugace');
+  await host.page.getByRole('button', { name: /Jouer maintenant/ }).click();
+  await host.page.waitForURL(/\/salon\//, { timeout: SETUP_TIMEOUT });
+  await page.goto('/');
+  const open = page.getByRole('button').filter({ hasText: 'Table de Fugace' });
+  // La liste vient d'arriver, et la suivante est dans cinq secondes : le temps de fermer la table sous ses yeux.
+  await open.waitFor({ timeout: SETUP_TIMEOUT });
+  await host.page.getByRole('button', { name: 'Quitter la partie' }).click();
+  await host.page.waitForURL((url) => url.pathname === '/', { timeout: SETUP_TIMEOUT });
+  await open.click();
+  const refusal = page.getByRole('alert').filter({ hasText: 'existe pas' });
+  check(
+    (await eventuallyVisible(refusal)) && (await eventually(() => fullyOnScreen(page, refusal), Boolean, 2_000)),
+    'table fermée entre-temps : le refus revient à l’écran',
+  );
+  await capture(page, 'accueil-refus');
+  await closePlayer(host);
   await closePlayer(player);
 });
 

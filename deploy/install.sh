@@ -11,9 +11,13 @@
 # Usage, en root sur le VPS :
 #   bash deploy/install.sh
 #
+# La préproduction, sur la même machine, s'installe à part (deploy/DEPLOY.md) :
+#   INSTANCE=preprod bash deploy/install.sh
+#
 # Variables acceptées :
 #   DOMAIN     domaine du service   (défaut : zapzap.clixite-prod.cloud)
 #   PORT       port interne publié  (défaut : 3210)
+#              (préproduction : zapzap-preprod.clixite-prod.cloud et 3211)
 #   EMAIL      contact Let's Encrypt (défaut : support@clixite.be)
 #   NO_BUILD=1 redémarre sur l'image zapzap:latest déjà présente, sans construire
 #              (c'est ce que fait deploy/rollback.sh)
@@ -22,11 +26,11 @@
 
 set -euo pipefail
 
-DOMAIN="${DOMAIN:-zapzap.clixite-prod.cloud}"
-PORT="${PORT:-3210}"
 EMAIL="${EMAIL:-support@clixite.be}"
 APP_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-ENV_FILE="${APP_DIR}/.env"
+# shellcheck source=deploy/instance.sh
+source "${APP_DIR}/deploy/instance.sh"
+ENV_FILE="${APP_DIR}/${ENV_NAME}"
 
 info() { printf '\n\033[1;36m▸ %s\033[0m\n' "$1"; }
 warn() { printf '\033[1;33m  ! %s\033[0m\n' "$1"; }
@@ -35,6 +39,15 @@ die() { printf '\033[1;31m  ✗ %s\033[0m\n' "$1" >&2; exit 1; }
 source "${APP_DIR}/deploy/safeguards.sh"
 
 [[ $EUID -eq 0 ]] || die "À lancer en root."
+
+# Le routeur Traefik à nos noms. Pour la production, c'est le fichier tel quel.
+router_file() {
+  sed -e "s|zapzap\.clixite-prod\.cloud|${DOMAIN}|" -e "s|^    zapzap:|    ${CONTAINER}:|" \
+    -e "s|service: zapzap$|service: ${CONTAINER}|" -e "s|//zapzap:|//${CONTAINER}:|" "${APP_DIR}/deploy/traefik-zapzap.yml"
+}
+show_password() {
+  [[ -z "$INSTANCE" ]] || echo "  Mot de passe : grep PREPROD_PASSWORD ${ENV_FILE}  (n'importe quel nom d'utilisateur)"
+}
 
 # ---------------------------------------------------------------------------
 info "Docker"
@@ -53,7 +66,7 @@ info "Port interne"
 # s'il est tenu par ZapZap lui-même, ce qui est le cas normal d'une mise à
 # jour. Sans cette exception, le script refusait tout redéploiement en
 # accusant l'application d'occuper sa propre place.
-if docker ps -a --format '{{.Names}}' | grep -qx zapzap; then
+if docker ps -a --format '{{.Names}}' | grep -qx "$CONTAINER"; then
   echo "  ${PORT} est occupé par ZapZap : c'est une mise à jour."
 elif ss -ltn "sport = :${PORT}" 2>/dev/null | grep -q ":${PORT}"; then
   die "Le port ${PORT} est pris par un autre service. Relancez avec PORT=<autre> bash deploy/install.sh"
@@ -66,11 +79,23 @@ info "Secrets"
 # ---------------------------------------------------------------------------
 # Un conteneur déjà en service a un secret, lu peut-être ailleurs que dans ce
 # .env : en générer un second ici effacerait tous les comptes.
-if [[ -f "$ENV_FILE" ]] && grep -q '^JWT_SECRET=' "$ENV_FILE"; then
+if [[ "$INSTANCE" == preprod ]]; then
+  if [[ ! -f "$ENV_FILE" ]]; then
+    ( umask 077; cat > "$ENV_FILE" ) <<EOF
+# La préproduction, et elle seule. Rien ici ne vient du .env de la production, et
+# rien ne doit en venir : ni le secret, ni la clé d'envoi des e-mails.
+PREPROD_JWT_SECRET=$(openssl rand -hex 32)
+PREPROD_PASSWORD=$(openssl rand -hex 12)
+PREPROD_DOMAIN=${DOMAIN}
+PREPROD_PORT=${PORT}
+EOF
+    echo "  Écrit dans ${ENV_FILE} (lisible par root seulement)."
+  fi
+elif [[ -f "$ENV_FILE" ]] && grep -q '^JWT_SECRET=' "$ENV_FILE"; then
   echo "  .env existant conservé — le secret n'est pas régénéré."
   echo "  (le régénérer déconnecterait tous les joueurs.)"
 elif [[ -n "$(running_env JWT_SECRET)" && "${NEW_SECRET:-0}" != 1 ]]; then
-  die "${ENV_FILE} n'a pas de JWT_SECRET, alors que ZapZap tourne avec un. Recopiez-le d'abord : docker exec zapzap printenv JWT_SECRET"
+  die "${ENV_FILE} n'a pas de JWT_SECRET, alors que ZapZap tourne avec un. Recopiez-le d'abord : docker exec ${CONTAINER} printenv JWT_SECRET"
 else
   info "Génération du secret de signature"
   cat > "$ENV_FILE" <<EOF
@@ -90,7 +115,7 @@ info "Reverse proxy en place"
 # le détecte avant de construire, pour attacher le conteneur au réseau `proxy`
 # dès son démarrage plutôt qu'après coup.
 TRAEFIK_CONFIG_DIR=""
-COMPOSE_FILES=(-f deploy/docker-compose.yml)
+COMPOSE_FILES=(-f "$COMPOSE_FILE_APP")
 if docker ps --format '{{.Names}}' | grep -qx traefik; then
   TRAEFIK_CONFIG_DIR="$(docker inspect traefik \
     --format '{{range .Mounts}}{{if eq .Destination "/config"}}{{.Source}}{{end}}{{end}}' 2>/dev/null || true)"
@@ -98,7 +123,7 @@ fi
 if [[ -n "$TRAEFIK_CONFIG_DIR" ]]; then
   echo "  Traefik détecté (config : ${TRAEFIK_CONFIG_DIR})."
   docker network inspect proxy >/dev/null 2>&1 || die "Traefik présent mais pas de réseau « proxy »."
-  COMPOSE_FILES+=(-f deploy/docker-compose.traefik.yml)
+  COMPOSE_FILES+=(-f "$COMPOSE_FILE_TRAEFIK")
 else
   echo "  Pas de Traefik : on tentera nginx plus loin."
 fi
@@ -111,8 +136,10 @@ export PORT_BINDING="127.0.0.1:${PORT}:3000"
 
 # Le nom de projet décide du nom du volume. Un conteneur déjà en service impose
 # le sien, quel que soit l'outil qui l'a créé.
-if running; then
-  PROJECT="$(docker container inspect zapzap --format '{{index .Config.Labels "com.docker.compose.project"}}')"
+if [[ -n "$INSTANCE" ]]; then
+  COMPOSE_FILES+=(-p "$PROJECT")
+elif running; then
+  PROJECT="$(docker container inspect "$CONTAINER" --format '{{index .Config.Labels "com.docker.compose.project"}}')"
   [[ -z "$PROJECT" ]] || COMPOSE_FILES+=(-p "$PROJECT")
 fi
 compose() { docker compose "${COMPOSE_FILES[@]}" --env-file "$ENV_FILE" "$@"; }
@@ -120,13 +147,15 @@ compose() { docker compose "${COMPOSE_FILES[@]}" --env-file "$ENV_FILE" "$@"; }
 # Jamais de base neuve lors d'une mise à jour, même si un .env l'autorise encore.
 NEW_DATABASE_ASKED="${NEW_DATABASE:-0}"
 export NEW_DATABASE=0
+check_isolation
 if running; then
   check_data
   [[ "${NEW_SECRET:-0}" == 1 ]] || check_secret
   keep_running_image || warn "L'image en service n'a pas pu être mise de côté."
   bash deploy/backup.sh || warn "Pas de sauvegarde avant mise à jour : la dernière est celle du serveur."
 elif ! docker volume inspect "$(target_volume)" >/dev/null 2>&1; then
-  OTHERS="$(docker volume ls --format '{{.Name}}' | grep -E '(^|_)zapzap-data$' || true)"
+  # La préproduction part toujours d'une base neuve, à côté de la vraie.
+  OTHERS="$([[ -n "$INSTANCE" ]] || docker volume ls --format '{{.Name}}' | grep -E '(^|_)zapzap-data$' || true)"
   [[ -z "$OTHERS" || "$NEW_DATABASE_ASKED" == 1 ]] \
     || die "« $(target_volume) » n'existe pas, mais il y a déjà : ${OTHERS//$'\n'/, }. Voir deploy/DEPLOY.md, ou NEW_DATABASE=1 pour repartir de zéro."
   NEW_DATABASE=1
@@ -148,8 +177,8 @@ for _ in $(seq 1 60); do
   sleep 2
 done
 if ! curl -fsS "http://127.0.0.1:${PORT}/api/health" >/dev/null 2>&1; then
-  docker logs zapzap --tail 5 >&2 || true
-  die "Le serveur ne répond pas. Voir : docker logs zapzap — et deploy/INCIDENT.md pour revenir en arrière."
+  docker logs "$CONTAINER" --tail 5 >&2 || true
+  die "Le serveur ne répond pas. Voir : docker logs ${CONTAINER} — et deploy/INCIDENT.md pour revenir en arrière."
 fi
 if [[ "$NEW_DATABASE" == 1 ]]; then
   # La base existe : on retire aussitôt l'autorisation d'en créer une.
@@ -163,11 +192,12 @@ if [[ -n "$TRAEFIK_CONFIG_DIR" ]]; then
   # Traefik recharge son dossier /config à chaud : déposer le routeur suffit.
   # On ne remplace jamais un fichier existant — il peut avoir été ajusté à la
   # main, et c'est lui qui fait foi.
-  if [[ -f "${TRAEFIK_CONFIG_DIR}/zapzap.yml" ]]; then
-    echo "  ${TRAEFIK_CONFIG_DIR}/zapzap.yml existe déjà : conservé tel quel."
+  ROUTER="${TRAEFIK_CONFIG_DIR}/${CONTAINER}.yml"
+  if [[ -f "$ROUTER" ]]; then
+    echo "  ${ROUTER} existe déjà : conservé tel quel."
   else
-    cp deploy/traefik-zapzap.yml "${TRAEFIK_CONFIG_DIR}/zapzap.yml"
-    echo "  Routeur déposé : ${TRAEFIK_CONFIG_DIR}/zapzap.yml"
+    router_file > "$ROUTER"
+    echo "  Routeur déposé : ${ROUTER}"
   fi
   info "Vérification"
   sleep 5
@@ -180,13 +210,15 @@ if [[ -n "$TRAEFIK_CONFIG_DIR" ]]; then
   info "Terminé"
   echo "  https://${DOMAIN}"
   echo "  Journal : docker compose ${COMPOSE_FILES[*]} logs -f"
-  echo "  Mise à jour : git pull && bash deploy/install.sh"
+  echo "  Mise à jour : git pull && ${INSTANCE:+INSTANCE=$INSTANCE }bash deploy/install.sh"
+  show_password
   exit 0
 fi
 
 if ! command -v nginx >/dev/null 2>&1 || ! systemctl is-active --quiet nginx 2>/dev/null; then
   warn "Ni Traefik ni nginx actif. Le service tourne sur http://127.0.0.1:${PORT}."
   warn "Branchez-le à votre proxy et arrêtez-vous là."
+  show_password
   exit 0
 fi
 
@@ -250,5 +282,6 @@ fi
 
 info "Terminé"
 echo "  https://${DOMAIN}"
-echo "  Journal  : docker compose -f deploy/docker-compose.yml logs -f"
-echo "  Mise à jour : git pull && bash deploy/install.sh"
+echo "  Journal  : docker compose -f ${COMPOSE_FILE_APP} logs -f"
+echo "  Mise à jour : git pull && ${INSTANCE:+INSTANCE=$INSTANCE }bash deploy/install.sh"
+show_password

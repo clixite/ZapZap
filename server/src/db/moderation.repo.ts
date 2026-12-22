@@ -9,6 +9,8 @@ import type { Db } from './db';
  *  - **signaler** laisse une trace que l'éditeur lit sur le serveur (voir
  *    admin.ts) : ce qui était affiché, où, pourquoi, quand. Elle s'efface seule
  *    (voir housekeeping.ts).
+ *
+ * L'éditeur, lui, peut écarter quelqu'un des tables ouvertes à tous, pour un temps.
  */
 
 /**
@@ -41,6 +43,7 @@ export interface FiledReport extends Omit<Report, 'reporterId'> {
 
 export class ModerationRepo {
   private readonly selectHidden;
+  private readonly selectPause;
 
   constructor(private db: Db) {
     // Relue à chaque connexion et à chaque retour à l'accueil.
@@ -48,6 +51,7 @@ export class ModerationRepo {
     this.selectHidden = db
       .prepare('SELECT hidden_id FROM hidden_players WHERE user_id = ? ORDER BY hidden_at, hidden_id')
       .pluck();
+    this.selectPause = db.prepare('SELECT until FROM open_table_pauses WHERE user_id = ? AND until > ?').pluck();
   }
 
   /* ---------------------------------------------------------------- */
@@ -128,5 +132,85 @@ export class ModerationRepo {
          WHERE reported_id = @reportedId AND handled_at IS NULL AND (@reason IS NULL OR reason = @reason)`,
       )
       .run({ now, reportedId, reason }).changes;
+  }
+
+  /** Ses signalements déjà traités, tant qu'on les garde : quelqu'un qui recommence se voit là. */
+  settledReports(reportedId: string): number {
+    return this.db
+      .prepare('SELECT COUNT(*) FROM reports WHERE reported_id = ? AND handled_at IS NOT NULL')
+      .pluck()
+      .get(reportedId) as number;
+  }
+
+  /* ---------------------------------------------------------------- */
+  /* Écarter des tables ouvertes à tous                                */
+  /* ---------------------------------------------------------------- */
+
+  /** Jusqu'à quand il est écarté, ou `null` s'il ne l'est pas. */
+  pausedUntil(userId: string, now = Date.now()): number | null {
+    return (this.selectPause.get(userId, now) as number | undefined) ?? null;
+  }
+
+  pause(userId: string, until: number): void {
+    this.db.prepare('INSERT OR REPLACE INTO open_table_pauses (user_id, until) VALUES (?, ?)').run(userId, until);
+  }
+
+  unpause(userId: string): void {
+    this.db.prepare('DELETE FROM open_table_pauses WHERE user_id = ?').run(userId);
+  }
+
+  /** Ceux qui le sont en ce moment, le premier à revenir d'abord. */
+  paused(now = Date.now()): { id: string; pseudo: string; until: number }[] {
+    return this.db
+      .prepare(
+        `SELECT users.id, users.pseudo, until FROM open_table_pauses
+         JOIN users ON users.id = user_id WHERE until > ? ORDER BY until, users.id`,
+      )
+      .all(now) as { id: string; pseudo: string; until: number }[];
+  }
+
+  /* ---------------------------------------------------------------- */
+  /* Prévenir l'éditeur                                                */
+  /* ---------------------------------------------------------------- */
+
+  /** Le compte prévenu quand un signalement arrive. */
+  editor(): string | null {
+    return (this.db.prepare('SELECT user_id FROM report_editor').pluck().get() as string | undefined) ?? null;
+  }
+
+  /** Il vient de lire la liste : seuls les prochains l'intéressent. Le redésigner ne le fait pas sonner plus souvent. */
+  setEditor(userId: string | null, now = Date.now()): void {
+    if (userId === null) {
+      this.db.prepare('DELETE FROM report_editor').run();
+      return;
+    }
+    this.db
+      .prepare(
+        `INSERT INTO report_editor (only_row, user_id, knows_until) VALUES (1, ?, ?)
+         ON CONFLICT (only_row) DO UPDATE SET
+           told_at = CASE WHEN user_id = excluded.user_id THEN told_at ELSE 0 END,
+           user_id = excluded.user_id,
+           knows_until = excluded.knows_until`,
+      )
+      .run(userId, now);
+  }
+
+  /** L'éditeur, si un signalement qu'il ignore attend et qu'on ne l'a pas prévenu depuis `quietMs`. */
+  editorToTell(now: number, quietMs: number): string | null {
+    const userId = this.db
+      .prepare(
+        `SELECT user_id FROM report_editor
+         WHERE told_at <= @now - @quietMs
+           AND EXISTS (SELECT 1 FROM reports
+                       WHERE handled_at IS NULL AND created_at >= knows_until AND created_at < @now)`,
+      )
+      .pluck()
+      .get({ now, quietMs }) as string | undefined;
+    return userId ?? null;
+  }
+
+  /** `now` est l'heure donnée à `editorToTell` : ce qui est arrivé pendant l'envoi reste à dire. */
+  editorTold(userId: string, now: number): void {
+    this.db.prepare('UPDATE report_editor SET told_at = @now, knows_until = @now WHERE user_id = @userId').run({ now, userId });
   }
 }

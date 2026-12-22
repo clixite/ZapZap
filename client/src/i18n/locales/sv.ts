@@ -534,6 +534,8 @@ export const sv: Messages = {
       'Servern svarar inte just nu, eller så är du offline. Låt sidan vara öppen, vi försöker själva igen.',
     removed: 'Du har tagits bort från bordet.',
     closed: 'Det här bordet har stängts.',
+    openTablesPaused: (date) =>
+      `ZapZap har beslutat att bord som är öppna för alla är stängda för dig till den ${date}. Du kan fortfarande spela med dina vänner, vid ett bord med kod.`,
     unknownError: 'Något gick fel. Försök igen.',
     invalidEmail: 'Den här e-postadressen är inte giltig.',
     mailDisabled: 'Det går inte att skicka e-post just nu.',

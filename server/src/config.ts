@@ -48,6 +48,10 @@ export const config = {
   dbPath: process.env.DB_PATH ?? './data/zapzap.db',
   isProduction,
 
+  /** Le nom d'une instance d'essai, et le mot de passe qui la garde ; absents en production. Voir instance.ts. */
+  instance: str('INSTANCE') ?? null,
+  accessPassword: str('ACCESS_PASSWORD'),
+
   /**
    * Adresse de contact déclarée aux services de notification.
    *

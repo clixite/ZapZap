@@ -1,12 +1,13 @@
 import { lstatSync, rmSync } from 'node:fs';
 import { connect, createServer, type Socket } from 'node:net';
 import { dirname, join } from 'node:path';
-import type { ReportReason } from '@zapzap/shared';
+import type { PublicUser, ReportReason } from '@zapzap/shared';
 import type { FiledReport } from './db/moderation.repo';
 import { photoAddress } from './db/photos';
 import type { UsersRepo } from './db/users.repo';
 import { describeError, log } from './log';
 import { profileSchema } from './profile';
+import type { PushService } from './push/push';
 import type { RoomManager } from './rooms/RoomManager';
 
 /**
@@ -22,7 +23,8 @@ import type { RoomManager } from './rooms/RoomManager';
 
 export interface AdminDeps {
   users: UsersRepo;
-  rooms: Pick<RoomManager, 'profileChanged'>;
+  rooms: Pick<RoomManager, 'profileChanged' | 'leaveOpenLobbies'>;
+  push: Pick<PushService, 'hasSubscription'>;
   publicUrl: string;
 }
 
@@ -34,13 +36,24 @@ const HELP = `Commandes :
   photo <joueur>               retire sa photo, et la même image chez tout autre compte
   pseudo <joueur> <nouveau>    remplace son pseudo, parties passées comprises
   classer <joueur>             marque ses signalements comme traités, sans rien changer
+  ecarter <joueur> [jours]     plus de table ouverte à tous pendant ce temps (7 jours sinon) ;
+                               il joue toujours sur code. Le refaire remplace la date
+  reintegrer <joueur>          met fin à cette mesure tout de suite
+  prevenir <compte>            lui envoie une notification quand un signalement arrive
+  prevenir --personne          ne prévient plus personne
   aide                         ce rappel
 
-<joueur> est l'identifiant que donne « signalements », par exemple u_5d0e….`;
+<joueur> est l'identifiant que donne « signalements », par exemple u_5d0e….
+<compte> est un identifiant, une adresse e-mail ou un pseudo.`;
 
 const REASONS: Record<ReportReason, string> = { name: 'nom', photo: 'photo', behaviour: 'comportement' };
 /** Au-delà, personne ne lit : on traite les premiers, puis on relance. */
 const LISTED = 50;
+
+const DAY_MS = 24 * 60 * 60_000;
+/** Toujours une fin : personne ne pense à rouvrir ce qui est fermé sans date. */
+const PAUSE_DAYS = 7;
+const PAUSE_DAYS_MAX = 365;
 
 const plural = (count: number, one: string, many = `${one}s`) => `${count} ${count > 1 ? many : one}`;
 
@@ -60,6 +73,27 @@ function groupBy<T>(items: T[], key: (item: T) => string): T[][] {
 const complainants = (reports: FiledReport[]) =>
   new Set(reports.map((report, i) => report.reporterId ?? i)).size;
 
+const NO_DEVICE = 'aucun de ses appareils n’est abonné aux notifications : il ne recevra rien';
+
+/** Qui est prévenu, et le sera-t-il vraiment ? */
+function noticeState({ users, push }: AdminDeps): string {
+  const editor = users.moderation.editor();
+  if (!editor) return 'Personne n’est prévenu quand un signalement arrive : « prevenir <compte> ».';
+  const who = `${quoted(users.get(editor)!.pseudo)} (${editor})`;
+  return push.hasSubscription(editor)
+    ? `Prévenu quand un signalement arrive : ${who}.`
+    : `Désigné pour être prévenu : ${who}, mais ${NO_DEVICE}.`;
+}
+
+/** Ceux qui sont écartés en ce moment : une fois leurs signalements classés, rien d'autre ne les nomme. */
+function pausedPlayers({ users }: AdminDeps): string[] {
+  const players = users.moderation.paused();
+  if (players.length === 0) return [];
+  const lines = players.slice(0, LISTED).map(({ id, pseudo, until }) => `  ${quoted(pseudo)} (${id}) jusqu’au ${minute(until)}`);
+  if (players.length > LISTED) lines.push(`  … et ${plural(players.length - LISTED, 'autre')}.`);
+  return [`Écartés des tables ouvertes à tous :\n${lines.join('\n')}`];
+}
+
 function listReports({ users, publicUrl }: AdminDeps): string {
   const reports = users.moderation.listOpen();
   if (reports.length === 0) return 'Aucun signalement à traiter.';
@@ -73,6 +107,12 @@ function listReports({ users, publicUrl }: AdminDeps): string {
     const now = users.get(id)!;
     const photo = now.photo ? `photo ${publicUrl}${now.photo}` : 'sans photo';
     lines.push('', id, `  affiché aujourd’hui : ${quoted(now.pseudo)} ${now.avatar}, ${photo}`);
+    const [settled, until] = [users.moderation.settledReports(id), users.moderation.pausedUntil(id)];
+    const past = [
+      ...(settled > 0 ? [`déjà ${plural(settled, 'signalement traité', 'signalements traités')} en trois mois`] : []),
+      ...(until ? [`écarté des tables ouvertes à tous jusqu’au ${minute(until)}`] : []),
+    ];
+    if (past.length > 0) lines.push(`  ${past.join(', ')}`);
     for (const same of groupBy(about, (r) => `${r.reason} ${r.reason === 'photo' ? r.photo : r.pseudo}`)) {
       const { reason, pseudo, photo: hash } = same[0]!;
       const [shown, current] =
@@ -89,12 +129,25 @@ function listReports({ users, publicUrl }: AdminDeps): string {
   return lines.join('\n');
 }
 
+/** Le compte de l'éditeur : le jeu ne lui montre pas son identifiant, il donne ce qu'il connaît. */
+function findAccount(users: UsersRepo, asked: string): PublicUser {
+  const exact = users.get(asked) ?? users.getByEmail(asked.toLowerCase());
+  if (exact) return exact;
+  const namesakes = users.named(asked);
+  if (namesakes.length === 0) throw new Refusal(`Aucun compte ${quoted(asked)}, ni identifiant, ni adresse, ni pseudo.`);
+  if (namesakes.length > 1) {
+    const listed = namesakes.slice(0, LISTED).map(({ id, seenAt }) => `  ${id}, vu le ${minute(seenAt)}`);
+    throw new Refusal(`${namesakes.length} comptes s’appellent ${quoted(asked)}. Désignez le vôtre par son identifiant :\n${listed.join('\n')}`);
+  }
+  return users.get(namesakes[0]!.id)!;
+}
+
 /**
  * Exécute une commande et rend ce qu'il faut afficher. Lève un `Refusal` si elle
  * ne peut pas aboutir, et rien n'a alors changé.
  */
 export function runAdminCommand([command, id, ...rest]: string[], deps: AdminDeps): string {
-  const { users, rooms } = deps;
+  const { users, rooms, push } = deps;
   const player = (usage: string): string => {
     if (!id) throw new Refusal(`Il manque quelque chose : ${usage}`);
     if (!users.get(id)) throw new Refusal(`Aucun joueur ${quoted(id)}. Son identifiant est donné par « signalements ».`);
@@ -112,7 +165,7 @@ export function runAdminCommand([command, id, ...rest]: string[], deps: AdminDep
       return HELP;
 
     case 'signalements':
-      return listReports(deps);
+      return [listReports(deps), ...pausedPlayers(deps), noticeState(deps)].join('\n\n');
 
     case 'photo': {
       const accounts = users.removePhotoOf(player('photo <joueur>'));
@@ -135,6 +188,50 @@ export function runAdminCommand([command, id, ...rest]: string[], deps: AdminDep
 
     case 'classer':
       return done('classer', settled(users.moderation.close(player('classer <joueur>'))));
+
+    case 'ecarter': {
+      const target = player('ecarter <joueur> [jours]');
+      const days = rest.length === 0 ? PAUSE_DAYS : /^\d{1,3}$/.test(rest.join(' ')) ? Number(rest[0]) : 0;
+      if (days < 1 || days > PAUSE_DAYS_MAX) throw new Refusal(`Durée refusée : un nombre entier de jours, de 1 à ${PAUSE_DAYS_MAX}.`);
+      const until = Date.now() + days * DAY_MS;
+      users.moderation.pause(target, until);
+      const left = rooms.leaveOpenLobbies(target, until);
+      const count = users.moderation.close(target, 'behaviour');
+      return done(
+        'ecarter',
+        `${quoted(users.get(target)!.pseudo)} ne joue plus aux tables ouvertes à tous jusqu’au ${minute(until)} ; il joue toujours sur code, ` +
+          `et finit ses parties commencées.${left > 0 ? ` Il vient de quitter ${plural(left, 'salon ouvert', 'salons ouverts')}.` : ''} ${settled(count)}`,
+      );
+    }
+
+    case 'reintegrer': {
+      const target = player('reintegrer <joueur>');
+      if (users.moderation.pausedUntil(target) === null) throw new Refusal('Ce joueur n’est pas écarté.');
+      users.moderation.unpause(target);
+      return done('reintegrer', `${quoted(users.get(target)!.pseudo)} peut de nouveau jouer aux tables ouvertes à tous.`);
+    }
+
+    case 'prevenir': {
+      const asked = [id, ...rest].join(' ').trim();
+      if (!asked) throw new Refusal('Il manque quelque chose : prevenir <compte>, ou prevenir --personne');
+      if (asked === '--personne') {
+        users.moderation.setEditor(null);
+        return done('prevenir', 'Plus personne n’est prévenu quand un signalement arrive.');
+      }
+      const account = findAccount(users, asked);
+      users.moderation.setEditor(account.id);
+      const waiting = users.moderation.openReports();
+      return done(
+        'prevenir',
+        [
+          `${quoted(account.pseudo)} (${account.id}) sera prévenu quand un signalement arrive, au plus une fois par heure.`,
+          ...(push.hasSubscription(account.id)
+            ? []
+            : [`Attention, ${NO_DEVICE}. Il les active dans le jeu, depuis son profil ; rien à refaire ici ensuite.`]),
+          ...(waiting > 0 ? [`${plural(waiting, 'signalement attend', 'signalements attendent')} déjà : « signalements ».`] : []),
+        ].join('\n'),
+      );
+    }
 
     default:
       throw new Refusal(`Commande inconnue : ${quoted(command)}\n\n${HELP}`);

@@ -4,7 +4,8 @@ data/
 *.db
 *.db-journal
 .env
-.env.local
+.env.*
+!.env.example
 .DS_Store
 /tmp/
 coverage/

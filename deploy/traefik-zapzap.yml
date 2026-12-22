@@ -3,7 +3,11 @@
 # À déposer dans le dossier /config monté du conteneur Traefik — install.sh le
 # fait tout seul. Les noms d'entrypoint (`websecure`) et de résolveur (`le`)
 # sont ceux de la configuration statique du Traefik en place ; ils se lisent
-# dans `docker inspect traefik --format '{{join .Args " "}}'`.
+# sous « Args » dans `docker inspect traefik`.
+#
+# Jamais d'accolades doubles ici, même en commentaire : Traefik lit ce fichier
+# comme un gabarit, et une erreur dans un seul fait ignorer tout le dossier, donc
+# tous les sites de la machine.
 #
 # Rien à prévoir pour les WebSockets : Traefik relaie l'Upgrade HTTP/1.1 sans
 # configuration.

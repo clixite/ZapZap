@@ -611,6 +611,9 @@ export const fr = {
       'Le serveur ne répond pas pour l’instant, ou vous êtes hors connexion. Gardez cette page ouverte, on réessaie tout seul.',
     removed: 'Vous avez été retiré de la table.',
     closed: 'Cette table a été fermée.',
+    // Écarté pour un temps des tables ouvertes à tous : jusqu’à quand, et ce qui reste possible.
+    openTablesPaused: (date: string) =>
+      `Par décision de ZapZap, les tables ouvertes à tous vous sont fermées jusqu’au ${date}. Vous pouvez toujours jouer avec vos amis, à une table sur code.`,
     unknownError: 'Quelque chose n’a pas marché. Réessayez.',
     invalidEmail: 'Cette adresse e-mail n’est pas valide.',
     mailDisabled: 'L’envoi d’e-mails n’est pas disponible pour le moment.',

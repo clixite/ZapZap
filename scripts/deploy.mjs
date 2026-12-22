@@ -17,6 +17,11 @@
  *   HOSTINGER_API_TOKEN=… node scripts/deploy.mjs --ignore-ci   (réparer dans l'urgence)
  *   node scripts/deploy.mjs --check                             (dit si on pourrait déployer)
  *
+ * Sans autre précision, la cible est la production. Avec une préproduction
+ * (deploy/DEPLOY.md), on essaie d'abord, puis on met en ligne la même image :
+ *   HOSTINGER_API_TOKEN=… node scripts/deploy.mjs --preprod     (construit et sert en préproduction)
+ *   HOSTINGER_API_TOKEN=… node scripts/deploy.mjs --promote     (la passe en production, sans reconstruire)
+ *
  * Derrière un proxy, ajouter NODE_USE_ENV_PROXY=1 : sans lui, Node ignore
  * HTTPS_PROXY. Le jeton est transmis tel quel, sans être examiné : une valeur
  * que le proxy remplace convient.
@@ -24,8 +29,27 @@
 
 const TOKEN = process.env.HOSTINGER_API_TOKEN;
 const VPS_ID = process.env.HOSTINGER_VPS_ID ?? '1352234';
-const PROJECT = process.env.DEPLOYER_PROJECT ?? 'zapzap-deployer';
-const SITE = process.env.PUBLIC_URL ?? 'https://zapzap.clixite-prod.cloud';
+
+const FLAGS = ['--no-wait', '--ignore-ci', '--check', '--preprod', '--promote'];
+const unknown = process.argv.slice(2).filter((arg) => !FLAGS.includes(arg));
+const PREPROD = process.argv.includes('--preprod');
+const PROMOTE = process.argv.includes('--promote');
+// Une faute de frappe dans « --preprod » déploierait chez les joueurs.
+if (unknown.length > 0 || (PREPROD && PROMOTE)) {
+  console.error(`✗ ${unknown.length > 0 ? `Option inconnue : ${unknown.join(' ')}` : '--preprod ou --promote, pas les deux'}. Rien n’a été fait.`);
+  console.error(`  Options : ${FLAGS.join(' ')}`);
+  process.exit(1);
+}
+
+const PREPROD_SITE = process.env.PREPROD_URL ?? 'https://zapzap-preprod.clixite-prod.cloud';
+const PRODUCTION_SITE = process.env.PUBLIC_URL ?? 'https://zapzap.clixite-prod.cloud';
+const SITE = PREPROD ? PREPROD_SITE : PRODUCTION_SITE;
+/** Un projet du VPS par action : l'API sait relancer un projet, pas lui passer un réglage. */
+const PROJECT = PREPROD
+  ? 'zapzap-preprod-deployer'
+  : PROMOTE
+    ? 'zapzap-promotion'
+    : (process.env.DEPLOYER_PROJECT ?? 'zapzap-deployer');
 const HOSTINGER = process.env.HOSTINGER_API ?? 'https://developers.hostinger.com';
 const API = `${HOSTINGER}/api/vps/v1/virtual-machines/${VPS_ID}`;
 const GITHUB = process.env.GITHUB_API ?? 'https://api.github.com';
@@ -61,10 +85,25 @@ async function ciProblems(sha) {
     .map((run) => `${run.name} : ${run.status === 'completed' ? run.conclusion : 'en cours'}`);
 }
 
+async function readHealth(site = SITE) {
+  return fetch(`${site}/api/health`, { cache: 'no-store' })
+    .then((r) => r.json())
+    .catch(() => null);
+}
+
+/** Ce qui tourne en préproduction, et sera promu tel quel : la branche a pu avancer depuis. */
+const tried = PROMOTE ? await readHealth(PREPROD_SITE) : null;
+if (PROMOTE && !tried?.ok) {
+  console.error(`✗ Promotion refusée : la préproduction ne répond pas (${PREPROD_SITE}).`);
+  process.exit(1);
+}
+
 let target = null;
 try {
-  target = (await github(`/commits/${encodeURIComponent(BRANCH)}`)).sha;
-  console.log(`▸ Commit à déployer : ${target.slice(0, 7)} (${BRANCH})`);
+  if (PROMOTE && !tried.commit) throw new Error('l’image de préproduction ne connaît pas son commit');
+  const wanted = PROMOTE ? tried.commit : BRANCH;
+  target = (await github(`/commits/${encodeURIComponent(wanted)}`)).sha;
+  console.log(`▸ Commit à ${PROMOTE ? 'promouvoir' : 'déployer'} : ${target.slice(0, 7)} (${PROMOTE ? tried.version : BRANCH})`);
   const problems = await ciProblems(target);
   for (const problem of problems) console.error(`  ✗ ${problem}`);
   if (problems.length > 0) throw new Error('les contrôles GitHub de ce commit ne sont pas verts');
@@ -130,6 +169,8 @@ function verdict(lines, before) {
  * image est construite ET servie.
  */
 async function servedVersion() {
+  // La page de la préproduction demande un mot de passe, sa sonde non.
+  if (PREPROD) return (await readHealth())?.version ?? null;
   try {
     const html = await fetch(SITE, { cache: 'no-store' }).then((r) => r.text());
     const asset = html.match(/assets\/index-[A-Za-z0-9_-]+\.js/)?.[0];
@@ -139,12 +180,6 @@ async function servedVersion() {
   } catch {
     return null; // conteneur en cours de remplacement
   }
-}
-
-async function readHealth() {
-  return fetch(`${SITE}/api/health`, { cache: 'no-store' })
-    .then((r) => r.json())
-    .catch(() => null);
 }
 
 const before = await servedVersion();
@@ -175,7 +210,7 @@ if (!WAIT) {
   process.exit(0);
 }
 
-console.log('▸ Construction, puis bascule du conteneur…');
+console.log(PROMOTE ? '▸ Bascule du conteneur, sans reconstruire…' : '▸ Construction, puis bascule du conteneur…');
 const started = Date.now();
 let now = before;
 let replaced = false;
@@ -264,6 +299,10 @@ if (raised.length > 0) {
 }
 if (target && health.commit && !target.startsWith(health.commit)) {
   console.error(`✗ La version servie vient de ${health.commit}, pas de ${target.slice(0, 7)} : la branche a bougé, ou le déployeur en tire une autre.`);
+  process.exit(1);
+}
+if (PROMOTE && health.version !== tried.version) {
+  console.error(`✗ La production sert « ${health.version} », pas l’image essayée en préproduction, « ${tried.version} ».`);
   process.exit(1);
 }
 if (!health.commit) console.log('  ! L’image ne connaît pas son commit : impossible de confirmer que c’est le bon.');

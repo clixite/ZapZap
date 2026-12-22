@@ -15,7 +15,8 @@ import type { Db } from './db';
  *    toute la tablée. On les garde le temps de comprendre pourquoi, pas plus ;
  *  - les signalements, traités ou non. Trois mois : assez pour qu'un joueur qui
  *    recommence se voie, et pour répondre à qui conteste ; au-delà, c'est un
- *    casier.
+ *    casier ;
+ *  - qui était écarté des tables ouvertes à tous, dès que c'est fini.
  *
  * Par petites pages, comme le ménage des comptes invités : la base est
  * synchrone, et ce fil est celui qui sert les tables.
@@ -45,7 +46,8 @@ export function sweepStale(db: Db, now: number): boolean {
   const codes = remove('account_codes', 'expires_at', now - CODE_NOTICE_MS);
   const aside = remove('live_rooms_aside', 'aside_at', now - ASIDE_RETENTION_MS);
   const reports = remove('reports', 'created_at', now - REPORT_RETENTION_MS);
-  return [links, handoffs, signedOut, codes, aside, reports].includes(PAGE);
+  const pauses = remove('open_table_pauses', 'until', now);
+  return [links, handoffs, signedOut, codes, aside, reports, pauses].includes(PAGE);
 }
 
 /** Lance le ménage, toutes les heures. Rend de quoi l'arrêter avant de fermer la base. */

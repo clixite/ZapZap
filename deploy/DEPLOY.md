@@ -238,16 +238,33 @@ pseudo, ni adresse, ni jeton.
 ## Les signalements des joueurs
 
 Un joueur peut en signaler un autre depuis la table ou le salon, pour l'un de
-trois motifs : nom, photo, comportement. Rien ne vous est envoyé : `openReports`,
-dans les mesures, dit combien attendent, et chaque signalement écrit une ligne
-`report.received` au journal, sans nom ni motif. C'est là qu'une alerte se
-branche.
+trois motifs : nom, photo, comportement.
+
+**Être prévenu.** Désignez votre propre compte de joueur, une fois :
+
+```bash
+docker exec zapzap node deploy/moderation.mjs prevenir vous@exemple.fr      # ou son identifiant, ou son pseudo
+docker exec zapzap node deploy/moderation.mjs prevenir --personne           # plus personne
+```
+
+Ses appareils reçoivent « Un signalement à traiter », sans nom ni détail, dans la
+minute qui suit et au plus une fois par heure ; aucun autre joueur ne reçoit rien.
+Il faut que les notifications soient activées dans le jeu, depuis le profil de ce
+compte : la commande dit sur-le-champ si aucun appareil n'est abonné, et
+`signalements` rappelle à chaque fois qui est prévenu. Si ce compte est supprimé,
+le réglage tombe avec lui. `openReports`, dans les mesures, dit toujours combien
+attendent, et chaque signalement écrit une ligne `report.received` au journal,
+sans nom ni motif.
+
+**Les traiter.**
 
 ```bash
 docker exec zapzap node deploy/moderation.mjs signalements
 docker exec zapzap node deploy/moderation.mjs photo   u_5d0e…               # retire sa photo
 docker exec zapzap node deploy/moderation.mjs pseudo  u_5d0e… Joueur 12     # remplace son pseudo
 docker exec zapzap node deploy/moderation.mjs classer u_5d0e…               # rien à changer, dossier clos
+docker exec zapzap node deploy/moderation.mjs ecarter u_5d0e… 14            # plus de table ouverte à tous, 14 jours
+docker exec zapzap node deploy/moderation.mjs reintegrer u_5d0e…            # y met fin tout de suite
 ```
 
 La première donne l'identifiant de chaque joueur signalé, ce qu'il affichait et
@@ -255,6 +272,26 @@ ce qu'il affiche aujourd'hui. L'effet des deux suivantes est immédiat, tables
 ouvertes comprises. `photo` retire aussi la même image des autres comptes ;
 `pseudo` change aussi le nom dans les parties passées de ses adversaires.
 Chacune classe les signalements de son motif : `classer` sert au reste.
+
+**Écarter quelqu'un qui recommence.** La liste dit combien de signalements ont
+déjà été traités à son sujet. `ecarter` lui ferme les tables ouvertes à tous
+pendant le nombre de jours donné, 7 sinon, 365 au plus : il ne peut plus en
+ouvrir, en rejoindre, ni y prendre une revanche. Il joue toujours sur code, avec
+ses amis, et finit ses parties commencées ; s'il attendait dans un salon ouvert, ou
+chez un ami qui ouvre le sien à tous, il en sort. À chaque essai il lit que c'est
+une décision de ZapZap, jusqu'à quand, et ce qui lui reste possible, sans un mot
+des signalements. La commande classe ceux du motif « comportement » ; la refaire
+remplace la date.
+
+**Sa limite, à connaître avant de s'y fier.** C'est un compte qui est écarté, pas
+une personne. Un compte invité se recrée en cinq secondes, et le nouveau n'est
+écarté de rien. La mesure ne tient donc que pour qui tient à son compte, à son
+historique et à son classement. Pour les autres, elle ne fait que ralentir. Le
+jeu ne cherche ni l'appareil ni l'adresse IP pour y remédier, et c'est voulu : ce
+serait pister tous les joueurs pour en gêner quelques-uns, et fermer la porte à
+toute une famille ou une école derrière la même adresse. Contre un nouveau venu,
+ce qui protège reste ce que chacun a sous la main : masquer, signaler, jouer sur
+code.
 
 Il n'existe **aucune adresse web** pour cela. La commande parle au serveur en
 marche par `admin.sock`, un fichier posé à côté de la base et réservé au compte
@@ -264,12 +301,13 @@ du serveur. Si elle répond que le jeu ne répond pas, cherchez
 **Ce qui est gardé.** Le pseudo et l'empreinte de la photo au moment des faits,
 le code de la table, le motif et la date, pendant 90 jours, traité ou non. Tout
 part avec le compte signalé. Si c'est l'auteur du signalement qui supprime le
-sien, la trace reste, mais plus rien ne dit de qui elle vient.
+sien, la trace reste, mais plus rien ne dit de qui elle vient. De qui est écarté,
+la base ne garde que la date de fin, effacée dès qu'elle est passée.
 
 **Ce que cela ne fait pas.** Aucun compte n'est bloqué : le joueur peut remettre
-un nom ou une autre photo. Les sauvegardes déjà faites gardent les anciens
-jusqu'à leur remplacement. Ne copiez pas la liste dans un ticket : elle contient
-des pseudos.
+un nom ou une autre photo, écarté ou non. Les sauvegardes déjà faites gardent les
+anciens jusqu'à leur remplacement. Ne copiez pas la liste dans un ticket : elle
+contient des pseudos.
 
 ## Abandonner les droits de root
 
@@ -290,27 +328,76 @@ pas le cas. Pour revenir : retirer la ligne et relancer `install.sh`.
 
 ## Essayer avant les joueurs
 
-Une seconde instance sur la même machine, avec sa propre base :
+Une préproduction : la même image, sur la même machine, avec sa base, son secret
+et ses clés de notification à elle. Fermée par un mot de passe, inconnue des
+moteurs de recherche. **Elle n'est pas installée** ; voici comment l'ouvrir.
+
+**Une fois, sur le VPS :**
 
 ```bash
-cat > .env.preprod <<FIN
-JWT_SECRET=$(openssl rand -hex 32)
-CONTAINER_NAME=zapzap-preprod
-IMAGE=zapzap:preprod
-PORT_BINDING=127.0.0.1:3211:3000
-PUBLIC_URL=http://localhost:3211
-FIN
-# NEW_DATABASE=1 : la première fois seulement
-NEW_DATABASE=1 docker compose -p zapzap-preprod --env-file .env.preprod -f deploy/docker-compose.yml up -d --build
-ssh -L 3211:127.0.0.1:3211 <le VPS>       # depuis votre poste, puis http://localhost:3211
+cd /opt/zapzap && git pull
+docker inspect traefik                          # « Args » : websecure et le, comme traefik-zapzap.yml ?
+INSTANCE=preprod bash deploy/install.sh         # construit, démarre, publie
+grep PREPROD_PASSWORD .env.preprod              # le mot de passe ; n'importe quel nom d'utilisateur
 ```
 
-**N'y ajoutez pas `docker-compose.traefik.yml`.** Les deux conteneurs
-répondraient au même nom sur le réseau `proxy`, et Traefik enverrait un joueur
-sur deux vers la préproduction. Une adresse publique demande un second routeur
-et un second nom de service. `CONTAINER_NAME=zapzap-preprod bash
-deploy/backup.sh` et `restore.sh` s'y appliquent aussi : c'est l'endroit où
-s'entraîner à restaurer.
+L'adresse est `https://zapzap-preprod.clixite-prod.cloud` ; une autre se donne par
+`DOMAIN=…` à cette première installation, puis par `PREPROD_URL=https://…` à
+`npm run deploy`. Elle doit mener au VPS **avant**, sinon
+le certificat échoue. Sans adresse publique : `ssh -L 3211:127.0.0.1:3211 <le VPS>`,
+puis `http://localhost:3211`.
+
+**Une fois, chez Hostinger :** deux projets Docker, avec le contenu de
+[`deployer.yml`](deployer.yml), où seule change la ligne `ACTION:`.
+
+| Projet | `ACTION:` |
+| --- | --- |
+| `zapzap-preprod-deployer` | `preprod` |
+| `zapzap-promotion` | `promouvoir` |
+
+Hostinger démarre un projet en le créant. Le premier met donc aussitôt la
+préproduction à jour, et le second **promeut aussitôt** ce qui y tourne : ne le
+créez que lorsqu'il y a quelque chose à promouvoir.
+
+**À chaque version :**
+
+```bash
+git push                                                    # 1. publier, attendre les contrôles
+HOSTINGER_API_TOKEN=… npm run deploy -- --preprod           # 2. construire et servir en préproduction
+BASE_URL=https://zapzap-preprod.clixite-prod.cloud \
+  ACCESS_PASSWORD=… node scripts/smoke-prod.mjs             # 3. essayer
+HOSTINGER_API_TOKEN=… npm run deploy -- --promote           # 4. la même image, chez les joueurs
+```
+
+`--promote` ne reconstruit rien : il prend l'image qui tourne en préproduction,
+même si la branche a avancé depuis, exige des contrôles verts sur *son* commit, et
+vérifie que la production sert la même. Sauvegarde, contrôles et retour
+automatique sont ceux d'un déploiement ordinaire. `npm run deploy` seul vise
+toujours la production.
+
+Les autres scripts visent la préproduction avec `INSTANCE=preprod` devant :
+`backup.sh`, `restore.sh`, `rollback.sh`. C'est l'endroit où s'entraîner à
+restaurer. Depuis un projet Hostinger : `ACTION: preprod-retour`, ou
+`preprod-restaurer`.
+
+**Ce qui la sépare des joueurs.** Les scripts refusent, avant de rien modifier, le
+volume, le secret ou le conteneur de la production. Le serveur refuse de son côté
+une base qui n'est pas marquée à son instance, même lancé à la main. Une
+sauvegarde des joueurs ne s'y restaure donc pas, et c'est voulu : elle leur
+enverrait de vraies notifications.
+
+**Ce qu'elle coûte.** Mesuré sur une machine de développement : 30 à 60 Mo de
+mémoire, 512 Mo au plus ; un demi-cœur au plus ; environ 400 Mo de disque si rien
+n'est partagé, puis 3 Mo par version, ou une cinquantaine quand les dépendances
+changent. Une construction pèse ce qu'elle pesait, hors de ces limites, mais il n'y
+en a toujours qu'une par version.
+
+**Pour la fermer :**
+
+```bash
+docker rm -f zapzap-preprod && docker volume rm zapzap-preprod-data
+rm <dossier de Traefik>/zapzap-preprod.yml .env.preprod
+```
 
 ## Le déployeur
 

@@ -538,6 +538,8 @@ export const es: Messages = {
       'El servidor no responde por ahora, o no tienes conexión. Deja esta página abierta, seguimos intentándolo solos.',
     removed: 'Te han retirado de la mesa.',
     closed: 'Esta mesa se ha cerrado.',
+    openTablesPaused: (date) =>
+      `Por decisión de ZapZap, las mesas abiertas a todos están cerradas para ti hasta el ${date}. Puedes seguir jugando con tus amigos, en una mesa con código.`,
     unknownError: 'Algo no ha funcionado. Inténtalo de nuevo.',
     invalidEmail: 'Esa dirección de correo no es válida.',
     mailDisabled: 'El envío de correos no está disponible por ahora.',
