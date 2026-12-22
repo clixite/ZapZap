@@ -113,6 +113,8 @@ await page.waitForURL(/\/salon\//, { timeout: 20_000 });
 check(page.url().includes('/salon/'), 'une table s’ouvre par WebSocket');
 
 /* -- La règle de fin n'est plus un réglage -------------------------- */
+// Repliés, ils ne montrent rien : les deux contrôles seraient l'un faux, l'autre vide.
+await page.getByRole('button', { name: /Annonce à 5 points/ }).click();
 check(
   await seen(page.getByText(/s’arrête dès qu’un joueur dépasse 100/)),
   'le salon énonce la règle de fin au lieu de la proposer',
