@@ -121,7 +121,15 @@ export class UsersRepo {
    * JPEG ne peut pas venir de notre client ; elle est retirée.
    */
   private addressOf(id: string, stored: string | null): string | null {
-    return stored?.startsWith('data:') ? this.storePhoto(id, jpegFromDataUrl(stored)) : stored;
+    if (!stored?.startsWith('data:')) return stored;
+    try {
+      return this.storePhoto(id, jpegFromDataUrl(stored));
+    } catch (error) {
+      // Une lecture n'échoue pas parce que le disque refuse une écriture : le
+      // compte s'affiche sans photo, et sera rangé à une prochaine lecture.
+      console.error('Photo non rangée :', String(error));
+      return null;
+    }
   }
 
   /** Suppression complète — photo, stats et historique suivent par ON DELETE CASCADE. */

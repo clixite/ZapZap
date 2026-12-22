@@ -102,6 +102,20 @@ export function openDatabase(path = config.dbPath): Database.Database {
     );
 
     /*
+     * Les parties qu'on n'a pas su relire, telles qu'elles étaient écrites.
+     *
+     * Elles ne sont ni reprises ni perdues : une fois la cause corrigée, les
+     * recopier dans live_rooms suffit à les faire revenir au démarrage suivant.
+     */
+    CREATE TABLE IF NOT EXISTS live_rooms_aside (
+      code       TEXT NOT NULL,
+      state      TEXT NOT NULL,
+      updated_at INTEGER NOT NULL,
+      reason     TEXT NOT NULL,
+      aside_at   INTEGER NOT NULL
+    );
+
+    /*
      * Abonnements aux notifications, un par appareil.
      *
      * La clé est l'adresse d'envoi : c'est elle que le navigateur renouvelle, et

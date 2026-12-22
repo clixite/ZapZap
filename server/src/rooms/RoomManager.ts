@@ -1,11 +1,18 @@
 import type { Server } from 'socket.io';
-import { isBotId, type ActiveGame, type GameState, type OpenTable, type Player } from '@zapzap/shared';
+import { isBotId, type ActiveGame, type OpenTable, type Player } from '@zapzap/shared';
 import { config } from '../config';
 import type { Db } from '../db/db';
 import { UsersRepo } from '../db/users.repo';
 import { Room, type RoomOptions } from './Room';
 import { RoomIndex } from './RoomIndex';
 import { generateCode } from './roomCodes';
+import { decodeState, encodeState } from './savedState';
+
+interface SavedRow {
+  code: string;
+  state: string;
+  updated_at: number;
+}
 
 type HostInfo = Pick<Player, 'id' | 'pseudo' | 'avatar'> & { photo?: string | null };
 
@@ -68,24 +75,44 @@ export class RoomManager {
    */
   private persist(room: Room, immediate = false): void {
     if (!this.db) return;
-    if (immediate) {
-      this.dirty.delete(room.code);
-      this.write(room);
-      return;
-    }
     this.dirty.set(room.code, room);
-    if (this.flushTimer) return;
+    if (immediate) this.save([room]);
+    this.scheduleFlush();
+  }
+
+  private scheduleFlush(): void {
+    if (this.flushTimer || this.dirty.size === 0) return;
     this.flushTimer = setTimeout(() => {
       this.flushTimer = null;
-      this.flush();
+      this.save(this.dirty.values());
+      this.scheduleFlush();
     }, 2_000);
     this.flushTimer.unref?.();
   }
 
-  /** Écrit tout ce qui attend. Appelé par le minuteur et à l'arrêt. */
-  private flush(): void {
-    for (const room of this.dirty.values()) this.write(room);
-    this.dirty.clear();
+  /**
+   * Écrit ces tables. Celles que le disque refuse restent en attente.
+   *
+   * Un disque plein ne doit rien arrêter d'autre que la sauvegarde : l'exception
+   * remontait jusqu'au coup qui venait d'être joué, privait la fin de partie de
+   * ses statistiques et empêchait le serveur de s'éteindre. Une seule ligne de
+   * journal pour tout le lot — ce n'est pas le moment d'en remplir le disque.
+   */
+  private save(rooms: Iterable<Room>): void {
+    const refused: string[] = [];
+    let reason: unknown;
+    for (const room of rooms) {
+      try {
+        this.write(room);
+        this.dirty.delete(room.code);
+      } catch (error) {
+        refused.push(room.code);
+        reason = error;
+      }
+    }
+    if (refused.length === 0) return;
+    const some = refused.slice(0, 10).join(', ') + (refused.length > 10 ? '…' : '');
+    console.error(`${refused.length} table(s) non sauvegardée(s), ${some} :`, String(reason));
   }
 
   private write(room: Room): void {
@@ -94,54 +121,75 @@ export class RoomManager {
       `INSERT INTO live_rooms (code, state, updated_at) VALUES (?, ?, ?)
        ON CONFLICT(code) DO UPDATE SET state = excluded.state, updated_at = excluded.updated_at`,
     );
-    this.writeStmt.run(room.code, JSON.stringify(room.state), room.updatedAt);
+    this.writeStmt.run(room.code, encodeState(room.state), room.updatedAt);
   }
 
   private forget(code: string): void {
-    this.db?.prepare('DELETE FROM live_rooms WHERE code = ?').run(code);
+    try {
+      this.db?.prepare('DELETE FROM live_rooms WHERE code = ?').run(code);
+    } catch (error) {
+      // Elle reviendra au prochain démarrage, et sera balayée à nouveau.
+      console.error(`Table ${code} non effacée :`, String(error));
+    }
   }
 
   private restore(): void {
     if (!this.db) return;
     const users = new UsersRepo(this.db);
-    const rows = this.db.prepare('SELECT code, state, updated_at FROM live_rooms').all() as {
-      code: string;
-      state: string;
-      updated_at: number;
-    }[];
+    const rows = this.db.prepare('SELECT code, state, updated_at FROM live_rooms').all() as SavedRow[];
 
     for (const row of rows) {
-      let state: GameState;
+      let room: Room | undefined;
       try {
-        state = JSON.parse(row.state) as GameState;
-      } catch {
-        // Un état illisible vient d'une version antérieure du format : on
-        // l'oublie plutôt que de faire échouer tout le démarrage.
-        this.forget(row.code);
-        continue;
-      }
-      const host = state.players.find((p) => p.id === state.hostId) ?? state.players[0];
-      if (!host) {
-        this.forget(row.code);
-        continue;
-      }
-      // La photo se reprend du compte, pas de la sauvegarde : une version
-      // antérieure y écrivait l'image entière, et le joueur a pu en changer —
-      // ou supprimer son compte — pendant que le serveur était arrêté.
-      for (const player of state.players) {
-        if (!isBotId(player.id)) player.photo = users.get(player.id)?.photo ?? null;
-      }
-      const room = new Room(this.io, state.code, host, this.callbacks(), this.roomOptions, state);
-      room.updatedAt = row.updated_at;
-      // Personne n'est connecté au redémarrage : l'état persisté peut affirmer
-      // le contraire, il faut le remettre d'équerre avant la première diffusion.
-      for (const player of state.players) {
-        if (!isBotId(player.id) && player.connected) {
-          room.apply({ type: 'SET_CONNECTED', playerId: player.id, connected: false });
+        const state = decodeState(row.state);
+        const host = state.players.find((p) => p.id === state.hostId) ?? state.players[0];
+        if (!host) {
+          this.forget(row.code);
+          continue;
         }
+        // La photo se reprend du compte, pas de la sauvegarde : une version
+        // antérieure y écrivait l'image entière, et le joueur a pu en changer —
+        // ou supprimer son compte — pendant que le serveur était arrêté.
+        for (const player of state.players) {
+          if (!isBotId(player.id)) player.photo = users.get(player.id)?.photo ?? null;
+        }
+        room = new Room(this.io, state.code, host, this.callbacks(), this.roomOptions, state);
+        room.updatedAt = row.updated_at;
+        // Personne n'est connecté au redémarrage : l'état persisté peut affirmer
+        // le contraire, il faut le remettre d'équerre avant la première diffusion.
+        for (const player of state.players) {
+          if (!isBotId(player.id) && player.connected) {
+            room.apply({ type: 'SET_CONNECTED', playerId: player.id, connected: false });
+          }
+        }
+        // Une table reprise s'est déjà annoncée par `onChanged` : elle est indexée.
+        this.rooms.set(room.code, room);
+      } catch (error) {
+        // Une table qu'on ne sait pas relire ne doit pas empêcher les autres de
+        // revenir — c'est arrivé jusqu'au refus de démarrer.
+        if (room) {
+          room.dispose();
+          this.index.delete(room);
+          this.dirty.delete(room.code);
+        }
+        this.setAside(row, error instanceof Error ? error.message : String(error));
       }
-      // Une table reprise s'est déjà annoncée par `onChanged` : elle est indexée.
-      this.rooms.set(room.code, room);
+    }
+  }
+
+  /** Range une partie illisible hors du chemin, sans rien en perdre. */
+  private setAside(row: SavedRow, reason: string): void {
+    console.error(`Table ${row.code} illisible, mise de côté : ${reason}`);
+    try {
+      this.db?.transaction(() => {
+        this.db
+          ?.prepare('INSERT INTO live_rooms_aside (code, state, updated_at, reason, aside_at) VALUES (?, ?, ?, ?, ?)')
+          .run(row.code, row.state, row.updated_at, reason, Date.now());
+        this.db?.prepare('DELETE FROM live_rooms WHERE code = ?').run(row.code);
+      })();
+    } catch (error) {
+      // Elle reste où elle est : on la retrouvera au prochain démarrage.
+      console.error(`Table ${row.code} non rangée :`, String(error));
     }
   }
 
@@ -341,7 +389,8 @@ export class RoomManager {
     this.flushTimer = null;
     // Rien ne doit rester en attente d'écriture quand le processus s'arrête :
     // c'est le seul moment où le regroupement pourrait coûter une partie.
-    this.flush();
+    this.save(this.dirty.values());
+    this.dirty.clear();
     for (const room of this.rooms.values()) room.dispose();
     this.rooms.clear();
     this.index.clear();
