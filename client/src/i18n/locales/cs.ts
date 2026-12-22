@@ -136,6 +136,7 @@ export const cs: Messages = {
     paused: 'PAUZA',
     eliminated: 'venku',
     left: 'odešel',
+    deletedPlayer: 'Smazaný účet',
     pt: (n) => `${n} b`,
     seatSummary: (pseudo, cards, score) => `${pseudo}, karet v ruce: ${cards}, bodů: ${score}`,
     myScore: (n, max) => `${n}/${max}`,
@@ -363,7 +364,8 @@ export const cs: Messages = {
     send: 'Odeslat',
     linkSent: 'Odkaz odeslán! Otevři si schránku na tomhle zařízení.',
     redZone: 'Červená zóna',
-    deleteWarning: 'Smazání účtu smaže i historii a statistiky. Bez možnosti návratu.',
+    deleteWarning:
+      'Smažeme tvou fotku, e-mail, oznámení, statistiky i historii. Rozehrané partie tím vzdáváš a tvé jméno zmizí i u soupeřů. Bez možnosti návratu.',
     confirmDeleteFinal: 'Potvrdit trvalé smazání',
     keepMyAccount: 'Ne, účet si nechám',
   },

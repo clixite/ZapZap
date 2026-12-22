@@ -136,6 +136,7 @@ export const pt: Messages = {
     paused: 'PAUSA',
     eliminated: 'fora',
     left: 'saiu',
+    deletedPlayer: 'Conta apagada',
     pt: (n) => `${n} pts`,
     seatSummary: (pseudo, cards, score) =>
       `${pseudo}, ${cards} carta${cards > 1 ? 's' : ''} na mão, ${score} pontos`,
@@ -365,7 +366,8 @@ export const pt: Messages = {
     send: 'Enviar',
     linkSent: 'Ligação enviada! Abre o teu correio neste dispositivo.',
     redZone: 'Zona vermelha',
-    deleteWarning: 'Apagar a conta apaga também o histórico e as estatísticas. Não há volta atrás.',
+    deleteWarning:
+      'Apagamos a sua fotografia, o seu e-mail, as suas notificações, as suas estatísticas e o seu histórico. Os seus jogos em curso são abandonados e o seu nome desaparece para os seus adversários. Não há volta atrás.',
     confirmDeleteFinal: 'Confirmar a eliminação definitiva',
     keepMyAccount: 'Não, fico com a minha conta',
   },

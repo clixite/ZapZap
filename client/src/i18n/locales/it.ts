@@ -136,6 +136,7 @@ export const it: Messages = {
     paused: 'PAUSA',
     eliminated: 'fuori',
     left: 'uscito',
+    deletedPlayer: 'Account eliminato',
     pt: (n) => `${n} pt`,
     seatSummary: (pseudo, cards, score) =>
       `${pseudo}, ${cards} cart${cards > 1 ? 'e' : 'a'} in mano, ${score} punti`,
@@ -365,7 +366,8 @@ export const it: Messages = {
     send: 'Invia',
     linkSent: 'Link inviato! Apri la posta su questo dispositivo.',
     redZone: 'Zona rossa',
-    deleteWarning: 'Eliminare l’account cancella anche cronologia e statistiche. È definitivo.',
+    deleteWarning:
+      'Cancelliamo la tua foto, la tua e-mail, le tue notifiche, le tue statistiche e la tua cronologia. Le partite in corso vengono abbandonate e il tuo nome scompare per i tuoi avversari. È definitivo.',
     confirmDeleteFinal: 'Conferma l’eliminazione definitiva',
     keepMyAccount: 'No, tengo il mio account',
   },

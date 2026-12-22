@@ -30,7 +30,12 @@ export function recordGameOver(
   const ranked = [...state.players].sort(
     (a, b) => (a.finishRank ?? 99) - (b.finishRank ?? 99) || a.totalScore - b.totalScore,
   );
-  const standings = ranked.map((p) => ({ pseudo: p.pseudo, avatar: p.avatar, score: p.totalScore }));
+  const standings = ranked.map((p) => ({
+    pseudo: p.pseudo,
+    avatar: p.avatar,
+    score: p.totalScore,
+    ...(p.deleted && { deleted: true }),
+  }));
 
   for (const player of state.players) {
     if (isBotId(player.id) || !users.get(player.id)) continue;

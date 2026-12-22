@@ -1,5 +1,7 @@
 import { type GameHistoryEntry, type LeaderboardRow, type PublicUser, type UserStats } from '@zapzap/shared';
+import { newUserId } from '../auth/tokens';
 import type { Db } from './db';
+import { eraseFromGame, eraseFromStandings } from './erase';
 import { jpegFromDataUrl, photoAddress, photoHash } from './photos';
 
 export interface UserRow {
@@ -132,9 +134,61 @@ export class UsersRepo {
     }
   }
 
-  /** Suppression complète — photo, stats et historique suivent par ON DELETE CASCADE. */
+  /**
+   * Suppression complète, tout ou rien.
+   *
+   * Photo, statistiques, historique et abonnements suivent le compte par
+   * ON DELETE CASCADE. Le reste n'y est pas rattaché et se retire à la main : son
+   * adresse dans les liens de connexion, son nom dans l'historique des autres et
+   * dans les parties enregistrées. Celles qui sont ouvertes en ce moment sont
+   * l'affaire de `RoomManager.forgetPlayer`.
+   */
   deleteAccount(id: string): void {
-    this.db.prepare('DELETE FROM users WHERE id = ?').run(id);
+    this.db.transaction(() => {
+      this.db
+        .prepare('DELETE FROM magic_links WHERE user_id = @id OR email = (SELECT email FROM users WHERE id = @id)')
+        .run({ id });
+      this.eraseFromHistory(id);
+      this.eraseFromSavedGames(id);
+      this.db.prepare('DELETE FROM users WHERE id = ?').run(id);
+    })();
+  }
+
+  /** Chaque adversaire garde ses parties ; toutes leurs lignes portent le même classement. */
+  private eraseFromHistory(id: string): void {
+    const games = this.db
+      .prepare(
+        `SELECT game_id, my_rank AS rank, my_score AS score, standings, users.pseudo AS pseudo
+         FROM game_history JOIN users ON users.id = user_id
+         WHERE user_id = ?`,
+      )
+      .all(id) as { game_id: string; rank: number; score: number; standings: string; pseudo: string }[];
+    const update = this.db.prepare('UPDATE game_history SET standings = ? WHERE game_id = ?');
+    for (const game of games) {
+      const standings = JSON.parse(game.standings) as GameHistoryEntry['standings'];
+      update.run(JSON.stringify(eraseFromStandings(standings, game)), game.game_id);
+    }
+  }
+
+  /**
+   * Les parties en cours, et celles qu'on a mises de côté faute de les relire.
+   *
+   * Ces dernières pourront revenir : elles restent, sans lui. Celle dont le
+   * texte est abîmé au point qu'on ne puisse pas l'en retirer s'efface.
+   */
+  private eraseFromSavedGames(id: string): void {
+    for (const table of ['live_rooms', 'live_rooms_aside']) {
+      const rows = this.db
+        .prepare(`SELECT rowid AS row, state FROM ${table} WHERE instr(state, ?) > 0`)
+        .all(id) as { row: number; state: string }[];
+      for (const { row, state } of rows) {
+        const erased = eraseFromGame(state, id, newUserId());
+        if (erased === null) this.db.prepare(`DELETE FROM ${table} WHERE rowid = ?`).run(row);
+        else this.db.prepare(`UPDATE ${table} SET state = ? WHERE rowid = ?`).run(erased, row);
+      }
+    }
+    // La raison nomme le champ illisible, et ce peut être sa main.
+    this.db.prepare(`UPDATE live_rooms_aside SET reason = replace(reason, ?, '…')`).run(id);
   }
 
   /* ---------------------------------------------------------------- */

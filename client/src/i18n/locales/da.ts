@@ -136,6 +136,7 @@ export const da: Messages = {
     paused: 'PAUSE',
     eliminated: 'ude',
     left: 'gik',
+    deletedPlayer: 'Slettet konto',
     pt: (n) => `${n} p`,
     seatSummary: (pseudo, cards, score) => `${pseudo}, ${cards} kort på hånden, ${score} point`,
     myScore: (n, max) => `${n}/${max}`,
@@ -363,7 +364,8 @@ export const da: Messages = {
     send: 'Send',
     linkSent: 'Linket er sendt! Åbn din indbakke på denne enhed.',
     redZone: 'Rød zone',
-    deleteWarning: 'At slette kontoen sletter også historik og statistik. Det kan ikke fortrydes.',
+    deleteWarning:
+      'Vi sletter dit foto, din e-mail, dine notifikationer, din statistik og din historik. Dine igangværende spil opgives, og dit navn forsvinder hos dine modstandere. Det kan ikke fortrydes.',
     confirmDeleteFinal: 'Bekræft permanent sletning',
     keepMyAccount: 'Nej, jeg beholder min konto',
   },

@@ -24,7 +24,7 @@ let http: HttpServer;
 let url: string;
 
 /** Personne au bout du fil : les diffusions partent dans le vide. */
-const io = { to: () => ({ emit: () => {} }) } as unknown as Server;
+const io = { to: () => ({ emit: () => {} }), sockets: { sockets: new Map() } } as unknown as Server;
 
 function openRooms(): RoomManager {
   return new RoomManager(io, db, { botDelayMs: 1e8, turnTimeoutMs: 1e8 });
@@ -272,10 +272,11 @@ describe('en partie', () => {
   });
 
   it('supprimer son compte retire sa photo de la table, pas son siège', async () => {
-    const { ids, room } = await seated(2);
+    const { ids, room } = await seated(3);
     room.apply({ type: 'START_GAME', playerId: ids[0] });
     await api('/api/me', ids[1], { method: 'DELETE' });
-    expect(room.state.players[1]).toMatchObject({ id: ids[1], photo: null });
+    expect(room.state.players).toHaveLength(3);
+    expect(room.state.players[1]).toMatchObject({ seat: 1, photo: null, deleted: true });
   });
 
   it('une partie sauvegardée avec ses images revient avec des adresses', async () => {

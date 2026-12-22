@@ -136,6 +136,7 @@ export const es: Messages = {
     paused: 'PAUSA',
     eliminated: 'fuera',
     left: 'se fue',
+    deletedPlayer: 'Cuenta borrada',
     pt: (n) => `${n} pts`,
     seatSummary: (pseudo, cards, score) =>
       `${pseudo}, ${cards} carta${cards > 1 ? 's' : ''} en la mano, ${score} puntos`,
@@ -365,7 +366,8 @@ export const es: Messages = {
     send: 'Enviar',
     linkSent: '¡Enlace enviado! Abre tu correo en este dispositivo.',
     redZone: 'Zona roja',
-    deleteWarning: 'Borrar la cuenta también borra el historial y las estadísticas. No tiene vuelta atrás.',
+    deleteWarning:
+      'Borramos tu foto, tu correo, tus notificaciones, tus estadísticas y tu historial. Abandonas tus partidas en curso y tu nombre desaparece para tus rivales. No tiene vuelta atrás.',
     confirmDeleteFinal: 'Confirmar el borrado definitivo',
     keepMyAccount: 'No, me quedo con mi cuenta',
   },

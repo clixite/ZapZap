@@ -1,7 +1,9 @@
 import type { Server } from 'socket.io';
-import { isBotId, type ActiveGame, type OpenTable, type Player } from '@zapzap/shared';
+import { isBotId, type ActiveGame, type GameState, type OpenTable, type Player } from '@zapzap/shared';
+import { newUserId } from '../auth/tokens';
 import { config } from '../config';
 import type { Db } from '../db/db';
+import { eraseFromGame } from '../db/erase';
 import { UsersRepo } from '../db/users.repo';
 import { Room, type RoomOptions } from './Room';
 import { RoomIndex } from './RoomIndex';
@@ -333,6 +335,37 @@ export class RoomManager {
       const me = room.state.players.find((p) => p.id === playerId);
       if (!me || (me.pseudo === pseudo && me.avatar === avatar && (me.photo ?? null) === photo)) continue;
       room.apply({ type: 'UPDATE_PROFILE', playerId, pseudo, avatar, photo });
+    }
+  }
+
+  /**
+   * Son compte n'existe plus : il quitte toutes ses tables, et son nom avec lui.
+   *
+   * L'effacement passe avant l'abandon. Dans l'autre ordre, la table annoncerait
+   * une dernière fois son départ sous son nom, à tout le monde.
+   */
+  forgetPlayer(userId: string): void {
+    const seats: { room: Room; ghostId: string }[] = [];
+    for (const room of this.index.roomsOf(userId)) {
+      if (!room.state.players.some((p) => p.id !== userId && !isBotId(p.id) && !p.deleted)) {
+        this.remove(room.code, 'Partie fermée.');
+        continue;
+      }
+      // Un identifiant neuf par table : rien ne doit les relier entre elles.
+      const ghostId = newUserId();
+      room.state = JSON.parse(eraseFromGame(JSON.stringify(room.state), userId, ghostId)!) as GameState;
+      seats.push({ room, ghostId });
+    }
+    // Ses onglets, avant la première diffusion : aucune place ne leur répond plus.
+    for (const socket of this.io.sockets.sockets.values()) {
+      if ((socket.data as { userId?: string }).userId === userId) socket.disconnect(true);
+    }
+    for (const { room, ghostId } of seats) {
+      const seat = room.state.players.find((p) => p.id === ghostId)!;
+      if (room.state.phase === 'game-over' || seat.eliminated) room.broadcastViews();
+      else room.forfeit(ghostId);
+      this.index.update(room);
+      this.persist(room, true);
     }
   }
 

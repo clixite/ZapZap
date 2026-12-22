@@ -136,6 +136,7 @@ export const de: Messages = {
     paused: 'PAUSE',
     eliminated: 'raus',
     left: 'weg',
+    deletedPlayer: 'Gelöschtes Konto',
     pt: (n) => `${n} Pkt`,
     seatSummary: (pseudo, cards, score) =>
       `${pseudo}, ${cards} Karte${cards > 1 ? 'n' : ''} auf der Hand, ${score} Punkte`,
@@ -365,7 +366,8 @@ export const de: Messages = {
     send: 'Senden',
     linkSent: 'Link gesendet! Öffne dein Postfach auf diesem Gerät.',
     redZone: 'Roter Bereich',
-    deleteWarning: 'Das Konto zu löschen löscht auch Verlauf und Statistiken. Das ist endgültig.',
+    deleteWarning:
+      'Wir löschen dein Foto, deine E-Mail-Adresse, deine Benachrichtigungen, deine Statistiken und deinen Verlauf. Deine laufenden Partien werden aufgegeben, und dein Name verschwindet bei deinen Gegnern. Das ist endgültig.',
     confirmDeleteFinal: 'Endgültige Löschung bestätigen',
     keepMyAccount: 'Nein, ich behalte mein Konto',
   },

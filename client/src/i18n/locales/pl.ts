@@ -136,6 +136,7 @@ export const pl: Messages = {
     paused: 'PAUZA',
     eliminated: 'odpadł',
     left: 'wyszedł',
+    deletedPlayer: 'Usunięte konto',
     pt: (n) => `${n} pkt`,
     seatSummary: (pseudo, cards, score) => `${pseudo}, kart na ręce: ${cards}, punktów: ${score}`,
     myScore: (n, max) => `${n}/${max}`,
@@ -363,7 +364,8 @@ export const pl: Messages = {
     send: 'Wyślij',
     linkSent: 'Link wysłany! Otwórz skrzynkę na tym urządzeniu.',
     redZone: 'Czerwona strefa',
-    deleteWarning: 'Usunięcie konta kasuje też historię i statystyki. Bez odwrotu.',
+    deleteWarning:
+      'Usuwamy Twoje zdjęcie, adres e-mail, powiadomienia, statystyki i historię. Rezygnujesz z trwających gier, a Twoja nazwa znika u przeciwników. Bez odwrotu.',
     confirmDeleteFinal: 'Potwierdź trwałe usunięcie',
     keepMyAccount: 'Nie, zostawiam swoje konto',
   },

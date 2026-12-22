@@ -136,6 +136,7 @@ export const en: Messages = {
     paused: 'PAUSED',
     eliminated: 'out',
     left: 'left',
+    deletedPlayer: 'Deleted account',
     pt: (n) => `${n} pts`,
     seatSummary: (pseudo, cards, score) =>
       `${pseudo}, ${cards} card${cards > 1 ? 's' : ''} in hand, ${score} points`,
@@ -365,7 +366,8 @@ export const en: Messages = {
     send: 'Send',
     linkSent: 'Link sent! Open your inbox on this device.',
     redZone: 'Danger zone',
-    deleteWarning: 'Deleting the account also erases your history and statistics. This cannot be undone.',
+    deleteWarning:
+      'We erase your photo, your email, your notifications, your statistics and your history. Your current games are forfeited, and your opponents no longer see your name. This cannot be undone.',
     confirmDeleteFinal: 'Confirm permanent deletion',
     keepMyAccount: 'No, keep my account',
   },

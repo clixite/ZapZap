@@ -159,6 +159,7 @@ export const fr = {
     paused: 'PAUSE',
     eliminated: 'éliminé',
     left: 'parti',
+    deletedPlayer: 'Compte supprimé',
     pt: (n: number) => `${n} pt`,
     seatSummary: (pseudo: string, cards: number, score: number) =>
       `${pseudo}, ${cards} carte${cards > 1 ? 's' : ''} en main, ${score} points`,
@@ -399,7 +400,8 @@ export const fr = {
     send: 'Envoyer',
     linkSent: 'Lien envoyé ! Ouvrez votre boîte mail sur cet appareil.',
     redZone: 'Zone rouge',
-    deleteWarning: 'Supprimer le compte efface aussi l’historique et les statistiques. C’est définitif.',
+    deleteWarning:
+      'Nous effaçons votre photo, votre e-mail, vos notifications, vos statistiques et votre historique. Vos parties en cours sont abandonnées, et votre nom disparaît chez vos adversaires. C’est définitif.',
     confirmDeleteFinal: 'Confirmer la suppression définitive',
     keepMyAccount: 'Non, je garde mon compte',
   },

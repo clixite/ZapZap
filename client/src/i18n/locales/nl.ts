@@ -136,6 +136,7 @@ export const nl: Messages = {
     paused: 'PAUZE',
     eliminated: 'uit',
     left: 'weg',
+    deletedPlayer: 'Verwijderd account',
     pt: (n) => `${n} ptn`,
     seatSummary: (pseudo, cards, score) =>
       `${pseudo}, ${cards} kaart${cards > 1 ? 'en' : ''} in de hand, ${score} punten`,
@@ -365,7 +366,8 @@ export const nl: Messages = {
     send: 'Versturen',
     linkSent: 'Link verstuurd! Open je mailbox op dit toestel.',
     redZone: 'Rode zone',
-    deleteWarning: 'Je account verwijderen wist ook je geschiedenis en statistieken. Dit is definitief.',
+    deleteWarning:
+      'We wissen je foto, je e-mailadres, je meldingen, je statistieken en je geschiedenis. Je lopende spellen worden opgegeven en je naam verdwijnt bij je tegenstanders. Dit is definitief.',
     confirmDeleteFinal: 'Definitieve verwijdering bevestigen',
     keepMyAccount: 'Nee, ik hou mijn account',
   },

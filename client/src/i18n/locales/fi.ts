@@ -136,6 +136,7 @@ export const fi: Messages = {
     paused: 'TAUKO',
     eliminated: 'ulkona',
     left: 'lähti',
+    deletedPlayer: 'Poistettu tili',
     pt: (n) => `${n} p`,
     seatSummary: (pseudo, cards, score) => `${pseudo}, ${cards} korttia kädessä, ${score} pistettä`,
     myScore: (n, max) => `${n}/${max}`,
@@ -363,7 +364,8 @@ export const fi: Messages = {
     send: 'Lähetä',
     linkSent: 'Linkki lähetetty! Avaa postilaatikkosi tällä laitteella.',
     redZone: 'Punainen alue',
-    deleteWarning: 'Tilin poistaminen pyyhkii myös historian ja tilastot. Tätä ei voi perua.',
+    deleteWarning:
+      'Poistamme kuvasi, sähköpostiosoitteesi, ilmoituksesi, tilastosi ja historiasi. Keskeneräiset pelisi luovutetaan, ja nimesi katoaa vastustajiltasi. Tätä ei voi perua.',
     confirmDeleteFinal: 'Vahvista lopullinen poisto',
     keepMyAccount: 'Ei, pidän tilini',
   },

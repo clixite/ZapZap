@@ -136,6 +136,7 @@ export const sv: Messages = {
     paused: 'PAUS',
     eliminated: 'ute',
     left: 'gick',
+    deletedPlayer: 'Raderat konto',
     pt: (n) => `${n} p`,
     seatSummary: (pseudo, cards, score) => `${pseudo}, ${cards} kort på hand, ${score} poäng`,
     myScore: (n, max) => `${n}/${max}`,
@@ -363,7 +364,8 @@ export const sv: Messages = {
     send: 'Skicka',
     linkSent: 'Länken är skickad! Öppna din inkorg på den här enheten.',
     redZone: 'Röd zon',
-    deleteWarning: 'Att radera kontot raderar även historik och statistik. Det går inte att ångra.',
+    deleteWarning:
+      'Vi raderar ditt foto, din e-post, dina aviseringar, din statistik och din historik. Dina pågående partier ges upp och ditt namn försvinner hos dina motståndare. Det går inte att ångra.',
     confirmDeleteFinal: 'Bekräfta permanent radering',
     keepMyAccount: 'Nej, jag behåller mitt konto',
   },

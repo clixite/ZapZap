@@ -136,6 +136,7 @@ export const ro: Messages = {
     paused: 'PAUZĂ',
     eliminated: 'afară',
     left: 'a plecat',
+    deletedPlayer: 'Cont șters',
     pt: (n) => `${n} p`,
     seatSummary: (pseudo, cards, score) => `${pseudo}, ${cards} cărți în mână, ${score} puncte`,
     myScore: (n, max) => `${n}/${max}`,
@@ -361,7 +362,8 @@ export const ro: Messages = {
     send: 'Trimite',
     linkSent: 'Link trimis! Deschide-ți e-mailul pe dispozitivul acesta.',
     redZone: 'Zonă roșie',
-    deleteWarning: 'Ștergerea contului șterge și istoricul și statisticile. Fără cale de întoarcere.',
+    deleteWarning:
+      'Îți ștergem fotografia, e-mailul, notificările, statisticile și istoricul. Partidele în curs sunt abandonate, iar numele tău dispare la adversari. Fără cale de întoarcere.',
     confirmDeleteFinal: 'Confirmă ștergerea definitivă',
     keepMyAccount: 'Nu, îmi păstrez contul',
   },
