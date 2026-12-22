@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { eventText } from '../components/LiveFeedback';
 import { createNarrator } from '../narration';
 import { useGame } from '../store/game';
 import { say } from '../store/narrator';
@@ -24,4 +25,18 @@ export function useNarration(): void {
       narrator.stop();
     };
   }, []);
+}
+
+/** Au salon : qui s'assoit, qui repart. Sans l'écran, l'hôte ne savait pas s'il pouvait commencer. */
+export function useLobbyVoice(): void {
+  useEffect(
+    () =>
+      useGame.subscribe(({ lastEvent, serverView }, before) => {
+        if (!lastEvent || lastEvent === before.lastEvent || !serverView) return;
+        if (lastEvent.type !== 'player-joined' && lastEvent.type !== 'player-left') return;
+        const line = lastEvent.playerId === serverView.you ? null : eventText(lastEvent, serverView);
+        if (line) say(line);
+      }),
+    [],
+  );
 }

@@ -304,7 +304,7 @@ html {
 
 /* Cible tactile confortable (≥44 px recommandé sur mobile) */
 button,
-a[role='button'] {
+a {
   touch-action: manipulation;
 }
 

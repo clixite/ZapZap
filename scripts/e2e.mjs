@@ -920,7 +920,7 @@ story('salon : code, invitation, réglages', async () => {
   // panneau d'invitation, sinon la vérification juge un écran encore vide.
   await page.getByText('Invitez vos amis').waitFor({ timeout: 15_000 });
   check(await eventuallyVisible(page.getByText(code).first()), 'le code est affiché en grand');
-  check(await eventuallyVisible(page.getByRole('button', { name: 'WhatsApp' })), 'on peut inviter par WhatsApp');
+  check(await eventuallyVisible(page.getByRole('link', { name: 'WhatsApp' })), 'on peut inviter par WhatsApp');
   check(await eventuallyVisible(page.getByRole('button', { name: /Copier/ })), 'on peut copier le lien');
   await checkNoHorizontalOverflow(page, 'Salon');
   await checkTapTargets(page, 'Salon');

@@ -7,6 +7,7 @@ import { DeadInvite } from '../components/DeadInvite';
 import { InviteButtons } from '../components/InviteButtons';
 import { PageSheet, usePageSheet } from '../components/PageSheet';
 import { IconBolt } from '../components/icons';
+import { useLobbyVoice } from '../hooks/useNarration';
 import { useTitle } from '../hooks/useTitle';
 import { useT } from '../i18n';
 import { useInviteStatus } from '../invite';
@@ -47,6 +48,7 @@ export function Lobby() {
   const sheet = usePageSheet();
 
   useGameChannel();
+  useLobbyVoice();
 
   /*
    * On demande la table que l'URL nomme — pas « une » table.

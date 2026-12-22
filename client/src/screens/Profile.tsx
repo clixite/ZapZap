@@ -8,6 +8,7 @@ import { PushToggle } from '../components/PushToggle';
 import { useTitle } from '../hooks/useTitle';
 import { useT } from '../i18n';
 import { toAvatarPhoto } from '../photo';
+import { say } from '../store/narrator';
 import { useSession } from '../store/session';
 
 /**
@@ -48,6 +49,7 @@ export function Profile({ back }: { back?: React.ReactNode }) {
   const [email, setEmail] = useState('');
   const [mailState, setMailState] = useState<'idle' | 'sending' | 'sent' | string>('idle');
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const deletion = useRef<HTMLButtonElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   /*
    * L'envoi d'e-mails n'est pas toujours configuré sur le serveur.
@@ -81,6 +83,7 @@ export function Profile({ back }: { back?: React.ReactNode }) {
     if (updated) {
       setUser(updated);
       setSaved(true);
+      say(t.profile.saved);
       setTimeout(() => setSaved(false), 2000);
     }
   };
@@ -101,11 +104,14 @@ export function Profile({ back }: { back?: React.ReactNode }) {
     setMailState('sending');
     const error = await requestMagicLink(email.trim());
     setMailState(error ?? 'sent');
+    if (!error) say(t.profile.linkSent);
   };
 
   const destroy = async () => {
     if (!confirmDelete) {
       setConfirmDelete(true);
+      // Le bouton change de sens sous le doigt : qui ne voit pas doit l'entendre.
+      say(t.profile.confirmDeleteFinal);
       return;
     }
     if (await deleteAccount()) location.assign('/');
@@ -171,7 +177,7 @@ export function Profile({ back }: { back?: React.ReactNode }) {
           <button
             type="button"
             onClick={() => void uploadPhoto(null).then((u) => u && setUser(u))}
-            className="self-start text-xs text-paper-300 underline underline-offset-2"
+            className="min-h-11 self-start text-xs text-paper-300 underline underline-offset-2"
           >
             {t.profile.removePhoto}
           </button>
@@ -226,7 +232,7 @@ export function Profile({ back }: { back?: React.ReactNode }) {
               </button>
             </div>
             {mailState === 'sent' && (
-              <p role="status" className="text-sm text-success">
+              <p className="text-sm text-success">
                 {t.profile.linkSent}
               </p>
             )}
@@ -246,6 +252,7 @@ export function Profile({ back }: { back?: React.ReactNode }) {
           {t.profile.deleteWarning}
         </p>
         <button
+          ref={deletion}
           type="button"
           onClick={() => void destroy()}
           className={`rounded-xl py-3 font-display font-bold ${
@@ -258,8 +265,11 @@ export function Profile({ back }: { back?: React.ReactNode }) {
         {confirmDelete && (
           <button
             type="button"
-            onClick={() => setConfirmDelete(false)}
-            className="text-sm text-paper-300 underline underline-offset-2"
+            onClick={() => {
+              deletion.current?.focus();
+              setConfirmDelete(false);
+            }}
+            className="min-h-11 text-sm text-paper-300 underline underline-offset-2"
           >
             {t.profile.keepMyAccount}
           </button>

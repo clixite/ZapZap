@@ -11,6 +11,7 @@ import { IconShare } from '../components/icons';
 import { shareResult } from '../shareCard';
 import { sharedWinLine } from '../sharedWin';
 import { useGame, useGameChannel, useView } from '../store/game';
+import { say } from '../store/narrator';
 
 /** Le classement final : gagne qui a le moins de points, à plusieurs si le total est le même. */
 export function GameOver() {
@@ -69,6 +70,7 @@ export function GameOver() {
     const outcome = await shareResult(view);
     if (outcome !== 'cancelled') {
       setShared(true);
+      say(t.gameOver.shared);
       setTimeout(() => setShared(false), 2000);
     }
   };

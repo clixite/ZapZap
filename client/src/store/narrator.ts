@@ -26,6 +26,8 @@ export const useNarrator = create<{ lines: Line[] }>(() => ({ lines: [] }));
 
 export function say(text: string, urgent = false): void {
   const id = ++count;
-  useNarrator.setState(({ lines }) => ({ lines: [...lines, { id, text, urgent }] }));
+  // La coche des confirmations se voit ; lue, elle deviendrait un mot de plus.
+  const line = { id, text: text.replace('✓', '').trim(), urgent };
+  useNarrator.setState(({ lines }) => ({ lines: [...lines, line] }));
   setTimeout(() => useNarrator.setState(({ lines }) => ({ lines: lines.filter((line) => line.id !== id) })), KEPT_MS);
 }

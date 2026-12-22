@@ -14,10 +14,10 @@ export function Expulsions({ notices, onSeen }: { notices: ExpulsionNotice[]; on
   return notices.map(({ code, pseudo, deleted }) => (
     <section
       key={code}
-      role="status"
       className="flex items-center gap-3 rounded-2xl border border-flash-400/40 bg-storm-800/80 p-3"
     >
-      <p className="min-w-0 flex-1 text-sm">
+      {/* La phrase seule, sans la croix : elle arrive après l'écran, et doit s'entendre. */}
+      <p role="alert" className="min-w-0 flex-1 text-sm">
         {pseudo === null ? t.home.expelled(code) : t.home.endedByExpulsion(code, shownPseudo({ pseudo, deleted }))}
       </p>
       <button

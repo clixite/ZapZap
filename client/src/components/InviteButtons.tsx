@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useLocale, useT } from '../i18n';
 import { inviteUrl } from '../invite';
+import { say } from '../store/narrator';
 
 /**
  * Inviter, par le canal que la tablée utilise déjà.
@@ -24,6 +25,7 @@ export function InviteButtons({ code }: { code: string }) {
     try {
       await navigator.clipboard.writeText(url);
       setCopied(true);
+      say(t.invite.copied);
       setTimeout(() => setCopied(false), 2000);
     } catch {
       // Presse-papiers refusé (contexte non sécurisé, permission) : le lien
@@ -42,12 +44,11 @@ export function InviteButtons({ code }: { code: string }) {
         href={`https://wa.me/?text=${encodeURIComponent(message)}`}
         target="_blank"
         rel="noreferrer"
-        role="button"
         className="flex h-11 items-center rounded-xl bg-storm-700 px-4 text-sm font-medium"
       >
         {t.invite.whatsapp}
       </a>
-      <a href={smsHref} role="button" className="flex h-11 items-center rounded-xl bg-storm-700 px-4 text-sm font-medium">
+      <a href={smsHref} className="flex h-11 items-center rounded-xl bg-storm-700 px-4 text-sm font-medium">
         {t.invite.sms}
       </a>
       {typeof navigator.share === 'function' && (
