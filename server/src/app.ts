@@ -8,6 +8,7 @@ import type { ActiveGame } from '@zapzap/shared';
 import { newUserId, signToken, verifyToken } from './auth/tokens';
 import type { Db } from './db/db';
 import { UsersRepo } from './db/users.repo';
+import { profileSchema } from './profile';
 import type { PushService } from './push/push';
 import { RateLimiter } from './rateLimit';
 
@@ -29,11 +30,6 @@ const subscriptionSchema = z.object({
     keys: z.object({ p256dh: z.string().max(256), auth: z.string().max(256) }),
   }),
   locale: z.string().max(8).optional(),
-});
-
-const guestSchema = z.object({
-  pseudo: z.string().trim().min(1).max(20),
-  avatar: z.string().trim().min(1).max(8),
 });
 
 /**
@@ -100,7 +96,7 @@ export function createApp(
       res.status(429).json({ error: 'RATE_LIMITED' });
       return;
     }
-    const parsed = guestSchema.safeParse(req.body);
+    const parsed = profileSchema.safeParse(req.body);
     if (!parsed.success) {
       res.status(400).json({ error: 'INVALID_PAYLOAD' });
       return;
@@ -225,7 +221,7 @@ export function createApp(
       res.status(401).json({ error: 'INVALID_TOKEN' });
       return;
     }
-    const parsed = guestSchema.safeParse(req.body);
+    const parsed = profileSchema.safeParse(req.body);
     if (!parsed.success) {
       res.status(400).json({ error: 'INVALID_PAYLOAD' });
       return;
