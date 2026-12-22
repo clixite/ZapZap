@@ -21,12 +21,12 @@
  * pour les prendre, que la politique refuse — à raison.
  */
 
-import { existsSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import * as playwright from 'playwright';
+import { launchBrowser } from './browser.mjs';
 
 const BASE_URL = process.env.BASE_URL ?? 'http://localhost:3111';
 const ENGINE = process.env.BROWSER ?? 'chromium';
-const PRESET_CHROME = '/opt/pw-browsers/chromium-1194/chrome-linux/chrome';
 const GAME_MS = 8 * 60_000;
 
 let failures = 0;
@@ -35,8 +35,7 @@ function check(condition, description) {
   console.log(`  ${condition ? '✓' : '✗'} ${description}`);
 }
 
-const preset = ENGINE === 'chromium' && existsSync(PRESET_CHROME);
-const browser = await playwright[ENGINE].launch(preset ? { executablePath: PRESET_CHROME } : {});
+const browser = ENGINE === 'chromium' ? await launchBrowser() : await playwright[ENGINE].launch();
 const context = await browser.newContext({
   baseURL: BASE_URL,
   locale: 'fr-BE',

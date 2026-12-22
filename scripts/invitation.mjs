@@ -14,11 +14,8 @@
  * Usage : node scripts/invitation.mjs
  */
 
-import { existsSync, readFileSync, statSync } from 'node:fs';
-import { chromium } from 'playwright';
-
-const PRESET_CHROME = '/opt/pw-browsers/chromium-1194/chrome-linux/chrome';
-const launchOptions = existsSync(PRESET_CHROME) ? { executablePath: PRESET_CHROME } : {};
+import { readFileSync, statSync } from 'node:fs';
+import { launchBrowser } from './browser.mjs';
 
 const OUT = new URL('../client/public/icons/invitation.jpg', import.meta.url).pathname;
 const font = readFileSync(new URL('../client/public/fonts/outfit-latin.woff2', import.meta.url)).toString('base64');
@@ -76,7 +73,7 @@ const html = `<!doctype html><html><head><meta charset="utf-8"><style>
   <div class="hand">${HAND.map(card).join('')}</div>
 </body></html>`;
 
-const browser = await chromium.launch(launchOptions);
+const browser = await launchBrowser();
 const page = await browser.newPage({ viewport: { width: 1200, height: 630 } });
 await page.setContent(html);
 await page.evaluate(() => document.fonts.ready);
