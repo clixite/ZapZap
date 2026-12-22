@@ -24,7 +24,7 @@
     "bench:bots": "tsx scripts/bot-benchmark.mjs",
     "bench:charge": "node scripts/charge.mjs",
     "deploy": "node scripts/deploy.mjs",
-    "lint": "eslint . --max-warnings 10",
+    "lint": "eslint . --max-warnings 7",
     "audit:prod": "node scripts/audit.mjs"
   },
   "devDependencies": {
