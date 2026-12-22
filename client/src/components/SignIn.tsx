@@ -8,6 +8,7 @@ import { useInviteStatus } from '../invite';
 import { AvatarPicker } from './AvatarPicker';
 import { DeadInvite } from './DeadInvite';
 import { LocalePicker } from './LocalePicker';
+import { NotKept } from './NotKept';
 import { randomAvatar } from '../store/session';
 
 /**
@@ -79,6 +80,7 @@ export function SignIn({
       {intro ?? (
         <p className="text-center text-sm text-paper-300">{t.signIn.intro}</p>
       )}
+      <NotKept />
 
       <input
         ref={field}

@@ -529,6 +529,8 @@ export const es: Messages = {
     recovering: 'Recuperando tu cuenta',
     recoveringDetail:
       'El servidor no responde por ahora, o no tienes conexión. Tu cuenta está guardada en este dispositivo y seguimos intentándolo solos.',
+    notKept:
+      'Este navegador no guarda nada. Puedes jugar, pero perderás tu cuenta en cuanto cierres o recargues esta página.',
     retry: 'Reintentar ahora',
     linkWaiting: 'Aún no se puede comprobar el enlace',
     linkWaitingDetail:

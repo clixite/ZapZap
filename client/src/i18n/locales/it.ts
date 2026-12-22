@@ -529,6 +529,8 @@ export const it: Messages = {
     recovering: 'Stiamo ritrovando il tuo account',
     recoveringDetail:
       'Il server per ora non risponde, oppure sei offline. Il tuo account è al sicuro su questo dispositivo e continuiamo a riprovare da soli.',
+    notKept:
+      'Questo browser non salva nulla. Puoi giocare, ma perderai il tuo account appena chiudi o ricarichi questa pagina.',
     retry: 'Riprova adesso',
     linkWaiting: 'Il link non può ancora essere verificato',
     linkWaitingDetail:

@@ -528,6 +528,8 @@ export const de: Messages = {
     recovering: 'Dein Konto wird wiedergefunden',
     recoveringDetail:
       'Der Server antwortet gerade nicht, oder du bist offline. Dein Konto ist auf diesem Gerät gespeichert, und wir versuchen es von selbst weiter.',
+    notKept:
+      'Dieser Browser speichert nichts. Du kannst spielen, aber dein Konto ist weg, sobald du diese Seite schließt oder neu lädst.',
     retry: 'Jetzt erneut versuchen',
     linkWaiting: 'Der Link lässt sich noch nicht prüfen',
     linkWaitingDetail:

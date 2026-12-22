@@ -1,20 +1,27 @@
 import { lazy, type ComponentType } from 'react';
 import type { Phase } from '@zapzap/shared';
+import { accountKept, storedToken } from './api';
 
 const KEY = 'zapzap.reloaded';
 /** Deux rechargements rapprochés ne règlent plus rien : c'est une boucle. */
 const COOLDOWN_MS = 5 * 60_000;
 
 /**
+ * Le compte ne vit-il que dans cette page ? La recharger le perdrait pour de bon.
+ */
+const wouldLoseAccount = (): boolean => storedToken() !== null && !accountKept();
+
+/**
  * Recharger de nous-mêmes, une seule fois.
  *
  * Rend `false` quand il ne faut pas : on vient de le faire et cela n'a rien
  * changé, on ne peut pas s'en souvenir (stockage refusé, donc aucun moyen
- * d'arrêter une boucle), ou le réseau manque et la page serait remplacée par
- * celle du navigateur. À l'appelant, alors, de le dire au joueur.
+ * d'arrêter une boucle), le compte y resterait, ou le réseau manque et la page
+ * serait remplacée par celle du navigateur. À l'appelant, alors, de le dire au
+ * joueur.
  */
 export function reloadOnce(): boolean {
-  if (navigator.onLine === false) return false;
+  if (navigator.onLine === false || wouldLoseAccount()) return false;
   try {
     const last = Number(sessionStorage.getItem(KEY));
     if (Date.now() - last < COOLDOWN_MS) return false;
@@ -71,5 +78,6 @@ export function inRound(phase: Phase | undefined): boolean {
  * et la voir se déselectionner quand la nouvelle version arrivait.
  */
 export function mayReload(phase: Phase | undefined): boolean {
+  if (wouldLoseAccount()) return false;
   return !inRound(phase) || (!touched && Date.now() - startedAt < LAUNCH_MS);
 }

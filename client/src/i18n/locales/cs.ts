@@ -527,6 +527,8 @@ export const cs: Messages = {
     recovering: 'Hledáme tvůj účet',
     recoveringDetail:
       'Server zatím neodpovídá, nebo jsi offline. Tvůj účet je uložený v tomto zařízení a zkoušíme to dál sami.',
+    notKept:
+      'Tenhle prohlížeč nic neukládá. Hrát můžeš, ale o účet přijdeš, jakmile tuhle stránku zavřeš nebo načteš znovu.',
     retry: 'Zkusit hned',
     linkWaiting: 'Odkaz zatím nejde ověřit',
     linkWaitingDetail:

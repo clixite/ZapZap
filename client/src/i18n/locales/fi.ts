@@ -529,6 +529,8 @@ export const fi: Messages = {
     recovering: 'Etsitään tiliäsi',
     recoveringDetail:
       'Palvelin ei juuri nyt vastaa, tai olet offline-tilassa. Tilisi on tallessa tällä laitteella, ja yritämme itse uudelleen.',
+    notKept:
+      'Tämä selain ei tallenna mitään. Voit pelata, mutta menetät tilisi heti, kun suljet tämän sivun tai lataat sen uudelleen.',
     retry: 'Yritä heti uudelleen',
     linkWaiting: 'Linkkiä ei voi vielä tarkistaa',
     linkWaitingDetail:

@@ -525,6 +525,8 @@ export const da: Messages = {
     recovering: 'Vi finder din konto igen',
     recoveringDetail:
       'Serveren svarer ikke lige nu, eller også er du offline. Din konto er gemt på denne enhed, og vi prøver selv igen.',
+    notKept:
+      'Denne browser gemmer ikke noget. Du kan spille, men din konto er væk, så snart du lukker eller genindlæser siden.',
     retry: 'Prøv igen nu',
     linkWaiting: 'Linket kan ikke kontrolleres endnu',
     linkWaitingDetail:

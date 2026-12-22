@@ -525,6 +525,8 @@ export const ro: Messages = {
     recovering: 'Îți regăsim contul',
     recoveringDetail:
       'Serverul nu răspunde momentan sau nu ai conexiune. Contul tău e păstrat pe acest dispozitiv, iar noi încercăm singuri în continuare.',
+    notKept:
+      'Acest browser nu salvează nimic. Poți juca, dar îți pierzi contul imediat ce închizi sau reîncarci pagina.',
     retry: 'Încearcă acum',
     linkWaiting: 'Linkul nu poate fi verificat încă',
     linkWaitingDetail:
