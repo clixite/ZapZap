@@ -261,19 +261,24 @@ export function Table() {
         table garde sa taille et reste au milieu.
       */}
       <div className="relative min-h-0 min-w-0 flex-1 bg-[radial-gradient(ellipse_75%_60%_at_50%_42%,var(--color-storm-800),transparent_72%)] shadow-[inset_0_0_70px_rgba(0,0,0,0.3)]">
-        <div ref={feltRef} className="relative mx-auto h-full" style={{ maxWidth: FELT_MAX_W }}>
+        <div
+          ref={feltRef}
+          // Couché, la ligne d'état borde l'écran : elle s'en écarte, sauf si la
+          // barre d'accueil l'a déjà fait.
+          className={`relative mx-auto ${
+            frame.side ? 'h-[calc(100%-max(0px,0.625rem-env(safe-area-inset-bottom)))]' : 'h-full'
+          }`}
+          style={{ maxWidth: FELT_MAX_W }}
+        >
           {/*
             Le menu : la porte de sortie, et tout ce qui n'est pas un coup de jeu.
 
-            Décalé sous l'encoche. `viewport-fit=cover` fait monter la page
-            jusqu'au bord physique de l'écran ; le bas était protégé, le haut ne
-            l'était pas, et sur un iPhone à encoche ce bouton — la seule sortie de
-            la table — passait dessous. La marge basse existante lui répond.
+            Décalé sous l'encoche, et douze pixels plus loin. `viewport-fit=cover`
+            fait monter la page jusqu'au bord physique de l'écran : sur un iPhone,
+            ce bouton — la seule sortie de la table — passait dessous ; ailleurs,
+            à quatre pixels du bord, il semblait tomber de l'écran.
           */}
-          <div
-            className="absolute left-1 z-20"
-            style={{ top: 'max(0.25rem, env(safe-area-inset-top))' }}
-          >
+          <div className="absolute top-[var(--zz-edge-top)] left-3 z-20">
             <button
               type="button"
               onClick={() => setShowMenu(true)}
@@ -298,8 +303,7 @@ export function Table() {
           */}
           {me && !me.eliminated && view.phase !== 'lobby' && (
             <div
-              className="absolute right-1 z-20 flex flex-col items-end"
-              style={{ top: 'max(0.25rem, env(safe-area-inset-top))' }}
+              className="absolute top-[var(--zz-edge-top)] right-3 z-20 flex flex-col items-end"
             >
               {/*
                 Lisible, mais pas annoncé.
@@ -314,7 +318,7 @@ export function Table() {
               */}
               <span
                 aria-label={t.table.myScoreSpoken(me.totalScore, ELIMINATION_SCORE - me.totalScore)}
-                className={`flex h-11 items-center rounded-xl px-3 font-display text-sm font-bold tabular-nums ${
+                className={`flex h-11 items-center rounded-xl px-2.5 font-display text-sm font-bold tabular-nums ${
                   ELIMINATION_SCORE - me.totalScore <= 15
                     ? 'zz-alert bg-danger-solid text-white'
                     : ELIMINATION_SCORE - me.totalScore <= 30
@@ -415,7 +419,7 @@ export function Table() {
             elle qui interceptait la pioche. Au décompte, elle n'a rien à dire.
           */}
           <div
-            className={`pointer-events-none absolute inset-x-0 bottom-0 items-center gap-1 px-2 [&>button]:pointer-events-auto ${
+            className={`pointer-events-none absolute inset-x-0 bottom-0 items-center gap-1 px-3 [&>button]:pointer-events-auto ${
               view.phase === 'round-scoring' ? 'hidden' : 'flex'
             }`}
             style={{ height: STATUS_H }}
@@ -462,7 +466,7 @@ export function Table() {
           {/* La rangée d'émotes, au-dessus de la ligne d'état */}
           {showEmotes && (
             <div
-              className="zz-fade-up absolute inset-x-2 z-20 mx-auto flex max-w-lg flex-wrap justify-center gap-1 rounded-2xl bg-storm-950/95 p-2"
+              className="zz-fade-up absolute inset-x-3 z-20 mx-auto flex max-w-lg flex-wrap justify-center gap-1 rounded-2xl bg-storm-950/95 p-2"
               style={{ bottom: STATUS_H + 4 }}
               role="menu"
               aria-label={t.table.reactions}

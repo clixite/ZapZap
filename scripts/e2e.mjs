@@ -748,8 +748,68 @@ story('les écrans gardent leurs marges', async () => {
     );
   }
 
+  /*
+   * La table n'a ni titre ni paragraphe au bord : ce sont ses deux repères de
+   * coin qui s'y collaient, à quatre pixels. On la monte à six, sur le plus
+   * étroit des téléphones puis couchée avec une encoche — là où l'air qu'on
+   * rend aux coins se prend sur les sièges.
+   */
+  await page.goto('/');
+  await openTable(page, 5);
+  await passDealing(page);
+  const cdp = await player.context.newCDPSession(page);
+  const none = { top: 0, left: 0, right: 0, bottom: 0 };
+  for (const [nom, width, height, insets] of [
+    ['table à 320 px', 320, 693, none],
+    ['table sous une encoche', 390, 844, { ...none, top: 47, bottom: 34 }],
+    ['table couchée avec encoche', 844, 390, { ...none, left: 47, right: 47, bottom: 21 }],
+  ]) {
+    await page.setViewportSize({ width, height });
+    await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets });
+    await page.waitForTimeout(300);
+    await checkCorners(page, nom, insets);
+    await capture(page, nom.replaceAll(' ', '-'));
+  }
+
+  // Au décompte, les deux repères passent au-dessus de la feuille : son titre
+  // commence sous eux.
+  await pause(page);
+  const next = page.getByRole('button', { name: /^(Manche suivante|Voir le résultat de la partie)$/ });
+  await next.waitFor({ timeout: 90_000 });
+  await checkCorners(page, 'décompte couché', { ...none, left: 47, right: 47, bottom: 21 });
+  await capture(page, 'décompte-couché');
+
   await closePlayer(player);
 });
+
+/** La sortie et mon score : à douze pixels des bords utiles, et rien dessous. */
+async function checkCorners(page, where, insets) {
+  const found = await page.evaluate((inset) => {
+    const box = (el) => el?.getBoundingClientRect();
+    const menu = box(document.querySelector('button[aria-label="Menu de la partie"]'));
+    const score = box(document.querySelector('[aria-label^="Votre score"]'));
+    if (!menu || !score) return null;
+    // Couché, c'est le panneau de la main qui borde le tapis à droite.
+    const panel = box(document.querySelector('.zz-hand[data-side="true"]'));
+    const right = panel ? panel.left : innerWidth - inset.right;
+    const under = [...document.querySelectorAll('[data-fly^="seat:"], h2')].map(box);
+    return {
+      margin: Math.min(menu.left - inset.left, menu.top - inset.top, right - score.right, score.top - inset.top),
+      menu: Math.min(menu.width, menu.height),
+      covered: under.filter((b) =>
+        [menu, score].some((c) => b.left < c.right - 1 && c.left < b.right - 1 && b.top < c.bottom - 1 && c.top < b.bottom - 1),
+      ).length,
+    };
+  }, insets);
+  check(
+    found !== null && found.margin >= 11.5,
+    `${where} : la sortie et le score respirent (${found === null ? 'introuvables' : `${Math.round(found.margin)} px`})`,
+  );
+  check(
+    found !== null && found.menu >= 44 && found.covered === 0,
+    `${where} : la sortie garde ses 44 px, aucun visage ni titre dessous${found?.covered ? ` — ${found.covered} couverts` : ''}`,
+  );
+}
 
 story('accueil', async () => {
   const player = await newPlayer('Alix');

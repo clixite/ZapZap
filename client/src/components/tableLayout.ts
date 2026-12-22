@@ -75,24 +75,37 @@ export interface FeltLayout {
   pileH: number;
 }
 
+/** L'air entre deux choses posées sur le tapis. */
 const PAD = 8;
+/**
+ * L'air entre la table et le bord de l'écran, encoche non comprise.
+ *
+ * Les repères des coins étaient à quatre pixels du bord : ils semblaient tomber
+ * de l'écran. `--zz-edge-top` en est la moitié CSS, qui ajoute l'encoche.
+ */
+export const EDGE = 12;
+/** Un bouton de 44 px dans un coin, et quatre pixels avant le premier siège. */
+const CORNER = EDGE + 44 + 4;
 /**
  * Marge réservée en haut à gauche et à droite : la sortie de table et, plus
  * tard, tout bouton de coin. Sans elle, le premier siège passait sous le bouton
  * retour et son avatar devenait à moitié cliquable.
  */
-export const CORNER_W = 52;
-/** Mon score, dans l'autre coin : plus large qu'un bouton, il couvrait la pastille du dernier siège. */
-export const SCORE_W = 80;
+export const CORNER_W = CORNER;
+/** Mon score, dans l'autre coin : 68 px de large, il couvrait la pastille du dernier siège. */
+export const SCORE_W = EDGE + 68 + 4;
 /** Hauteur de ces mêmes boutons, marge comprise. */
-export const CORNER_H = 52;
+export const CORNER_H = CORNER;
 /** Respiration minimale entre deux sièges voisins. */
 const GUTTER = 6;
+const GUTTER_ARC = 4;
 /** En dessous, un siège n'a plus la place d'un avatar tactile. */
 const SEAT_W_MIN = 44;
 /** La place d'un nom : huit lettres environ, et cinq au strict minimum. */
 const NAME_W = 56;
 const NAME_W_MIN = 48;
+/** En dessous, il ne reste pas une carte de haut entre les sièges et la ligne d'état. */
+const SHORT_FELT = 260;
 /**
  * Bande réservée en bas du tapis : ligne d'état et bouton des réactions.
  * Rien du centre ne doit y descendre.
@@ -188,7 +201,7 @@ type Seating = Pick<FeltLayout, 'seats' | 'seatW' | 'seatH' | 'avatar' | 'showNa
 
 /** Les sièges sur un téléphone : une rangée à peine courbée, en haut du tapis. */
 function seatsInRow(width: number, height: number, opponents: number, insetTop: number): Seating {
-  const usableW = Math.max(120, width - PAD * 2);
+  const usableW = Math.max(120, width - EDGE * 2);
   const usableH = Math.max(160, height - PAD * 2 - STATUS_H - insetTop);
   const n = Math.max(1, opponents);
 
@@ -203,13 +216,22 @@ function seatsInRow(width: number, height: number, opponents: number, insetTop: 
    * toute la largeur, les deux sièges des bouts sous les boutons, les autres
    * entre eux.
    */
-  const insetBandW = Math.max(120, width - SCORE_W * 2);
-  const seatsBelowCorners = insetBandW / n - GUTTER < NAME_W;
-  const seatBandX = seatsBelowCorners ? PAD : SCORE_W;
-  const seatBandW = seatsBelowCorners ? usableW : insetBandW;
+  const fits = (bandW: number, name: number) => bandW / n - GUTTER >= name;
+  const between = width - SCORE_W * 2;
+  /*
+   * Sur un tapis très court, descendre coûte plus qu'un nom coupé : le siège du
+   * bout passe derrière la défausse, et son score avec. On serre alors la rangée
+   * jusqu'à la sortie, plus étroite que mon score, quitte à perdre le milieu.
+   */
+  const beside = width - CORNER_W - SCORE_W;
+  const squeezed = !fits(between, NAME_W) && height - insetTop < SHORT_FELT && fits(beside, NAME_W_MIN);
+  const seatsBelowCorners = !squeezed && !fits(between, NAME_W);
+  const seatBandX = seatsBelowCorners ? EDGE : squeezed ? CORNER_W : SCORE_W;
+  const seatBandW = seatsBelowCorners ? usableW : squeezed ? beside : Math.max(120, between);
 
   // Le siège doit tenir dans la bande, quel que soit le nombre d'adversaires.
-  const slotW = Math.max(SEAT_W_MIN, seatBandW / n - GUTTER);
+  // En arc, deux voisins ne sont pas à la même hauteur : ils peuvent se serrer.
+  const slotW = Math.max(SEAT_W_MIN, seatBandW / n - (seatsBelowCorners ? GUTTER_ARC : GUTTER));
   // Assis en arc, ce sont les sièges des bouts qui poussent les tas vers le bas :
   // on y dépense un peu moins de hauteur en portrait, la place va au nom.
   const face = seatsBelowCorners ? 0.5 : 0.62;
@@ -223,8 +245,8 @@ function seatsInRow(width: number, height: number, opponents: number, insetTop: 
     // Arc surbaissé : les sièges des extrémités descendent un peu, ce qui
     // creuse le haut du tapis et fait lire une table plutôt qu'une barre. Sous
     // les boutons, c'est leur hauteur qui commande.
-    const arc = seatsBelowCorners ? CORNER_H - PAD : Math.min(usableH * 0.08, 22);
-    const top = insetTop + PAD + seatH / 2;
+    const arc = seatsBelowCorners ? CORNER_H - EDGE : Math.min(usableH * 0.08, 22);
+    const top = insetTop + EDGE + seatH / 2;
     for (let i = 0; i < opponents; i++) {
       const t = opponents === 1 ? 0.5 : i / (opponents - 1);
       const x = seatBandX + slotW / 2 + t * (seatBandW - slotW);
@@ -259,7 +281,7 @@ const CENTRE_HALF = 230;
  */
 function seatsAround(width: number, height: number, opponents: number, insetTop: number): Seating {
   const seatH = seatHeight(AVATAR_MAX, true);
-  const top = insetTop + PAD;
+  const top = insetTop + EDGE;
   const ry = Math.max(0, Math.min(ARC_RY, (height - STATUS_H - top - seatH) * 0.45));
   const reach = ARC_REACH[Math.min(opponents, ARC_REACH.length - 1)];
   const angles = Array.from({ length: opponents }, (_, i) =>
@@ -269,7 +291,7 @@ function seatsAround(width: number, height: number, opponents: number, insetTop:
 
   // Le siège du bout passe sous les boutons de coin, ou s'arrête avant eux.
   const drop = ry * (1 - Math.cos(last));
-  const edge = PAD + drop >= CORNER_H ? PAD : CORNER_W;
+  const edge = EDGE + drop >= CORNER_H ? EDGE : CORNER_W;
   const rx = Math.min(ARC_RX, (width / 2 - edge - SEAT_W_MAX / 2) / Math.max(0.5, Math.sin(last)));
 
   const xs = angles.map((a) => Math.round(width / 2 + rx * Math.sin(a)));
@@ -293,7 +315,7 @@ export function computeLayout(
    * Ce que l'encoche mange en haut du feutre.
    *
    * `viewport-fit=cover` fait monter le tapis jusqu'au bord physique de
-   * l'écran. Les sièges partaient donc de `PAD`, soit huit pixels du haut — et
+   * l'écran. Les sièges partaient donc à huit pixels du haut — et
    * sur un téléphone à encoche, le siège du milieu se retrouvait derrière
    * l'horloge, sa pastille de cartes coupée. Un décalage plutôt qu'une marge
    * CSS : un élément en position absolue se place par rapport à la boîte de
@@ -316,7 +338,7 @@ export function computeLayout(
    * lieu de les coiffer, et les compter repousserait le centre vers le bas.
    */
   const above = seats.filter((s) => !wide || Math.abs(s.x - width / 2) - seatW / 2 < CENTRE_HALF);
-  const lowestSeat = above.length > 0 ? Math.max(...above.map((s) => s.y)) + seatH / 2 : insetTop + PAD;
+  const lowestSeat = above.length > 0 ? Math.max(...above.map((s) => s.y)) + seatH / 2 : insetTop + EDGE;
   /*
    * Assis en arc, les deux sièges des bouts descendent plus bas que les autres,
    * et sur un écran court ils coûteraient leurs étiquettes aux deux tas. Rien ne
@@ -413,7 +435,7 @@ export function computeLayout(
 
   // La défausse s'ouvre vers la droite : un siège qui se trouve à sa hauteur l'arrête.
   const beside = seats.filter((s) => s.x > width / 2 && s.y + seatH / 2 > centreY - half && !above.includes(s));
-  const fanRight = Math.min(width - PAD, ...beside.map((s) => s.x - seatW / 2 - PAD));
+  const fanRight = Math.min(width - EDGE, ...beside.map((s) => s.x - seatW / 2 - PAD));
 
   return {
     width,

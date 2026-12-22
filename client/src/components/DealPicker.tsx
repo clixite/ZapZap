@@ -44,7 +44,7 @@ export function DealPicker({ view, onDeal, busy, compact = false }: DealPickerPr
     <div
       className={`zz-fade-up flex min-h-full flex-col items-center justify-center px-5 ${
         // Sous les boutons de coin, qui restent en place pendant la donne.
-        compact ? 'gap-3 pt-14 pb-2' : 'gap-7 py-8'
+        compact ? 'gap-3 pt-16 pb-2' : 'gap-7 py-8'
       }`}
     >
       <div className={`text-center ${compact ? 'order-first' : ''}`}>
