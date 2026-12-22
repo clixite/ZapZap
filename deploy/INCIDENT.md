@@ -93,9 +93,10 @@ S'il ne reste aucune version sur la machine, l'annulation est la seule voie :
 
 **N'y touchez pas : l'ancienne version sait la lire.** Comptes, parties en cours
 et historique sont là, y compris ce qui a été joué entre-temps. Deux détails :
-une photo de profil changée depuis peut manquer, et l'historique d'une partie
-jouée sous un code déjà servi peut s'ajouter au lieu de remplacer. En revenant à
-la nouvelle version, rien ne manque.
+les photos de profil des joueurs passés par la nouvelle version laissent un rond
+vide, et l'historique d'une partie jouée sous un code déjà servi peut s'ajouter au
+lieu de remplacer. Rien n'est perdu : les photos reviennent avec la nouvelle
+version.
 
 La copie d'avant la transformation, `avant-mise-a-jour-<date>.db`, ne sert que si
 la transformation elle-même a abîmé quelque chose. La remettre **efface tout ce
