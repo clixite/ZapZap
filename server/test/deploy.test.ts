@@ -1,6 +1,6 @@
 import { spawn } from 'node:child_process';
 import { createServer, type Server } from 'node:http';
-import type { AddressInfo } from 'node:net';
+import { connect, type AddressInfo } from 'node:net';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 /**
@@ -17,28 +17,37 @@ let url: string;
 let world: {
   runs: { name: string; status: string; conclusion: string | null }[];
   restarts: number;
+  /** Journal du déployeur, avant puis après qu'on l'a relancé. */
+  log: [string[], string[]];
   /** Ce que sert le site une fois le déployeur relancé. */
   health: Record<string, unknown>;
   stamp: string;
+  /** Ce que Hostinger a reçu comme autorisation. */
+  tokens: Set<string | undefined>;
 };
 
 beforeEach(async () => {
   world = {
     runs: [{ name: 'Tests', status: 'completed', conclusion: 'success' }],
     restarts: 0,
+    log: [['construction…'], ['construction…']],
     health: { ok: true, commit: SHA.slice(0, 7), uptimeS: 9_999, concerns: [] },
     stamp: '0.8.0 · 02/01 10:00 · abcdef1',
+    tokens: new Set(),
   };
   server = createServer((req, res) => {
     const path = decodeURIComponent(req.url ?? '');
     const json = (body: unknown) => res.setHeader('content-type', 'application/json').end(JSON.stringify(body));
     if (path.includes('/check-runs')) return json({ check_runs: world.runs });
     if (path.includes('/commits/')) return json({ sha: SHA });
+    if (path.startsWith('/api/vps/')) world.tokens.add(req.headers.authorization);
     if (path.endsWith('/restart')) {
       world.restarts += 1;
       return json({});
     }
-    if (path.endsWith('/logs')) return json([{ entries: [{ line: 'construction…' }] }]);
+    if (path.endsWith('/logs')) {
+      return json([{ entries: world.log[Math.min(world.restarts, 1)].map((line) => ({ line })) }]);
+    }
     if (path === '/api/health') return json(world.health);
     if (path === '/api/auth/mail-status') return json({ enabled: false, provider: 'none' });
     if (path.endsWith('.js')) return res.end(`v="${world.restarts > 0 ? world.stamp : '0.8.0 · 01/01 10:00'}"`);
@@ -51,6 +60,10 @@ beforeEach(async () => {
 afterEach(() => new Promise((resolve) => server.close(resolve)));
 
 function deploy(...args: string[]): Promise<{ code: number | null; output: string }> {
+  return run(args);
+}
+
+function run(args: string[], env: Record<string, string> = {}): Promise<{ code: number | null; output: string }> {
   const child = spawn(process.execPath, ['scripts/deploy.mjs', ...args], {
     env: {
       PATH: process.env.PATH,
@@ -59,6 +72,7 @@ function deploy(...args: string[]): Promise<{ code: number | null; output: strin
       GITHUB_API: url,
       PUBLIC_URL: url,
       DEPLOY_POLL_MS: '20',
+      ...env,
     },
   });
   let output = '';
@@ -107,5 +121,57 @@ describe('npm run deploy', () => {
     const { code, output } = await deploy();
     expect(output).toContain('vient de 1234567');
     expect(code).toBe(1);
+  });
+
+  it('accepte une image qui ne connaît pas son commit, en le disant', async () => {
+    world.health = { ok: true };
+    const { code, output } = await deploy();
+    expect(output).toContain('ne connaît pas son commit');
+    expect(output).toContain('✓ En ligne');
+    expect(code).toBe(0);
+  });
+
+  it('s’arrête dès que le déployeur renonce, même si l’ancienne version est revenue', async () => {
+    const failed = (at: string) => [`ZAPZAP_DEPLOY_DEBUT ${at} abcdef1`, '✗ La construction a échoué.', 'ZAPZAP_DEPLOY_ECHEC'];
+    world.log = [failed('10:00'), [...failed('10:00'), ...failed('11:00')]];
+    world.health = { ...world.health, uptimeS: 0 };
+    const { code, output } = await deploy();
+    expect(output).toContain('La construction a échoué');
+    expect(code).toBe(1);
+  });
+
+  it('ne prend pas l’échec d’un passage précédent pour le sien', async () => {
+    const old = ['ZAPZAP_DEPLOY_DEBUT 10:00 abcdef1', 'ZAPZAP_DEPLOY_ECHEC'];
+    world.log = [old, old];
+    expect((await deploy()).code).toBe(0);
+  });
+
+  it('passe par le proxy de l’environnement, jeton transmis tel quel', async () => {
+    let tunnels = 0;
+    const proxy = createServer().on('connect', (_req, socket, head) => {
+      tunnels += 1;
+      const target = connect(Number(new URL(url).port), '127.0.0.1', () => {
+        socket.write('HTTP/1.1 200 OK\r\n\r\n');
+        target.write(head);
+        target.pipe(socket).pipe(target);
+      });
+      for (const end of [socket, target]) end.on('error', () => {});
+    });
+    await new Promise<void>((resolve) => proxy.listen(0, '127.0.0.1', resolve));
+    // Des noms qui n'existent pas : seul le proxy peut mener quelque part.
+    const { code, output } = await run([], {
+      NODE_USE_ENV_PROXY: '1',
+      HTTP_PROXY: `http://127.0.0.1:${(proxy.address() as AddressInfo).port}`,
+      HOSTINGER_API_TOKEN: 'proxy-injected',
+      HOSTINGER_API: 'http://hostinger.invalid',
+      GITHUB_API: 'http://github.invalid',
+      PUBLIC_URL: 'http://zapzap.invalid',
+    });
+    proxy.closeAllConnections();
+    proxy.close();
+    expect(output).toContain('✓ En ligne');
+    expect(code).toBe(0);
+    expect(tunnels).toBeGreaterThan(0);
+    expect(world.tokens).toEqual(new Set(['Bearer proxy-injected']));
   });
 });

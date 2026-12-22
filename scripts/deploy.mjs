@@ -16,6 +16,10 @@
  *   HOSTINGER_API_TOKEN=… node scripts/deploy.mjs --no-wait
  *   HOSTINGER_API_TOKEN=… node scripts/deploy.mjs --ignore-ci   (réparer dans l'urgence)
  *   node scripts/deploy.mjs --check                             (dit si on pourrait déployer)
+ *
+ * Derrière un proxy, ajouter NODE_USE_ENV_PROXY=1 : sans lui, Node ignore
+ * HTTPS_PROXY. Le jeton est transmis tel quel, sans être examiné : une valeur
+ * que le proxy remplace convient.
  */
 
 const TOKEN = process.env.HOSTINGER_API_TOKEN;
@@ -95,6 +99,17 @@ async function deployerLog() {
 }
 
 /**
+ * Le dernier passage du déployeur, depuis la ligne qui l'ouvre.
+ *
+ * Vide avec un déployeur antérieur à deploy/deployer.sh, qui n'en écrit pas : on
+ * s'en remet alors à la version servie, comme avant.
+ */
+function lastRun(lines) {
+  const start = lines.findLastIndex((line) => line.includes('ZAPZAP_DEPLOY_DEBUT'));
+  return start < 0 ? [] : lines.slice(start);
+}
+
+/**
  * La version réellement servie.
  *
  * C'est le seul repère fiable de fin de déploiement. Le journal du déployeur ne
@@ -123,6 +138,7 @@ async function readHealth() {
 }
 
 const before = await servedVersion();
+const [runBefore] = lastRun(await deployerLog().catch(() => []));
 console.log(`▸ Déploiement sur ${SITE}`);
 console.log(`  Version en place : ${before ?? 'inconnue'}`);
 
@@ -150,13 +166,22 @@ for (let tour = 1; Date.now() - started < TIMEOUT_MS; tour++) {
   // Même commit, autre réglage : l'image ne change pas, l'estampille non plus,
   // mais le serveur est plus jeune que notre demande.
   const uptime = (await readHealth())?.uptimeS;
+  const log = await deployerLog().catch(() => []);
+  const run = lastRun(log);
+  // Le déployeur dit lui-même qu'il a renoncé, et dans quel état il a laissé le
+  // service. Avant de conclure sur la version servie : après un retour
+  // automatique, c'est l'ancienne, avec l'air d'avoir redémarré.
+  if (run.length > 0 && run[0] !== runBefore && run.some((line) => line.includes('ZAPZAP_DEPLOY_ECHEC'))) {
+    console.error('✗ Le déployeur a échoué. Son journal :');
+    for (const line of run.slice(-25)) console.error(`    ${line}`);
+    process.exit(1);
+  }
   replaced = Boolean(now) && (now !== before || (uptime !== undefined && uptime < elapsed));
   if (replaced) break;
   process.stdout.write(`  ${elapsed}s — ${now === null ? 'bascule en cours' : 'toujours l’ancienne version'}\n`);
-  // Une construction ratée ne change rien à ce qui est servi : sans ce coup
-  // d'œil au journal, on l'apprenait au bout des douze minutes.
+  // Un déployeur ancien ne dit pas qu'il échoue : sa dernière ligne le montre.
   if (tour % 4 === 0) {
-    const last = (await deployerLog().catch(() => [])).at(-1);
+    const last = log.at(-1);
     if (last) process.stdout.write(`      déployeur : ${last}\n`);
   }
 }
