@@ -18,7 +18,13 @@ export function AvatarPicker({
   // Un avatar retiré de la liste n'y coche rien : Tab doit quand même y entrer.
   const stop = AVATAR_CHOICES.find((choice) => choice === avatar) ?? AVATAR_CHOICES[0];
   return (
-    <div className={`flex flex-wrap gap-2 ${className}`} role="radiogroup" aria-label={label} onKeyDown={walkRadios}>
+    <div
+      className={`flex flex-wrap gap-2 ${className}`}
+      role="radiogroup"
+      aria-label={label}
+      tabIndex={-1}
+      onKeyDown={walkRadios}
+    >
       {AVATAR_CHOICES.map((choice) => (
         <button
           key={choice}

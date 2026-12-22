@@ -30,7 +30,11 @@ export function walk(event: KeyboardEvent<HTMLElement>, selector: string, wrap =
   return target;
 }
 
-/** Les boutons radio : se déplacer, c'est choisir — comme ceux du navigateur. */
+/**
+ * Les boutons radio : se déplacer, c'est choisir — comme ceux du navigateur.
+ *
+ * À poser sur le groupe, avec `tabIndex={-1}` : il écoute, Tab ne s'y arrête pas.
+ */
 export function walkRadios(event: KeyboardEvent<HTMLElement>): void {
   walk(event, '[role="radio"]', true)?.click();
 }

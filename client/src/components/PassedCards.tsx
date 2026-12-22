@@ -109,10 +109,11 @@ export function PassedCards({ view, onClose }: { view: GameView; onClose: () => 
 
       <div
         className="zz-scroll flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto px-4 pb-6"
-        // Rien à toucher dans ce tableau : sans arrêt de tabulation, les flèches
-        // ne le faisaient pas défiler.
         role="region"
         aria-label={t.passed.title}
+        // Rien à toucher dans ce tableau : sans arrêt de tabulation, les flèches
+        // ne le faisaient pas défiler.
+        // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex
         tabIndex={0}
       >
         {log === null ? (

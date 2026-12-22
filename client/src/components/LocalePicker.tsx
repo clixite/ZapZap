@@ -37,6 +37,7 @@ export function LocalePicker({ variant = 'row' }: { variant?: 'row' | 'inline' }
       className="zz-scroll grid max-h-64 grid-cols-2 gap-1.5 overflow-y-auto"
       role="listbox"
       aria-label={t.language}
+      tabIndex={-1}
       // Se déplacer ne choisit pas : changer de langue à chaque flèche ferait
       // perdre la sienne avant d'y arriver.
       onKeyDown={(event) => void walk(event, '[role="option"]')}

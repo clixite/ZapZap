@@ -33,7 +33,13 @@ export function CardBackPicker() {
     <section className="rounded-xl bg-storm-800 p-3">
       <h2 className="text-sm font-medium">{t.theme.cardBack}</h2>
       <p className="mt-0.5 text-xs text-paper-300">{t.theme.cardBackDetail}</p>
-      <div className="mt-3 flex flex-wrap gap-3" role="radiogroup" aria-label={t.theme.cardBack} onKeyDown={walkRadios}>
+      <div
+        className="mt-3 flex flex-wrap gap-3"
+        role="radiogroup"
+        aria-label={t.theme.cardBack}
+        tabIndex={-1}
+        onKeyDown={walkRadios}
+      >
         {CARD_BACKS.map((id) => {
           const style = CARD_BACK_STYLES[id];
           const selected = id === current;
