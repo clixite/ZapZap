@@ -3,14 +3,19 @@
 # Le VPS héberge déjà d'autres services (dont Rikiki) : tout est donc nommé et
 # numéroté distinctement — conteneur, volume, port interne. Rien ici ne doit
 # pouvoir entrer en collision avec un service existant.
+#
+# Sans réglage particulier, toutes les valeurs par défaut sont celles de la
+# production. Voir deploy/DEPLOY.md pour le rôle de chaque variable.
 
 services:
   zapzap:
     build:
       context: ..
       dockerfile: deploy/Dockerfile
-    image: zapzap:latest
-    container_name: zapzap
+      args:
+        GIT_COMMIT: ${GIT_COMMIT:-}
+    image: ${IMAGE:-zapzap:latest}
+    container_name: ${CONTAINER_NAME:-zapzap}
     restart: unless-stopped
     environment:
       PORT: 3000
@@ -20,6 +25,31 @@ services:
       DB_PATH: /data/zapzap.db
       BOT_DELAY_MS: ${BOT_DELAY_MS:-800}
       TURN_TIMEOUT_MS: ${TURN_TIMEOUT_MS:-45000}
+      # Une variable écrite sans valeur est transmise si elle est définie dans le
+      # .env, et absente du conteneur sinon : le serveur garde alors son défaut.
+      # Sans cette ligne, la renseigner dans le .env ne produit rien, en silence.
+      DISCONNECT_GRACE_MS:
+      SCORING_AUTO_ADVANCE_MS:
+      ROOM_IDLE_MS:
+      ASYNC_ROOM_IDLE_MS:
+      GUEST_RETENTION_DAYS:
+      CONTACT_EMAIL:
+      MAIL_PROVIDER:
+      MAIL_FROM:
+      RESEND_API_KEY:
+      BREVO_API_KEY:
+      SMTP_HOST:
+      SMTP_PORT:
+      SMTP_USER:
+      SMTP_PASS:
+      SMTP_FROM:
+      BACKUP_DAILY:
+      BACKUP_MAX_MB:
+      METRICS_TOKEN:
+      ZAPZAP_NON_ROOT:
+      # Sans base sur le volume, le serveur refuse de démarrer. À passer à la
+      # commande pour une première installation, jamais à laisser dans le .env.
+      NEW_DATABASE:
     volumes:
       - zapzap-data:/data
     ports:
@@ -28,5 +58,40 @@ services:
       # paramétrable pour ne pas entrer en conflit si 3210 est déjà pris.
       - '${PORT_BINDING:-127.0.0.1:3210:3000}'
 
+    # Le serveur écrit les parties en cours dès qu'il reçoit SIGTERM, puis se
+    # donne cinq secondes pour fermer les connexions. Au-delà, Docker le tue.
+    stop_grace_period: 20s
+
+    # La machine est partagée : une fuite ou un journal qui gonfle ne doit
+    # atteindre que ZapZap. Dépasser la mémoire redémarre le conteneur, qui
+    # reprend les parties là où elles en étaient.
+    mem_limit: ${MEM_LIMIT:-2g}
+    pids_limit: 256
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: '5'
+    # Pas d'`ulimits` ici : une valeur que la machine n'autorise pas empêche le
+    # conteneur de démarrer, alors que l'ancien est déjà arrêté. Node relève seul
+    # sa limite de fichiers ouverts jusqu'au maximum permis.
+
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    # Exactement ce qu'il faut à deploy/entrypoint.sh pour transmettre le volume
+    # à l'utilisateur node et changer d'identité. DAC_OVERRIDE garde aussi la
+    # base accessible en écriture si l'on revient à root après coup.
+    cap_add:
+      - CHOWN
+      - DAC_OVERRIDE
+      - FOWNER
+      - SETGID
+      - SETUID
+
 volumes:
+  # Ne pas lui fixer de `name:`. Docker préfixe ce volume du nom de projet, et
+  # celui de la production n'est pas écrit dans ce dépôt : se tromper ferait
+  # démarrer le jeu sur une base vide, sans la moindre erreur.
   zapzap-data:

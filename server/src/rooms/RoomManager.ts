@@ -12,6 +12,7 @@ import { config } from '../config';
 import type { Db } from '../db/db';
 import { eraseFromGame } from '../db/erase';
 import { UsersRepo } from '../db/users.repo';
+import { metrics } from '../metrics';
 import { Room, type RoomOptions } from './Room';
 import { RoomIndex } from './RoomIndex';
 import { generateCode } from './roomCodes';
@@ -504,6 +505,11 @@ export class RoomManager {
     return { room, created: true };
   }
 
+  /** Tables vivantes en mémoire — pour la sonde de santé. */
+  get size(): number {
+    return this.rooms.size;
+  }
+
   /* ---------------------------------------------------------------- */
   /* Balayage                                                          */
   /* ---------------------------------------------------------------- */
@@ -528,6 +534,7 @@ export class RoomManager {
       if (over) idleMs = EXPULSION_KEPT_MS;
       const forgotten = over && !room.state.players.some((p) => p.expelled);
       if (forgotten || now - room.updatedAt > idleMs) {
+        if (!over && room.state.phase !== 'lobby') metrics.count('gamesAbandoned');
         room.dispose();
         this.drop(room);
       }

@@ -3,22 +3,37 @@ import { Server } from 'socket.io';
 import { magicLinkRoutes } from './auth/magicLink';
 import { createApp } from './app';
 import { config } from './config';
+import { startDailyBackups } from './db/backup';
 import { openDatabase } from './db/db';
 import { GuestPurge } from './db/guestPurge';
 import { startHousekeeping } from './db/housekeeping';
 import { UsersRepo } from './db/users.repo';
+import { raiseConcern } from './health';
+import { describeError, log } from './log';
 import { createMailer } from './mail/mailer';
+import { metrics, observeSockets } from './metrics';
 import { stillAwaited } from './push/awaited';
 import { turnMessage } from './push/messages';
 import { PushService } from './push/push';
 import { warnExpulsion } from './rooms/expulsionNotice';
 import { notifyGameOver } from './rooms/gameOverNotice';
-import type { Room } from './rooms/Room';
+import { Room } from './rooms/Room';
 import { RoomManager } from './rooms/RoomManager';
 import { recordGameOver } from './rooms/recordGameOver';
 import { registerHandlers } from './sockets/handlers';
+import { refuseMissingDatabase, secureBeforeUpgrade, warnIfSecretChanged } from './startup';
+import { buildId } from './version';
 
+/** Une ligne de compteurs au journal toutes les cinq minutes : l'historique qu'on relit après coup. */
+const REPORT_EVERY_MS = 5 * 60_000;
+/** Doit rester sous le `stop_grace_period` de docker-compose.yml, qui tue sans prévenir. */
+const SHUTDOWN_TIMEOUT_MS = 5_000;
+
+refuseMissingDatabase();
+// Avant d'ouvrir : c'est l'ouverture qui transforme les tables.
+secureBeforeUpgrade();
 const db = openDatabase();
+warnIfSecretChanged(db);
 const users = new UsersRepo(db);
 // Accesseur paresseux : l'application naît avant le gestionnaire de tables.
 let rooms: RoomManager | null = null;
@@ -72,17 +87,23 @@ function notifyAwaited(room: Room, playerId: string): void {
       (locale) => turnMessage(locale, room.code, opponents),
       () => stillAwaited(rooms, playerId),
     )
-    .catch((error) => console.error('[push] notification impossible :', error));
+    .catch((error) => log('error', 'push.failed', describeError(error)));
 }
 
 /** Dans cet ordre : l'avis de fin mène à l'historique, la partie doit y être. */
 function onGameOver(room: Room): void {
+  metrics.count('gamesFinished');
   recordGameOver(users, room);
   notifyGameOver(push, room, (playerId) => stillAwaited(rooms, playerId));
 }
 
 rooms = new RoomManager(io, db, {}, onGameOver, notifyAwaited, (...args) => warnExpulsion(push, ...args));
+observeSockets(io);
 registerHandlers({ io, rooms, users });
+metrics.gauge('rooms', () => rooms?.size ?? 0);
+// Zéro est la seule bonne valeur : au-delà, le chien de garde a dû relancer une table.
+metrics.gauge('stalledTables', () => Room.stalledTables);
+metrics.gauge('connections', () => io.engine.clientsCount);
 // Ouvrir l'application, c'est voir la liste de ses parties : plus rien à rappeler.
 io.on('connection', (socket) => push.cancelReminder(socket.data.userId as string));
 
@@ -90,23 +111,58 @@ const guestPurge = new GuestPurge(db, (userId) => rooms?.findRoomOf(userId) !== 
 guestPurge.start();
 const stopHousekeeping = startHousekeeping(db);
 
+const backups =
+  config.backupDaily && config.dbPath !== ':memory:' ? startDailyBackups(config.dbPath, config.backupMaxBytes) : null;
+if (backups) raiseConcern('backup-late', backups.late);
+
+setInterval(() => {
+  const { moveMs, loopLagMs, ...counters } = metrics.snapshot();
+  log('info', 'metrics', { ...counters, moveP95Ms: moveMs?.p95 ?? null, loopP99Ms: loopLagMs.p99 });
+}, REPORT_EVERY_MS).unref();
+
+// Sans port, il n'y a pas de service : le filet « le serveur continue » plus bas
+// laisserait un processus muet que Docker croit en marche.
+// Au démarrage seulement : une fois en service, une erreur réseau passagère ne
+// doit pas arrêter toutes les parties.
+const listenFailed = (error: Error): never => {
+  log('error', 'server.listen_failed', describeError(error));
+  process.exit(1);
+};
+http.once('error', listenFailed);
 http.listen({ port: config.port, backlog: LISTEN_BACKLOG }, () => {
-  console.log(`ZapZap écoute sur le port ${config.port} — ${config.publicUrl}`);
+  http.off('error', listenFailed);
+  log('info', 'server.started', { port: config.port, url: config.publicUrl, version: buildId, rooms: rooms?.size ?? 0 });
 });
 
+let stopping = false;
+
+/** Écrire les parties d'abord, fermer les connexions ensuite. */
 function shutdown(signal: string): void {
-  console.log(`${signal} reçu, arrêt.`);
-  rooms?.stop();
+  // Un second signal pendant l'arrêt ne doit pas recommencer sur une base fermée.
+  if (stopping) return;
+  stopping = true;
+  const startedAt = Date.now();
+  const saved = rooms?.size ?? 0;
+  backups?.stop();
   push.stop();
   guestPurge.stop();
   stopHousekeeping();
-  void io.close();
-  http.close(() => {
+  try {
+    rooms?.stop();
+    log('info', 'server.stopping', { signal, rooms: saved, saveMs: Date.now() - startedAt });
+  } catch (error) {
+    // Disque plein, par exemple : l'arrêt doit aboutir quand même, mais se savoir.
+    log('error', 'server.save_failed', describeError(error));
+  }
+
+  const exit = (): never => {
     db.close();
     process.exit(0);
-  });
+  };
+  void io.close();
+  http.close(exit);
   // Si une connexion traîne, on ne laisse pas le déploiement s'éterniser.
-  setTimeout(() => process.exit(0), 5_000).unref();
+  setTimeout(exit, SHUTDOWN_TIMEOUT_MS).unref();
 }
 
 process.on('SIGTERM', () => shutdown('SIGTERM'));
@@ -124,8 +180,17 @@ process.on('SIGINT', () => shutdown('SIGINT'));
  * interrompue pour tout le monde.
  */
 process.on('uncaughtException', (error) => {
-  console.error('Exception non rattrapée — le serveur continue.', error);
+  metrics.count('exceptions');
+  log('error', 'exception.uncaught', describeError(error));
 });
 process.on('unhandledRejection', (reason) => {
-  console.error('Promesse rejetée sans traitement — le serveur continue.', reason);
+  metrics.count('exceptions');
+  log('error', 'exception.unhandled_rejection', describeError(reason));
 });
+
+/*
+ * Écrire au journal ne doit jamais être une panne de plus. Sortie standard
+ * fermée, chaque ligne lève une erreur, que le filet journalise, ce qui en lève
+ * une autre : le processus tournait sur lui-même sans plus servir personne.
+ */
+for (const stream of [process.stdout, process.stderr]) stream.on('error', () => {});

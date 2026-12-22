@@ -1993,7 +1993,7 @@ async function startFastServer() {
   await new Promise((resolve, reject) => {
     const listen = (chunk) => {
       output += chunk;
-      if (output.includes('écoute sur le port')) resolve();
+      if (output.includes('"server.started"')) resolve();
     };
     const fail = (why) => reject(new Error(`${why} : ${output.slice(-600)}`));
     server.stdout.on('data', listen);

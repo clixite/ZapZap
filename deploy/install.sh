@@ -14,19 +14,25 @@
 # Variables acceptées :
 #   DOMAIN     domaine du service   (défaut : zapzap.clixite-prod.cloud)
 #   PORT       port interne publié  (défaut : 3210)
-#   EMAIL      contact Let's Encrypt
+#   EMAIL      contact Let's Encrypt (défaut : support@clixite.be)
+#   NO_BUILD=1 redémarre sur l'image zapzap:latest déjà présente, sans construire
+#              (c'est ce que fait deploy/rollback.sh)
+#   NEW_SECRET=1    accepte de changer le JWT_SECRET : tous les invités perdent leur compte
+#   NEW_DATABASE=1  accepte de créer une base alors qu'il en existe une autre
 
 set -euo pipefail
 
 DOMAIN="${DOMAIN:-zapzap.clixite-prod.cloud}"
 PORT="${PORT:-3210}"
-EMAIL="${EMAIL:-ns.bruxelles@gmail.com}"
+EMAIL="${EMAIL:-support@clixite.be}"
 APP_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 ENV_FILE="${APP_DIR}/.env"
 
 info() { printf '\n\033[1;36m▸ %s\033[0m\n' "$1"; }
 warn() { printf '\033[1;33m  ! %s\033[0m\n' "$1"; }
 die() { printf '\033[1;31m  ✗ %s\033[0m\n' "$1" >&2; exit 1; }
+# shellcheck source=deploy/safeguards.sh
+source "${APP_DIR}/deploy/safeguards.sh"
 
 [[ $EUID -eq 0 ]] || die "À lancer en root."
 
@@ -58,9 +64,13 @@ fi
 # ---------------------------------------------------------------------------
 info "Secrets"
 # ---------------------------------------------------------------------------
+# Un conteneur déjà en service a un secret, lu peut-être ailleurs que dans ce
+# .env : en générer un second ici effacerait tous les comptes.
 if [[ -f "$ENV_FILE" ]] && grep -q '^JWT_SECRET=' "$ENV_FILE"; then
   echo "  .env existant conservé — le secret n'est pas régénéré."
   echo "  (le régénérer déconnecterait tous les joueurs.)"
+elif [[ -n "$(running_env JWT_SECRET)" && "${NEW_SECRET:-0}" != 1 ]]; then
+  die "${ENV_FILE} n'a pas de JWT_SECRET, alors que ZapZap tourne avec un. Recopiez-le d'abord : docker exec zapzap printenv JWT_SECRET"
 else
   info "Génération du secret de signature"
   cat > "$ENV_FILE" <<EOF
@@ -97,8 +107,37 @@ fi
 info "Construction et démarrage"
 # ---------------------------------------------------------------------------
 cd "$APP_DIR"
-PORT_BINDING="127.0.0.1:${PORT}:3000" \
-  docker compose "${COMPOSE_FILES[@]}" --env-file "$ENV_FILE" up -d --build
+export PORT_BINDING="127.0.0.1:${PORT}:3000"
+
+# Le nom de projet décide du nom du volume. Un conteneur déjà en service impose
+# le sien, quel que soit l'outil qui l'a créé.
+if running; then
+  PROJECT="$(docker container inspect zapzap --format '{{index .Config.Labels "com.docker.compose.project"}}')"
+  [[ -z "$PROJECT" ]] || COMPOSE_FILES+=(-p "$PROJECT")
+fi
+compose() { docker compose "${COMPOSE_FILES[@]}" --env-file "$ENV_FILE" "$@"; }
+
+# Jamais de base neuve lors d'une mise à jour, même si un .env l'autorise encore.
+NEW_DATABASE_ASKED="${NEW_DATABASE:-0}"
+export NEW_DATABASE=0
+if running; then
+  check_data
+  [[ "${NEW_SECRET:-0}" == 1 ]] || check_secret
+  keep_running_image || warn "L'image en service n'a pas pu être mise de côté."
+  bash deploy/backup.sh || warn "Pas de sauvegarde avant mise à jour : la dernière est celle du serveur."
+elif ! docker volume inspect "$(target_volume)" >/dev/null 2>&1; then
+  OTHERS="$(docker volume ls --format '{{.Name}}' | grep -E '(^|_)zapzap-data$' || true)"
+  [[ -z "$OTHERS" || "$NEW_DATABASE_ASKED" == 1 ]] \
+    || die "« $(target_volume) » n'existe pas, mais il y a déjà : ${OTHERS//$'\n'/, }. Voir deploy/DEPLOY.md, ou NEW_DATABASE=1 pour repartir de zéro."
+  NEW_DATABASE=1
+fi
+echo "  Données : volume $(target_volume)"
+
+if [[ "${NO_BUILD:-0}" == 1 ]]; then
+  compose up -d --no-build
+else
+  GIT_COMMIT="$(git rev-parse HEAD 2>/dev/null || true)" compose up -d --build
+fi
 
 info "Attente du serveur"
 for _ in $(seq 1 60); do
@@ -108,8 +147,14 @@ for _ in $(seq 1 60); do
   fi
   sleep 2
 done
-curl -fsS "http://127.0.0.1:${PORT}/api/health" >/dev/null 2>&1 \
-  || die "Le serveur ne répond pas. Voir : docker compose -f deploy/docker-compose.yml logs"
+if ! curl -fsS "http://127.0.0.1:${PORT}/api/health" >/dev/null 2>&1; then
+  docker logs zapzap --tail 5 >&2 || true
+  die "Le serveur ne répond pas. Voir : docker logs zapzap — et deploy/INCIDENT.md pour revenir en arrière."
+fi
+if [[ "$NEW_DATABASE" == 1 ]]; then
+  # La base existe : on retire aussitôt l'autorisation d'en créer une.
+  NEW_DATABASE=0 compose up -d --no-build
+fi
 
 # ---------------------------------------------------------------------------
 info "Publication"

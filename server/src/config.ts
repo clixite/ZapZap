@@ -55,7 +55,7 @@ export const config = {
    * si notre serveur se met à mal se comporter. Elle n'est jamais montrée aux
    * joueurs.
    */
-  contactEmail: process.env.CONTACT_EMAIL ?? 'support@clixite.be',
+  contactEmail: str('CONTACT_EMAIL') ?? 'support@clixite.be',
 
   /**
    * Délai avant qu'un robot ne joue.
@@ -144,6 +144,20 @@ export const config = {
   smtpUser: str('SMTP_USER'),
   smtpPass: str('SMTP_PASS'),
   smtpFrom: str('SMTP_FROM'),
+
+  /** Autorise la création d'une base en production : première installation seulement. Voir startup.ts. */
+  newDatabase: str('NEW_DATABASE') === '1',
+
+  /*
+   * Exploitation (voir deploy/DEPLOY.md). La sauvegarde quotidienne est active
+   * en production sans rien régler : une protection qu'il faut penser à allumer
+   * est une protection qu'on découvre éteinte le jour où l'on en a besoin.
+   */
+  backupDaily: str('BACKUP_DAILY') === undefined ? isProduction : str('BACKUP_DAILY') === '1',
+  /** Place maximale des sauvegardes ; la plus récente est gardée quoi qu'il arrive. */
+  backupMaxBytes: num('BACKUP_MAX_MB', 2_048) * 1_048_576,
+  /** Donne accès à /api/metrics de l'extérieur ; absent, elle ne répond qu'en local. */
+  metricsToken: str('METRICS_TOKEN'),
 } as const;
 
 export type Config = typeof config;
