@@ -50,7 +50,18 @@ describe('la sonde de santé', () => {
     // La liste est fermée exprès : ajouter un champ à une route publique doit
     // être un geste réfléchi.
     expect(Object.keys(body).sort()).toEqual(
-      ['commit', 'concerns', 'connections', 'databaseMs', 'loopLagMs', 'ok', 'rooms', 'uptimeS', 'version'].sort(),
+      [
+        'commit',
+        'concerns',
+        'connections',
+        'databaseMs',
+        'loopLagMs',
+        'ok',
+        'rooms',
+        'stalledTables',
+        'uptimeS',
+        'version',
+      ].sort(),
     );
     expect(body.ok).toBe(true);
     db.close();

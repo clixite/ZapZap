@@ -215,7 +215,8 @@ docker logs zapzap --since 1h 2>&1 | grep '"level":"error"'     # ce qui a cass�
 docker logs zapzap 2>&1 | grep '"event":"metrics"'              # une ligne toutes les 5 min
 ```
 
-Les compteurs repartent de zéro à chaque démarrage. Les journaux ne dépassent
+`stalledTables` compte les tables que le chien de garde a trouvées figées et
+relancées : zéro est la seule bonne valeur. Les compteurs repartent de zéro à chaque démarrage. Les journaux ne dépassent
 pas 50 Mo et ne contiennent ni pseudo, ni adresse, ni jeton.
 
 ## Abandonner les droits de root

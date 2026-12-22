@@ -15,7 +15,7 @@ import { metrics, observeSockets } from './metrics';
 import { stillAwaited } from './push/awaited';
 import { turnMessage } from './push/messages';
 import { PushService } from './push/push';
-import type { Room } from './rooms/Room';
+import { Room } from './rooms/Room';
 import { RoomManager } from './rooms/RoomManager';
 import { registerHandlers } from './sockets/handlers';
 import { refuseMissingDatabase, warnIfSecretChanged } from './startup';
@@ -109,6 +109,8 @@ rooms = new RoomManager(io, db, {}, recordGameOver, notifyAwaited);
 observeSockets(io);
 registerHandlers({ io, rooms, users });
 metrics.gauge('rooms', () => rooms?.size ?? 0);
+// Zéro est la seule bonne valeur : au-delà, le chien de garde a dû relancer une table.
+metrics.gauge('stalledTables', () => Room.stalledTables);
 metrics.gauge('connections', () => io.engine.clientsCount);
 // Ouvrir l'application, c'est voir la liste de ses parties : plus rien à rappeler.
 io.on('connection', (socket) => push.cancelReminder(socket.data.userId as string));

@@ -109,6 +109,7 @@ export function healthRoutes(db: Db): Router {
       databaseMs: database.ms,
       rooms: metrics.read('rooms'),
       connections: metrics.read('connections'),
+      stalledTables: metrics.read('stalledTables'),
       loopLagMs: metrics.loop().p99,
       concerns: [...concerns].filter(([, active]) => active()).map(([name]) => name),
     });
