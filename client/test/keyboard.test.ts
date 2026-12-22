@@ -46,6 +46,17 @@ describe('le tutoriel', () => {
     const first = find(sheet.output(), (node) => 'data-autofocus' in node.props);
     expect(first.map((node) => node.props.children)).toEqual(['Suivant']);
   });
+
+  it('fait entendre chaque étape : le focus reste sur « Suivant »', async () => {
+    const { FirstTimeTutorial } = await import('../src/components/FirstTimeTutorial');
+    const sheet = mount(FirstTimeTutorial, { variants: DEFAULT_VARIANTS, onClose: () => {} });
+    const step = () => find(sheet.output(), (node) => 'aria-live' in node.props)[0];
+    // À l'ouverture, la feuille se décrit par sa première étape.
+    expect((sheet.output() as Node).props['aria-describedby']).toBe(step().props.id);
+    const before = find(step(), (node) => node.type === 'h2')[0].props.children;
+    (find(sheet.output(), (node) => 'data-autofocus' in node.props)[0].props.onClick as () => void)();
+    expect(find(step(), (node) => node.type === 'h2')[0].props.children).not.toBe(before);
+  });
 });
 
 describe('un choix parmi plusieurs', () => {

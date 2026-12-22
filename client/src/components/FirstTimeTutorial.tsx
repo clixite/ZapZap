@@ -126,6 +126,7 @@ export function FirstTimeTutorial({
       role="dialog"
       aria-modal="true"
       aria-label={t.tutorial.title}
+      aria-describedby="tutorial-step"
     >
       <button type="button" className="flex-1" aria-label={t.tutorial.skip} onClick={finish} />
 
@@ -147,8 +148,11 @@ export function FirstTimeTutorial({
           ))}
         </div>
 
-        <h2 className="mt-4 font-display text-xl font-bold">{current.title}</h2>
-        <p className="mt-1.5 text-sm text-paper-100">{current.body}</p>
+        {/* Le focus reste sur « Suivant » : l'étape doit se dire d'elle-même. */}
+        <div id="tutorial-step" aria-live="polite">
+          <h2 className="mt-4 font-display text-xl font-bold">{current.title}</h2>
+          <p className="mt-1.5 text-sm text-paper-100">{current.body}</p>
+        </div>
 
         <div className="mt-4 flex items-center gap-3">
           <div className="flex flex-1 gap-1.5" aria-hidden="true">
