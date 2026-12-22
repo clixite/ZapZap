@@ -501,6 +501,7 @@ export const en: Messages = {
     RATE_LIMITED: 'Steady on! Try again in a moment.',
     INVALID_TOKEN: 'Session expired, reload the page.',
     INVALID_PAYLOAD: 'Invalid request.',
+    INTERNAL: 'Something went wrong on our side. Try again.',
     OFFLINE: 'No connection to the server.',
     TIMEOUT: 'The server is not responding.',
     TOO_MANY_ACCOUNTS: 'A lot of accounts have just been created from your connection. Try again in a minute.',

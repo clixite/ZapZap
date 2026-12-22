@@ -1,32 +1,34 @@
 import { type GameHistoryEntry, type LeaderboardRow, type PublicUser, type UserStats } from '@zapzap/shared';
 import type { Db } from './db';
+import { jpegFromDataUrl, photoAddress, photoHash } from './photos';
 
 export interface UserRow {
   id: string;
   pseudo: string;
   avatar: string;
+  /** L'adresse de la photo — ou, pour un compte pas encore relu, l'ancienne data URL. */
   photo: string | null;
   email: string | null;
   is_guest: number;
 }
 
-function toPublic(row: UserRow): PublicUser {
-  return {
-    id: row.id,
-    pseudo: row.pseudo,
-    avatar: row.avatar,
-    photo: row.photo,
-    email: row.email,
-    isGuest: row.is_guest === 1,
-  };
-}
-
 export class UsersRepo {
   constructor(private db: Db) {}
 
+  private toPublic(row: UserRow): PublicUser {
+    return {
+      id: row.id,
+      pseudo: row.pseudo,
+      avatar: row.avatar,
+      photo: this.addressOf(row.id, row.photo),
+      email: row.email,
+      isGuest: row.is_guest === 1,
+    };
+  }
+
   get(id: string): PublicUser | null {
     const row = this.db.prepare('SELECT * FROM users WHERE id = ?').get(id) as UserRow | undefined;
-    return row ? toPublic(row) : null;
+    return row ? this.toPublic(row) : null;
   }
 
   create(id: string, pseudo: string, avatar: string): PublicUser {
@@ -57,7 +59,7 @@ export class UsersRepo {
 
   getByEmail(email: string): PublicUser | null {
     const row = this.db.prepare('SELECT * FROM users WHERE email = ?').get(email) as UserRow | undefined;
-    return row ? toPublic(row) : null;
+    return row ? this.toPublic(row) : null;
   }
 
   /**
@@ -82,11 +84,55 @@ export class UsersRepo {
     return { id, pseudo, avatar, photo: null, email, isGuest: false };
   }
 
-  updatePhoto(id: string, photo: string | null): void {
-    this.db.prepare('UPDATE users SET photo = ?, seen_at = ? WHERE id = ?').run(photo, Date.now(), id);
+  /* ---------------------------------------------------------------- */
+  /* Photo de profil                                                   */
+  /* ---------------------------------------------------------------- */
+
+  updatePhoto(id: string, jpeg: Buffer | null): void {
+    this.storePhoto(id, jpeg);
+    this.touch(id);
   }
 
-  /** Suppression complète — stats et historique suivent par ON DELETE CASCADE. */
+  /** Les octets servis à cette adresse, tant qu'au moins un compte la porte. */
+  getPhoto(hash: string): Buffer | null {
+    return (this.db.prepare('SELECT jpeg FROM photos WHERE hash = ? LIMIT 1').pluck().get(hash) as Buffer) ?? null;
+  }
+
+  private storePhoto(id: string, jpeg: Buffer | null): string | null {
+    const hash = jpeg && photoHash(jpeg);
+    const address = hash && photoAddress(hash);
+    this.db.transaction(() => {
+      this.db.prepare('DELETE FROM photos WHERE user_id = ?').run(id);
+      if (jpeg) {
+        this.db.prepare('INSERT INTO photos (user_id, hash, jpeg) VALUES (?, ?, ?)').run(id, hash, jpeg);
+      }
+      this.db.prepare('UPDATE users SET photo = ? WHERE id = ?').run(address, id);
+    })();
+    return address;
+  }
+
+  /**
+   * L'adresse d'une photo, y compris pour un compte écrit par une version
+   * antérieure — où la colonne contenait l'image elle-même, en data URL.
+   *
+   * Le compte est rangé à sa première lecture plutôt que tous d'un coup au
+   * démarrage : rien à migrer avant de pouvoir servir, et rien à refaire si
+   * l'ancienne version a tourné entre-temps. Une « photo » qui n'est pas un
+   * JPEG ne peut pas venir de notre client ; elle est retirée.
+   */
+  private addressOf(id: string, stored: string | null): string | null {
+    if (!stored?.startsWith('data:')) return stored;
+    try {
+      return this.storePhoto(id, jpegFromDataUrl(stored));
+    } catch (error) {
+      // Une lecture n'échoue pas parce que le disque refuse une écriture : le
+      // compte s'affiche sans photo, et sera rangé à une prochaine lecture.
+      console.error('Photo non rangée :', String(error));
+      return null;
+    }
+  }
+
+  /** Suppression complète — photo, stats et historique suivent par ON DELETE CASCADE. */
   deleteAccount(id: string): void {
     this.db.prepare('DELETE FROM users WHERE id = ?').run(id);
   }
@@ -187,7 +233,7 @@ export class UsersRepo {
       userId: row.user_id,
       pseudo: row.pseudo,
       avatar: row.avatar,
-      photo: row.photo,
+      photo: this.addressOf(row.user_id, row.photo),
       games: row.games,
       wins: row.wins,
       averageScore: Math.round(row.average),

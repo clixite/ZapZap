@@ -499,6 +499,7 @@ export const pl: Messages = {
     RATE_LIMITED: 'Spokojnie! Spróbuj za chwilę.',
     INVALID_TOKEN: 'Sesja wygasła, odśwież stronę.',
     INVALID_PAYLOAD: 'Nieprawidłowe żądanie.',
+    INTERNAL: 'Coś poszło nie tak po naszej stronie. Spróbuj ponownie.',
     OFFLINE: 'Brak połączenia z serwerem.',
     TIMEOUT: 'Serwer nie odpowiada.',
     TOO_MANY_ACCOUNTS: 'Z Twojego łącza założono właśnie wiele kont. Spróbuj za minutę.',

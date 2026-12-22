@@ -9,11 +9,12 @@ import type { Card, Combo, ComboKind } from './types';
  * une main et les réglages de la table, quelles combinaisons peut-on poser ? —
  * et il y répond par énumération exhaustive.
  *
- * L'exhaustivité est abordable ici : une main plafonne à 7 cartes, plus les
- * cartes accumulées en cours de manche, ce qui laisse quelques dizaines de
- * combinaisons. Aucune heuristique n'est nécessaire, et l'énumération complète
- * a un mérite décisif — l'interface peut proposer *toutes* les défausses
- * légales, et le robot les évaluer une par une.
+ * L'exhaustivité est abordable ici : une main plafonne à 7 cartes et ne grossit
+ * jamais, puisqu'on en pose au moins une avant d'en piocher une seule. Cela
+ * laisse 41 combinaisons au pire, dans le réglage le plus permissif. Aucune
+ * heuristique n'est nécessaire, et l'énumération complète a un mérite décisif —
+ * l'interface peut proposer *toutes* les défausses légales, et le robot les
+ * évaluer une par une.
  */
 
 export interface ComboOptions {
@@ -52,13 +53,13 @@ function subsetsOfAtLeastTwo(cards: Card[]): Card[][] {
  * Toutes les suites d'une main.
  *
  * On travaille couleur par couleur (ou sur la main entière en variante « toutes
- * couleurs »), sur les rangs distincts triés : deux 7 de couleurs différentes ne
- * donnent pas deux suites distinctes, ils donnent la même suite avec un choix de
- * carte, et le joueur se moque de savoir lequel de ses deux 7 part.
+ * couleurs »), sur les rangs distincts triés.
  *
- * Les doublons de rang sont donc écartés d'office — on garde la première carte
- * rencontrée du rang. C'est ce qui garde l'énumération courte et la liste de
- * propositions lisible à l'écran.
+ * En « toutes couleurs », deux 7 donnent deux suites : elles valent autant, mais
+ * ne laissent pas la même carte en main ni sur la table. N'en proposer qu'une
+ * éteignait l'autre 7 à l'écran alors que le moteur l'accepte. On énumère donc
+ * chaque choix de carte ; le premier rencontré de chaque rang sort en tête, et
+ * c'est lui que garde le robot, qui départage à valeur égale par l'ordre.
  */
 function findRuns(hand: readonly Card[], opts: ComboOptions): Combo[] {
   const out: Combo[] = [];
@@ -68,8 +69,12 @@ function findRuns(hand: readonly Card[], opts: ComboOptions): Combo[] {
     : [playable];
 
   for (const group of groups) {
-    const byRank = new Map<number, Card>();
-    for (const card of group) if (!byRank.has(card.rank)) byRank.set(card.rank, card);
+    const byRank = new Map<number, Card[]>();
+    for (const card of group) {
+      const same = byRank.get(card.rank);
+      if (same) same.push(card);
+      else byRank.set(card.rank, [card]);
+    }
     const ranks = [...byRank.keys()].sort((a, b) => a - b);
 
     // On repère chaque plage de rangs consécutifs, puis on en extrait toutes les
@@ -81,8 +86,11 @@ function findRuns(hand: readonly Card[], opts: ComboOptions): Combo[] {
       const runLength = end - start + 1;
       for (let len = opts.minRun; len <= runLength; len++) {
         for (let from = start; from + len - 1 <= end; from++) {
-          const cards = ranks.slice(from, from + len).map((r) => byRank.get(r)!);
-          out.push({ kind: 'run', cards });
+          let picks: Card[][] = [[]];
+          for (const rank of ranks.slice(from, from + len)) {
+            picks = picks.flatMap((pick) => byRank.get(rank)!.map((card) => [...pick, card]));
+          }
+          for (const cards of picks) out.push({ kind: 'run', cards });
         }
       }
       start = end + 1;

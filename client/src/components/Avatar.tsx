@@ -1,3 +1,5 @@
+import { useState } from 'react';
+
 /**
  * L'avatar d'un joueur, dans une boîte.
  *
@@ -30,6 +32,9 @@ export interface AvatarProps {
 }
 
 export function Avatar({ emoji, photo, size = 24, tone = 'solid', className }: AvatarProps) {
+  // La photo se télécharge : si elle n'arrive pas — réseau coupé, compte
+  // supprimé — l'émoji reprend sa place, plutôt qu'une pastille vide.
+  const [missing, setMissing] = useState<string | null>(null);
   return (
     <span
       /*
@@ -45,7 +50,11 @@ export function Avatar({ emoji, photo, size = 24, tone = 'solid', className }: A
       } ${className ?? ''}`}
       style={{ width: size, height: size, fontSize: Math.round(size * 0.56) }}
     >
-      {photo ? <img src={photo} alt="" className="h-full w-full object-cover" /> : emoji}
+      {photo && photo !== missing ? (
+        <img src={photo} alt="" className="h-full w-full object-cover" onError={() => setMissing(photo)} />
+      ) : (
+        emoji
+      )}
     </span>
   );
 }

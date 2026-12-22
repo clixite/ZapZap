@@ -99,6 +99,12 @@ export const config = {
    */
   asyncRoomIdleMs: num('ASYNC_ROOM_IDLE_MS', 7 * 24 * 60 * 60_000),
 
+  /**
+   * Un compte invité qui n'a jamais joué est oublié après ce nombre de jours
+   * sans visite. Zéro : on les garde tous. Voir db/guestPurge.ts.
+   */
+  guestRetentionDays: num('GUEST_RETENTION_DAYS', 180),
+
   /*
    * Envoi d'e-mails (liens magiques). Tout est facultatif : sans fournisseur,
    * les comptes e-mail sont simplement désactivés et le reste du jeu vit sa

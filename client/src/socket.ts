@@ -61,7 +61,8 @@ export function request<T>(event: keyof ClientToServerEvents, payload?: unknown,
       timeoutMs,
     );
 
-    if (payload === undefined) (current as unknown as { emit: Function }).emit(event, done);
-    else (current as unknown as { emit: Function }).emit(event, payload, done);
+    const raw = current as unknown as { emit: (event: string, ...args: unknown[]) => void };
+    if (payload === undefined) raw.emit(event, done);
+    else raw.emit(event, payload, done);
   });
 }

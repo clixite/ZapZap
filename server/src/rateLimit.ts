@@ -1,3 +1,5 @@
+import { isIPv6 } from 'node:net';
+
 /**
  * Limitation de débit, en mémoire.
  *
@@ -59,5 +61,59 @@ export class RateLimiter {
   /** Nombre de seaux suivis — pour les tests. */
   size(): number {
     return this.buckets.size;
+  }
+}
+
+/**
+ * La clé sous laquelle compter un visiteur.
+ *
+ * En IPv6, un abonné ne reçoit pas une adresse mais un réseau entier (/64), et
+ * son téléphone en change de lui-même tous les jours : compter par adresse
+ * complète reviendrait à ne pas compter. On garde donc les quatre premiers
+ * groupes. Une IPv4 présentée en IPv6 (`::ffff:192.0.2.1`) redevient elle-même,
+ * sinon toutes les IPv4 du monde partageraient un seul seau.
+ */
+export function addressKey(ip: string | undefined): string {
+  if (!ip) return 'inconnue';
+  const mapped = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/i.exec(ip);
+  if (mapped) return mapped[1]!;
+  if (!isIPv6(ip)) return ip;
+  const [head = '', tail] = ip.split('::');
+  const left = head ? head.split(':') : [];
+  const right = tail ? tail.split(':') : [];
+  const zeros = tail === undefined ? 0 : Math.max(0, 8 - left.length - right.length);
+  const network = [...left, ...new Array<string>(zeros).fill('0'), ...right].slice(0, 4);
+  return `${network.map((group) => parseInt(group, 16).toString(16)).join(':')}::/64`;
+}
+
+/** Deux fois la cible : cinq mille joueurs qui arrivent ensemble, avec de la marge. */
+export const GUEST_BURST = 10_000;
+/** Ensuite, cent vingt comptes par minute, toutes adresses confondues. */
+export const GUESTS_PER_MINUTE = 120;
+
+/**
+ * La création de comptes : un plafond par adresse, un autre pour tout le monde.
+ *
+ * **Par adresse** : 30 d'un coup, puis un toutes les vingt secondes. Une adresse
+ * n'est pas une personne : derrière la box d'un café, d'une école ou d'une
+ * famille, tout le monde partage la même. Dix d'un coup — la valeur d'origine —
+ * refusait le compte au onzième joueur d'une soirée, sans dire pourquoi. Trente
+ * laisse passer une tablée entière et arrête toujours net une boucle.
+ *
+ * **Pour tout le monde** : ce que le premier ne borne pas, c'est le nombre
+ * d'adresses. Chaque compte est une ligne en base ; à 120 par minute, 172 800
+ * par jour, elle ne peut pas croître plus vite que le ménage quotidien ne la
+ * vide (voir db/guestPurge.ts). Ceux qui ont déjà un compte ne passent pas ici :
+ * plafond atteint, ils jouent comme si de rien n'était.
+ */
+export class GuestQuota {
+  private perAddress = new RateLimiter(30, 1 / 20);
+  private global = new RateLimiter(GUEST_BURST, GUESTS_PER_MINUTE / 60);
+
+  /** Ce qui bloque la création, ou `null` si elle passe. */
+  blockedBy(ip: string | undefined, now = Date.now()): 'adresse' | 'plafond' | null {
+    // L'adresse d'abord : un appel qu'elle refuse ne prend rien aux autres.
+    if (!this.perAddress.allow(addressKey(ip), now)) return 'adresse';
+    return this.global.allow('tous', now) ? null : 'plafond';
   }
 }

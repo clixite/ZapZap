@@ -501,6 +501,7 @@ export const nl: Messages = {
     RATE_LIMITED: 'Rustig aan! Probeer het zo weer.',
     INVALID_TOKEN: 'Sessie verlopen, herlaad de pagina.',
     INVALID_PAYLOAD: 'Ongeldige aanvraag.',
+    INTERNAL: 'Er ging iets mis aan onze kant. Probeer het opnieuw.',
     OFFLINE: 'Geen verbinding met de server.',
     TIMEOUT: 'De server antwoordt niet.',
     TOO_MANY_ACCOUNTS: 'Er zijn net veel accounts aangemaakt vanaf jouw verbinding. Probeer over een minuut opnieuw.',
