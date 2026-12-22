@@ -12,6 +12,8 @@ export const pt: Messages = {
     inLobby: 'Na sala',
     roundOver: 'Ronda terminada',
     paused: 'Em pausa — joga um robô',
+    expelled: (code) => `Mesa ${code}: foi excluído, mais de 24 horas sem jogar.`,
+    endedByExpulsion: (code, pseudo) => `Mesa ${code}: jogo terminado, ${pseudo} foi excluído por ausência.`,
     gameLine: (round, players, score) => `Ronda ${round} · ${players} jogadores · ${score}/100 pts`,
     playNow: 'Jogar agora',
     playNowDetail: 'Sentamo-lo numa mesa aberta. Se não houver, abrimos uma e os outros juntam-se a si.',
@@ -62,6 +64,7 @@ export const pt: Messages = {
     pace: 'Ritmo',
     live: 'Ao vivo',
     async: 'Cada um a seu tempo',
+    asyncRule: 'Cada um tem 24 horas para jogar. Passado esse prazo, é excluído do jogo; em pausa, um robô joga por ele.',
     zapAt: 'Anuncia-se com',
     points: (n) => `${n} pontos`,
     runs: 'Sequências',
@@ -132,10 +135,13 @@ export const pt: Messages = {
     mute: 'Cortar o som',
     unmute: 'Ligar o som',
     secondsLeft: (n) => `${n} s antes de a vez se jogar sozinha`,
+    playBefore: (when) => `Jogue antes de ${when} ou será excluído`,
+    hasUntil: (pseudo, when) => `${pseudo} tem até ${when} para jogar`,
     dealer: 'Quem dá',
     paused: 'PAUSA',
     eliminated: 'fora',
     left: 'saiu',
+    expelled: 'excluído',
     deletedPlayer: 'Conta apagada',
     pt: (n) => `${n} pts`,
     seatSummary: (pseudo, cards, score) =>
@@ -147,6 +153,7 @@ export const pt: Messages = {
     itsTheirTurn: ', é a vez dele',
     isPaused: ', em pausa, um robô joga por ele',
     hasLeft: ', saiu do jogo',
+    wasExpelled: ', excluído por ausência',
     isEliminated: ', fora',
   },
 
@@ -292,6 +299,7 @@ export const pt: Messages = {
     you: 'tu',
     points: (n) => `${n} pt`,
     outSuffix: ' · eliminado',
+    expelledSuffix: ' · excluído por ausência',
   },
 
   passed: {
@@ -315,6 +323,7 @@ export const pt: Messages = {
   feed: {
     joined: (pseudo) => `${pseudo} senta-se à mesa`,
     leftTable: (pseudo) => `${pseudo} deixa a mesa`,
+    expelled: (pseudo) => `${pseudo} é excluído por ausência`,
     youDeal: (n) => `Você dá ${n} cartas`,
     deals: (pseudo, n) => `${pseudo} dá ${n} cartas`,
     plays: (pseudo, cards) => `${pseudo} baixa ${cards}`,
@@ -523,6 +532,7 @@ export const pt: Messages = {
     ILLEGAL_VARIANT: 'Definição inválida.',
     ROOM_NOT_FOUND: 'Este jogo não existe, ou já acabou.',
     GAME_ALREADY_STARTED: 'O jogo já começou.',
+    EXPELLED: 'Foi excluído deste jogo: mais de 24 horas sem jogar.',
     ALREADY_IN_ROOM: 'Já está numa mesa.',
     NOT_IN_ROOM: 'Não está em nenhuma mesa.',
     NO_OPEN_TABLE: 'Nenhuma mesa aberta de momento.',

@@ -54,7 +54,7 @@ async function seated(phase = 'playing') {
 }
 
 describe('au retour, la table n’existe plus', () => {
-  it.each(['ROOM_NOT_FOUND', 'GAME_ALREADY_STARTED'] as const)('%s : on la quitte en disant pourquoi', async (code) => {
+  it.each(['ROOM_NOT_FOUND', 'GAME_ALREADY_STARTED', 'EXPELLED'] as const)('%s : on la quitte en disant pourquoi', async (code) => {
     const { game, comeBack, errorText } = await seated();
     await comeBack(refusal(code));
     expect(game.getState()).toMatchObject({ serverView: null, wantedCode: null, denied: 'ABCD', error: errorText(code) });
@@ -137,6 +137,33 @@ describe('une demande sans réponse, à une table qui avance', () => {
   });
   it('la pause non plus ne se suppose pas', async () => {
     expect(await unanswered('game:away', at(6))).toBe(false);
+  });
+});
+
+/**
+ * Un coup peut arriver bien après avoir été annoncé perdu. Il dit donc à quelle
+ * table et à quel moment il s'adressait, et le serveur l'écarte s'il est en retard.
+ */
+describe('un coup dit à quel moment il s’adresse', () => {
+  const at = (phase: string) =>
+    ({ ...view(phase), roundIndex: 2, round: { turnsPlayed: 7, currentSeat: 0, turnStep: 'draw' } }) as unknown as GameView;
+
+  it.each([
+    ['game:draw', 'playing', { source: 'stock' }, 'draw'],
+    ['game:zap', 'playing', undefined, 'draw'],
+    ['game:deal', 'dealing', { handSize: 5 }, 'deal'],
+  ] as const)('%s', async (event, phase, payload, step) => {
+    const { game, socket } = await seated();
+    socket.receive('game:view', at(phase));
+    void game.getState().play(event, payload, null);
+    expect(socket.sent[0].payload).toEqual({ ...payload, code: 'ABCD', turn: { round: 2, turnsPlayed: 7, step } });
+  });
+
+  it('les autres demandes ne changent pas', async () => {
+    const { game, socket } = await seated();
+    socket.receive('game:view', at('playing'));
+    void game.getState().send('game:away', { away: true });
+    expect(socket.sent[0].payload).toEqual({ away: true });
   });
 });
 

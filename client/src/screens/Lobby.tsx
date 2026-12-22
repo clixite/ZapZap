@@ -169,6 +169,7 @@ export function Lobby() {
             ]}
             onChange={(v) => void send('room:setPace', { pace: v })}
           />
+          {view.pace === 'async' && <p className="px-3 text-xs text-paper-300">{t.lobby.asyncRule}</p>}
           <Choice
             label={t.lobby.zapAt}
             value={String(view.variants.zapThreshold)}
@@ -236,7 +237,11 @@ export function Lobby() {
             {enough ? t.lobby.start : t.lobby.needPlayers(MIN_PLAYERS)}
           </button>
         ) : (
-          <p className="text-center text-sm text-paper-300">{t.lobby.waitingHost}</p>
+          <>
+            {/* L'invité ne voit pas les réglages, mais la règle vaut pour lui. */}
+            {view.pace === 'async' && <p className="text-center text-xs text-paper-300">{t.lobby.asyncRule}</p>}
+            <p className="text-center text-sm text-paper-300">{t.lobby.waitingHost}</p>
+          </>
         )}
         <button
           type="button"

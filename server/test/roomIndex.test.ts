@@ -51,8 +51,8 @@ const inside = (manager: RoomManager) => manager as unknown as { rooms: Map<stri
 const allRooms = (manager: RoomManager) => inside(manager).rooms;
 
 function scanRoomOf(manager: RoomManager, userId: string): Room | undefined {
-  for (const room of allRooms(manager).values()) if (room.isMember(userId)) return room;
-  return undefined;
+  const mine = [...allRooms(manager).values()].filter((room) => room.isMember(userId));
+  return mine.find((room) => room.state.phase !== 'game-over') ?? mine[0];
 }
 
 function scanGames(manager: RoomManager, userId: string): string[] {
