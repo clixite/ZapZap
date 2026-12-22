@@ -158,7 +158,8 @@ export function PassedCards({ view, onClose }: { view: GameView; onClose: () => 
                         {Array.from({ length: COPIES_PER_RANK }, (_, i) => (
                           <span
                             key={i}
-                            className={`block h-1.5 w-1.5 rounded-full ${
+                            data-left={i < left}
+                            className={`zz-pip block h-1.5 w-1.5 rounded-full ${
                               i < left ? 'bg-volt-400' : 'bg-storm-600'
                             }`}
                           />

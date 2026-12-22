@@ -53,7 +53,7 @@ export function GameOver() {
   if (!view) {
     return (
       <Centered>
-        <button type="button" onClick={() => navigate('/')} className="underline underline-offset-4">
+        <button type="button" onClick={() => navigate('/')} className="min-h-11 px-2 underline underline-offset-4">
           {t.gameOver.home}
         </button>
       </Centered>

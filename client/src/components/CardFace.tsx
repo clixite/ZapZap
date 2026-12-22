@@ -252,7 +252,15 @@ export function CardFace({ card, width, selected, dimmed, muted, onClick, label,
   const style = {
     width,
     height,
-    boxShadow: selected ? 'var(--shadow-card-lifted)' : 'var(--shadow-card)',
+    // Le liseré n'est pas une bordure de la carte : il l'entoure, pour qu'une
+    // carte choisie se repère dans un éventail serré sans changer de gabarit.
+    // En ombre, et non en contour : le contour est au focus, sinon le même cyan
+    // disait les deux et l'on ne savait plus sur quelle carte on était.
+    boxShadow: [
+      ...(selected ? ['0 0 0 1px var(--color-storm-900)', '0 0 0 3.5px var(--color-volt-400)'] : []),
+      'var(--zz-focus-ink, 0 0 transparent)',
+      selected ? 'var(--shadow-card-lifted)' : 'var(--shadow-card)',
+    ].join(', '),
     /*
      * Éteinte veut dire « pas mariable avec ta sélection », pas « morte ».
      *
@@ -272,16 +280,13 @@ export function CardFace({ card, width, selected, dimmed, muted, onClick, label,
      */
     opacity: dimmed ? 0.8 : 1,
     filter: dimmed ? 'saturate(0.2)' : undefined,
-    // Le liseré n'est pas une bordure de la carte : il l'entoure, pour qu'une
-    // carte choisie se repère dans un éventail serré sans changer de gabarit.
-    outline: selected ? '2.5px solid var(--color-volt-400)' : undefined,
-    outlineOffset: 1,
   } as const;
 
   if (!onClick) {
     return (
       <span
         data-card={cardId(card)}
+        data-dimmed={dimmed || undefined}
         /*
          * `role="img"` n'est pas décoratif : sans lui, ce `span` a le rôle
          * `generic`, sur lequel la spécification ARIA **interdit** `aria-label`
@@ -304,6 +309,7 @@ export function CardFace({ card, width, selected, dimmed, muted, onClick, label,
     <button
       type="button"
       data-card={cardId(card)}
+      data-dimmed={dimmed || undefined}
       onClick={onClick}
       disabled={disabled}
       tabIndex={tabIndex}

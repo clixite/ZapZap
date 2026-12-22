@@ -538,7 +538,7 @@ export function Table() {
               // Plein largeur et ambre vif : le bandeau est déjà maximalement
               // visible, une pulsation par-dessus n'ajoutait qu'un signal de plus
               // à un écran qui en comptait déjà cinq.
-              className="flex min-h-9 w-full items-center justify-center gap-2 rounded-t-2xl bg-flash-400 px-3 py-1.5 text-sm font-bold text-storm-950"
+              className="flex min-h-11 w-full items-center justify-center gap-2 rounded-t-2xl bg-flash-400 px-3 py-1.5 text-sm font-bold text-storm-950"
             >
               {t.table.pausedBanner} · <span className="underline">{t.table.resume}</span>
             </button>

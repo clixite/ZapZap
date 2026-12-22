@@ -70,7 +70,7 @@ export function Profile({ back }: { back?: React.ReactNode }) {
   if (!user) {
     return (
       <div className="flex h-full items-center justify-center px-6 text-center text-paper-300">
-        <Link to="/" className="underline underline-offset-4">
+        <Link to="/" className="flex min-h-11 items-center px-2 underline underline-offset-4">
           {t.history.home}
         </Link>
       </div>

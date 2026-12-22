@@ -405,7 +405,7 @@ export function Lobby() {
       <footer className="shrink-0 border-t border-storm-700 bg-storm-950/80 sm:border-transparent sm:bg-transparent sm:pb-6">
         <div className="mx-auto flex w-full max-w-md flex-col gap-2 px-5 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
           {error && (
-            <p role="alert" className="rounded-xl bg-danger/20 px-4 py-2 text-sm text-danger">
+            <p role="alert" className="rounded-xl bg-danger/20 px-4 py-2 text-sm text-paper-50">
               {error}
             </p>
           )}

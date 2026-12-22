@@ -115,3 +115,12 @@ describe('la main, au clavier', () => {
     expect(tabbable(fan.output())).toEqual([order[0]]);
   });
 });
+
+describe('une carte choisie', () => {
+  it('laisse le contour au focus : on voit où l’on est, même dessus', () => {
+    const face = mount(CardFace, { card: hand[0], width: 60, selected: true, onClick: () => {} });
+    const style = (face.output() as { props: { style: Record<string, unknown> } }).props.style;
+    expect(style.outline).toBeUndefined();
+    expect(style.boxShadow).toContain('--color-volt-400');
+  });
+});

@@ -49,7 +49,7 @@ export function History() {
   if (!user) {
     return (
       <Centered>
-        <Link to="/" className="underline underline-offset-4">
+        <Link to="/" className="flex min-h-11 items-center px-2 underline underline-offset-4">
           {t.history.home}
         </Link>
       </Centered>
