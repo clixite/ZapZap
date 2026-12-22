@@ -4,7 +4,7 @@ import { isBotId, mulberry32, type ActiveGame, type OpenTable } from '@zapzap/sh
 import { openDatabase, type Db } from '../src/db/db';
 import { Room } from '../src/rooms/Room';
 import type { RoomIndex } from '../src/rooms/RoomIndex';
-import { RoomManager } from '../src/rooms/RoomManager';
+import { OPEN_TABLES_SHOWN, RoomManager } from '../src/rooms/RoomManager';
 
 /**
  * L'index des salons ne ment jamais.
@@ -217,7 +217,7 @@ function playOut(seed: number, steps: number): Record<string, number> {
     };
     const truth = {
       players: USERS.map((user) => [scanRoomOf(manager, user)?.code, ...scanGames(manager, user)]),
-      open: scanOpen(manager),
+      open: scanOpen(manager).slice(0, OPEN_TABLES_SHOWN),
       // Et rien ne reste derrière : ni place d'un joueur parti, ni salon fermé.
       size: {
         rooms: allRooms(manager).size,

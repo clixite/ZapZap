@@ -18,6 +18,15 @@ interface SavedRow {
 
 type HostInfo = Pick<Player, 'id' | 'pseudo' | 'avatar'> & { photo?: string | null };
 
+/**
+ * Tables ouvertes proposées à l'accueil.
+ *
+ * La liste est au bas de l'écran et se redemande toutes les cinq secondes : au-
+ * delà d'une dizaine personne ne la lit, et cinq mille tables faisaient une
+ * réponse d'un mégaoctet. Qui veut simplement jouer a « partie rapide ».
+ */
+export const OPEN_TABLES_SHOWN = 10;
+
 /** Plus une table de libre. Les gestionnaires en font un refus lisible, pas une panne. */
 export class ServerFullError extends Error {}
 
@@ -384,22 +393,29 @@ export class RoomManager {
   /* Tables publiques                                                  */
   /* ---------------------------------------------------------------- */
 
+  /** La plus remplie d'abord : on complète une table plutôt que d'en semer. */
+  private openRooms(): Room[] {
+    return this.index
+      .openRooms()
+      .sort(({ state: a }, { state: b }) => b.players.length - a.players.length || a.createdAt - b.createdAt);
+  }
+
   openTables(): OpenTable[] {
-    const tables = this.index.openRooms().map(({ state }): OpenTable => {
-      const host = state.players.find((p) => p.id === state.hostId);
-      return {
-        code: state.code,
-        hostPseudo: host?.pseudo ?? '?',
-        hostAvatar: host?.avatar ?? '⚡',
-        playersCount: state.players.length,
-        maxPlayers: state.maxPlayers,
-        variants: state.variants,
-        pace: state.pace,
-        createdAt: state.createdAt,
-      };
-    });
-    // La plus remplie d'abord : on complète une table plutôt que d'en semer.
-    return tables.sort((a, b) => b.playersCount - a.playersCount || a.createdAt - b.createdAt);
+    return this.openRooms()
+      .slice(0, OPEN_TABLES_SHOWN)
+      .map(({ state }) => {
+        const host = state.players.find((p) => p.id === state.hostId);
+        return {
+          code: state.code,
+          hostPseudo: host?.pseudo ?? '?',
+          hostAvatar: host?.avatar ?? '⚡',
+          playersCount: state.players.length,
+          maxPlayers: state.maxPlayers,
+          variants: state.variants,
+          pace: state.pace,
+          createdAt: state.createdAt,
+        };
+      });
   }
 
   /**
@@ -410,9 +426,8 @@ export class RoomManager {
    * ouvriraient dix tables d'un joueur et personne ne jouerait.
    */
   quickMatch(user: HostInfo): { room: Room; created: boolean } {
-    for (const table of this.openTables()) {
-      const room = this.rooms.get(table.code);
-      if (!room || room.isMember(user.id)) continue;
+    for (const room of this.openRooms()) {
+      if (room.isMember(user.id)) continue;
       const result = room.apply({ type: 'ADD_PLAYER', player: user });
       if (result.ok) return { room, created: false };
     }

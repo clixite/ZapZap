@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { OpenTable } from '@zapzap/shared';
 import { config } from '../src/config';
+import { OPEN_TABLES_SHOWN } from '../src/rooms/RoomManager';
 import { FAST, ok, startBench, until, type Bench, type BenchPlayer } from './helpers/bench';
 
 /**
@@ -50,6 +51,39 @@ describe('une table n’est proposée que si quelqu’un y est', () => {
     expect(created).toBe(true);
     // Le salon n'est pas perdu pour autant : son hôte le retrouve.
     expect(bench.room(code).state.players.map((p) => p.id)).toEqual([alice.id]);
+  });
+});
+
+describe('la liste des tables ouvertes', () => {
+  /** Assoit des joueurs sans leur ouvrir de connexion : seule la liste est en cause. */
+  function table(name: string, guests: number): string {
+    const profile = (id: string) => ({ id: `u_${id}`, pseudo: id, avatar: '⚡' });
+    const room = bench.rooms.create(profile(name));
+    room.apply({ type: 'SET_VISIBILITY', playerId: `u_${name}`, visibility: 'public' });
+    for (let i = 0; i < guests; i++) room.apply({ type: 'ADD_PLAYER', player: profile(`${name}_${i}`) });
+    return room.code;
+  }
+
+  it('se borne à ce qu’un écran montre, les plus remplies d’abord', async () => {
+    const lonely = Array.from({ length: 30 }, (_, i) => table(`seul${i}`, 0));
+    const trio = table('trio', 2);
+    const duo = table('duo', 1);
+
+    const tables = await openTo(await bench.player('visiteur'));
+    expect(tables).toHaveLength(OPEN_TABLES_SHOWN);
+    expect(tables.map((t) => t.code)).toEqual([trio, duo, ...lonely.slice(0, OPEN_TABLES_SHOWN - 2)]);
+  });
+
+  it('« partie rapide » cherche au-delà de ce qui est montré', async () => {
+    const visitor = await bench.player('visiteur');
+    // Déjà assis à toutes les tables de la liste, il reste celle d'après.
+    for (let i = 0; i < OPEN_TABLES_SHOWN; i++) {
+      const room = bench.room(table(`t${i}`, 1));
+      room.apply({ type: 'ADD_PLAYER', player: { id: visitor.id, pseudo: 'visiteur', avatar: '⚡' } });
+    }
+    const last = table('libre', 0);
+    const { room, created } = bench.rooms.quickMatch({ id: visitor.id, pseudo: 'visiteur', avatar: '⚡' });
+    expect({ code: room.code, created }).toEqual({ code: last, created: false });
   });
 });
 
