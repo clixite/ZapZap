@@ -267,7 +267,8 @@ describe('« chacun son heure », sans jouer pendant 24 heures', () => {
       await open(['bob']);
       await gone(alice, bob);
       const over = start + LIMIT + MINUTE;
-      for (const later of [0, MINUTE, 3 * 24 * HOUR]) bench.rooms.sweep(over + later);
+      // La fin est datée d'aujourd'hui, le balayage de demain : trois jours en tout, moins un peu.
+      for (const later of [0, MINUTE, 47 * HOUR]) bench.rooms.sweep(over + later);
       bench.restart();
       const back = await bench.player('alice');
       expect(refusal(await back.emit('room:join', { code }))).toBe('EXPELLED');
@@ -279,7 +280,7 @@ describe('« chacun son heure », sans jouer pendant 24 heures', () => {
 
       other.leave();
       await until(() => room().connectedCount() === 0);
-      bench.rooms.sweep(Date.now() + 8 * 24 * HOUR);
+      bench.rooms.sweep(Date.now() + 4 * 24 * HOUR);
       expect(bench.rooms.get(code)).toBeUndefined();
     });
   });

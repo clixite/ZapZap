@@ -34,6 +34,11 @@ export interface RoomCallbacks {
    * asynchrone, vers un humain sans onglet ouvert.
    */
   onTurnAwaited?: (room: Room, playerId: string) => void;
+  /**
+   * Il va être exclu, et n'a pas la table sous les yeux. Rend vrai une fois
+   * qu'il n'y a plus à le redire ; faux, la table redemandera.
+   */
+  onExpulsionNear?: (room: Room, playerId: string, leftMs: number) => Promise<boolean>;
 }
 
 export interface RoomOptions {
@@ -77,6 +82,11 @@ const STALLED_AFTER_MS = 3 * 60_000;
  */
 const LAST_CALL_MS = 10 * 60_000;
 
+/** On prévient celui qu'on attend quand il ne lui reste plus que ce temps-là. */
+const WARN_BEFORE_MS = 4 * 60 * 60_000;
+/** … mais pas s'il reste trop peu pour revenir : ce serait annoncer un fait accompli. */
+const WARN_AT_LEAST_MS = 15 * 60_000;
+
 /** Plafond de l'attente entre deux essais d'un coup automatique qui ne passe pas. */
 const AUTOPLAY_RETRY_MAX_MS = 60_000;
 
@@ -98,6 +108,8 @@ interface Awaiting {
   since: number;
   /** Le dernier délai déjà accordé à un joueur présent. Voir `LAST_CALL_MS`. */
   lastCall?: number;
+  /** On l'a prévenu qu'il allait être exclu. Voir `warnOverdue`. */
+  warned?: boolean;
 }
 
 /** Un coup que la table doit jouer d'elle-même : lequel, quand, et comment. */
@@ -572,6 +584,33 @@ export class Room {
       // Le balayage continue : une table malade ne prive pas les autres.
       console.error(`[room ${this.code}] attente dépassée, rien n’a pu être fait`, error);
     }
+  }
+
+  /**
+   * Prévient celui qu'on attend, avant qu'il ne soit trop tard.
+   *
+   * Une fois par attente, et c'est noté avec la partie — mais seulement quand le
+   * message est parti : tant qu'il ne l'est pas, le balayage suivant réessaie.
+   * Un autre appel qui vient de sonner, une panne du service ou un redémarrage
+   * ne font donc que le retarder.
+   *
+   * Rend vrai si un envoi a été demandé, pour que le balayage les compte.
+   */
+  warnOverdue(now = Date.now()): boolean {
+    const { awaiting } = this.state;
+    const deadline = this.waitDeadline();
+    const pending = this.pendingPlayer();
+    if (this.disposed || !awaiting || awaiting.warned || deadline === null || !pending) return false;
+    const leftMs = deadline - now;
+    if (leftMs > WARN_BEFORE_MS || leftMs < WARN_AT_LEAST_MS || this.sockets.has(pending.id)) return false;
+
+    void this.callbacks.onExpulsionNear?.(this, pending.id, leftMs).then((settled) => {
+      // Il a pu jouer pendant l'envoi : ce n'est alors plus cette attente-là.
+      if (!settled || this.disposed || this.state.awaiting?.key !== awaiting.key) return;
+      this.state.awaiting.warned = true;
+      this.callbacks.onChanged?.(this);
+    });
+    return true;
   }
 
   /**

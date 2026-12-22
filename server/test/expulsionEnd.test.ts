@@ -9,7 +9,7 @@ import { PushService } from '../src/push/push';
 import { notifyGameOver } from '../src/rooms/gameOverNotice';
 import { recordGameOver } from '../src/rooms/recordGameOver';
 import type { Room } from '../src/rooms/Room';
-import { RoomManager } from '../src/rooms/RoomManager';
+import { EXPULSION_KEPT_MS, RoomManager } from '../src/rooms/RoomManager';
 import { bringToScoring, giveTurnTo } from './helpers/bench';
 
 /**
@@ -138,5 +138,51 @@ describe('une partie finie par une exclusion', () => {
     rooms.forgetPlayer('u_alice');
     expect(rooms.expulsionsOf('u_bob')).toEqual([{ code: room.code, pseudo: '—', deleted: true }]);
     expect(rooms.expulsionsOf('u_alice')).toEqual([]);
+  });
+});
+
+describe('la place qu’elle occupe', () => {
+  const MINUTE = 60_000;
+  /** Le temps passe comme en vrai : le balayage tourne chaque minute. */
+  const pass = (ms: number) => vi.advanceTimersByTimeAsync(ms);
+  const stays = async (room: Room) => {
+    await pass(EXPULSION_KEPT_MS - 5 * MINUTE);
+    expect(rooms.get(room.code)).toBeDefined();
+    await pass(10 * MINUTE);
+    expect(rooms.get(room.code)).toBeUndefined();
+  };
+  /** Alice et trois robots : sans elle, plus personne ne fait finir la partie. */
+  const withBots = () => {
+    const room = rooms.create(player('alice'));
+    for (let i = 0; i < 3; i++) room.addBot();
+    room.apply({ type: 'SET_PACE', playerId: 'u_alice', pace: 'async' });
+    room.apply({ type: 'START_GAME', playerId: 'u_alice' });
+    giveTurnTo(room, 'u_alice');
+    room.apply({ type: 'SET_CONNECTED', playerId: 'u_alice', connected: false });
+    return room;
+  };
+
+  it('est rendue après trois jours, le temps que chacun l’apprenne', async () => {
+    const room = game(['bob']);
+    await pass(LIMIT + 2 * MINUTE);
+    expect(room.state.phase).toBe('game-over');
+    await stays(room);
+  });
+
+  it('l’est aussi quand il ne reste que des robots, qui ne finiront jamais', async () => {
+    const room = withBots();
+    await pass(LIMIT + 2 * MINUTE);
+    expect(room.state.phase).not.toBe('game-over');
+    expect(rooms.expulsionsOf('u_alice')).toHaveLength(1);
+    await stays(room);
+  });
+
+  it('… et tout de suite si le dernier humain est parti de lui-même', async () => {
+    const room = withBots();
+    await pass(2 * MINUTE);
+    expect(rooms.get(room.code)).toBeDefined();
+    room.forfeit('u_alice');
+    await pass(2 * MINUTE);
+    expect(rooms.get(room.code)).toBeUndefined();
   });
 });
