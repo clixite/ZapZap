@@ -262,6 +262,12 @@ async function tableWithBots(pseudo, bots = 2) {
   return { player, code: await openTable(player.page, bots) };
 }
 
+/** Passe la table en « chacun son heure » : le réglage attend derrière la ligne qui résume les règles. */
+async function chooseOwnPace(page) {
+  await page.getByRole('button', { name: /Annonce à 5 points/ }).click();
+  await page.getByRole('radio', { name: 'Chacun son heure', exact: true }).click();
+}
+
 /**
  * Deux joueurs, aucun robot, aucun minuteur : la table attend, et ne fait rien
  * tant qu'une des deux pages n'a pas joué.
@@ -276,7 +282,7 @@ async function tableForTwo(first, second) {
   const guest = await newPlayer(second);
   await guest.page.goto(`/j/${code}`);
   await host.page.getByText(second).first().waitFor({ timeout: SETUP_TIMEOUT });
-  await host.page.getByRole('radio', { name: 'Chacun son heure', exact: true }).click();
+  await chooseOwnPace(host.page);
   await host.page.getByRole('button', { name: 'Commencer' }).click();
   const players = [host, guest];
   for (const { page } of players) await page.waitForURL(/\/table\//, { timeout: SETUP_TIMEOUT });
@@ -1006,7 +1012,7 @@ story('chacun son heure : la règle et l’échéance', async () => {
 
   const rule = page.getByText(/24 heures pour jouer/);
   check((await rule.count()) === 0, 'en direct, le salon ne parle pas des 24 heures');
-  await page.getByRole('radio', { name: 'Chacun son heure', exact: true }).click();
+  await chooseOwnPace(page);
   check(await eventuallyVisible(rule), 'choisir « chacun son heure » affiche la règle des 24 heures');
 
   const guest = await newPlayer('Paul');
@@ -2020,7 +2026,11 @@ story('fin de partie et revanche', async () => {
         await host.page.waitForTimeout(50);
         continue;
       }
-      const hands = await host.page.locator('li', { hasText: /en main →/ }).count();
+      const rows = host.page.getByRole('row');
+      // Une main abattue, ce sont ses cartes, ou l'aveu qu'elle n'en a plus.
+      const hands =
+        (await rows.filter({ has: host.page.locator('[data-card]') }).count()) +
+        (await rows.filter({ hasText: 'Main vide' }).count());
       lastRecap = { hands, button: await next.innerText() };
       await capture(host.page, 'decompte');
       await next.click();
