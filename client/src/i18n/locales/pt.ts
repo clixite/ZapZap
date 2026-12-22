@@ -572,6 +572,16 @@ export const pt: Messages = {
     replace: (name) => `Substituir por ${name}`,
   },
 
+  devices: {
+    explain:
+      'A sua conta ficará aberta aqui e será fechada em todos os outros sítios. Para a voltar a abrir noutro dispositivo ou na aplicação instalada, será preciso um novo código.',
+    signOut: 'Terminar sessão nos outros dispositivos',
+    done: 'Feito: a sua conta agora só está aberta aqui.',
+    away:
+      'A sua sessão neste dispositivo foi terminada a partir de outro. Para recuperar a conta, mostre um código onde ela ainda esteja aberta e depois toque em “Já tenho uma conta”.',
+    awayMail: 'Ou escolha um nome e depois peça, no seu perfil, uma ligação para o seu endereço de e-mail.',
+  },
+
   verify: {
     checking: 'A verificar a ligação…',
     invalid: 'Ligação inválida ou expirada',

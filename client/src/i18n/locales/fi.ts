@@ -572,6 +572,16 @@ export const fi: Messages = {
     replace: (name) => `Vaihda tiliin ${name}`,
   },
 
+  devices: {
+    explain:
+      'Tilisi jää auki tänne ja sulkeutuu kaikkialla muualla. Sen avaamiseen toisella laitteella tai asennetussa sovelluksessa tarvitaan sitten uusi koodi.',
+    signOut: 'Kirjaa muut laitteet ulos',
+    done: 'Valmis: tilisi on nyt auki vain täällä.',
+    away:
+      'Tilisi kirjattiin ulos tältä laitteelta toisella laitteella. Saat sen takaisin, kun näytät koodin siellä, missä tili on yhä auki, ja napautat sitten ”Minulla on jo tili”.',
+    awayMail: 'Tai valitse nimi ja pyydä sitten profiilissasi linkki sähköpostiosoitteeseesi.',
+  },
+
   verify: {
     checking: 'Tarkistetaan linkkiä…',
     invalid: 'Virheellinen tai vanhentunut linkki',

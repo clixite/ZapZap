@@ -573,6 +573,16 @@ export const nl: Messages = {
     replace: (name) => `Vervangen door ${name}`,
   },
 
+  devices: {
+    explain:
+      'Je account blijft dan hier open en wordt overal elders gesloten. Om het weer te openen op een ander toestel of in de geïnstalleerde app heb je een nieuwe code nodig.',
+    signOut: 'Andere toestellen afmelden',
+    done: 'Klaar: je account staat nu alleen nog hier open.',
+    away:
+      'Je account is op dit toestel afgemeld vanaf een ander toestel. Om het terug te krijgen, toon je een code waar het nog open staat en tik je daarna op “Ik heb al een account”.',
+    awayMail: 'Of kies een naam en vraag daarna in je profiel een link naar je e-mailadres aan.',
+  },
+
   verify: {
     checking: 'Link controleren…',
     invalid: 'Ongeldige of verlopen link',

@@ -570,6 +570,16 @@ export const sv: Messages = {
     replace: (name) => `Byt till ${name}`,
   },
 
+  devices: {
+    explain:
+      'Då förblir ditt konto öppet här och stängs överallt annars. För att öppna det igen på en annan enhet eller i den installerade appen behövs en ny kod.',
+    signOut: 'Logga ut andra enheter',
+    done: 'Klart: ditt konto är nu bara öppet här.',
+    away:
+      'Ditt konto loggades ut på den här enheten från en annan enhet. För att få tillbaka det visar du en kod där det fortfarande är öppet och trycker sedan på ”Jag har redan ett konto”.',
+    awayMail: 'Eller välj ett namn och be sedan i din profil om en länk till din e-postadress.',
+  },
+
   verify: {
     checking: 'Kontrollerar länken…',
     invalid: 'Ogiltig eller utgången länk',

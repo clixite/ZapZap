@@ -649,6 +649,16 @@ export const fr = {
     replace: (name: string) => `Remplacer par ${name}`,
   },
 
+  devices: {
+    explain:
+      'Votre compte restera ouvert ici et se fermera partout ailleurs. Pour le rouvrir sur un autre appareil ou dans l’application installée, il faudra un nouveau code.',
+    signOut: 'Déconnecter les autres appareils',
+    done: 'C’est fait\u00a0: votre compte n’est plus ouvert qu’ici.',
+    away:
+      'Votre compte a été déconnecté de cet appareil, à partir d’un autre. Pour le retrouver, affichez un code là où il est resté ouvert, puis touchez «\u00a0J’ai déjà un compte\u00a0».',
+    awayMail: 'Ou choisissez un nom, puis demandez dans votre profil un lien à votre adresse e-mail.',
+  },
+
   /* Vérification du lien magique ------------------------------------ */
   verify: {
     checking: 'Vérification du lien…',

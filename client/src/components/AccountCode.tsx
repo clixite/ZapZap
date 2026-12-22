@@ -8,10 +8,10 @@ import { errorText, type ErrorKey } from '../i18n/errors';
 import { useSession } from '../store/session';
 import { CodeForm } from './CodeForm';
 import { CodeUsed } from './CodeUsed';
+import { focusOnce } from './focusOnce';
+import { SignOutOthers } from './SignOutOthers';
 
 const linkClass = 'min-h-11 text-sm text-paper-300 underline underline-offset-2';
-/** Le bouton touché vient de disparaître : le focus passe à ce qui le remplace, et le code se lit. */
-const focusOnce = (node: HTMLElement | null) => node?.focus();
 const failure = (cause: unknown): ErrorKey => (cause instanceof ApiFailure ? cause.code : 'INTERNAL');
 
 /**
@@ -59,9 +59,29 @@ export function AccountCode({ user, canMail }: { user: PublicUser; canMail: bool
           <button type="button" onClick={() => setTyping(true)} className={linkClass}>
             {t.accountCode.haveCode}
           </button>
+          <Others />
         </>
       )}
     </section>
+  );
+}
+
+/** Le chemin inverse : refermer ce que des codes ont ouvert. L'avis « un code a servi » le propose déjà. */
+function Others() {
+  const t = useT();
+  const used = useCodeWatch((s) => s.used);
+  const [done, setDone] = useState(false);
+  if (used) return null;
+  return (
+    <div className="flex flex-col gap-3 border-t border-storm-600 pt-4">
+      {done ? (
+        <p ref={focusOnce} tabIndex={-1} className="text-sm text-success">
+          {t.devices.done}
+        </p>
+      ) : (
+        <SignOutOthers onDone={() => setDone(true)} />
+      )}
+    </div>
   );
 }
 

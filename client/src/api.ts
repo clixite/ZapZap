@@ -14,6 +14,7 @@ import { isInstalled } from './install';
 const TOKEN_KEY = 'zapzap.token';
 const PROFILE_KEY = 'zapzap.profile';
 const HISTORY_CACHE_KEY = 'zapzap.history-cache';
+const SIGNED_OUT_KEY = 'zapzap.signed-out';
 const PROBE_KEY = 'zapzap.probe';
 
 /** Copie de travail : elle sert seule quand l'appareil refuse le stockage. */
@@ -79,6 +80,32 @@ export function clearToken(): void {
     localStorage.removeItem(PROFILE_KEY);
   } catch {
     /* rien à nettoyer */
+  }
+  forgetHistory();
+}
+
+/**
+ * Le joueur a déconnecté cet appareil depuis un autre : par où il peut revenir.
+ *
+ * Gardé jusqu'au prochain compte, pour l'expliquer encore après un rechargement.
+ * Ni nom ni adresse : cet appareil n'est peut-être plus entre ses mains.
+ */
+export type WayBack = 'code' | 'mail';
+
+export function storedSignedOut(): WayBack | null {
+  try {
+    return localStorage.getItem(SIGNED_OUT_KEY) as WayBack | null;
+  } catch {
+    return null;
+  }
+}
+
+export function storeSignedOut(way: WayBack | null): void {
+  try {
+    if (way) localStorage.setItem(SIGNED_OUT_KEY, way);
+    else localStorage.removeItem(SIGNED_OUT_KEY);
+  } catch {
+    /* sans mémoire, l'explication dure le temps de l'onglet */
   }
 }
 
@@ -146,7 +173,8 @@ function authHeaders(): Record<string, string> {
  */
 export type MeReply =
   | { kind: 'known'; user: PublicUser; stats: UserStats; token?: string }
-  | { kind: 'refused' }
+  /** `signedOut` : le compte existe, mais le joueur a déconnecté cet appareil. */
+  | { kind: 'refused'; signedOut: boolean }
   | { kind: 'unreachable' };
 
 /** Au-delà, une requête partie dans un tunnel ne reviendra pas : autant la relancer. */
@@ -185,8 +213,8 @@ async function ask(
  */
 export async function fetchMe(token: string): Promise<MeReply> {
   const reply = await ask('/api/me', { authorization: `Bearer ${token}` });
-  const body = reply?.body as { user?: PublicUser; stats: UserStats; token?: string; error?: string } | null | undefined;
-  if (reply?.status === 401 && body?.error === 'INVALID_TOKEN') return { kind: 'refused' };
+  const body = reply?.body as { user?: PublicUser; stats: UserStats; token?: string; error?: string; signedOut?: boolean } | null | undefined;
+  if (reply?.status === 401 && body?.error === 'INVALID_TOKEN') return { kind: 'refused', signedOut: body.signedOut === true };
   if (reply?.status === 200 && body?.user?.id) {
     return { kind: 'known', user: body.user, stats: body.stats, token: body.token };
   }
@@ -311,10 +339,7 @@ export async function uploadPhoto(photo: string | null): Promise<PublicUser | nu
 
 export async function deleteAccount(): Promise<boolean> {
   const res = await fetch('/api/me', { method: 'DELETE', headers: authHeaders() }).catch(() => null);
-  if (res?.ok) {
-    clearToken();
-    forgetHistory();
-  }
+  if (res?.ok) clearToken();
   return res?.ok ?? false;
 }
 
@@ -355,7 +380,7 @@ export async function requestMagicLink(email: string): Promise<string | null> {
 /** Un compte retrouvé par un lien ou une reprise — avec la même distinction que `MeReply`. */
 export type FoundReply =
   | { kind: 'known'; token: string; user: PublicUser }
-  | { kind: 'refused' }
+  | { kind: 'refused'; signedOut?: boolean }
   | { kind: 'unreachable' };
 
 const PROOF_KEY = 'zapzap.link-proof';
@@ -423,8 +448,8 @@ export async function postHandoff(): Promise<number | null> {
 /** Stockage vide : le compte que ce navigateur tenait, ou celui de Safari pour l'application installée. */
 export async function claimHandoff(): Promise<FoundReply> {
   const reply = await ask('/api/auth/handoff/claim', { 'x-zapzap-device': isInstalled() ? 'app' : 'browser' }, 'POST');
-  const body = reply?.body as { error?: string } | null | undefined;
-  if (reply?.status === 404 && body?.error === 'NO_HANDOFF') return { kind: 'refused' };
+  const body = reply?.body as { error?: string; signedOut?: boolean } | null | undefined;
+  if (reply?.status === 404 && body?.error === 'NO_HANDOFF') return { kind: 'refused', signedOut: body.signedOut === true };
   return found(reply);
 }
 
@@ -435,8 +460,8 @@ export interface CodePeek {
 }
 
 /** La réponse, ou un échec que l'écran saura dire. */
-async function askCode<T>(path: string, headers: Record<string, string>, json?: unknown): Promise<T> {
-  const reply = await ask(`/api/auth/code${path}`, headers, 'POST', json);
+async function askAuth<T>(path: string, headers: Record<string, string>, json?: unknown): Promise<T> {
+  const reply = await ask(`/api/auth/${path}`, headers, 'POST', json);
   if (!reply) throw new ApiFailure('OFFLINE');
   if (reply.status !== 200) {
     throw new ApiFailure(((reply.body as { error?: string } | null)?.error ?? 'INTERNAL') as ErrorKey);
@@ -445,21 +470,31 @@ async function askCode<T>(path: string, headers: Record<string, string>, json?: 
 }
 
 /** « Afficher un code » : le précédent s'éteint. */
-export const showCode = () => askCode<{ id: string; code: string }>('', authHeaders());
+export const showCode = () => askAuth<{ id: string; code: string }>('code', authHeaders());
 
 /** Regarder n'ouvre rien : le code reste bon. */
-export const peekCode = (code: string) => askCode<CodePeek>('/peek', authHeaders(), { code });
+export const peekCode = (code: string) => askAuth<CodePeek>('code/peek', authHeaders(), { code });
 
 /**
  * Ouvrir le compte. La preuve permet de redemander une réponse perdue ; elle ne
  * retient que la fin du code, qui n'ouvre rien à elle seule.
  */
 export const openAccountCode = (code: string) =>
-  askCode<{ token: string; user: PublicUser }>(
-    '/open',
+  askAuth<{ token: string; user: PublicUser }>(
+    'code/open',
     { 'x-zapzap-device': linkProof(`code:${code.replace(/[\s-]/g, '').slice(-4).toUpperCase()}`) },
     { code },
   );
+
+/**
+ * « Déconnecter les autres appareils », en deux temps : un jeton neuf d'abord, à
+ * ranger, puis les autres se ferment. Une réponse perdue ne coûte ainsi jamais la
+ * clé de cet appareil. Voir server/src/auth/devices.ts.
+ */
+export const freshToken = () => askAuth<{ token: string }>('devices/token', authHeaders());
+/** `socket` : la connexion temps réel d'ici, que le serveur laisse ouverte. */
+export const signOutOthers = (socket: string | undefined) =>
+  askAuth<{ ok: true }>('devices/sign-out-others', authHeaders(), { socket });
 
 /** Ce que devient un code affiché ici. `null` : pas de réponse, on ne sait pas. */
 export async function codeState(id: string): Promise<'live' | 'used' | 'gone' | null> {
