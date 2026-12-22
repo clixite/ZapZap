@@ -3,7 +3,7 @@ import { cardFromId, cardId, DEFAULT_VARIANTS, type Card } from '@zapzap/shared'
 import { CardFace } from '../src/components/CardFace';
 import { HandFan } from '../src/components/HandFan';
 import { useNarrator } from '../src/store/narrator';
-import { mount } from './miniReact';
+import { find, mount } from './miniReact';
 
 vi.mock('react', () => import('./miniReact'));
 
@@ -26,13 +26,6 @@ const props = {
 };
 const said = () => useNarrator.getState().lines.map((line) => line.text);
 
-type Node = { type: unknown; props: Record<string, unknown> };
-function find(node: unknown, match: (node: Node) => boolean): Node[] {
-  if (Array.isArray(node)) return node.flatMap((child) => find(child, match));
-  if (!node || typeof node !== 'object' || !('props' in node)) return [];
-  const own = node as Node;
-  return [...(match(own) ? [own] : []), ...find(own.props.children, match)];
-}
 const cards = (output: unknown) => find(output, (node) => node.type === CardFace);
 const tabbable = (output: unknown) =>
   cards(output)

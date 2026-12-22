@@ -161,6 +161,7 @@ export function FirstTimeTutorial({
           </div>
           <button
             type="button"
+            data-autofocus
             onClick={() => (last ? finish() : setStep((s) => s + 1))}
             className="min-h-11 shrink-0 rounded-xl bg-volt-500 px-5 font-display font-bold text-storm-950"
           >
