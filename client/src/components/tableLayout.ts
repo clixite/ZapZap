@@ -59,6 +59,8 @@ export interface FeltLayout {
    * les laisser se marcher dessus ; les lecteurs d'écran les gardent.
    */
   showPileLabels: boolean;
+  /** Jusqu'où la défausse peut s'étaler : le bord du tapis, ou le siège de droite. */
+  fanRight: number;
   /**
    * Hauteur totale d'un tas : étiquette, carte, relief et légende.
    *
@@ -171,29 +173,10 @@ function seatHeight(avatar: number, withName: boolean): number {
   return avatar + (withName ? 40 : 30);
 }
 
-/**
- * La géométrie, pour une taille de tapis et un nombre d'adversaires donnés.
- *
- * Fonction pure : c'est ce qui permet de la balayer sur toutes les tailles
- * d'écran plausibles dans un test unitaire, plutôt que de découvrir un
- * chevauchement sur un téléphone qu'on n'a pas sous la main.
- */
-export function computeLayout(
-  width: number,
-  height: number,
-  opponents: number,
-  /*
-   * Ce que l'encoche mange en haut du feutre.
-   *
-   * `viewport-fit=cover` fait monter le tapis jusqu'au bord physique de
-   * l'écran. Les sièges partaient donc de `PAD`, soit huit pixels du haut — et
-   * sur un téléphone à encoche, le siège du milieu se retrouvait derrière
-   * l'horloge, sa pastille de cartes coupée. Un décalage plutôt qu'une marge
-   * CSS : un élément en position absolue se place par rapport à la boîte de
-   * remplissage, une `padding-top` ne l'aurait pas déplacé d'un pixel.
-   */
-  insetTop = 0,
-): FeltLayout {
+type Seating = Pick<FeltLayout, 'seats' | 'seatW' | 'seatH' | 'avatar' | 'showName' | 'seatsBelowCorners'>;
+
+/** Les sièges sur un téléphone : une rangée à peine courbée, en haut du tapis. */
+function seatsInRow(width: number, height: number, opponents: number, insetTop: number): Seating {
   const usableW = Math.max(120, width - PAD * 2);
   const usableH = Math.max(160, height - PAD * 2 - STATUS_H - insetTop);
   const n = Math.max(1, opponents);
@@ -236,9 +219,89 @@ export function computeLayout(
     }
   }
 
-  // Ce qui reste entre le bas des sièges et la ligne d'état. Les sièges des
-  // bords descendent de `arc` : on part du plus bas d'entre eux.
-  const seatsBottom = opponents > 0 ? Math.max(...seats.map((s) => s.y)) + seatH / 2 : insetTop + PAD;
+  return { seats, seatW, seatH, avatar, showName, seatsBelowCorners };
+}
+
+/** À partir de cette largeur de tapis, on s'assied autour de la table. */
+const WIDE = 640;
+/** Demi-largeur de l'arc : au-delà, l'œil traverse l'écran pour relier un nom et une carte. */
+const ARC_RX = 380;
+const ARC_RY = 180;
+const SEAT_W_MAX = 110;
+/** Ouverture de l'arc, du siège du haut à celui du bout, selon le nombre d'adversaires. */
+const ARC_REACH = [0, 0, 45, 60, 72, 80];
+/** Place que les deux tas occupent de part et d'autre du milieu, une paire comprise. */
+const CENTRE_HALF = 230;
+
+/**
+ * Les sièges sur un grand écran : un arc autour des deux tas.
+ *
+ * La rangée s'étirait d'un bord à l'autre — mille cinquante pixels entre le
+ * premier et le dernier joueur sur un ordinateur portable —, les adversaires
+ * partaient dans les coins et le centre restait vide. Une table se lit d'un seul
+ * regard : on la garde à la taille d'une table, et l'écran autour reste du
+ * feutre.
+ */
+function seatsAround(width: number, height: number, opponents: number, insetTop: number): Seating {
+  const seatH = seatHeight(AVATAR_MAX, true);
+  const top = insetTop + PAD;
+  const ry = Math.max(0, Math.min(ARC_RY, (height - STATUS_H - top - seatH) * 0.45));
+  const reach = ARC_REACH[Math.min(opponents, ARC_REACH.length - 1)];
+  const angles = Array.from({ length: opponents }, (_, i) =>
+    opponents === 1 ? 0 : (((i / (opponents - 1)) * 2 - 1) * reach * Math.PI) / 180,
+  );
+  const last = angles[opponents - 1];
+
+  // Le siège du bout passe sous les boutons de coin, ou s'arrête avant eux.
+  const drop = ry * (1 - Math.cos(last));
+  const edge = PAD + drop >= CORNER_H ? PAD : CORNER_W;
+  const rx = Math.min(ARC_RX, (width / 2 - edge - SEAT_W_MAX / 2) / Math.max(0.5, Math.sin(last)));
+
+  const xs = angles.map((a) => Math.round(width / 2 + rx * Math.sin(a)));
+  const apart = Math.min(SEAT_W_MAX + GUTTER, ...xs.slice(1).map((x, i) => x - xs[i]));
+  const seats = angles.map((a, i) => ({ x: xs[i], y: Math.round(top + seatH / 2 + ry * (1 - Math.cos(a))) }));
+  return { seats, seatW: apart - GUTTER, seatH, avatar: AVATAR_MAX, showName: true, seatsBelowCorners: false };
+}
+
+/**
+ * La géométrie, pour une taille de tapis et un nombre d'adversaires donnés.
+ *
+ * Fonction pure : c'est ce qui permet de la balayer sur toutes les tailles
+ * d'écran plausibles dans un test unitaire, plutôt que de découvrir un
+ * chevauchement sur un téléphone qu'on n'a pas sous la main.
+ */
+export function computeLayout(
+  width: number,
+  height: number,
+  opponents: number,
+  /*
+   * Ce que l'encoche mange en haut du feutre.
+   *
+   * `viewport-fit=cover` fait monter le tapis jusqu'au bord physique de
+   * l'écran. Les sièges partaient donc de `PAD`, soit huit pixels du haut — et
+   * sur un téléphone à encoche, le siège du milieu se retrouvait derrière
+   * l'horloge, sa pastille de cartes coupée. Un décalage plutôt qu'une marge
+   * CSS : un élément en position absolue se place par rapport à la boîte de
+   * remplissage, une `padding-top` ne l'aurait pas déplacé d'un pixel.
+   */
+  insetTop = 0,
+  /** Sur grand écran, une carte du centre n'est jamais plus grande que celles de la main. */
+  cardCap = CARD_W_MAX,
+): FeltLayout {
+  const wide = width >= WIDE && opponents > 0;
+  const { seats, seatW, seatH, avatar, showName, seatsBelowCorners } = wide
+    ? seatsAround(width, height, opponents, insetTop)
+    : seatsInRow(width, height, opponents, insetTop);
+
+  /*
+   * Ce qui reste entre le bas des sièges et la ligne d'état.
+   *
+   * Seuls comptent les sièges **au-dessus** du centre. Sur un téléphone ils y
+   * sont tous ; autour d'une grande table, ceux des bouts encadrent les tas au
+   * lieu de les coiffer, et les compter repousserait le centre vers le bas.
+   */
+  const above = seats.filter((s) => !wide || Math.abs(s.x - width / 2) - seatW / 2 < CENTRE_HALF);
+  const seatsBottom = above.length > 0 ? Math.max(...above.map((s) => s.y)) + seatH / 2 : insetTop + PAD;
   const centreBand = Math.max(60, height - STATUS_H - PAD - seatsBottom);
 
   /*
@@ -287,7 +350,7 @@ export function computeLayout(
   const FAN_UNITS_2 = 1.68; // deux cartes chevauchées à 32 %
   const byWidth = (width / 2 - PAD / 2) / (FAN_UNITS_2 / 2 + 0.5 + 0.275);
   const byHeight = (centreBand * PILE_SHARE - labelsH - STACK_LIFT) / CARD_RATIO;
-  const cardW = Math.round(Math.min(CARD_W_MAX, Math.max(CARD_W_MIN, Math.min(byWidth, byHeight))));
+  const cardW = Math.round(Math.min(CARD_W_MAX, cardCap, Math.max(CARD_W_MIN, Math.min(byWidth, byHeight))));
   const gap = Math.max(24, Math.round(cardW * 0.55));
   const cardH = Math.round(cardW * CARD_RATIO);
   const pileH = cardH + STACK_LIFT + labelsH;
@@ -322,6 +385,10 @@ export function computeLayout(
       : Math.min(Math.max(seatsBottom + centreBand * 0.42, lowest), highest),
   );
 
+  // La défausse s'ouvre vers la droite : un siège qui se trouve à sa hauteur l'arrête.
+  const beside = seats.filter((s) => s.x > width / 2 && s.y + seatH / 2 > centreY - half && !above.includes(s));
+  const fanRight = Math.min(width - PAD, ...beside.map((s) => s.x - seatW / 2 - PAD));
+
   return {
     width,
     height,
@@ -329,6 +396,7 @@ export function computeLayout(
     seatW,
     seatH,
     seatsBelowCorners,
+    fanRight,
     avatar,
     showName,
     stock: { x: Math.round(width / 2 - cardW / 2 - gap / 2), y: centreY },
@@ -432,7 +500,7 @@ function tilted(cardW: number, degrees: number): { w: number; h: number } {
 export function discardFan(layout: FeltLayout, count: number): DiscardFan {
   const n = Math.max(1, count);
   const minX = stockRect(layout).right + STOCK_CLEARANCE;
-  const maxX = layout.width - PAD;
+  const maxX = layout.fanRight;
   const room = maxX - minX;
   const slotH = layout.cardH + STACK_LIFT;
   const edge = n > 1 ? FAN_ANGLE : 0;
@@ -481,7 +549,7 @@ export function discardFan(layout: FeltLayout, count: number): DiscardFan {
     cardH: cardW * CARD_RATIO,
     cards,
     lift,
-    labelW: Math.max(TOUCH, 2 * Math.min(x - minX + STOCK_CLEARANCE / 2, layout.width - PAD / 2 - x)),
+    labelW: Math.max(TOUCH, 2 * Math.min(x - minX + STOCK_CLEARANCE / 2, maxX + PAD / 2 - x)),
   };
 }
 
@@ -502,12 +570,21 @@ export interface TableFrame {
   side: boolean;
   /** Largeur du panneau de la main. */
   panelW: number;
+  /** Largeur donnée à l'éventail, au milieu de ce panneau. */
+  handW: number;
   /** Largeur de carte au-delà de laquelle la main mangerait le tapis. */
   cardMax: number;
+  /** Plus grande carte du centre : sur grand écran, jamais plus que la main. */
+  centreMax: number;
 }
 
+/** Le tapis ne s'étire pas plus que ça : au-delà, l'écran n'est plus que du feutre. */
+export const FELT_MAX_W = 960;
+const HAND_MAX_W = 640;
 /** Sous cette hauteur, un tapis au-dessus d'une main ne tient plus les deux tas. */
 const SIDE_BELOW = 560;
+/** Un ordinateur portable a de la largeur à revendre et peu de hauteur : même remède. */
+const SIDE_BELOW_WIDE = 780;
 /** Tout ce que le panneau porte en plus de l'éventail, dans chaque disposition. */
 const PANEL_CHROME = 164;
 const PANEL_CHROME_SIDE = 156;
@@ -515,17 +592,26 @@ const HAND_W_MIN = 52;
 const HAND_W_MAX = 82;
 /** Couché, la main a sa colonne pour elle : elle ne prend rien au tapis. */
 const HAND_W_MAX_SIDE = 96;
+const HAND_W_MAX_WIDE = 116;
 /** Hauteur d'éventail par pixel de largeur de carte : ratio, creux et sélection. */
 const FAN_H_PER_W = CARD_RATIO * 1.36;
 
 export function tableFrame(width: number, height: number): TableFrame {
-  const side = height < SIDE_BELOW && width >= height * 1.15;
-  const fanH = side ? height - PANEL_CHROME_SIDE : height * 0.6 - PANEL_CHROME;
+  const laptop = width >= FELT_MAX_W && width >= height * 1.3 && height < SIDE_BELOW_WIDE && height >= SIDE_BELOW;
+  const side = laptop || (height < SIDE_BELOW && width >= height * 1.15);
+  const wide = laptop || (!side && width >= WIDE);
+  const fanH = side ? height - PANEL_CHROME_SIDE : height * (wide ? 0.5 : 0.6) - PANEL_CHROME;
+  const largest = wide ? HAND_W_MAX_WIDE : side ? HAND_W_MAX_SIDE : HAND_W_MAX;
+  const cardMax = Math.round(Math.max(HAND_W_MIN, Math.min(largest, fanH / FAN_H_PER_W)));
+  // Jamais plus de la moitié : à 640 px, le tapis doit garder ses deux tas.
+  const panelMax = laptop ? 480 : 440;
+  const panelW = side ? Math.round(Math.min(width / 2, Math.max(300, Math.min(panelMax, width * 0.45)))) : width;
   return {
     side,
-    // Jamais plus de la moitié : à 640 px, le tapis doit garder ses deux tas.
-    panelW: side ? Math.round(Math.min(width / 2, Math.max(300, Math.min(440, width * 0.45)))) : width,
-    cardMax: Math.round(Math.max(HAND_W_MIN, Math.min(side ? HAND_W_MAX_SIDE : HAND_W_MAX, fanH / FAN_H_PER_W))),
+    panelW,
+    handW: Math.min(panelW, HAND_MAX_W),
+    cardMax,
+    centreMax: wide ? cardMax : CARD_W_MAX,
   };
 }
 
@@ -646,6 +732,7 @@ export function useElementSize(
 /** Mesure le tapis et recalcule la géométrie quand il change de taille. */
 export function useFeltLayout(
   opponents: number,
+  cardCap: number,
 ): [(node: HTMLDivElement | null) => void, FeltLayout] {
   const [insetTop, setInsetTop] = useState(0);
   /*
@@ -665,8 +752,8 @@ export function useFeltLayout(
   // Mémoïsée : la géométrie ne dépend que de la taille et du nombre de joueurs,
   // alors que le composant se rend à chaque coup joué.
   const layout = useMemo(
-    () => computeLayout(size.width, size.height, opponents, insetTop),
-    [size.width, size.height, opponents, insetTop],
+    () => computeLayout(size.width, size.height, opponents, insetTop, cardCap),
+    [size.width, size.height, opponents, insetTop, cardCap],
   );
   return [setNode, layout];
 }

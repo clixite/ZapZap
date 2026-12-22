@@ -3,6 +3,7 @@ import {
   CARD_RATIO,
   CORNER_H,
   CORNER_W,
+  FELT_MAX_W,
   STATUS_H,
   STACK_LIFT,
   TOUCH,
@@ -23,7 +24,7 @@ import {
  */
 
 /** Des plus petits téléphones encore en service aux plus grandes tablettes. */
-const WIDTHS = [320, 360, 375, 390, 414, 428, 480, 600, 768, 1024];
+const WIDTHS = [320, 360, 375, 390, 414, 428, 480, 600, 640, 768, 820, 960, 1024];
 const HEIGHTS = [480, 560, 640, 700, 780, 844, 926, 1000, 1180];
 const OPPONENTS = [1, 2, 3, 4, 5];
 /*
@@ -45,6 +46,22 @@ function everyCase(check: (w: number, h: number, opp: number, inset: number) => 
     }
   }
 }
+
+interface Box {
+  left: number;
+  right: number;
+  top: number;
+  bottom: number;
+}
+const apart = (a: Box, b: Box) =>
+  a.right <= b.left + 1 || b.right <= a.left + 1 || a.bottom <= b.top + 1 || b.bottom <= a.top + 1;
+const seatBoxes = (layout: ReturnType<typeof computeLayout>): Box[] =>
+  layout.seats.map(({ x, y }) => ({
+    left: x - layout.seatW / 2,
+    right: x + layout.seatW / 2,
+    top: y - layout.seatH / 2,
+    bottom: y + layout.seatH / 2,
+  }));
 
 describe('sièges', () => {
   it('en place un par adversaire', () => {
@@ -110,10 +127,8 @@ describe('sièges', () => {
   it('ne fait jamais chevaucher deux voisins', () => {
     everyCase((w, h, opp, inset) => {
       const layout = computeLayout(w, h, opp, inset);
-      for (let i = 1; i < layout.seats.length; i++) {
-        const gap = layout.seats[i].x - layout.seats[i - 1].x;
-        expect(gap).toBeGreaterThanOrEqual(layout.seatW - 1);
-      }
+      const boxes = seatBoxes(layout);
+      for (let i = 1; i < boxes.length; i++) expect(apart(boxes[i - 1], boxes[i])).toBe(true);
     });
   });
 
@@ -187,9 +202,15 @@ describe('centre : pioche et défausse', () => {
   it('ne remonte jamais sur les sièges, étiquettes comprises', () => {
     everyCase((w, h, opp, inset) => {
       const layout = computeLayout(w, h, opp, inset);
-      const top = layout.stock.y - layout.pileH / 2;
-      const seatsBottom = Math.max(0, ...layout.seats.map((s) => s.y + layout.seatH / 2));
-      expect(top).toBeGreaterThanOrEqual(seatsBottom - 1);
+      // En rectangles, pas en hauteur : autour d'une grande table, les sièges des
+      // bouts descendent à côté des tas sans jamais les toucher.
+      const piles = [layout.stock, layout.discard].map(({ x, y }) => ({
+        left: x - layout.cardW / 2,
+        right: x + layout.cardW / 2,
+        top: y - layout.pileH / 2,
+        bottom: y + layout.pileH / 2,
+      }));
+      for (const seat of seatBoxes(layout)) for (const pile of piles) expect(apart(seat, pile)).toBe(true);
     });
   });
 
@@ -281,6 +302,7 @@ describe('la défausse étalée', () => {
           return COUNTS.map((n) => ({
             fan: discardFan(layout, n),
             layout,
+            usable: h - inset,
             where: `${w}×${h}, ${opp + 1} joueurs, ${n} cartes, encoche ${inset}`,
           }));
         }),
@@ -288,8 +310,9 @@ describe('la défausse étalée', () => {
     ),
   );
 
-  function everyFan(check: (fan: DiscardFan, layout: ReturnType<typeof computeLayout>, where: string) => void): void {
-    for (const { fan, layout, where } of cases) check(fan, layout, where);
+  type Check = (fan: DiscardFan, layout: ReturnType<typeof computeLayout>, where: string, usable: number) => void;
+  function everyFan(check: Check): void {
+    for (const { fan, layout, where, usable } of cases) check(fan, layout, where, usable);
   }
 
   /** La partie d'une carte que sa voisine de droite laisse voir, à mi-hauteur. */
@@ -340,6 +363,16 @@ describe('la défausse étalée', () => {
     });
   });
 
+  it('ne s’étale jamais sur un joueur', () => {
+    everyFan((fan, layout, where, usable) => {
+      // Sur un téléphone, les sièges sont tous au-dessus : c'est vérifié plus haut.
+      // Et un tapis large n'a jamais moins de 290 px de haut : voir `tableFrame`.
+      if (layout.width < 640 || usable < 290) return;
+      const label = { ...fan, top: layout.discard.y - layout.pileH / 2 };
+      expect(seatBoxes(layout).every((seat) => apart(seat, label)), where).toBe(true);
+    });
+  });
+
   it('range les cartes de gauche à droite, toutes visibles', () => {
     everyFan((fan, _layout, where) => {
       expect(Math.min(...fan.cards.map((_, i) => visible(fan, i))), where).toBeGreaterThan(0);
@@ -380,7 +413,7 @@ describe('un écran plus large que haut', () => {
 
   it('met la main à côté du tapis, et jamais dans un écran debout', () => {
     for (const [w, h] of SHORT) expect(tableFrame(w, h).side, `${w}×${h}`).toBe(true);
-    for (const [w, h] of [[375, 553], [390, 664], [820, 1180], [1440, 900], [1280, 800], [1366, 650]]) {
+    for (const [w, h] of [[375, 553], [390, 664], [820, 1180], [1440, 900], [1280, 800], [1920, 1080]]) {
       expect(tableFrame(w, h).side, `${w}×${h}`).toBe(false);
     }
   });
@@ -406,6 +439,55 @@ describe('un écran plus large que haut', () => {
         }
       }
     }
+  });
+});
+
+/*
+ * Le grand écran.
+ *
+ * Rien ne bornait la table : sur 1440 px, un joueur était à mille cinquante
+ * pixels d'un autre, « Défausser » faisait 1 401 px de large, et la main — ce
+ * qu'on touche — était plus petite que ce qu'on regarde.
+ */
+describe('un ordinateur, une tablette', () => {
+  const LARGE: [number, number][] = [
+    [820, 1180],
+    [1180, 820],
+    [1280, 800],
+    [1366, 650],
+    [1440, 900],
+    [1920, 1080],
+  ];
+  const felts = LARGE.map(([w, h]) => {
+    const frame = tableFrame(w, h);
+    // Le panneau de la main, tel que mesuré à l'écran : l'éventail et ses boutons.
+    const feltH = frame.side ? h : h - 164 - frame.cardMax * CARD_RATIO * 1.36;
+    return { where: `${w}×${h}`, frame, feltW: Math.min(FELT_MAX_W, w - (frame.side ? frame.panelW : 0)), feltH };
+  });
+
+  it('tient d’un seul regard', () => {
+    for (const { where, frame, feltW, feltH } of felts) {
+      for (const opp of OPPONENTS) {
+        const { seats } = computeLayout(feltW, feltH, opp, 0, frame.centreMax);
+        expect(seats[opp - 1].x - seats[0].x, `${where}, ${opp + 1} joueurs`).toBeLessThanOrEqual(760);
+      }
+    }
+  });
+
+  it('ne donne jamais au centre de plus grandes cartes qu’à la main', () => {
+    for (const { where, frame, feltW, feltH } of felts) {
+      const { cardW } = computeLayout(feltW, feltH, 3, 0, frame.centreMax);
+      for (const n of [3, 5, 7]) {
+        expect(handLayout(frame.handW, frame.cardMax, n).cardW, `${where}, ${n} cartes`).toBeGreaterThanOrEqual(cardW);
+      }
+    }
+  });
+
+  it('assied les joueurs autour, pas en rang', () => {
+    const { seats } = computeLayout(960, 500, 5);
+    expect(seats[0].y).toBeGreaterThan(seats[1].y);
+    expect(seats[1].y).toBeGreaterThan(seats[2].y);
+    expect(seats[4].y).toBe(seats[0].y);
   });
 });
 
