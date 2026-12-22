@@ -1,6 +1,6 @@
 import { Component, type ReactNode } from 'react';
 import { useT } from '../i18n';
-import { Button } from './Button';
+import { Button, buttonClass } from './Button';
 import { IconBolt } from './icons';
 
 interface Props {
@@ -59,7 +59,7 @@ function Crashed() {
         {t.session.reload}
       </Button>
       {/* Un vrai chargement, pas une navigation : si l'erreur tient à cet écran, on en sort. */}
-      <a href="/" className="flex min-h-11 items-center text-sm text-paper-300 underline underline-offset-4">
+      <a href="/" className={buttonClass({ tone: 'quiet' })}>
         {t.history.home}
       </a>
     </div>

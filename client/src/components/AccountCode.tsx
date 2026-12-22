@@ -13,7 +13,6 @@ import { CodeUsed } from './CodeUsed';
 import { focusOnce } from './focusOnce';
 import { SignOutOthers } from './SignOutOthers';
 
-const linkClass = 'min-h-11 text-sm text-paper-300 underline underline-offset-2';
 const failure = (cause: unknown): ErrorKey => (cause instanceof ApiFailure ? cause.code : 'INTERNAL');
 
 /**
@@ -49,18 +48,18 @@ export function AccountCode({ user, canMail }: { user: PublicUser; canMail: bool
               setFound({ ...peek, code });
             }}
           />
-          <button type="button" onClick={back} className={linkClass}>
+          <Button tone="quiet" onClick={back}>
             {t.profile.cancel}
-          </button>
+          </Button>
         </>
       ) : (
         <>
           <CodeUsed />
           <p className="text-sm text-paper-300">{t.accountCode.intro}</p>
           <Show userId={user.id} />
-          <button type="button" onClick={() => setTyping(true)} className={linkClass}>
+          <Button tone="quiet" onClick={() => setTyping(true)}>
             {t.accountCode.haveCode}
-          </button>
+          </Button>
           <Others />
         </>
       )}

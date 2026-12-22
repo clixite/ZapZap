@@ -3,7 +3,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import type { ActiveGame, ExpulsionNotice, OpenTable } from '@zapzap/shared';
 import { fetchActiveGames } from '../api';
 import { darkGround } from '../components/Avatar';
-import { Button } from '../components/Button';
+import { Button, buttonClass } from '../components/Button';
 import { Centered } from '../components/Centered';
 import { CodeUsed } from '../components/CodeUsed';
 import { Expulsions } from '../components/Expulsions';
@@ -463,11 +463,11 @@ export function Home() {
       */}
       <InstallPrompt />
 
-      <nav className="mt-auto flex justify-center text-sm text-paper-300">
-        <Link to={rulesPath(locale)} className="flex min-h-11 items-center px-2 underline underline-offset-4">
+      <nav className="mt-auto flex justify-center">
+        <Link to={rulesPath(locale)} className={buttonClass({ tone: 'quiet' })}>
           {t.home.howToPlay}
         </Link>
-        <Link to="/historique" className="flex min-h-11 items-center px-2 underline underline-offset-4">
+        <Link to="/historique" className={buttonClass({ tone: 'quiet' })}>
           {t.home.history}
         </Link>
       </nav>

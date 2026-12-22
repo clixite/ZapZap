@@ -137,9 +137,9 @@ export function FirstTimeTutorial({
           <span className="text-xs font-medium tracking-wide text-paper-300 uppercase">
             {t.tutorial.stepOf(step + 1, steps.length)}
           </span>
-          <button type="button" onClick={finish} className="min-h-11 px-2 text-sm text-paper-300 underline">
+          <Button tone="quiet" onClick={finish}>
             {t.tutorial.skip}
-          </button>
+          </Button>
         </div>
 
         <div className="mt-3 flex justify-center gap-1.5" aria-hidden="true">

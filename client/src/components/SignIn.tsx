@@ -72,9 +72,9 @@ export function SignIn({
         <Wordmark />
         <p className="text-center text-sm text-paper-300">{t.accountCode.where}</p>
         <CodeForm onSubmit={(typed) => openCode(typed)} fieldClass="bg-storm-800" />
-        <button type="button" onClick={() => setReturning(false)} className={linkClass}>
+        <Button tone="quiet" onClick={() => setReturning(false)}>
           {t.accountCode.createInstead}
-        </button>
+        </Button>
         <LocalePicker />
       </div>
     );
@@ -136,9 +136,9 @@ export function SignIn({
       <Button tone="primary" size="lg" type="submit" disabled={!pseudo.trim()} busy={busy}>
         {t.signIn.go}
       </Button>
-      <button type="button" onClick={() => setReturning(true)} className={linkClass}>
+      <Button tone="quiet" onClick={() => setReturning(true)}>
         {t.accountCode.haveAccount}
-      </button>
+      </Button>
 
       {/*
         Le choix de la langue est proposé dès l'inscription, replié.
@@ -152,8 +152,6 @@ export function SignIn({
     </form>
   );
 }
-
-const linkClass = 'min-h-11 text-sm text-paper-300 underline underline-offset-2';
 
 function Wordmark() {
   return (

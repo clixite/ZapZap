@@ -52,7 +52,7 @@ export function DeadInvite({
       <Link to="/?rapide=1" className={buttonClass({ tone: 'secondary' })}>
         {t.home.playNow}
       </Link>
-      <Link to="/" className="inline-flex min-h-11 items-center justify-center text-sm text-paper-300 underline underline-offset-4">
+      <Link to="/" className={buttonClass({ tone: 'quiet' })}>
         {t.table.backHome}
       </Link>
     </div>

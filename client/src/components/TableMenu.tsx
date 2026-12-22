@@ -113,15 +113,15 @@ function MenuPanel({
             <Button tone="danger" size="sm" onClick={() => void onQuit()} className="flex-1">
               {t.menu.quitConfirm}
             </Button>
-            <button
+            <Button
               ref={undo}
-              type="button"
+              tone="quiet"
               aria-describedby="quit-question"
               onClick={() => setConfirmQuit(false)}
-              className="min-h-11 rounded-lg px-4 text-sm text-paper-300"
+              className="mx-2"
             >
               {t.menu.cancel}
-            </button>
+            </Button>
           </div>
         </div>
       ) : (

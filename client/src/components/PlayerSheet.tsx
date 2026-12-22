@@ -7,6 +7,7 @@ import { useGame } from '../store/game';
 import { hidePlayer, unhidePlayer, useHidden } from '../store/hidden';
 import { Avatar } from './Avatar';
 import { BottomSheet, SheetRow } from './BottomSheet';
+import { Button } from './Button';
 
 /** De qui l'on peut se plaindre : un robot n'y est pour rien, un compte supprimé n'a plus de nom. */
 export const othersAt = (view: GameView): Player[] =>
@@ -139,12 +140,8 @@ function Gestures({ player, code, onClose }: { player: Player; code: string; onC
 function Close({ onClick }: { onClick: () => void }) {
   const t = useT();
   return (
-    <button
-      type="button"
-      onClick={onClick}
-      className="mt-2 min-h-11 w-full rounded-xl text-sm text-paper-300 underline underline-offset-4"
-    >
+    <Button tone="quiet" onClick={onClick} className="mt-2 w-full">
       {t.passed.close}
-    </button>
+    </Button>
   );
 }

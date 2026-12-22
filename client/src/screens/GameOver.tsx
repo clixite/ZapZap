@@ -59,9 +59,9 @@ export function GameOver() {
   if (!view) {
     return (
       <Centered>
-        <button type="button" onClick={() => navigate('/')} className="min-h-11 px-2 underline underline-offset-4">
+        <Button tone="quiet" onClick={() => navigate('/')}>
           {t.gameOver.home}
-        </button>
+        </Button>
       </Centered>
     );
   }
@@ -172,13 +172,9 @@ export function GameOver() {
         </Button>
         {/* Une seule ligne, tout en bas : le podium reste au vainqueur. */}
         {othersAt(view).length > 0 && (
-          <button
-            type="button"
-            onClick={() => setProblem(true)}
-            className="min-h-11 text-xs text-paper-300 underline underline-offset-4"
-          >
+          <Button tone="quiet" size="sm" onClick={() => setProblem(true)}>
             {t.parcours.problem}
-          </button>
+          </Button>
         )}
       </div>
       {problem && <PlayerSheet view={view} onClose={() => setProblem(false)} />}

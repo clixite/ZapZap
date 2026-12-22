@@ -53,7 +53,9 @@ const OFF =
 /** L'aspect seul, pour un lien qui se présente comme un bouton. */
 export function buttonClass({ tone, size = 'md', className = '' }: Look): string {
   if (tone === 'quiet') {
-    return `inline-flex min-h-11 items-center justify-center px-2 text-sm ${TONES.quiet} ${OFF} ${className}`.trimEnd();
+    // En petit, dans une ligne déjà pleine : le nom du joueur passe avant « retirer ».
+    const text = size === 'sm' ? 'text-xs' : 'text-sm';
+    return `inline-flex min-h-11 items-center justify-center px-2 text-center ${text} ${TONES.quiet} ${OFF} ${className}`.trimEnd();
   }
   // Rangée parmi d'autres, une action secondaire n'a pas à parler aussi fort que la principale.
   const weight = size === 'sm' && (tone === 'secondary' || tone === 'outline') ? 'font-medium' : 'font-display font-bold';
