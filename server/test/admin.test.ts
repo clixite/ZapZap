@@ -269,7 +269,7 @@ describe('la commande, lancée à côté du serveur en marche', () => {
     const taken = createServer().listen(path(dir, 'admin.sock'));
     await new Promise((resolve) => taken.once('listening', resolve));
     const server = await startProcess({ DB_PATH: dbPath });
-    expect(server.output()).toContain('admin.unavailable');
+    await vi.waitFor(() => expect(server.output()).toContain('admin.unavailable'));
     expect((await fetch(`${server.url}/api/health/live`)).status).toBe(200);
     // Celle de l'autre reste la sienne.
     expect(existsSync(path(dir, 'admin.sock'))).toBe(true);
@@ -277,7 +277,7 @@ describe('la commande, lancée à côté du serveur en marche', () => {
 
     writeFileSync(path(dir, 'admin.sock'), 'pas une porte');
     const again = await startProcess({ DB_PATH: dbPath });
-    expect(again.output()).toContain('admin.unavailable');
+    await vi.waitFor(() => expect(again.output()).toContain('admin.unavailable'));
     expect(new Database(dbPath, { readonly: true }).pragma('integrity_check', { simple: true })).toBe('ok');
   }, 60_000);
 });
