@@ -530,6 +530,8 @@ export const nl: Messages = {
     recovering: 'We zoeken je account terug',
     recoveringDetail:
       'De server antwoordt even niet, of je bent offline. Je account staat veilig op dit toestel en we blijven het zelf proberen.',
+    notKept:
+      'Deze browser bewaart niets. Je kunt spelen, maar je account is weg zodra je deze pagina sluit of opnieuw laadt.',
     retry: 'Nu opnieuw proberen',
     linkWaiting: 'De link kan nog niet worden gecontroleerd',
     linkWaitingDetail:

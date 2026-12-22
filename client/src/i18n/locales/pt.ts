@@ -530,6 +530,8 @@ export const pt: Messages = {
     recovering: 'A recuperar a sua conta',
     recoveringDetail:
       'O servidor não responde de momento, ou está sem ligação. A sua conta está guardada neste dispositivo e continuamos a tentar sozinhos.',
+    notKept:
+      'Este navegador não guarda nada. Pode jogar, mas a sua conta perde-se assim que fechar ou recarregar esta página.',
     retry: 'Tentar agora',
     linkWaiting: 'A ligação ainda não pode ser verificada',
     linkWaitingDetail:

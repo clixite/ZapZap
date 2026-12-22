@@ -603,6 +603,8 @@ export const fr = {
     recovering: 'On retrouve votre compte',
     recoveringDetail:
       'Le serveur ne répond pas pour l’instant, ou vous êtes hors connexion. Votre compte est bien gardé sur cet appareil, et on réessaie tout seul.',
+    notKept:
+      'Ce navigateur n’enregistre rien. Vous pouvez jouer, mais votre compte sera perdu dès que vous fermerez ou rechargerez cette page.',
     retry: 'Réessayer maintenant',
     linkWaiting: 'Le lien ne peut pas encore être vérifié',
     linkWaitingDetail:

@@ -86,6 +86,36 @@ export function addressKey(ip: string | undefined): string {
   return `${network.map((group) => parseInt(group, 16).toString(16)).join(':')}::/64`;
 }
 
+/** Deux cents joueurs derrière la même adresse, qui découvrent chacun une table de six. */
+export const PHOTO_BURST = 200 * 6;
+/** Ensuite, quarante images par seconde et par adresse. */
+export const PHOTOS_PER_SECOND = 40;
+
+/**
+ * Le débit des photos.
+ *
+ * **Les télécharger** se compte par adresse, et par elle seule : c'est un `<img>`
+ * qui demande, il ne dit pas quel compte regarde. Compter par photo reviendrait à
+ * laisser n'importe qui effacer un visage pour tous les autres. Le navigateur
+ * garde chaque image un an : personne n'approche du plafond en jouant, même dans
+ * une école ou derrière l'adresse partagée d'un opérateur mobile.
+ *
+ * **En envoyer** se compte par compte (voir `profileLimiter` dans app.ts), puis
+ * par adresse : 120 d'un coup, puis une par seconde.
+ */
+export class PhotoQuota {
+  private downloads = new RateLimiter(PHOTO_BURST, PHOTOS_PER_SECOND);
+  private uploads = new RateLimiter(120, 1);
+
+  mayDownload(ip: string | undefined): boolean {
+    return this.downloads.allow(addressKey(ip));
+  }
+
+  mayUpload(ip: string | undefined): boolean {
+    return this.uploads.allow(addressKey(ip));
+  }
+}
+
 /** Deux fois la cible : cinq mille joueurs qui arrivent ensemble, avec de la marge. */
 export const GUEST_BURST = 10_000;
 /** Ensuite, cent vingt comptes par minute, toutes adresses confondues. */

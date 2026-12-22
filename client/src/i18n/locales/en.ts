@@ -530,6 +530,8 @@ export const en: Messages = {
     recovering: 'Finding your account',
     recoveringDetail:
       'The server is not responding right now, or you are offline. Your account is safe on this device, and we keep trying on our own.',
+    notKept:
+      'This browser isn’t saving anything. You can play, but your account will be lost as soon as you close or reload this page.',
     retry: 'Try again now',
     linkWaiting: 'The link cannot be checked yet',
     linkWaitingDetail:

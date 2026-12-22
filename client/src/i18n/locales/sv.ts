@@ -526,6 +526,8 @@ export const sv: Messages = {
     recovering: 'Vi hittar ditt konto igen',
     recoveringDetail:
       'Servern svarar inte just nu, eller så är du offline. Ditt konto finns kvar på den här enheten, och vi försöker själva igen.',
+    notKept:
+      'Den här webbläsaren sparar ingenting. Du kan spela, men ditt konto försvinner så fort du stänger eller laddar om sidan.',
     retry: 'Försök igen nu',
     linkWaiting: 'Länken kan inte kontrolleras ännu',
     linkWaitingDetail:
