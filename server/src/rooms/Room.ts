@@ -337,13 +337,12 @@ export class Room {
   /**
    * Arme le compte à rebours du joueur attendu.
    *
-   * Uniquement en temps réel, et jamais pour un robot : en asynchrone personne
-   * n'est joué à sa place, c'est tout l'intérêt du mode, et un robot a son
-   * propre délai.
+   * La clé ne change pas quand le joueur se met en pause ou revient : sinon il
+   * suffirait d'alterner les deux pour ne jamais jouer. Elle change quand plus
+   * personne ne l'attend, et le délai repart alors entier au retour de l'autre.
    */
   private armTurnTimer(): void {
-    // Une table que tout le monde a quittée n'a pas de temps à compter.
-    const key = this.isDormant() ? null : this.turnKey();
+    const key = this.isTurnTimed() ? this.turnKey() : null;
     if (key === this.lastTurnKey) return;
     this.lastTurnKey = key;
 
@@ -352,11 +351,29 @@ export class Room {
     this.turnDeadline = null;
 
     const pending = this.pendingPlayer();
-    if (!key || !pending || this.state.pace === 'async' || isBotId(pending.id)) return;
+    if (!key || !pending) return;
 
     const delay = this.options.turnTimeoutMs ?? config.turnTimeoutMs;
     this.turnDeadline = Date.now() + delay;
     this.turnTimer = setTimeout(() => this.onTurnTimeout(pending.id), delay);
+  }
+
+  /**
+   * Le tour en cours a-t-il une limite de temps ?
+   *
+   * Uniquement en temps réel, et jamais pour un robot : en asynchrone personne
+   * n'est joué à sa place, c'est tout l'intérêt du mode, et un robot a son
+   * propre délai.
+   *
+   * Et seulement si un **autre** humain attend. Le minuteur protège la table,
+   * pas l'horloge : seul face à des robots, on peut répondre à la porte et
+   * retrouver son tour. Un joueur en pause ou absent n'attend pas — un robot
+   * tient son siège — et il fait repartir le minuteur en revenant.
+   */
+  private isTurnTimed(): boolean {
+    const pending = this.pendingPlayer();
+    if (!pending || this.state.pace === 'async' || isBotId(pending.id)) return false;
+    return this.state.players.some((p) => p.id !== pending.id && this.isAwake(p) && this.isAround(p));
   }
 
   /**
