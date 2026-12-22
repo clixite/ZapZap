@@ -59,7 +59,7 @@ export function AccountCode({ user, canMail }: { user: PublicUser; canMail: bool
         </>
       ) : (
         <>
-          <CodeUsed />
+          <CodeUsed explained />
           <p className="text-sm text-paper-300">{t.accountCode.intro}</p>
           <Show userId={user.id} />
           <button type="button" onClick={() => setTyping(true)} className={linkClass}>
@@ -85,7 +85,7 @@ function Others() {
           {t.devices.done}
         </p>
       ) : (
-        <SignOutOthers onDone={() => setDone(true)} />
+        <SignOutOthers explained onDone={() => setDone(true)} />
       )}
     </div>
   );

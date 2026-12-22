@@ -578,7 +578,8 @@ export const ro: Messages = {
       'De pe alt dispozitiv, contul tău a fost deconectat aici. Ca să îl regăsești, arată un cod acolo unde este încă deschis, apoi atinge „Am deja un cont”.',
     awayMail: 'Sau alege un nume, apoi cere din profilul tău un link la adresa ta de e-mail.',
     notYet: (date) =>
-      `Acest cont a fost deschis aici cu un cod. Din motive de siguranță, poți face asta chiar acum acolo unde a fost arătat acel cod, dar aici abia începând cu ${date}.`,
+      `Acest cont a fost deschis aici cu un cod. Din motive de siguranță, unele lucruri vor fi posibile aici abia începând cu ${date}. Acolo unde a fost arătat acel cod, le poți face chiar acum.`,
+    from: (date) => `Posibil aici începând cu ${date}.`,
   },
 
   verify: {

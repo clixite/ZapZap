@@ -2655,13 +2655,15 @@ story('déconnecter les autres appareils', async () => {
   check((await idOf(back.page)) === account, 'un nouveau code rouvre le compte ailleurs');
 
   // Là-bas, trois jours durant, ni couper les autres ni supprimer le compte ; et l'écran dit pourquoi.
-  const wait = /là où ce code a été affiché, mais ici seulement à partir du \d+ \S+ .*\d/;
+  const why = /ouvert ici avec un code.*possibles ici qu’à partir du \d+ \S+ .*\d/;
+  const wait = /^Possible ici à partir du \d+ \S+ .*\d/;
   const held = async (what) => {
     const shut = back.page.getByRole('button', { name: 'Déconnecter les autres appareils' });
     await shut.waitFor({ timeout: SETUP_TIMEOUT });
     check(await shut.isDisabled(), `${what} : « Déconnecter les autres » est éteint`);
     check(await back.page.getByRole('button', { name: 'Supprimer mon compte' }).isDisabled(), `${what} : supprimer aussi`);
-    check((await back.page.getByText(wait).count()) >= 2, `${what} : l’écran dit pourquoi, et jusqu’à quand`);
+    check((await back.page.getByText(why).count()) === 1, `${what} : l’écran dit pourquoi, une seule fois`);
+    check((await back.page.getByText(wait).count()) >= 2, `${what} : et jusqu’à quand, sous chaque bouton`);
   };
   await back.page.goto('/profil');
   await held('Entré par un code');

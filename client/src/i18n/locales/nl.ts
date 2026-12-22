@@ -583,7 +583,8 @@ export const nl: Messages = {
       'Je account is op dit toestel afgemeld vanaf een ander toestel. Om het terug te krijgen, toon je een code waar het nog open staat en tik je daarna op “Ik heb al een account”.',
     awayMail: 'Of kies een naam en vraag daarna in je profiel een link naar je e-mailadres aan.',
     notYet: (date) =>
-      `Dit account is hier met een code geopend. Voor de veiligheid kan dit nu al waar die code is getoond, maar hier pas vanaf ${date}.`,
+      `Dit account is hier met een code geopend. Voor de veiligheid kunnen sommige dingen hier pas vanaf ${date}. Waar die code is getoond, kan het nu al.`,
+    from: (date) => `Hier mogelijk vanaf ${date}.`,
   },
 
   verify: {

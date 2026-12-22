@@ -583,7 +583,8 @@ export const en: Messages = {
       'Your account was signed out of this device from another one. To get it back, show a code where it is still open, then tap “I already have an account”.',
     awayMail: 'Or choose a name, then ask for a link to your email address in your profile.',
     notYet: (date) =>
-      `This account was opened here with a code. For safety, you can do this right now where that code was shown, but here only from ${date}.`,
+      `This account was opened here with a code. For safety, some things will only be possible here from ${date}. Where that code was shown, you can do them right now.`,
+    from: (date) => `Possible here from ${date}.`,
   },
 
   verify: {

@@ -579,7 +579,8 @@ export const cs: Messages = {
       'Tvůj účet byl na tomhle zařízení odhlášen z jiného zařízení. Vrátíš se k němu tak, že ukážeš kód tam, kde je pořád otevřený, a pak klepneš na „Už mám účet“.',
     awayMail: 'Nebo si vyber jméno a potom si v profilu nech poslat odkaz na svou e-mailovou adresu.',
     notYet: (date) =>
-      `Tenhle účet se tu otevřel kódem. Kvůli bezpečnosti to jde hned tam, kde se ten kód ukázal, ale tady až od ${date}.`,
+      `Tenhle účet se tu otevřel kódem. Kvůli bezpečnosti tu některé věci půjdou až od ${date}. Tam, kde se ten kód ukázal, jdou hned.`,
+    from: (date) => `Tady to půjde od ${date}.`,
   },
 
   verify: {

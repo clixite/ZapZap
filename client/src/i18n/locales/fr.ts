@@ -660,7 +660,8 @@ export const fr = {
       'Votre compte a été déconnecté de cet appareil, à partir d’un autre. Pour le retrouver, affichez un code là où il est resté ouvert, puis touchez «\u00a0J’ai déjà un compte\u00a0».',
     awayMail: 'Ou choisissez un nom, puis demandez dans votre profil un lien à votre adresse e-mail.',
     notYet: (date: string) =>
-      `Ce compte a été ouvert ici avec un code. Par sécurité, c’est possible dès maintenant là où ce code a été affiché, mais ici seulement à partir du ${date}.`,
+      `Ce compte a été ouvert ici avec un code. Par sécurité, certains gestes ne seront possibles ici qu’à partir du ${date}. Là où ce code a été affiché, ils le sont dès maintenant.`,
+    from: (date: string) => `Possible ici à partir du ${date}.`,
   },
 
   /* Vérification du lien magique ------------------------------------ */

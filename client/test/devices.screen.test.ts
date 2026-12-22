@@ -206,7 +206,8 @@ describe('sur un appareil entré par un code, pendant trois jours', () => {
   /** Le jeton tel que le serveur le signe : la date se lit dedans. */
   const heldToken = (until: number) =>
     `entete.${Buffer.from(JSON.stringify({ sub: 'u_alice', heldUntil: until })).toString('base64url')}.signature-0003`;
-  const WHY = 'là où ce code a été affiché, mais ici seulement à partir du';
+  const WHY = 'Ce compte a été ouvert ici avec un code.';
+  const WHEN = 'Possible ici à partir du 25 décembre';
 
   async function openHeld(until = UNTIL) {
     await openApp();
@@ -214,14 +215,17 @@ describe('sur un appareil entré par un code, pendant trois jours', () => {
   }
   beforeEach(() => void vi.setSystemTime(UNTIL - 60_000));
 
-  it('les trois gestes sont éteints, et disent pourquoi et jusqu’à quand', async () => {
+  it('les gestes qui attendent sont éteints : la raison une fois, en tête, et la date sous chacun', async () => {
     await openHeld();
     const screen = openScreen(Profile);
     await settle();
     expect([screen.button(BUTTON).disabled, screen.button(DELETE).disabled]).toEqual([true, true]);
     expect(screen.buttons()).not.toContain('Envoyer');
     const text = screen.text();
-    expect(text.split(WHY)).toHaveLength(4);
+    expect(text.split(WHY)).toHaveLength(2);
+    expect(text.indexOf(WHY)).toBeLessThan(text.indexOf(WHEN));
+    // Déconnecter les autres, rattacher une adresse, supprimer.
+    expect(text.split(WHEN)).toHaveLength(4);
     // Arrondie à la minute d'après : à l'heure dite, c'est bien possible.
     const time = new Intl.DateTimeFormat('fr', { hour: 'numeric', minute: '2-digit' }).format(UNTIL + 30_000);
     expect(text).toMatch(new RegExp(`à partir du 25 décembre\\D+${time}\\.`));
@@ -236,6 +240,7 @@ describe('sur un appareil entré par un code, pendant trois jours', () => {
     expect([screen.button(BUTTON).disabled, screen.button(DELETE).disabled]).toEqual([false, false]);
     expect(screen.buttons()).toContain('Envoyer');
     expect(screen.text()).not.toContain(WHY);
+    expect(screen.text()).not.toContain('Possible ici');
   });
 
   it('dans l’avis « un code a servi » aussi', async () => {

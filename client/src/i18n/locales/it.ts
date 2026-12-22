@@ -583,7 +583,8 @@ export const it: Messages = {
       'Da un altro dispositivo, il tuo account è stato disconnesso qui. Per ritrovarlo, mostra un codice dove è ancora aperto, poi tocca “Ho già un account”.',
     awayMail: 'Oppure scegli un nome, poi chiedi nel tuo profilo un link al tuo indirizzo e-mail.',
     notYet: (date) =>
-      `Questo account è stato aperto qui con un codice. Per sicurezza, puoi farlo subito dove è stato mostrato quel codice, ma qui solo a partire dal giorno ${date}.`,
+      `Questo account è stato aperto qui con un codice. Per sicurezza, alcune cose si potranno fare qui solo a partire dal giorno ${date}. Dove è stato mostrato quel codice, puoi farle subito.`,
+    from: (date) => `Possibile qui a partire dal giorno ${date}.`,
   },
 
   verify: {

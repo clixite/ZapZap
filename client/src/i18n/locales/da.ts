@@ -581,7 +581,8 @@ export const da: Messages = {
       'Din konto blev logget ud på denne enhed fra en anden enhed. Få den tilbage ved at vise en kode dér, hvor den stadig er åben, og tryk så på “Jeg har allerede en konto”.',
     awayMail: 'Eller vælg et navn, og bed så i din profil om et link til din e-mailadresse.',
     notYet: (date) =>
-      `Denne konto blev åbnet her med en kode. Af sikkerhedshensyn kan du gøre det nu dér, hvor den kode blev vist, men her først fra den ${date}.`,
+      `Denne konto blev åbnet her med en kode. Af sikkerhedshensyn er nogle ting først mulige her fra den ${date}. Dér, hvor den kode blev vist, kan du gøre dem nu.`,
+    from: (date) => `Muligt her fra den ${date}.`,
   },
 
   verify: {

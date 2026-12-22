@@ -580,7 +580,8 @@ export const sv: Messages = {
       'Ditt konto loggades ut på den här enheten från en annan enhet. För att få tillbaka det visar du en kod där det fortfarande är öppet och trycker sedan på ”Jag har redan ett konto”.',
     awayMail: 'Eller välj ett namn och be sedan i din profil om en länk till din e-postadress.',
     notYet: (date) =>
-      `Det här kontot öppnades här med en kod. Av säkerhetsskäl kan du göra detta redan nu där den koden visades, men här först från den ${date}.`,
+      `Det här kontot öppnades här med en kod. Av säkerhetsskäl går vissa saker att göra här först från den ${date}. Där den koden visades kan du göra dem redan nu.`,
+    from: (date) => `Möjligt här från den ${date}.`,
   },
 
   verify: {

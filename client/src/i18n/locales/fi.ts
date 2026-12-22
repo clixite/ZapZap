@@ -582,7 +582,8 @@ export const fi: Messages = {
       'Tilisi kirjattiin ulos tältä laitteelta toisella laitteella. Saat sen takaisin, kun näytät koodin siellä, missä tili on yhä auki, ja napautat sitten ”Minulla on jo tili”.',
     awayMail: 'Tai valitse nimi ja pyydä sitten profiilissasi linkki sähköpostiosoitteeseesi.',
     notYet: (date) =>
-      `Tämä tili avattiin täällä koodilla. Turvallisuussyistä voit tehdä tämän heti siellä, missä se koodi näytettiin, mutta täällä vasta ${date} alkaen.`,
+      `Tämä tili avattiin täällä koodilla. Turvallisuussyistä jotkin asiat onnistuvat täällä vasta ${date} alkaen. Siellä, missä se koodi näytettiin, voit tehdä ne heti.`,
+    from: (date) => `Mahdollista täällä ${date} alkaen.`,
   },
 
   verify: {

@@ -579,7 +579,8 @@ export const pl: Messages = {
       'Twoje konto zostało wylogowane na tym urządzeniu przez inne urządzenie. Aby je odzyskać, pokaż kod tam, gdzie jest nadal otwarte, a potem dotknij „Mam już konto”.',
     awayMail: 'Możesz też wybrać nazwę, a potem w profilu poprosić o link na swój adres e-mail.',
     notYet: (date) =>
-      `To konto otwarto tutaj za pomocą kodu. Dla bezpieczeństwa możesz to zrobić od razu tam, gdzie pokazano ten kod, ale tutaj dopiero od ${date}.`,
+      `To konto otwarto tutaj za pomocą kodu. Dla bezpieczeństwa niektóre rzeczy będą tutaj możliwe dopiero od ${date}. Tam, gdzie pokazano ten kod, możesz je zrobić od razu.`,
+    from: (date) => `Tutaj możliwe od ${date}.`,
   },
 
   verify: {
