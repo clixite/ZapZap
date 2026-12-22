@@ -28,6 +28,20 @@ describe('l’hôte est un humain', () => {
     expect(play(orphan, { type: 'ADD_PLAYER', player: human(1) }).hostId).toBe('u_1');
   });
 
+  it('dès qu’un humain arrive à une table dont l’hôte n’est plus là', () => {
+    // Un salon enregistré avant ce correctif : l'hôte retiré, personne à sa place.
+    const orphan = play(lobby(), { type: 'ADD_PLAYER', player: human(1) }, { type: 'REMOVE_PLAYER', playerId: 'u_1' });
+    orphan.hostId = 'u_9';
+    orphan.players = [];
+    const joined = play(orphan, { type: 'ADD_PLAYER', player: human(1) });
+    expect(joined.hostId).toBe('u_1');
+    expect(play(joined, { type: 'ADD_PLAYER', player: human(2) }).hostId).toBe('u_1');
+
+    // Un robot qui arrive le premier garde la place au chaud, sans plus.
+    const kept = play(orphan, { type: 'ADD_PLAYER', player: botProfile(0) }, { type: 'ADD_PLAYER', player: human(2) });
+    expect(kept.hostId).toBe('u_2');
+  });
+
   it('dès qu’un humain déjà assis se reconnecte, sur une table enregistrée avant ce correctif', () => {
     const old = play(
       withBot(),

@@ -148,14 +148,15 @@ function heirOf(state: GameState): Player | undefined {
 }
 
 /**
- * Reprend la barre à un robot dès qu'un humain est là pour la tenir.
+ * Reprend la barre à un robot, ou à quelqu'un qui n'est plus à table, dès qu'un
+ * humain est là pour la tenir.
  *
  * Un robot n'en hérite que quand il ne reste personne, et il ne sait ni lancer,
  * ni régler, ni inviter : s'il la gardait à l'arrivée d'un humain, la table
- * serait perdue pour tout le monde.
+ * serait perdue pour tout le monde. Un hôte disparu, c'est pareil.
  */
 function relieveBotHost(state: GameState): void {
-  if (!isBotId(state.hostId)) return;
+  if (!isBotId(state.hostId) && state.players.some((p) => p.id === state.hostId)) return;
   const heir = heirOf(state);
   if (heir) state.hostId = heir.id;
 }
