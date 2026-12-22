@@ -184,11 +184,21 @@ describe('réglages de table', () => {
     expect(isZapVariants('classic')).toBe(false);
   });
 
+  it('accepte des réglages d’avant la pioche au milieu, et la tient alors pour désactivée', () => {
+    const { pickMiddle: _, ...before } = DEFAULT_VARIANTS;
+    expect(isZapVariants(before)).toBe(true);
+    expect(comboOptions(before).pickMiddle).toBe(false);
+
+    expect(isZapVariants({ ...before, pickMiddle: true })).toBe(true);
+    for (const wrong of ['oui', 1, null]) expect(isZapVariants({ ...before, pickMiddle: wrong })).toBe(false);
+  });
+
   it('reporte les variantes sur les options de combinaison', () => {
-    expect(comboOptions(DEFAULT_VARIANTS)).toEqual({ minRun: 3, sameSuitRuns: true });
-    expect(comboOptions({ ...DEFAULT_VARIANTS, minRun: 2, sameSuitRuns: false })).toEqual({
+    expect(comboOptions(DEFAULT_VARIANTS)).toEqual({ minRun: 3, sameSuitRuns: true, pickMiddle: false });
+    expect(comboOptions({ ...DEFAULT_VARIANTS, minRun: 2, sameSuitRuns: false, pickMiddle: true })).toEqual({
       minRun: 2,
       sameSuitRuns: false,
+      pickMiddle: true,
     });
   });
 
@@ -196,5 +206,6 @@ describe('réglages de table', () => {
     expect(DEFAULT_VARIANTS.zapThreshold).toBe(5);
     expect(DEFAULT_VARIANTS.rebound).toBe(true);
     expect(DEFAULT_VARIANTS.jokers).toBe(false);
+    expect(DEFAULT_VARIANTS.pickMiddle).toBe(false);
   });
 });

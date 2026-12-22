@@ -82,6 +82,7 @@ export const nl: Messages = {
     sameSuit: 'Zelfde kleur',
     anySuit: 'Alle kleuren',
     minRun: 'Kortste reeks',
+    pickMiddle: 'Uit het midden nemen',
     cards: (n) => `${n} kaarten`,
     rebound: 'Terugkaatsen bij 50 en 100',
     yes: 'Ja',
@@ -169,6 +170,8 @@ export const nl: Messages = {
 
   felt: {
     onlyEnds: 'Uit een reeks neem je alleen de eerste of de laatste kaart.',
+    anyCard: 'Uit een reeks neem je om het even welke kaart.',
+    pickOne: 'Welke kaart neem je?',
   },
 
   hand: {
@@ -219,7 +222,8 @@ export const nl: Messages = {
     turnBody: (min, same) =>
       `Leg één kaart, een set van dezelfde waarde, of een reeks van minstens ${min} kaarten ${same ? 'in dezelfde kleur' : 'in willekeurige kleuren'}. Eén combinatie per beurt.`,
     draw: 'Je trekt altijd één kaart terug',
-    drawBody: 'Blind van de stok, of uit de aflegstapel van de vorige beurt — kop of staart van een reeks. Nooit je eigen aflegging.',
+    drawBody: (open) =>
+      `Blind van de stok, of uit de aflegstapel van de vorige beurt — ${open ? 'om het even welke kaart van een reeks' : 'kop of staart van een reeks'}. Nooit je eigen aflegging.`,
     call: 'ZapZap: de gok',
     callBody: (n) =>
       `Hand op ${n} punten of minder, aan het begin van je beurt: je roept. Niemand eronder, je scoort 0. Iemand gelijk of lager, je krijgt er 30.`,
@@ -455,7 +459,7 @@ export const nl: Messages = {
         title: 'Jouw beurt: twee handelingen',
         body: [
           `**1. Leg af.** Eén kaart, een set (paar, drie- of vierkaart) of een reeks van minstens ${v.minRun} kaarten ${v.sameSuitRuns ? 'in dezelfde kleur' : 'in willekeurige kleuren'}. De aas is laag: A-2-3 is een reeks, V-H-A niet. Eén combinatie per beurt.`,
-          '**2. Pak precies één kaart.** Blind van de stapel, of uit de aflegstapel van de vorige beurt. Bij een reeks alleen de kop- of staartkaart. Bij een set om het even welke.',
+          `**2. Pak precies één kaart.** Blind van de stapel, of uit de aflegstapel van de vorige beurt. ${v.pickMiddle ? 'Bij een reeks of een set om het even welke.' : 'Bij een reeks alleen de kop- of staartkaart. Bij een set om het even welke.'}`,
           '~Je pakt altijd, ook als je je hand net leeg hebt gespeeld. Je kunt dus nooit zonder kaarten eindigen — en een hand zonder combinatie wordt nooit korter.',
         ],
       },
@@ -571,6 +575,7 @@ export const nl: Messages = {
     orInvite: 'Of nodig iemand uit met deze code',
     ruleZap: (n) => `Roepen bij ${n} punten`,
     ruleRuns: (min, same) => `Reeksen vanaf ${min}, ${same ? 'zelfde kleur' : 'alle kleuren'}`,
+    ruleAnyCard: 'Elke kaart van een reeks mag je nemen',
     ruleJokers: 'Met jokers',
     ruleNoRebound: 'Zonder terugkaatsen',
     editRules: 'Wijzigen',

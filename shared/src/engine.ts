@@ -503,7 +503,7 @@ export function applyAction(prev: GameState, action: GameAction): EngineResult {
       if (state.phase !== 'lobby') return err('BAD_PHASE');
       if (action.playerId !== state.hostId) return err('NOT_HOST');
       if (!isZapVariants(action.variants)) return err('ILLEGAL_VARIANT');
-      state.variants = { ...action.variants };
+      state.variants = { ...DEFAULT_VARIANTS, ...action.variants };
       return { ok: true, state };
     }
 
@@ -617,7 +617,7 @@ export function applyAction(prev: GameState, action: GameAction): EngineResult {
         if (!round.lastDiscard) return err('ILLEGAL_DRAW');
         const { playerId: author, combo } = round.lastDiscard;
         const wanted = cardFromId(action.from.cardId);
-        const card = pickableFrom(combo).find((c) => sameCard(c, wanted));
+        const card = pickableFrom(combo, comboOptions(state.variants)).find((c) => sameCard(c, wanted));
         if (!card) return err('ILLEGAL_DRAW');
         // Une pose neuve plutôt qu'un retrait en place : `structuredClone`
         // conserve les partages, donc rogner ce tableau rognerait aussi tout ce
@@ -685,7 +685,8 @@ export function defaultDiscard(state: GameState, playerId: string): CardId[] {
 export function defaultDraw(state: GameState): DrawSource {
   const round = state.round!;
   if (round.stock.length > 0 || round.discardPile.length > 0) return { source: 'stock' };
-  return { source: 'discard', cardId: cardId(pickableFrom(round.lastDiscard!.combo)[0]) };
+  const [card] = pickableFrom(round.lastDiscard!.combo, comboOptions(state.variants));
+  return { source: 'discard', cardId: cardId(card) };
 }
 
 export { cardFromId, cardId, findCombos, pickableFrom };

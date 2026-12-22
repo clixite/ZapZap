@@ -27,6 +27,11 @@ describe('le résumé des règles', () => {
     expect(table({ minRun: 2, sameSuitRuns: false })).toContain('Suites dès 2 cartes, toutes couleurs');
     expect(table({ jokers: true })).toContain('Avec jokers');
     expect(table({ rebound: false })).toContain('Sans rebond');
+    expect(table({ pickMiddle: true })).toContain('Toute carte d’une suite se prend');
+  });
+
+  it('ne dit rien du milieu des suites à une table d’avant ce réglage', () => {
+    expect(table({ pickMiddle: undefined })).toEqual(table());
   });
 
   it('suit le rythme et l’ouverture de la table', () => {

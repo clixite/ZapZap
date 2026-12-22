@@ -132,6 +132,14 @@ describe('choix de la pioche', () => {
     expect(choice.card).toEqual(c('S', 13));
   });
 
+  it('va chercher au milieu d’une suite la carte qui fait la paire, si la table le permet', () => {
+    const hand = [c('H', 5), c('C', 13)];
+    const run: Combo = { kind: 'run', cards: [c('S', 4), c('S', 5), c('S', 6)] };
+    expect(chooseDraw(hand, run, DEFAULT_COMBO_OPTIONS, true).source).toBe('stock');
+    const choice = chooseDraw(hand, run, { ...DEFAULT_COMBO_OPTIONS, pickMiddle: true }, true);
+    expect(choice).toEqual({ source: 'discard', card: c('S', 5) });
+  });
+
   it('se rabat sur la défausse quand la pioche est vide', () => {
     const hand = [c('S', 2)];
     const choice = chooseDraw(hand, single(c('D', 12)), DEFAULT_COMBO_OPTIONS, false);

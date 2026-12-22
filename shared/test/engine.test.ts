@@ -72,6 +72,12 @@ describe('salon', () => {
     fails(started, { type: 'SET_VARIANTS', playerId: 'a', variants: DEFAULT_VARIANTS }, 'BAD_PHASE');
   });
 
+  it('complète les réglages d’un client qui ne connaît pas encore la pioche au milieu', () => {
+    const { pickMiddle: _, ...before } = DEFAULT_VARIANTS;
+    const state = ok(lobby(['a', 'b']), { type: 'SET_VARIANTS', playerId: 'a', variants: { ...before, jokers: true } });
+    expect(state.variants).toEqual({ ...DEFAULT_VARIANTS, jokers: true, pickMiddle: false });
+  });
+
   it('ouvre la table au public sur demande de l’hôte', () => {
     const state = ok(lobby(['a', 'b']), { type: 'SET_VISIBILITY', playerId: 'a', visibility: 'public' });
     expect(state.visibility).toBe('public');
