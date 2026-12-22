@@ -2180,8 +2180,15 @@ story('Safari a vidé le stockage', async () => {
   check(await eventuallyVisible(form, 15_000), 'le compte supprimé ne revient pas');
   check((await context.cookies()).length === 0, 'et son cookie est parti avec lui');
   await context.addCookies(kept);
-  await page.reload();
-  check(await eventuallyVisible(form, 15_000), 'même en remettant l’ancien cookie');
+  // Il reste là, n'ouvre rien, et ne coûte qu'une question à chaque ouverture.
+  let asked = 0;
+  page.on('request', (req) => {
+    if (new URL(req.url()).pathname === '/api/auth/handoff/claim') asked++;
+  });
+  for (const time of [1, 2]) {
+    await page.reload();
+    check((await eventuallyVisible(form, 3_000)) && asked === time, `même en remettant l’ancien cookie, ouverture ${time}`);
+  }
 
   // Serveur muet : on attend, sans promettre un compte à qui n'en a peut-être pas.
   await context.route('**/api/auth/handoff/claim', (route) => route.abort('connectionrefused'));
