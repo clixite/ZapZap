@@ -125,9 +125,9 @@ describe('les trois portes d’entrée', () => {
     });
 
   it('création de compte et modification passent par le même nettoyage', async () => {
-    const created = await send('POST', '/api/guest', { pseudo: 'Ni\u200Bco\u202E', avatar: '👩🏽‍🚀' });
+    const created = await send('POST', '/api/guest', { pseudo: 'Ni\u200Bco\u202E', avatar: '🦊' });
     const { token, user } = (await created.json()) as { token: string; user: { pseudo: string; avatar: string } };
-    expect(user).toMatchObject({ pseudo: 'Nico', avatar: '👩🏽‍🚀' });
+    expect(user).toMatchObject({ pseudo: 'Nico', avatar: '🦊' });
 
     const patched = await send('PATCH', '/api/me', { pseudo: 'L\u200Dé\u0007a', avatar: '⚡' }, token);
     expect(((await patched.json()) as { user: { pseudo: string } }).user.pseudo).toBe('Léa');

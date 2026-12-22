@@ -3,6 +3,7 @@ import type { ZapVariants } from '@zapzap/shared';
 import { useModal } from '../hooks/useModal';
 import { useT } from '../i18n';
 import { CardFace } from './CardFace';
+import { SheetVoice } from './Narrator';
 
 /**
  * Ce qu'on montre à quelqu'un qui n'a jamais joué.
@@ -173,6 +174,7 @@ export function FirstTimeTutorial({
           </button>
         </div>
       </div>
+      <SheetVoice />
     </div>
   );
 }

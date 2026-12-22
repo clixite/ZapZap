@@ -1,10 +1,12 @@
 import { useState } from 'react';
 import { useCodeWatch } from '../accountCode';
 import { ApiFailure } from '../api';
+import { useHeldUntil } from '../hooks/useHeldUntil';
 import { useT } from '../i18n';
 import { errorText, type ErrorKey } from '../i18n/errors';
 import { say } from '../store/narrator';
 import { useSession } from '../store/session';
+import { NotYet } from './NotYet';
 
 /**
  * « Déconnecter les autres appareils », et ce que ça change.
@@ -14,6 +16,7 @@ import { useSession } from '../store/session';
 export function SignOutOthers({ onDone }: { onDone: () => void }) {
   const t = useT();
   const signOutOthers = useSession((s) => s.signOutOthers);
+  const held = useHeldUntil();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<ErrorKey | null>(null);
   return (
@@ -21,7 +24,7 @@ export function SignOutOthers({ onDone }: { onDone: () => void }) {
       <button
         type="button"
         aria-describedby="sign-out-others"
-        disabled={busy}
+        disabled={busy || held !== null}
         onClick={async () => {
           setBusy(true);
           setError(null);
@@ -41,9 +44,13 @@ export function SignOutOthers({ onDone }: { onDone: () => void }) {
       >
         {t.devices.signOut}
       </button>
-      <p id="sign-out-others" className="text-sm text-paper-300">
-        {t.devices.explain}
-      </p>
+      {held !== null ? (
+        <NotYet id="sign-out-others" until={held} />
+      ) : (
+        <p id="sign-out-others" className="text-sm text-paper-300">
+          {t.devices.explain}
+        </p>
+      )}
       {error && (
         <p role="alert" className="text-center text-sm text-danger">
           {errorText(error)}

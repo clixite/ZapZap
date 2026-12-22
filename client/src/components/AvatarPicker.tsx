@@ -1,4 +1,4 @@
-import { AVATAR_CHOICES } from '../store/session';
+import { AVATARS } from '@zapzap/shared';
 import { walkRadios } from '../walk';
 
 /** Le choix de l'avatar, à l'inscription comme au profil. */
@@ -16,7 +16,7 @@ export function AvatarPicker({
   className?: string;
 }) {
   // Un avatar retiré de la liste n'y coche rien : Tab doit quand même y entrer.
-  const stop = AVATAR_CHOICES.find((choice) => choice === avatar) ?? AVATAR_CHOICES[0];
+  const stop = AVATARS.find((choice) => choice === avatar) ?? AVATARS[0];
   return (
     <div
       className={`flex flex-wrap gap-2 ${className}`}
@@ -25,7 +25,7 @@ export function AvatarPicker({
       tabIndex={-1}
       onKeyDown={walkRadios}
     >
-      {AVATAR_CHOICES.map((choice) => (
+      {AVATARS.map((choice) => (
         <button
           key={choice}
           type="button"

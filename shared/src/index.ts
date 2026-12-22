@@ -1,4 +1,5 @@
 export * from './types';
+export * from './avatars';
 export * from './cards';
 export * from './combos';
 export * from './memory';

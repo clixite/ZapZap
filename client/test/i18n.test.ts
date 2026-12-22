@@ -52,7 +52,7 @@ describe.each(LOCALES)('%s, à la ligne', (code) => {
 
 it('en français, le code à recopier ne laisse pas un signe seul en début de ligne', () => {
   const wrong = [...leaves(catalogueOf('fr'))].filter(([path, text]) => {
-    if (!/^accountCode\.|^devices\.|leftInSafari|CODE_REFUSED/.test(path)) return false;
+    if (!/^accountCode\.|^devices\.|leftInSafari|CODE_REFUSED|CODE_DEVICE/.test(path)) return false;
     return / [:;?!]/.test(typeof text === 'string' ? text : text(...marks(text.length)));
   });
   expect(wrong.map(([path]) => path)).toEqual([]);

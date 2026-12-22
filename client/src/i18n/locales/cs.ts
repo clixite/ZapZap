@@ -577,6 +577,8 @@ export const cs: Messages = {
     away:
       'Tvůj účet byl na tomhle zařízení odhlášen z jiného zařízení. Vrátíš se k němu tak, že ukážeš kód tam, kde je pořád otevřený, a pak klepneš na „Už mám účet“.',
     awayMail: 'Nebo si vyber jméno a potom si v profilu nech poslat odkaz na svou e-mailovou adresu.',
+    notYet: (date) =>
+      `Tenhle účet se tu otevřel kódem. Kvůli bezpečnosti to jde hned tam, kde se ten kód ukázal, ale tady až od ${date}.`,
   },
 
   verify: {
@@ -624,6 +626,8 @@ export const cs: Messages = {
     ACCOUNT_FAILED: 'Účet se nepodařilo vytvořit.',
     MAIL_FAILED: 'Odeslání selhalo. Zkus to později.',
     CODE_REFUSED: 'Tenhle kód je špatný nebo vypršel. Zkontroluj ho, nebo si ukaž nový.',
+    CODE_DEVICE:
+      'Tenhle účet se tu otevřel kódem před méně než třemi dny. Udělej to tam, kde se ten kód ukázal, nebo to zkus později.',
   },
 
   parcours: {

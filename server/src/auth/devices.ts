@@ -3,7 +3,8 @@ import { Router } from 'express';
 import type { Db } from '../db/db';
 import type { UsersRepo } from '../db/users.repo';
 import { RateLimiter } from '../rateLimit';
-import { bearerToken, requireUser } from './bearer';
+import { bearerToken } from './bearer';
+import { requireSettledUser } from './hold';
 import { readToken, signToken } from './tokens';
 
 /**
@@ -18,8 +19,8 @@ import { readToken, signToken } from './tokens';
  * qu'il n'a pas reçue. Un jeton neuf, et non le sien : le sien a pu être copié,
  * par une sauvegarde de téléphone par exemple.
  *
- * **Ce que ça ne règle pas** : tous les appareils d'un compte se valent. Qui
- * appuie en premier le garde, le joueur ou un autre. Seule l'adresse e-mail,
+ * **Ce que ça ne règle pas** : passé l'attente de hold.ts, tous les appareils d'un
+ * compte se valent, et qui appuie en premier le garde. Seule l'adresse e-mail,
  * quand il y en a une, permet au joueur de revenir ensuite.
  */
 export function deviceRoutes(
@@ -31,13 +32,13 @@ export function deviceRoutes(
   const presses = new RateLimiter(10, 1 / 30);
 
   router.post('/auth/devices/token', (req, res) => {
-    const user = requireUser(req, res, users);
+    const user = requireSettledUser(req, res, users);
     if (!user) return;
     if (!presses.allow(user.id)) {
       res.status(429).json({ error: 'RATE_LIMITED' });
       return;
     }
-    res.json({ token: signToken(user.id, users.tokensSince(user.id), randomUUID()) });
+    res.json({ token: signToken(user.id, users.tokensSince(user.id), { id: randomUUID() }) });
   });
 
   /** Tout ce qui ouvre le compte, ou parle en son nom, disparaît d'un coup. */
@@ -57,7 +58,7 @@ export function deviceRoutes(
   });
 
   router.post('/auth/devices/sign-out-others', (req, res) => {
-    const user = requireUser(req, res, users);
+    const user = requireSettledUser(req, res, users);
     if (!user) return;
     const kept = readToken(bearerToken(req))?.jti;
     if (!kept) {

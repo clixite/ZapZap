@@ -94,7 +94,7 @@ describe('l’identité', () => {
     const screen = await open();
     screen.fill('Votre pseudo', 'Alix');
     await screen.press('Enregistrer');
-    expect(screen.alerts()).toHaveLength(1);
+    expect(screen.alerts()).toEqual(['Quelque chose n’a pas marché. Réessayez.']);
     expect(said()).toEqual([]);
     expect(screen.buttons()).toContain('Enregistrer');
     expect(screen.field('Votre pseudo').value).toBe('Alix');

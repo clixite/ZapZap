@@ -83,7 +83,8 @@ export function openDatabase(path = config.dbPath): Database.Database {
 
     /*
      * De quoi rendre son compte à un navigateur au stockage vide, voir
-     * auth/handoff.ts. L'empreinte seulement, comme pour les liens.
+     * auth/handoff.ts. L'empreinte seulement, comme pour les liens. held_until :
+     * voir auth/hold.ts.
      *
      * used_at et proof_hash ne servent plus : ils restent pour que la version
      * précédente sache encore lire la table.
@@ -93,7 +94,8 @@ export function openDatabase(path = config.dbPath): Database.Database {
       user_id     TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
       expires_at  INTEGER NOT NULL,
       used_at     INTEGER,
-      proof_hash  TEXT
+      proof_hash  TEXT,
+      held_until  INTEGER
     );
 
     CREATE INDEX IF NOT EXISTS idx_handoffs_user ON handoffs(user_id);
@@ -243,6 +245,10 @@ export function openDatabase(path = config.dbPath): Database.Database {
   // La version d'avant n'écrit pas cette colonne, et n'en a pas besoin.
   if (!columnsOf(db, 'magic_links').includes('proof_hash')) {
     db.exec('ALTER TABLE magic_links ADD COLUMN proof_hash TEXT');
+  }
+  // Vide pour tous : aucun appareil déjà entré n'attend quoi que ce soit.
+  if (!columnsOf(db, 'handoffs').includes('held_until')) {
+    db.exec('ALTER TABLE handoffs ADD COLUMN held_until INTEGER');
   }
   // Zéro pour tous : aucun jeton déjà distribué n'est retiré.
   if (!columnsOf(db, 'users').includes('tokens_since')) {

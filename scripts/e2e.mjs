@@ -1576,7 +1576,8 @@ story('masquer un joueur, ou le signaler', async () => {
   check(await eventuallyVisible(sheet), 'toucher un adversaire ouvre sa feuille');
   await capture(page, 'masquer-signaler');
   const heights = await sheet.getByRole('button').evaluateAll((all) => all.map((b) => b.getBoundingClientRect().height));
-  check(Math.min(...heights) >= 44, `chaque ligne de la feuille se touche du doigt (${heights.map(Math.round).join(', ')} px)`);
+  // Lue pendant que la feuille monte, une hauteur de 44 peut valoir 43,99997.
+  check(Math.min(...heights) > 43.99, `chaque ligne de la feuille se touche du doigt (${heights.map(Math.round).join(', ')} px)`);
   await sheet.getByRole('button', { name: 'Nom choquant' }).click();
   check(await eventuallyVisible(sheet.getByText('C’est signalé, merci.')), 'un motif touché, le signalement est parti');
   check(
@@ -2530,6 +2531,8 @@ story('déconnecter les autres appareils', async () => {
   const alice = await newPlayer('Alice');
   const account = await idOf(alice.page);
   const code = await openTable(alice.page);
+  // Une fois sur trois, c'est à elle de donner : partie avant, personne n'aurait de cartes.
+  await passDealing(alice.page);
   await alice.page.goto('/profil');
   const openElsewhere = async () => {
     await alice.page.getByRole('button', { name: 'Afficher un code' }).click();
@@ -2592,6 +2595,26 @@ story('déconnecter les autres appareils', async () => {
   await alice.page.goto('/profil');
   const back = await openElsewhere();
   check((await idOf(back.page)) === account, 'un nouveau code rouvre le compte ailleurs');
+
+  // Là-bas, trois jours durant, ni couper les autres ni supprimer le compte ; et l'écran dit pourquoi.
+  const wait = /là où ce code a été affiché, mais ici seulement à partir du \d+ \S+ .*\d/;
+  const held = async (what) => {
+    const shut = back.page.getByRole('button', { name: 'Déconnecter les autres appareils' });
+    await shut.waitFor({ timeout: SETUP_TIMEOUT });
+    check(await shut.isDisabled(), `${what} : « Déconnecter les autres » est éteint`);
+    check(await back.page.getByRole('button', { name: 'Supprimer mon compte' }).isDisabled(), `${what} : supprimer aussi`);
+    check((await back.page.getByText(wait).count()) >= 2, `${what} : l’écran dit pourquoi, et jusqu’à quand`);
+  };
+  await back.page.goto('/profil');
+  await held('Entré par un code');
+  await checkNoHorizontalOverflow(back.page, 'Profil d’un appareil qui attend');
+  await checkTapTargets(back.page, 'Profil d’un appareil qui attend');
+  await capture(back.page, 'appareils-attente');
+  await back.page.evaluate(() => localStorage.clear());
+  await back.page.goto('/');
+  await back.page.getByRole('button', { name: /Jouer maintenant/ }).waitFor({ timeout: 15_000 });
+  await back.page.goto('/profil');
+  await held('Rendu par son cookie');
   await alice.page.reload();
   await alice.page.getByRole('button', { name: 'Fermer', exact: true }).click({ timeout: SETUP_TIMEOUT });
   const button = alice.page.getByRole('button', { name: 'Déconnecter les autres appareils' });

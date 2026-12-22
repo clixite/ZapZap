@@ -112,12 +112,12 @@ S'il ne reste aucune version sur la machine, l'annulation est la seule voie :
 ### Et la base, que la nouvelle version a déjà transformée ?
 
 **N'y touchez pas : l'ancienne version sait la lire.** Comptes, parties en cours
-et historique sont là, y compris ce qui a été joué entre-temps. Trois détails :
+et historique sont là, y compris ce qui a été joué entre-temps. Quatre détails :
 les photos de profil des joueurs passés par la nouvelle version laissent un rond
 vide, l'historique d'une partie jouée sous un code déjà servi peut s'ajouter au
-lieu de remplacer, et un appareil déconnecté depuis un autre retrouve son compte
-tant que l'ancienne version tourne. Rien n'est perdu : les photos reviennent avec
-la nouvelle version.
+lieu de remplacer, et, tant que l'ancienne version tourne, un appareil déconnecté
+depuis un autre retrouve son compte et un appareil entré par un code n'attend plus
+ses trois jours. Rien n'est perdu : les photos reviennent avec la nouvelle version.
 
 La copie d'avant la transformation, `avant-mise-a-jour-<date>.db`, ne sert que si
 la transformation elle-même a abîmé quelque chose. La remettre **efface tout ce

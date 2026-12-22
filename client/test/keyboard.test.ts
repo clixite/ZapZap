@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { DEFAULT_VARIANTS } from '@zapzap/shared';
+import { AVATARS, DEFAULT_VARIANTS } from '@zapzap/shared';
 import { fakeBrowser } from './browser';
 import { find, mount, type Node } from './miniReact';
 
@@ -62,17 +62,16 @@ describe('le tutoriel', () => {
 describe('un choix parmi plusieurs', () => {
   it('se fait aux flèches, avec un seul arrêt de tabulation', async () => {
     const { AvatarPicker } = await import('../src/components/AvatarPicker');
-    const { AVATAR_CHOICES } = await import('../src/store/session');
     const onChange = vi.fn((avatar: string) => picker.update({ avatar }));
-    const picker = mount(AvatarPicker, { avatar: AVATAR_CHOICES[0] as string, label: 'Avatar', nameOf: (a: string) => a, onChange });
-    expect(stops(picker.output(), 'radio').map((node) => node.key)).toEqual([AVATAR_CHOICES[0]]);
+    const picker = mount(AvatarPicker, { avatar: AVATARS[0] as string, label: 'Avatar', nameOf: (a: string) => a, onChange });
+    expect(stops(picker.output(), 'radio').map((node) => node.key)).toEqual([AVATARS[0]]);
 
-    expect(press(picker.output(), 'radio', 'ArrowRight')?.key).toBe(AVATAR_CHOICES[1]);
-    expect(onChange).toHaveBeenLastCalledWith(AVATAR_CHOICES[1]);
-    expect(stops(picker.output(), 'radio').map((node) => node.key)).toEqual([AVATAR_CHOICES[1]]);
+    expect(press(picker.output(), 'radio', 'ArrowRight')?.key).toBe(AVATARS[1]);
+    expect(onChange).toHaveBeenLastCalledWith(AVATARS[1]);
+    expect(stops(picker.output(), 'radio').map((node) => node.key)).toEqual([AVATARS[1]]);
     // Au bout, on revient au début, comme les radios du navigateur.
     press(picker.output(), 'radio', 'End');
-    expect(press(picker.output(), 'radio', 'ArrowRight')?.key).toBe(AVATAR_CHOICES[0]);
+    expect(press(picker.output(), 'radio', 'ArrowRight')?.key).toBe(AVATARS[0]);
   });
 
   it('garde un arrêt quand l’avatar du compte n’est plus proposé', async () => {

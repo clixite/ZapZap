@@ -581,6 +581,8 @@ export const nl: Messages = {
     away:
       'Je account is op dit toestel afgemeld vanaf een ander toestel. Om het terug te krijgen, toon je een code waar het nog open staat en tik je daarna op “Ik heb al een account”.',
     awayMail: 'Of kies een naam en vraag daarna in je profiel een link naar je e-mailadres aan.',
+    notYet: (date) =>
+      `Dit account is hier met een code geopend. Voor de veiligheid kan dit nu al waar die code is getoond, maar hier pas vanaf ${date}.`,
   },
 
   verify: {
@@ -628,6 +630,8 @@ export const nl: Messages = {
     ACCOUNT_FAILED: 'Account aanmaken is niet gelukt.',
     MAIL_FAILED: 'Versturen is mislukt. Probeer het later opnieuw.',
     CODE_REFUSED: 'Deze code is fout of verlopen. Kijk hem na, of toon een nieuwe.',
+    CODE_DEVICE:
+      'Dit account is hier minder dan drie dagen geleden met een code geopend. Doe dit waar die code is getoond, of probeer het later opnieuw.',
   },
 
   parcours: {

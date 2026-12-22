@@ -3,6 +3,7 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import type { GameView } from '@zapzap/shared';
 import { useModal } from '../hooks/useModal';
 import { useT } from '../i18n';
+import { SheetVoice } from './Narrator';
 
 // À la demande : ni les règles ni le profil n'ont à alourdir l'arrivée à table.
 const Rules = lazy(() => import('../screens/Rules').then((m) => ({ default: m.Rules })));
@@ -78,6 +79,7 @@ export function PageSheet({ page, view }: { page: SheetPage; view: GameView }) {
           <Profile back={<BackButton view={view} onClick={close} myTurn={myTurn} />} />
         )}
       </Suspense>
+      <SheetVoice />
     </div>
   );
 }
@@ -94,12 +96,13 @@ function BackButton({ view, onClick, myTurn }: { view: GameView; onClick: () => 
       >
         {view.phase === 'lobby' ? t.parcours.backToLobby : t.parcours.backToTable}
       </button>
-      {/* La table ne s'est pas arrêtée : lire les règles ne doit pas coûter son tour. */}
-      <span role="status">
-        {myTurn && (
-          <span className="rounded-full bg-flash-400 px-3 py-1 text-xs font-bold text-storm-950">{t.home.yourTurn}</span>
-        )}
-      </span>
+      {/*
+        La table ne s'est pas arrêtée : lire les règles ne doit pas coûter son
+        tour. Pour l'œil seulement : la voix du jeu le dit déjà, en mieux.
+      */}
+      {myTurn && (
+        <span className="rounded-full bg-flash-400 px-3 py-1 text-xs font-bold text-storm-950">{t.home.yourTurn}</span>
+      )}
     </div>
   );
 }

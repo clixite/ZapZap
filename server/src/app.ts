@@ -9,6 +9,7 @@ import { accountCodeRoutes } from './auth/accountCode';
 import { bearerToken, requireUser } from './auth/bearer';
 import { deviceRoutes } from './auth/devices';
 import { clearHandoff, handoffRoutes } from './auth/handoff';
+import { requireSettledUser } from './auth/hold';
 import { newUserId, renewedToken, signToken } from './auth/tokens';
 import type { Db } from './db/db';
 import { hashFromName, jpegFromDataUrl } from './db/photos';
@@ -319,9 +320,11 @@ export function createApp(
    * Suppression du compte — droit élémentaire, et exigence des magasins
    * d'applications. Rien n'en reste, y compris chez les autres : leurs parties
    * gardent son siège et ses points, sous un nom neutre.
+   *
+   * Seule attente, trois jours, sur un appareil entré par un code : voir hold.ts.
    */
   app.delete('/api/me', (req, res) => {
-    const user = requireUser(req, res, users);
+    const user = requireSettledUser(req, res, users);
     if (!user) return;
     users.deleteAccount(user.id);
     getRooms()?.forgetPlayer(user.id);

@@ -11,6 +11,7 @@ import { useModal } from '../hooks/useModal';
 import { useT } from '../i18n';
 import { request } from '../socket';
 import { CardFace, rankLabel } from './CardFace';
+import { SheetVoice } from './Narrator';
 
 /**
  * Les cartes déjà passées — l'aide au comptage, pas l'archive.
@@ -226,6 +227,7 @@ export function PassedCards({ view, onClose }: { view: GameView; onClose: () => 
           </>
         )}
       </div>
+      <SheetVoice />
     </div>
   );
 }

@@ -1,4 +1,4 @@
-import { type GameHistoryEntry, type LeaderboardRow, type PublicUser, type UserStats } from '@zapzap/shared';
+import { BOT_AVATARS, shownAvatar, type GameHistoryEntry, type LeaderboardRow, type PublicUser, type UserStats } from '@zapzap/shared';
 import { newUserId, type TokenPayload } from '../auth/tokens';
 import type { Db } from './db';
 import { eraseFromGame, eraseFromStandings, lineOf, type Seat } from './erase';
@@ -19,6 +19,11 @@ export interface UserRow {
   kept_token: string | null;
 }
 
+/** Une ligne d'une partie finie. Un robot a les siens, et qui a supprimé son compte garde sa silhouette. */
+function avatarOf({ avatar, deleted }: GameHistoryEntry['standings'][number]): string {
+  return deleted || (BOT_AVATARS as readonly string[]).includes(avatar) ? avatar : shownAvatar(avatar);
+}
+
 export class UsersRepo {
   /** Qui a masqué ou signalé qui. */
   readonly moderation: ModerationRepo;
@@ -37,7 +42,7 @@ export class UsersRepo {
     return {
       id: row.id,
       pseudo: row.pseudo,
-      avatar: row.avatar,
+      avatar: shownAvatar(row.avatar),
       photo: this.addressOf(row.id, row.photo),
       email: row.email,
       isGuest: row.is_guest === 1,
@@ -383,7 +388,7 @@ export class UsersRepo {
     return rows.map((row) => ({
       userId: row.user_id,
       pseudo: row.pseudo,
-      avatar: row.avatar,
+      avatar: shownAvatar(row.avatar),
       photo: row.strangers === 0 || row.user_id === userId ? this.addressOf(row.user_id, row.photo) : null,
       games: row.games,
       wins: row.wins,
@@ -429,6 +434,8 @@ export class UsersRepo {
       )
       .all(gameId, userId) as Seat[];
     const hidden = new Set(seats.map((seat) => lineOf(standings, seat)));
-    return standings.map((entry, i) => (hidden.has(i) ? { ...HIDDEN_NAME, score: entry.score } : entry));
+    return standings.map((entry, i) =>
+      hidden.has(i) ? { ...HIDDEN_NAME, score: entry.score } : { ...entry, avatar: avatarOf(entry) },
+    );
   }
 }

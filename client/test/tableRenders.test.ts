@@ -85,6 +85,7 @@ function seated() {
 
 beforeEach(() => {
   vi.stubGlobal('localStorage', { getItem: () => 'true', setItem: () => {} });
+  vi.stubGlobal('document', { visibilityState: 'visible', addEventListener: () => {}, removeEventListener: () => {} });
   useSession.setState({ user: { id: 'moi' } as never, connected: true });
   useGame.setState({ serverView: view(1, 'discard'), lastEvent: null, pending: null });
 });

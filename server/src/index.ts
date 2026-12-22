@@ -13,14 +13,14 @@ import { raiseConcern } from './health';
 import { describeError, log } from './log';
 import { createMailer } from './mail/mailer';
 import { metrics, observeSockets } from './metrics';
-import { stillAwaited } from './push/awaited';
-import { turnMessage } from './push/messages';
+import { stillAwaited, waitingTables } from './push/awaited';
 import { PushService } from './push/push';
 import { warnExpulsion } from './rooms/expulsionNotice';
 import { notifyGameOver } from './rooms/gameOverNotice';
 import { Room } from './rooms/Room';
 import { RoomManager } from './rooms/RoomManager';
 import { recordGameOver } from './rooms/recordGameOver';
+import { notifyTurn } from './rooms/turnNotice';
 import type { GameServer } from './sockets/contract';
 import { registerHandlers } from './sockets/handlers';
 import { refuseMissingDatabase, secureBeforeUpgrade, warnIfSecretChanged } from './startup';
@@ -39,7 +39,7 @@ warnIfSecretChanged(db);
 const users = new UsersRepo(db);
 // Accesseur paresseux : l'application naît avant le gestionnaire de tables.
 let rooms: RoomManager | null = null;
-const push = new PushService(db);
+const push = new PushService(db, (userId) => waitingTables(rooms, userId));
 const app = createApp(db, () => rooms, push);
 app.use('/api', magicLinkRoutes(db, users, createMailer(config)));
 const http = createServer(app);
@@ -74,22 +74,10 @@ const io: GameServer = new Server(http, {
   perMessageDeflate: false,
 });
 
-/**
- * « C'est à toi » — le message qui fait vivre le mode asynchrone.
- *
- * Court et sans détail de jeu : une notification s'affiche sur un écran
- * verrouillé, parfois devant quelqu'un d'autre. Le code de la table suffit à
- * savoir laquelle rouvrir, la main du joueur ne regarde personne.
- */
 function notifyAwaited(room: Room, playerId: string): void {
-  const opponents = room.state.players.length - 1;
-  void push
-    .notify(
-      playerId,
-      (locale) => turnMessage(locale, room.code, opponents),
-      () => stillAwaited(rooms, playerId),
-    )
-    .catch((error) => log('error', 'push.failed', describeError(error)));
+  notifyTurn(push, room, playerId, (id) => stillAwaited(rooms, id)).catch((error) =>
+    log('error', 'push.failed', describeError(error)),
+  );
 }
 
 /** Dans cet ordre : l'avis de fin mène à l'historique, la partie doit y être. */

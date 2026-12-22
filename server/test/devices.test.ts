@@ -73,7 +73,7 @@ const oldToken = (sub = 'u_alice', age = 10 * DAY) =>
 
 interface Answer {
   status: number;
-  body: { token?: string; user?: { id: string }; error?: string; signedOut?: boolean; id?: string; code?: string };
+  body: { token?: string; user?: { id: string }; error?: string; signedOut?: boolean; id?: string; code?: string; until?: number };
   cookie: string | null;
 }
 async function call(route: string, { token, body, headers = {} }: { token?: string; body?: unknown; headers?: Record<string, string> } = {}): Promise<Answer> {
@@ -173,6 +173,7 @@ describe('ne coûte son compte à personne', () => {
       const before = openDatabase(file);
       before.exec(`
         DROP TABLE signed_out_tickets;
+        ALTER TABLE handoffs DROP COLUMN held_until;
         DROP TABLE users;
         CREATE TABLE users (
           id TEXT PRIMARY KEY, pseudo TEXT NOT NULL, avatar TEXT NOT NULL, photo TEXT, email TEXT UNIQUE,
@@ -313,6 +314,155 @@ describe('aucune autre clé ne ramène l’appareil déconnecté', () => {
     add('chez-zoe', 'u_zoe');
     await signOutOthers(oldToken());
     expect(db.prepare('SELECT endpoint FROM push_subscriptions').pluck().all()).toEqual(['chez-zoe']);
+  });
+});
+
+describe('un appareil entré par un code attend trois jours avant de pouvoir couper les autres', () => {
+  // Après l'heure réelle : les limites de débit déjà entamées ne reculent pas.
+  const NOW = Math.ceil(Date.now() / 1000) * 1000 + DAY * 1000;
+  const until = NOW + 3 * DAY * 1000;
+  beforeEach(() => void vi.useFakeTimers({ toFake: ['Date'], now: NOW }));
+  const wait = (ms: number) => void vi.setSystemTime(Date.now() + ms);
+
+  let entered = 0;
+  const show = async (token: string) => (await call('POST /api/auth/code', { token })).body.code!;
+  const open = (code: string, proof: string) =>
+    call('POST /api/auth/code/open', { body: { code }, headers: { 'x-zapzap-device': proof } });
+  /** Un appareil neuf, qui recopie le code affiché par celui-là. */
+  const enter = async (from: string) => (await open(await show(from), String(++entered).padStart(64, '0'))).body.token!;
+
+  const MAIL = 'POST /api/auth/magic-link';
+  const ACTS: [string, string, unknown?][] = [
+    ['déconnecter les autres', FRESH],
+    ['les déconnecter, sans passer par la première étape', SIGN_OUT, {}],
+    ['rattacher une adresse', MAIL, { email: 'voleur@exemple.test' }],
+    ['supprimer le compte', 'DELETE /api/me'],
+  ];
+  /** Ce que répondent les quatre portes : la date, quand elles sont fermées. */
+  async function held(token: string): Promise<(number | string)[]> {
+    const answers = [];
+    for (const [, route, body] of ACTS) {
+      const res = await call(route, { token, body });
+      answers.push(res.body.error === 'CODE_DEVICE' && res.status === 403 ? res.body.until! : `${res.status}`);
+    }
+    return answers;
+  }
+  const refused = (date = until) => ACTS.map(() => date);
+
+  it.each(ACTS)('%s : refusé ici, possible d’où vient le code', async (_, route, body) => {
+    mailed = '';
+    const here = oldToken();
+    const guest = await enter(here);
+    expect(await call(route, { token: guest, body })).toMatchObject({ status: 403, body: { error: 'CODE_DEVICE', until } });
+    expect([mailed, db.prepare('SELECT count(*) FROM magic_links').pluck().get()]).toEqual(['', 0]);
+    expect([await me(guest), await me(here)]).toEqual(['u_alice', 'u_alice']);
+    if (route === SIGN_OUT) return void (await signOutOthers(here));
+    expect([200, 204]).toContain((await call(route, { token: here, body })).status);
+  });
+
+  it('tout le reste marche', async () => {
+    const guest = await enter(oldToken());
+    for (const [route, body] of [
+      ['GET /api/me'],
+      ['GET /api/me/games'],
+      ['GET /api/me/history'],
+      ['PATCH /api/me', { pseudo: 'Alice', avatar: '🔥' }],
+      ['PUT /api/me/photo', { photo: null }],
+      ['POST /api/auth/handoff'],
+      ['POST /api/auth/code'],
+    ] as [string, unknown?][]) {
+      expect([route, (await call(route, { token: guest, body })).status]).toEqual([route, route.includes('handoff') ? 204 : 200]);
+    }
+    expect((await openSocket(guest)).connected).toBe(true);
+  });
+
+  describe('rien ne raccourcit l’attente', () => {
+    it('ni le jeton renouvelé', async () => {
+      const aged = jwt.sign({ sub: 'u_alice', iat: NOW / 1000 - 300 * DAY, heldUntil: until }, config.jwtSecret, { expiresIn: '365d' });
+      const { token } = (await call('GET /api/me', { token: aged })).body;
+      expect(token).toBeTruthy();
+      expect(await held(token!)).toEqual(refused());
+    });
+
+    it.each(['browser', 'app'])('ni le cookie, repris par « %s »', async (device) => {
+      const cookie = (await call('POST /api/auth/handoff', { token: await enter(oldToken()) })).cookie!;
+      wait(DAY * 1000);
+      const first = await call('POST /api/auth/handoff/claim', { headers: { cookie, 'x-zapzap-device': device } });
+      expect(await held(first.body.token!)).toEqual(refused());
+      // Et le cookie que cette reprise a rendu, à son tour.
+      const again = await call('POST /api/auth/handoff/claim', { headers: { cookie: first.cookie!, 'x-zapzap-device': device } });
+      expect(await held(again.body.token!)).toEqual(refused());
+    });
+
+    it('ni un cookie que ce navigateur tenait déjà pour ce compte', async () => {
+      const cookie = (await call('POST /api/auth/handoff', { token: oldToken() })).cookie!;
+      await call('POST /api/auth/handoff', { token: await enter(oldToken()), headers: { cookie } });
+      const { token } = (await call('POST /api/auth/handoff/claim', { headers: { cookie, 'x-zapzap-device': 'browser' } })).body;
+      expect(await held(token!)).toEqual(refused());
+    });
+
+    it('ni un second code, demandé depuis cet appareil', async () => {
+      const guest = await enter(oldToken());
+      wait(DAY * 1000);
+      expect(await held(await enter(guest))).toEqual(refused(until + DAY * 1000));
+      expect(await held(guest)).toEqual(refused());
+    });
+
+    it('ni la réponse redemandée, qui ne la rallonge pas non plus', async () => {
+      const code = await show(oldToken());
+      await open(code, 'r'.repeat(64));
+      wait(60_000);
+      expect(await held((await open(code, 'r'.repeat(64))).body.token!)).toEqual(refused());
+    });
+
+    it('ni l’adresse demandée sans dire qui l’on est : c’est un autre compte', async () => {
+      await enter(oldToken());
+      await call(MAIL, { body: { email: 'voleur@exemple.test' } });
+      const { body } = await call(`GET /api/auth/verify${new URL(mailed).search}`);
+      expect(body.user!.id).not.toBe('u_alice');
+    });
+
+    it('ni l’appareil d’origine empêché d’agir par des refus répétés', async () => {
+      const here = oldToken();
+      const guest = await enter(here);
+      for (let i = 0; i < 30; i++) await call(FRESH, { token: guest });
+      expect((await call(FRESH, { token: here })).status).toBe(200);
+    });
+  });
+
+  it('elle finit toute seule, même si plus aucun autre appareil ne reste', async () => {
+    // L'ancien téléphone a été réinitialisé dans l'heure : il ne demandera plus rien.
+    const [phone, tablet] = [await enter(oldToken()), await enter(oldToken())];
+    wait(3 * DAY * 1000 - 1);
+    expect([await held(phone), await held(tablet)]).toEqual([refused(), refused()]);
+    wait(1);
+    const kept = await signOutOthers(phone);
+    expect(await me(tablet)).toBe(OUT);
+    expect((await call(MAIL, { token: kept, body: { email: 'alice@exemple.test' } })).status).toBe(200);
+    expect((await call('DELETE /api/me', { token: kept })).status).toBe(200);
+  });
+
+  it('elle part avec l’appareil quand celui d’origine le déconnecte', async () => {
+    const here = oldToken();
+    const guest = await enter(here);
+    const cookie = (await call('POST /api/auth/handoff', { token: guest })).cookie!;
+    const kept = await signOutOthers(here);
+    expect(await me(guest)).toBe(OUT);
+    expect((await call('POST /api/auth/handoff/claim', { headers: { cookie, 'x-zapzap-device': 'browser' } })).status).toBe(404);
+    // L'appareil gardé, lui, n'attend rien.
+    await signOutOthers(kept);
+  });
+
+  it('elle ne concerne pas qui entre par un lien, et ce lien la lève sur l’appareil', async () => {
+    users.attachEmail('u_alice', 'alice@exemple.test');
+    const guest = await enter(oldToken());
+    const { cookie } = await call('POST /api/auth/handoff', { token: guest });
+    // Le compte a une adresse : la prouver est permis, cela n'en rattache aucune.
+    await call(MAIL, { token: guest, body: { email: 'alice@exemple.test' } });
+    const { token } = (await call(`GET /api/auth/verify${new URL(mailed).search}`)).body;
+    await call('POST /api/auth/handoff', { token, headers: { cookie: cookie! } });
+    const claimed = await call('POST /api/auth/handoff/claim', { headers: { cookie: cookie!, 'x-zapzap-device': 'browser' } });
+    await signOutOthers(claimed.body.token!);
   });
 });
 

@@ -577,6 +577,8 @@ export const pl: Messages = {
     away:
       'Twoje konto zostało wylogowane na tym urządzeniu przez inne urządzenie. Aby je odzyskać, pokaż kod tam, gdzie jest nadal otwarte, a potem dotknij „Mam już konto”.',
     awayMail: 'Możesz też wybrać nazwę, a potem w profilu poprosić o link na swój adres e-mail.',
+    notYet: (date) =>
+      `To konto otwarto tutaj za pomocą kodu. Dla bezpieczeństwa możesz to zrobić od razu tam, gdzie pokazano ten kod, ale tutaj dopiero od ${date}.`,
   },
 
   verify: {
@@ -624,6 +626,8 @@ export const pl: Messages = {
     ACCOUNT_FAILED: 'Nie udało się utworzyć konta.',
     MAIL_FAILED: 'Wysyłka się nie powiodła. Spróbuj później.',
     CODE_REFUSED: 'Ten kod jest błędny albo wygasł. Sprawdź go albo pokaż nowy.',
+    CODE_DEVICE:
+      'To konto otwarto tutaj za pomocą kodu mniej niż trzy dni temu. Zrób to tam, gdzie pokazano ten kod, albo spróbuj później.',
   },
 
   parcours: {
