@@ -164,7 +164,7 @@ export function TurnCountdown({ deadline, mine }: { deadline: number; mine: bool
         />
       </div>
       {mine && seconds !== null && (
-        <span className="text-[11px] font-bold text-flash-300">
+        <span className="text-center text-xs leading-tight font-bold text-balance text-flash-300">
           {t.table.secondsLeft(seconds)}
         </span>
       )}

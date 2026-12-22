@@ -87,7 +87,7 @@ export function RoundRecap({ view, onNext, canAdvance, busy }: RoundRecapProps) 
         et deux nombres sans titre — « 12, 71 » — ne disent rien à personne.
       */}
       <table className="w-full border-separate border-spacing-y-1.5 text-left">
-        <thead className="text-[11px] text-paper-300">
+        <thead className="text-xs text-paper-300">
           <tr>
             <td />
             <th scope="col" className="w-12 text-right font-medium">

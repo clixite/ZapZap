@@ -57,7 +57,7 @@ export function LocalePicker({ variant = 'row' }: { variant?: 'row' | 'inline' }
               selected ? 'bg-volt-500 font-bold text-storm-950' : 'bg-storm-800 text-paper-100'
             }`}
           >
-            <span className="text-[10px] font-bold tracking-wide uppercase">{code}</span>
+            <span className="text-xs font-bold tracking-wide uppercase">{code}</span>
             <span className="min-w-0 flex-1 truncate">{LOCALE_NAMES[code]}</span>
             {selected && <span aria-hidden="true">✓</span>}
           </button>

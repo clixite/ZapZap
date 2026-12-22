@@ -122,7 +122,7 @@ function Tile({ value, label }: { value: number | string; label: string }) {
   return (
     <div className="flex flex-col items-center rounded-xl bg-storm-800 px-2 py-3 text-center">
       <span className="font-display text-2xl font-bold text-volt-300">{value}</span>
-      <span className="text-[10px] leading-tight text-paper-300">{label}</span>
+      <span className="text-xs leading-tight text-paper-300">{label}</span>
     </div>
   );
 }

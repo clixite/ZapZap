@@ -314,7 +314,7 @@ const SETTLE_MS = 350;
 const WHY_H = 44;
 const WHY_SIDE = 56;
 /** Largeur d'une étiquette, d'après son texte : « Para llevarte » n'est pas « À prendre ». */
-const tagWidth = (label: string) => label.length * 5.4 + 13;
+const tagWidth = (label: string) => label.length * 6.5 + 13;
 
 /**
  * « À prendre », sous la tête et sous la queue.
@@ -329,7 +329,7 @@ function TakeTags({ width, label }: { width: number; label: string }) {
       {['head', 'tail'].map((end) => (
         <span
           key={end}
-          className="truncate rounded-full bg-volt-400 px-1.5 text-[10px] leading-4 font-bold text-storm-950"
+          className="truncate rounded-full bg-volt-400 px-1.5 text-xs leading-4 font-bold text-storm-950"
           style={{ maxWidth: room }}
         >
           {/* Un mot coupé dirait moins qu'une flèche. */}
@@ -381,11 +381,14 @@ function EmptySlot({ width }: { width: number }) {
   );
 }
 
+/** Un avatar et un pseudo de vingt lettres. */
+const LABEL_MAX = 156;
+
 function Pile({
   x,
   y,
   name,
-  labelW = 144,
+  labelW = LABEL_MAX,
   labelDx = 0,
   slotH,
   showLabel,
@@ -428,7 +431,7 @@ function Pile({
     <div
       role={name ? 'group' : undefined}
       aria-label={name}
-      className="absolute flex flex-col items-center gap-1"
+      className="absolute flex flex-col items-center gap-[3px]"
       style={{ left: x, top: y, transform: 'translate(-50%, -50%)' }}
     >
       {/*
@@ -438,17 +441,18 @@ function Pile({
         large que lui.
       */}
       <span
-        className={`flex h-[13px] items-center gap-1.5 text-[11px] leading-[13px] font-medium tracking-wide whitespace-nowrap text-paper-100 ${
-          showLabel ? '' : 'sr-only'
+        className={`flex h-[14px] items-center gap-1.5 text-xs leading-[14px] font-medium tracking-wide whitespace-nowrap text-paper-100 ${
+          // Un pixel plus haut : le bord du talon éclairé mordait les lettres.
+          showLabel ? 'relative -top-px' : 'sr-only'
         }`}
-        style={{ maxWidth: Math.min(144, labelW), transform: labelDx ? `translateX(${labelDx}px)` : undefined }}
+        style={{ maxWidth: Math.min(LABEL_MAX, labelW), transform: labelDx ? `translateX(${labelDx}px)` : undefined }}
       >
         {label}
       </span>
       <span className="flex items-end justify-center" style={{ height: slotH }}>
         {children}
       </span>
-      <span className="text-[11px] leading-[13px] whitespace-nowrap text-paper-300">{caption}</span>
+      <span className="text-xs leading-[14px] whitespace-nowrap text-paper-300">{caption}</span>
     </div>
   );
 }

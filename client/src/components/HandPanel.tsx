@@ -142,14 +142,14 @@ function HandArea({
             type="button"
             onClick={onZap}
             disabled={busy}
-            className={`zz-zap flex w-32 flex-none flex-col items-center justify-center rounded-xl font-display leading-tight font-bold transition-transform active:scale-[0.98] disabled:opacity-50 ${
+            className={`zz-zap flex w-34 flex-none flex-col items-center justify-center rounded-xl font-display leading-tight font-bold transition-transform active:scale-[0.98] disabled:opacity-50 ${
               zapArmed ? 'bg-danger-solid text-white' : 'bg-flash-400 text-storm-950'
             }`}
           >
             {zapArmed ? (
               <>
                 <span>{t.felt.confirm}</span>{' '}
-                <span className="text-[11px] whitespace-nowrap">{t.felt.atStake(total)}</span>
+                <span className="text-xs whitespace-nowrap">{t.felt.atStake(total)}</span>
               </>
             ) : (
               t.table.zap(total)
@@ -255,11 +255,14 @@ function TurnBanner({
       <span className="truncate">{text}</span>
       {hint && <span className="shrink-0 text-xs font-medium text-paper-300">· {hint}</span>}
       {myPose && (
-        // Quand la place manque, c'est le rappel qui cède : la consigne d'abord.
-        <span className="flex min-w-0 shrink-[99] items-center gap-1.5">
-          <span className="truncate text-xs font-medium">{t.table.youPlayedShort}</span>
-          <MiniCards cards={myPose.combo.cards} size={11} />
-        </span>
+        // Quand la place manque, ces mots cèdent d'abord, la consigne ensuite. Les
+        // cartes jamais : elles sortaient de l'écran.
+        <>
+          <span className="shrink-[99] truncate text-xs font-medium">{t.table.youPlayedShort}</span>
+          <span className="-ml-0.5 shrink-0">
+            <MiniCards cards={myPose.combo.cards} />
+          </span>
+        </>
       )}
     </div>
   );

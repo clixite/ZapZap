@@ -155,7 +155,7 @@ const stackSlant = (cardW: number) => STACK_LAYERS_MAX * stackStep(cardW) * STAC
  * « 30 cartes » descendait dans la bande réservée à la ligne d'état, où se
  * trouvent le bouton du journal et celui des réactions. Mesuré, pas supposé.
  *
- * Dix-sept pixels par ligne : treize de texte et quatre d'écart. `TableCentre`
+ * Dix-sept pixels par ligne : quatorze de texte et trois d'écart. `TableCentre`
  * impose ces hauteurs plutôt que de laisser l'interligne décider.
  */
 const LABELS_H = 34;
@@ -297,7 +297,7 @@ const WIDE = 640;
 /** Demi-largeur de l'arc : au-delà, l'œil traverse l'écran pour relier un nom et une carte. */
 const ARC_RX = 380;
 const ARC_RY = 180;
-const SEAT_W_MAX = 110;
+const SEAT_W_MAX = 120;
 /** Ouverture de l'arc, du siège du haut à celui du bout, selon le nombre d'adversaires. */
 const ARC_REACH = [0, 0, 45, 60, 72, 80];
 /** Place que les deux tas occupent de part et d'autre du milieu, une paire comprise. */
@@ -557,7 +557,7 @@ export interface DiscardFan extends Rect {
 export const TOUCH = 44;
 const STOCK_CLEARANCE = 12;
 /** Une étiquette qui porte un avatar et un nom entier. */
-const LABEL_W = 96;
+const LABEL_W = 105;
 /** Part de carte visible qui suffit à lire un rang et l'amorce de son symbole. */
 const PEEK = 0.26;
 /** Recouvrement naturel d'une pose, tant que rien ne serre. */

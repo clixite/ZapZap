@@ -171,7 +171,8 @@ function Seat({
 
   return (
     <div
-      className="absolute flex flex-col items-center"
+      // Repliée à côté du talon, sa pose passe devant : il en cachait un bout.
+      className={`absolute flex flex-col items-center ${posing && !layout.showPileLabels ? 'z-10' : ''}`}
       style={{
         left: x,
         top: y,
@@ -225,7 +226,7 @@ function Seat({
           à faire le tour de la table et à comparer.
         */}
         <span
-          className={`absolute ${small ? '-right-2' : '-right-1'} -bottom-1 flex min-w-5 items-center justify-center rounded-full px-1 text-[11px] font-bold ${
+          className={`absolute ${small ? '-right-2' : '-right-1'} -bottom-1 flex min-w-5 items-center justify-center rounded-full px-1 text-xs font-bold ${
             cards <= 2
               ? 'zz-alert bg-danger-solid text-white'
               : cards <= 4
@@ -255,7 +256,7 @@ function Seat({
             </span>
           ) : (
             <span
-              className="absolute -top-1 left-1/2 -translate-x-1/2 rounded-full bg-storm-950/90 px-1.5 text-[9px] font-bold text-flash-300"
+              className="absolute -top-1 left-1/2 -translate-x-1/2 rounded-full bg-storm-950/90 px-1.5 text-xs font-bold text-flash-300"
               title={t.table.pausedBanner}
             >
               {t.table.paused}
@@ -265,7 +266,7 @@ function Seat({
         {isDealer && (
           <span
             // En pause, le haut d'un grand siège est pris par l'étiquette qui le dit.
-            className={`absolute ${small ? '-left-2' : '-left-1'} flex h-4 w-4 items-center justify-center rounded-full bg-flash-400 text-[9px] font-bold text-storm-950 ${
+            className={`absolute ${small ? '-left-2' : '-left-1'} flex h-4 w-4 items-center justify-center rounded-full bg-flash-400 text-xs font-bold text-storm-950 ${
               player.away && !small ? '-bottom-1' : '-top-1'
             }`}
             title={t.table.dealer}
@@ -281,7 +282,7 @@ function Seat({
           // `mt-2` et non `mt-1` : la pastille du nombre de cartes déborde sous
           // l'avatar, et le pseudo du joueur actif — désormais sur fond plein —
           // venait la chevaucher. Sans fond, pas de marge : deux lettres de plus.
-          className={`mt-2 max-w-full truncate text-[11px] leading-4 ${
+          className={`mt-2 max-w-full truncate text-xs leading-4 ${
             isPending ? 'rounded-full bg-volt-500 px-1 font-bold text-storm-950' : 'text-paper-100'
           }`}
         >
@@ -330,8 +331,18 @@ function Seat({
         sortent. Ici, la pose est sous son avatar tant qu'il n'a pas pioché.
       */}
       {posing && (
-        <span className="absolute top-full left-1/2 z-10 mt-0.5 flex -translate-x-1/2 items-center gap-1 rounded-full bg-storm-950/90 px-1.5 py-0.5 whitespace-nowrap ring-1 ring-volt-400/60">
-          <MiniCards cards={posing.combo.cards} size={10} />
+        <span
+          data-pose
+          className="absolute top-full left-1/2 z-10 mt-0.5 flex w-max rounded-xl bg-storm-950/90 px-1.5 py-0.5 ring-1 ring-volt-400/60"
+          // Au bord de l'écran, une longue suite sortait par le côté, et ses
+          // premières cartes avec elle. Elle se décale ; sur un tapis serré, où
+          // elle couvrirait les tas, elle passe à la ligne.
+          style={{
+            maxWidth: layout.showPileLabels ? layout.width - 8 : 2 * (Math.min(x, layout.width - x) - 4),
+            translate: `clamp(${4 - x}px, -50%, ${layout.width - 4 - x}px - 100%)`,
+          }}
+        >
+          <MiniCards cards={posing.combo.cards} wrap />
         </span>
       )}
 

@@ -471,7 +471,7 @@ export function Home() {
           {t.home.history}
         </Link>
       </nav>
-      <p className="text-center text-[10px] text-paper-300/60">{__APP_VERSION__}</p>
+      <p className="text-center text-xs text-paper-300/60">{__APP_VERSION__}</p>
     </div>
   );
 }
