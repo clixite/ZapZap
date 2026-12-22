@@ -18,7 +18,7 @@ import { PushService } from './push/push';
 import { Room } from './rooms/Room';
 import { RoomManager } from './rooms/RoomManager';
 import { registerHandlers } from './sockets/handlers';
-import { refuseMissingDatabase, warnIfSecretChanged } from './startup';
+import { refuseMissingDatabase, secureBeforeUpgrade, warnIfSecretChanged } from './startup';
 import { buildId } from './version';
 
 /** Une ligne de compteurs au journal toutes les cinq minutes : l'historique qu'on relit après coup. */
@@ -27,6 +27,8 @@ const REPORT_EVERY_MS = 5 * 60_000;
 const SHUTDOWN_TIMEOUT_MS = 5_000;
 
 refuseMissingDatabase();
+// Avant d'ouvrir : c'est l'ouverture qui transforme les tables.
+secureBeforeUpgrade();
 const db = openDatabase();
 warnIfSecretChanged(db);
 const users = new UsersRepo(db);

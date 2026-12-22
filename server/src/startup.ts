@@ -1,9 +1,11 @@
 import { createHmac } from 'node:crypto';
 import { existsSync, statSync } from 'node:fs';
 import { config } from './config';
+import { backupBeforeUpgrade } from './db/backup';
 import type { Db } from './db/db';
 import { raiseConcern } from './health';
-import { log } from './log';
+import { describeError, log } from './log';
+import { buildId } from './version';
 
 /**
  * Les deux pannes silencieuses d'une remise en route.
@@ -40,6 +42,27 @@ export function refuseMissingDatabase(path = config.dbPath): void {
   // Autorisé, mais dit : la variable a pu rester dans un .env depuis l'installation.
   log('warn', 'database.created', { path, hint: 'NEW_DATABASE=1 : normal à la première installation seulement' });
   raiseConcern('new-database');
+}
+
+/**
+ * Une copie de la base avant que cette version ne la transforme.
+ *
+ * Sans copie, on ne démarre pas : une transformation ratée ne se défait pas, un
+ * serveur arrêté se relance. L'ancienne version, elle, sait toujours lire la base.
+ */
+export function secureBeforeUpgrade(path = config.dbPath): void {
+  if (!config.isProduction || path === ':memory:' || !existsSync(path)) return;
+  const begunAt = Date.now();
+  try {
+    const file = backupBeforeUpgrade(path, buildId);
+    if (file) log('info', 'upgrade.backup_done', { file, ms: Date.now() - begunAt });
+  } catch (error) {
+    log('error', 'upgrade.backup_failed', {
+      hint: 'arrêt volontaire, la base est intacte : libérer de la place, ou remettre la version précédente (deploy/INCIDENT.md, point 4)',
+      ...describeError(error),
+    });
+    process.exit(1);
+  }
 }
 
 /**

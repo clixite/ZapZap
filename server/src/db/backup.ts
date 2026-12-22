@@ -1,7 +1,20 @@
-import { chmodSync, existsSync, mkdirSync, readdirSync, renameSync, rmSync, statfsSync, statSync } from 'node:fs';
+import {
+  chmodSync,
+  closeSync,
+  existsSync,
+  fsyncSync,
+  mkdirSync,
+  openSync,
+  readdirSync,
+  renameSync,
+  rmSync,
+  statfsSync,
+  statSync,
+} from 'node:fs';
 import * as nodeModule from 'node:module';
 import { basename, dirname, join } from 'node:path';
 import { Worker } from 'node:worker_threads';
+import Database from 'better-sqlite3';
 import { describeError, log } from '../log';
 import { metrics } from '../metrics';
 
@@ -29,6 +42,10 @@ export const LATE_AFTER_MS = 26 * 3_600_000;
 const NAME = /^zapzap-(\d{4}-\d{2}-\d{2})\.db$/;
 const DRAFT = /^\.zapzap-.*\.en-cours/;
 const DAY_MS = 86_400_000;
+/** Chacune est une copie entière : assez pour deux mises à jour ratées de suite, pas plus. */
+const KEEP_UPGRADES = 3;
+const UPGRADE_NAME = /^avant-mise-a-jour-.*\.db$/;
+const VERSION_KEY = 'version';
 
 export interface BackupResult {
   file: string;
@@ -254,4 +271,68 @@ export function startDailyBackups(dbPath: string, maxBytes: number): DailyBackup
       clearInterval(timer);
     },
   };
+}
+
+/**
+ * La base telle que la version précédente l'a laissée, avant que celle-ci y touche.
+ *
+ * Un déploiement remplace le programme et transforme la base dans le même
+ * mouvement. Remettre l'ancien programme ne défait que la moitié : il faut une
+ * copie d'avant. Le serveur la fait lui-même, parce qu'il est le seul point de
+ * passage commun à toutes les façons de déployer.
+ *
+ * À appeler avant `openDatabase`, qui transforme les tables. Le travail est
+ * synchrone, à dessein : personne n'est encore connecté, et rien ne doit
+ * commencer avant qu'il soit fini. Il lève si la copie n'aboutit pas ; la base,
+ * elle, n'a pas été modifiée.
+ *
+ * Rend le nom du fichier, ou `null` si cette version a déjà tourné sur cette base.
+ */
+export function backupBeforeUpgrade(dbPath: string, version: string, now = new Date()): string | null {
+  const db = new Database(dbPath, { fileMustExist: true });
+  try {
+    const known = db.prepare(`SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'settings'`).get()
+      ? db.prepare('SELECT value FROM settings WHERE key = ?').pluck().get(VERSION_KEY)
+      : undefined;
+    if (known === version) return null;
+
+    const dir = backupDirFor(dbPath);
+    mkdirSync(dir, { recursive: true, mode: 0o700 });
+    const name = `avant-mise-a-jour-${now.toISOString().slice(0, 19).replaceAll(':', '')}Z.db`;
+    const draft = join(dir, `.zapzap-${name}.en-cours`);
+    rmSync(draft, { force: true });
+    try {
+      db.prepare('VACUUM INTO ?').run(draft);
+      const copy = new Database(draft, { readonly: true, fileMustExist: true });
+      const verdict = copy.pragma('integrity_check', { simple: true });
+      const count = (from: Database.Database) => from.prepare('SELECT COUNT(*) FROM users').pluck().get();
+      const complete = count(copy) === count(db);
+      copy.close();
+      if (verdict !== 'ok') throw new Error(`copie corrompue : ${String(verdict)}`);
+      if (!complete) throw new Error('copie incomplète');
+      chmodSync(draft, 0o600);
+      const fd = openSync(draft, 'r');
+      fsyncSync(fd);
+      closeSync(fd);
+      renameSync(draft, join(dir, name));
+    } catch (error) {
+      rmSync(draft, { force: true });
+      throw error;
+    }
+
+    // Noté tout de suite, avant la transformation : si elle échoue et que le
+    // serveur redémarre en boucle, la copie d'origine ne doit pas être chassée
+    // par des copies d'une base à moitié transformée.
+    db.exec('CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL)');
+    db.prepare('INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)').run(VERSION_KEY, version);
+
+    const older = readdirSync(dir)
+      .filter((file) => UPGRADE_NAME.test(file))
+      .sort()
+      .slice(0, -KEEP_UPGRADES);
+    for (const file of older) rmSync(join(dir, file), { force: true });
+    return name;
+  } finally {
+    db.close();
+  }
 }

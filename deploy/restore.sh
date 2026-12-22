@@ -50,7 +50,7 @@ trap 'in_volume rm -f "$CANDIDATE" >/dev/null 2>&1 || true' EXIT
 step "Contrôle de la sauvegarde"
 if [[ -f "$SOURCE" ]]; then
   docker run --rm -i --volumes-from "$CONTAINER" --entrypoint sh "$IMAGE" -c "umask 077; cat > '$CANDIDATE'" <"$SOURCE"
-elif [[ "$SOURCE" =~ ^zapzap-[0-9-]+\.db$ ]]; then
+elif [[ "$SOURCE" =~ ^(zapzap|avant-mise-a-jour)-[0-9TZ-]+\.db$ ]]; then
   in_volume cp "${DATA}/sauvegardes/${SOURCE}" "$CANDIDATE" || die "Sauvegarde introuvable : ${SOURCE}"
 else
   die "Fichier introuvable : ${SOURCE}"
