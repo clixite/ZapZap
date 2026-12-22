@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useParams } from 'react-router-dom';
+import { AVATARS } from '@zapzap/shared';
 import { ApiFailure } from '../api';
 import { useTitle } from '../hooks/useTitle';
 import { useT } from '../i18n';
@@ -11,7 +12,7 @@ import { DeadInvite } from './DeadInvite';
 import { LocalePicker } from './LocalePicker';
 import { NotKept } from './NotKept';
 import { SignedOut } from './SignedOut';
-import { randomAvatar, useSession } from '../store/session';
+import { useSession } from '../store/session';
 
 /**
  * Le compte, en cinq secondes.
@@ -37,7 +38,7 @@ export function SignIn({
   const t = useT();
   useTitle('');
   const [pseudo, setPseudo] = useState('');
-  const [avatar, setAvatar] = useState(randomAvatar);
+  const [avatar, setAvatar] = useState<string>(() => AVATARS[Math.floor(Math.random() * AVATARS.length)]);
   const [busy, setBusy] = useState(false);
   /** « J'ai déjà un compte » : recopier un code plutôt que choisir un nom. */
   const [returning, setReturning] = useState(false);

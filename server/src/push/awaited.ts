@@ -19,3 +19,8 @@ export function stillAwaited(rooms: RoomManager | null, playerId: string): Compo
   }
   return null;
 }
+
+/** Le nombre de tables qui attendent ce joueur, pour la pastille de l'icône. */
+export function waitingTables(rooms: RoomManager | null, playerId: string): number {
+  return (rooms?.gamesOf(playerId) ?? []).filter((game) => game.myTurn && game.pace === 'async').length;
+}

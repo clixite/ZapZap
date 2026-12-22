@@ -1,4 +1,4 @@
-import { HIDDEN_AVATAR, type HiddenPlayer, type ReportReason } from '@zapzap/shared';
+import { HIDDEN_AVATAR, shownAvatar, type HiddenPlayer, type ReportReason } from '@zapzap/shared';
 import type { Db } from './db';
 
 /**
@@ -80,12 +80,13 @@ export class ModerationRepo {
 
   /** De quoi reconnaître ceux qu'on a masqués, le dernier d'abord. Sans leur photo. */
   hiddenPlayers(userId: string): HiddenPlayer[] {
-    return this.db
+    const players = this.db
       .prepare(
         `SELECT users.id, users.pseudo, users.avatar FROM hidden_players
          JOIN users ON users.id = hidden_id WHERE user_id = ? ORDER BY hidden_at DESC`,
       )
       .all(userId) as HiddenPlayer[];
+    return players.map((player) => ({ ...player, avatar: shownAvatar(player.avatar) }));
   }
 
   /* ---------------------------------------------------------------- */

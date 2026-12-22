@@ -23,10 +23,11 @@ export { MAX_REMINDERS, REMINDER_TICK_MS, REMINDERS_PER_TICK } from './reminders
  *     fois en dix minutes. Seul le rythme « chacun son heure » notifie.
  *  2. **Jamais quelqu'un qui regarde.** Un joueur dont un onglet est connecté à
  *     la table voit son tour arriver ; le prévenir est du bruit.
- *  3. **Une par quart d'heure et par appareil, au maximum.** Deux parties en
- *     parallèle qui vous attendent ne font pas deux notifications : la première
- *     suffit à faire rouvrir l'application, la seconde n'apporte rien — sauf si
- *     l'on n'est pas venu, d'où un rappel unique à l'échéance (reminders.ts).
+ *  3. **Une sonnerie par quart d'heure et par appareil, au maximum.** Chaque
+ *     table qui attend a sa ligne, tout de suite : on est exclu d'une partie où
+ *     l'on ne joue pas pendant un jour, encore faut-il la savoir là. Mais seule
+ *     la première sonne ; les suivantes arrivent en silence, et un rappel unique
+ *     sonne à l'échéance si l'on n'est pas venu (reminders.ts).
  *
  * Les clés VAPID sont générées à la première utilisation et gardées en base.
  * Les mettre dans l'environnement obligerait à les fabriquer à la main avant
@@ -35,7 +36,7 @@ export { MAX_REMINDERS, REMINDER_TICK_MS, REMINDERS_PER_TICK } from './reminders
  */
 
 const KEY_SETTING = 'vapid';
-/** Silence minimal entre deux notifications au même appareil. */
+/** Silence minimal entre deux sonneries du même appareil. */
 export const PUSH_COOLDOWN_MS = 15 * 60_000;
 /**
  * Appareils abonnés par compte.
@@ -59,6 +60,8 @@ export interface PushPayload {
   title: string;
   body: string;
   url: string;
+  /** La table dont on parle : une nouvelle notification y remplace la précédente. */
+  table?: string;
 }
 
 /** Le message, dans la langue de l'appareil qui le reçoit. */
@@ -101,7 +104,11 @@ export class PushService {
   private journal = new RateLimiter(20, 1 / 10);
   private unlogged = 0;
 
-  constructor(private db: Db) {
+  /** `waitingFor` : combien de tables attendent ce joueur, pour la pastille de l'icône. */
+  constructor(
+    private db: Db,
+    private waitingFor?: (userId: string) => number,
+  ) {
     this.keys = this.loadOrCreateKeys();
     webpush.setVapidDetails(`mailto:${config.contactEmail}`, this.keys.publicKey, this.keys.privateKey);
   }
@@ -186,20 +193,21 @@ export class PushService {
   }
 
   /**
-   * Prévient un joueur, sauf si l'un de ses appareils vient déjà de l'être.
+   * Prévient un joueur sur chacun de ses appareils.
    *
    * `compose` reçoit la langue de chaque appareil : le téléphone en néerlandais
    * et la tablette en français d'une même personne ne lisent pas le même texte.
    *
-   * Si rien n'est parti alors qu'un appareil reste joignable — le silence est en
-   * cours, ou le réseau a lâché — `recall` est rappelé une fois à l'échéance
-   * pour dire ce qui attend encore. Sans lui, l'appel est perdu.
+   * Un appareil qui a sonné il y a peu reçoit l'appel sans sonner, et `recall`
+   * est rappelé une fois à la fin du silence pour dire, en sonnant, ce qui attend
+   * encore — ou si le réseau a lâché. Sans `recall`, l'appel doit sonner : rien
+   * ne part pendant le silence, à l'appelant de redemander.
    *
    * Rend le nombre d'appareils réellement notifiés.
    */
   async notify(userId: string, compose: Compose, recall?: Recall): Promise<number> {
-    const { sent, retryAt } = await this.deliver(userId, compose);
-    if (sent === 0 && retryAt !== null && recall) this.reminders.schedule(userId, retryAt, recall);
+    const { sent, rang, retryAt } = await this.deliver(userId, compose, recall !== undefined);
+    if (rang === 0 && retryAt !== null && recall) this.reminders.schedule(userId, retryAt, recall);
     return sent;
   }
 
@@ -217,13 +225,17 @@ export class PushService {
     this.reminders.stop();
   }
 
-  private async deliver(userId: string, compose: Compose): Promise<{ sent: number; retryAt: number | null }> {
+  private async deliver(
+    userId: string,
+    compose: Compose,
+    evenSilently = false,
+  ): Promise<{ sent: number; rang: number; retryAt: number | null }> {
     const now = Date.now();
     const rows = this.db
       .prepare('SELECT endpoint, p256dh, auth, locale, notified_at FROM push_subscriptions WHERE user_id = ?')
       .all(userId) as DeviceRow[];
 
-    const awake: { row: DeviceRow; url: string }[] = [];
+    const targets: { row: DeviceRow; url: string; rings: boolean }[] = [];
     const retries: number[] = [];
     for (const row of rows) {
       // Vérifiée ici aussi : la base peut contenir des lignes antérieures au
@@ -231,38 +243,42 @@ export class PushService {
       // navigateur manquait à la liste, l'y ajouter suffira à les réveiller.
       const url = pushServiceUrl(row.endpoint);
       if (!url) continue;
-      if (row.notified_at < now - PUSH_COOLDOWN_MS) awake.push({ row, url });
-      else retries.push(row.notified_at + PUSH_COOLDOWN_MS + 1);
+      const rings = row.notified_at < now - PUSH_COOLDOWN_MS;
+      if (!rings) retries.push(row.notified_at + PUSH_COOLDOWN_MS + 1);
+      if (rings || evenSilently) targets.push({ row, url, rings });
     }
+    const waiting = targets.length > 0 ? this.waitingFor?.(userId) : undefined;
 
     // Le silence commence avant l'envoi, pas après : deux tables qui appellent
     // au même instant n'attendent pas la réponse l'une de l'autre, et le même
     // téléphone sonnerait deux fois. Un échec le lève.
     const mark = this.db.prepare('UPDATE push_subscriptions SET notified_at = ? WHERE endpoint = ?');
-    for (const { row } of awake) mark.run(now, row.endpoint);
+    for (const { row, rings } of targets) if (rings) mark.run(now, row.endpoint);
 
     let sent = 0;
+    let rang = 0;
     await Promise.all(
-      awake.map(async ({ row, url }) => {
+      targets.map(async ({ row, url, rings }) => {
         try {
           await webpush.sendNotification(
             { endpoint: url, keys: { p256dh: row.p256dh, auth: row.auth } },
-            JSON.stringify(compose(row.locale)),
+            JSON.stringify({ ...compose(row.locale), waiting, ...(!rings && { silent: true }) }),
             { timeout: SEND_TIMEOUT_MS },
           );
           sent += 1;
+          if (rings) rang += 1;
         } catch (error) {
           if (this.isDead(url, error)) {
             this.unsubscribe(userId, row.endpoint);
             return;
           }
           // Réseau, quota : passager. L'appareil redevient joignable.
-          mark.run(row.notified_at, row.endpoint);
+          if (rings) mark.run(row.notified_at, row.endpoint);
           retries.push(now + PUSH_COOLDOWN_MS);
         }
       }),
     );
-    return { sent, retryAt: retries.length > 0 ? Math.min(...retries) : null };
+    return { sent, rang, retryAt: retries.length > 0 ? Math.min(...retries) : null };
   }
 
   /**

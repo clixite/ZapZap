@@ -18,6 +18,7 @@ import { useFocusFollow, type Stage } from '../hooks/useFocusFollow';
 import { useNarration } from '../hooks/useNarration';
 import { useSeatResume } from '../hooks/useSeatResume';
 import { useStagedView } from '../hooks/useStagedView';
+import { useTableCalls } from '../hooks/useTableCalls';
 import { useTableMoves } from '../hooks/useTableMoves';
 import { useTurnCues } from '../hooks/useTableSounds';
 import { useTitle } from '../hooks/useTitle';
@@ -75,6 +76,7 @@ export function Table() {
     if (view?.phase === 'game-over') navigate(`/fin/${view.code}`, { replace: true });
   }, [view?.phase, view?.code, navigate]);
 
+  useTableCalls(code, view !== null && awaitsMe(view), view?.pace === 'async');
   useFocusFollow(stageOf(view, caller !== null), !busy);
   useTitle(view && caller === null && awaitsMe(view) ? t.home.yourTurn : t.spoken.table(code ?? ''));
 

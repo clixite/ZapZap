@@ -35,7 +35,7 @@ export interface BotProfile {
 }
 
 const BOT_NAMES = ['Volt', 'Flash', 'Spark', 'Tesla', 'Bolt'] as const;
-const BOT_AVATARS = ['⚡', '🔌', '💥', '🔋', '✨'] as const;
+export const BOT_AVATARS = ['⚡', '🔌', '💥', '🔋', '✨'] as const;
 
 export function botProfile(index: number): BotProfile {
   return {

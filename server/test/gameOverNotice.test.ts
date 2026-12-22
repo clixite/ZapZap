@@ -16,7 +16,7 @@ import { bringToScoring } from './helpers/bench';
 let db: Db;
 let push: PushService;
 let rooms: RoomManager;
-let sent: { to: string; title: string; body: string; url: string }[];
+let sent: { to: string; title: string; body: string; url: string; silent?: boolean }[];
 const FCM = 'https://fcm.googleapis.com/fcm/send/';
 
 beforeEach(() => {
@@ -82,8 +82,8 @@ describe('la fin d’une partie « chacun son heure »', () => {
     const rank = (name: string) => room.state.players.find((p) => p.id === `u_${name}`)!.finishRank!;
     expect([rank('bob'), rank('carl')]).toEqual([2, 3]);
     expect(sent.sort((a, b) => a.to.localeCompare(b.to))).toEqual([
-      { to: 'bob', title: 'ZapZap — het spel is afgelopen', body: `Tafel ${room.code} — je bent 2e van de 4.`, url: '/historique' },
-      { to: 'carl', title: 'ZapZap — the game is over', body: `Table ${room.code} — you finished 3rd of 4.`, url: '/historique' },
+      { to: 'bob', title: 'ZapZap — het spel is afgelopen', body: `Tafel ${room.code} — je bent 2e van de 4.`, url: '/historique', table: room.code },
+      { to: 'carl', title: 'ZapZap — the game is over', body: `Table ${room.code} — you finished 3rd of 4.`, url: '/historique', table: room.code },
     ]);
   });
 
@@ -122,7 +122,7 @@ describe('la fin d’une partie « chacun son heure »', () => {
     expect(sent).toHaveLength(before);
   });
 
-  it('attend la fin du silence, et passe après une table bloquée', async () => {
+  it('se montre sans sonner pendant le silence, et sonne à la fin après une table bloquée', async () => {
     // Les deux viennent d'être appelés pour leur tour.
     const turn = () => ({ title: 'à vous', body: '', url: '/' });
     await push.notify('u_bob', turn);
@@ -130,7 +130,11 @@ describe('la fin d’une partie « chacun son heure »', () => {
     sent = [];
     finish(game());
     await flush();
-    expect(sent).toEqual([]);
+    expect(sent.map(({ to, url, silent }) => ({ to, url, silent })).sort((a, b) => a.to.localeCompare(b.to))).toEqual([
+      { to: 'bob', url: '/historique', silent: true },
+      { to: 'carl', url: '/historique', silent: true },
+    ]);
+    sent = [];
 
     // Entre-temps, une autre table s'est mise à attendre Carl.
     const other = rooms.create(player('carl'));

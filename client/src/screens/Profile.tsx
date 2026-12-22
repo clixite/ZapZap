@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { DEFAULT_AVATAR } from '@zapzap/shared';
 import { deleteAccount, mailEnabled, requestMagicLink, updateProfile, uploadPhoto } from '../api';
 import { AccountCode } from '../components/AccountCode';
 import { AvatarPicker } from '../components/AvatarPicker';
@@ -35,7 +36,7 @@ export function Profile({ back }: { back?: React.ReactNode }) {
   const user = useSession((s) => s.user);
   const setUser = useSession((s) => s.setUser);
   const [pseudo, setPseudo] = useState(user?.pseudo ?? '');
-  const [avatar, setAvatar] = useState(user?.avatar ?? '⚡');
+  const [avatar, setAvatar] = useState(user?.avatar ?? DEFAULT_AVATAR);
   /*
    * Le formulaire se remplit quand le compte arrive.
    *

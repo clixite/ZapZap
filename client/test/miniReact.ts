@@ -73,6 +73,14 @@ export function useEffect(run: () => Cleanup, deps?: readonly unknown[]): void {
 }
 export const useLayoutEffect = useEffect;
 
+export function useImperativeHandle<T>(ref: { current: T | null } | null | undefined, make: () => T, deps?: readonly unknown[]): void {
+  useEffect(() => {
+    if (!ref) return;
+    ref.current = make();
+    return () => void (ref.current = null);
+  }, deps);
+}
+
 export function useSyncExternalStore<T>(subscribe: (changed: () => void) => () => void, snapshot: () => T): T {
   const [, redraw] = useState({});
   const shown = snapshot();

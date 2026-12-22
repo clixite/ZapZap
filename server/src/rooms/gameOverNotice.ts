@@ -68,6 +68,7 @@ export function gameOverMessage(
     title: `ZapZap — ${text.over}`,
     body: `${text.table} ${code} — ${rank === 1 ? won : text.ranked(rank, total)}`,
     url: '/historique',
+    table: code,
   };
 }
 
@@ -80,7 +81,7 @@ export function gameOverMessage(
  * joue pour lui, pas qu'on lui taise le résultat.
  *
  * Le dernier tour a souvent été annoncé moins d'un quart d'heure plus tôt :
- * l'avis tombe alors dans le silence et ne part qu'à l'échéance. Si une autre
+ * l'avis se montre alors sans sonner, et sonne à la fin du silence. Si une autre
  * table attend le joueur à ce moment-là (`awaiting`), c'est elle qu'on lui dit :
  * elle est bloquée, alors que le résultat reste dans l'historique.
  */

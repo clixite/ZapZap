@@ -1454,7 +1454,8 @@ story('masquer un joueur, ou le signaler', async () => {
   check(await eventuallyVisible(sheet), 'toucher un adversaire ouvre sa feuille');
   await capture(page, 'masquer-signaler');
   const heights = await sheet.getByRole('button').evaluateAll((all) => all.map((b) => b.getBoundingClientRect().height));
-  check(Math.min(...heights) >= 44, `chaque ligne de la feuille se touche du doigt (${heights.map(Math.round).join(', ')} px)`);
+  // Lue pendant que la feuille monte, une hauteur de 44 peut valoir 43,99997.
+  check(Math.min(...heights) > 43.99, `chaque ligne de la feuille se touche du doigt (${heights.map(Math.round).join(', ')} px)`);
   await sheet.getByRole('button', { name: 'Nom choquant' }).click();
   check(await eventuallyVisible(sheet.getByText('C’est signalé, merci.')), 'un motif touché, le signalement est parti');
   check(
