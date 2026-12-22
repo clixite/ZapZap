@@ -350,7 +350,7 @@ describe('un compte supprimé', () => {
     const twin = newUserId();
     users.create(twin, 'Zébulon', '🦊');
     finish(playing([twin, gone, bob], bob, 'live'));
-    db.prepare('INSERT INTO magic_links VALUES (?, ?, ?, ?, NULL)').run('autre', bob, 'bob@exemple.be', 9e15);
+    db.prepare('INSERT INTO magic_links (token_hash, user_id, email, expires_at, used_at) VALUES (?, ?, ?, ?, NULL)').run('autre', bob, 'bob@exemple.be', 9e15);
 
     await api('/api/me', gone, 'DELETE');
     const [game] = users.getHistory(twin);

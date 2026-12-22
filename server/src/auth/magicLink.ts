@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 import { Router, type Request } from 'express';
 import { z } from 'zod';
+import type { PublicUser } from '@zapzap/shared';
 import { config } from '../config';
 import type { Db } from '../db/db';
 import type { UsersRepo } from '../db/users.repo';
@@ -21,9 +22,18 @@ import { newUserId, signToken, verifyToken } from './tokens';
  *
  * Côté serveur, seul le condensat du jeton est stocké, l'usage est unique et
  * l'échéance courte : un lien magique est un geste, pas un mot de passe.
+ *
+ * Une exception à l'usage unique : la réponse peut se perdre en route, et le
+ * joueur resterait devant un lien « expiré » sans avoir retrouvé son compte.
+ * L'appareil qui ouvre le lien présente donc une preuve, tirée au hasard pour ce
+ * lien-là ; avec elle, et elle seule, il peut le rouvrir pendant quelques minutes.
  */
 
 const LINK_TTL_MS = 15 * 60_000;
+/** Après le premier usage : de quoi sortir d'un tunnel, pas davantage. */
+export const LINK_RETRY_MS = 5 * 60_000;
+/** Trop courte, une preuve se devinerait : on fait comme s'il n'y en avait pas. */
+const PROOF = /^[\w-]{43,128}$/;
 /** Liens actifs simultanés par adresse : au-delà, quelqu'un s'amuse. */
 const MAX_ACTIVE_LINKS = 3;
 
@@ -31,6 +41,21 @@ const emailSchema = z.object({ email: z.string().trim().toLowerCase().email() })
 
 function hashToken(token: string): string {
   return crypto.createHash('sha256').update(token).digest('hex');
+}
+
+interface LinkRow {
+  token_hash: string;
+  user_id: string | null;
+  email: string;
+  expires_at: number;
+  used_at: number | null;
+  proof_hash: string | null;
+}
+
+/** L'empreinte de la preuve présentée, ou `null` — toujours, pour un ancien client. */
+function proofHash(req: Request): string | null {
+  const proof = req.header('x-zapzap-device') ?? '';
+  return PROOF.test(proof) ? hashToken(proof) : null;
 }
 
 function bearerUserId(req: Request): string | null {
@@ -41,6 +66,34 @@ function bearerUserId(req: Request): string | null {
 
 export function magicLinkRoutes(db: Db, users: UsersRepo, mailer: Mailer): Router {
   const router = Router();
+
+  /**
+   * Le premier usage : le lien est consommé et le compte existe, ou rien des deux.
+   *
+   * `expires_at` devient la fin du délai de reprise, que le ménage horaire
+   * respecte donc de lui-même.
+   */
+  const consume = db.transaction((link: LinkRow, proof: string | null): PublicUser | null => {
+    const now = Date.now();
+    db.prepare('UPDATE magic_links SET used_at = ?, expires_at = ?, proof_hash = ? WHERE token_hash = ?').run(
+      now,
+      now + LINK_RETRY_MS,
+      proof,
+      link.token_hash,
+    );
+    // 1. Un compte porte déjà cet e-mail : connexion.
+    const known = users.getByEmail(link.email);
+    if (known) return known;
+    const requester = link.user_id ? users.get(link.user_id) : null;
+    if (requester?.isGuest) {
+      // 2. Promotion de l'invité : identité, pseudo et statistiques conservés.
+      users.attachEmail(requester.id, link.email);
+      return users.get(requester.id);
+    }
+    // 3. Nouveau compte, pseudo tiré de l'adresse.
+    const pseudo = link.email.split('@')[0].slice(0, 20) || 'Joueur';
+    return users.createWithEmail(newUserId(), pseudo, '⚡', link.email);
+  });
 
   /**
    * L'envoi d'e-mails est-il configuré ?
@@ -110,30 +163,20 @@ export function magicLinkRoutes(db: Db, users: UsersRepo, mailer: Mailer): Route
       res.status(400).json({ error: 'INVALID_PAYLOAD', message: 'Lien invalide.' });
       return;
     }
-    const row = db.prepare('SELECT * FROM magic_links WHERE token_hash = ?').get(hashToken(token)) as
-      | { token_hash: string; user_id: string | null; email: string; expires_at: number; used_at: number | null }
-      | undefined;
-    if (!row || row.used_at !== null || row.expires_at < Date.now()) {
+    const proof = proofHash(req);
+    const row = db.prepare('SELECT * FROM magic_links WHERE token_hash = ?').get(hashToken(token)) as LinkRow | undefined;
+    let user: PublicUser | null = null;
+    if (row && row.expires_at >= Date.now()) {
+      if (row.used_at === null) user = consume(row, proof);
+      // Déjà servi : au même appareil, le compte que ce lien a ouvert — il porte
+      // l'adresse depuis. Supprimé entre-temps, il ne se recrée pas.
+      else if (proof !== null && proof === row.proof_hash) user = users.getByEmail(row.email);
+    }
+    if (!user) {
       res.status(400).json({ error: 'LINK_EXPIRED', message: 'Lien invalide ou expiré.' });
       return;
     }
-    db.prepare('UPDATE magic_links SET used_at = ? WHERE token_hash = ?').run(Date.now(), row.token_hash);
-
-    // 1. Un compte porte déjà cet e-mail : connexion.
-    let user = users.getByEmail(row.email);
-    if (!user) {
-      const requester = row.user_id ? users.get(row.user_id) : null;
-      if (requester && requester.isGuest) {
-        // 2. Promotion de l'invité : identité, pseudo et statistiques conservés.
-        users.attachEmail(requester.id, row.email);
-        user = users.get(requester.id);
-      } else {
-        // 3. Nouveau compte, pseudo tiré de l'adresse.
-        const pseudo = row.email.split('@')[0].slice(0, 20) || 'Joueur';
-        user = users.createWithEmail(newUserId(), pseudo, '⚡', row.email);
-      }
-    }
-    res.json({ token: signToken(user!.id), user });
+    res.json({ token: signToken(user.id), user });
   });
 
   return router;

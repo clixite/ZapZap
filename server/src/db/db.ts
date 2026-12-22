@@ -69,7 +69,9 @@ export function openDatabase(path = config.dbPath): Database.Database {
       user_id    TEXT,
       email      TEXT NOT NULL,
       expires_at INTEGER NOT NULL,
-      used_at    INTEGER
+      used_at    INTEGER,
+      /* Empreinte de la preuve de l'appareil qui l'a ouvert, voir auth/magicLink.ts. */
+      proof_hash TEXT
     );
 
     CREATE INDEX IF NOT EXISTS idx_magic_links_email ON magic_links(email);
@@ -143,9 +145,16 @@ export function openDatabase(path = config.dbPath): Database.Database {
     );
   `);
   openHistory(db);
+  // La version d'avant n'écrit pas cette colonne, et n'en a pas besoin.
+  if (!columnsOf(db, 'magic_links').includes('proof_hash')) {
+    db.exec('ALTER TABLE magic_links ADD COLUMN proof_hash TEXT');
+  }
 
   return db;
 }
+
+const columnsOf = (db: Db, table: string): string[] =>
+  (db.pragma(`table_info(${table})`) as { name: string }[]).map((column) => column.name);
 
 /**
  * L'historique : une ligne par joueur et par partie.
@@ -180,7 +189,7 @@ const historyTable = (name: string) => `
 
 function openHistory(db: Db): void {
   db.exec(historyTable('game_history'));
-  const columns = (db.pragma('table_info(game_history)') as { name: string }[]).map((column) => column.name);
+  const columns = columnsOf(db, 'game_history');
   if (!columns.includes('game_id')) rebuildHistory(db);
   else if (!columns.includes('my_line')) db.exec('ALTER TABLE game_history ADD COLUMN my_line INTEGER');
 

@@ -324,8 +324,47 @@ export type LinkReply =
   | { kind: 'refused' }
   | { kind: 'unreachable' };
 
+const PROOF_KEY = 'zapzap.link-proof';
+let volatileProof: LinkProof | null = null;
+/** `link` n'est que la fin du lien : de quoi le reconnaître, pas de quoi l'ouvrir. */
+interface LinkProof {
+  link: string;
+  proof: string;
+}
+
+function storedProof(): LinkProof | null {
+  try {
+    return (JSON.parse(localStorage.getItem(PROOF_KEY) ?? 'null') as LinkProof | null) ?? volatileProof;
+  } catch {
+    return volatileProof;
+  }
+}
+
+/**
+ * Ce qui permet à cet appareil, et à lui seul, de rouvrir un lien déjà consommé.
+ *
+ * Un lien ne sert qu'une fois, et la réponse peut se perdre : sans preuve, le
+ * serveur ne saurait pas distinguer le joueur qui recommence de quelqu'un qui a
+ * trouvé le lien. Rangée avant l'envoi, pour survivre à un rechargement ; une
+ * par lien, pour ne pas devenir un matricule de l'appareil.
+ */
+function linkProof(link: string): string {
+  const tail = link.slice(-16);
+  const known = storedProof();
+  if (known?.link === tail && known.proof) return known.proof;
+  // `getRandomValues` et non `randomUUID` : lui manque à Safari 14.
+  const proof = Array.from(crypto.getRandomValues(new Uint8Array(32)), (n) => n.toString(16).padStart(2, '0')).join('');
+  volatileProof = { link: tail, proof };
+  try {
+    localStorage.setItem(PROOF_KEY, JSON.stringify(volatileProof));
+  } catch {
+    /* sans mémoire, on ne peut recommencer que depuis cette page */
+  }
+  return proof;
+}
+
 export async function verifyMagicLink(link: string): Promise<LinkReply> {
-  const reply = await ask(`/api/auth/verify?t=${encodeURIComponent(link)}`);
+  const reply = await ask(`/api/auth/verify?t=${encodeURIComponent(link)}`, { 'x-zapzap-device': linkProof(link) });
   const body = reply?.body as { token?: string; user?: PublicUser; error?: string } | null | undefined;
   if (reply?.status === 400 && body?.error) return { kind: 'refused' };
   if (reply?.status === 200 && body?.token && body.user?.id) {
