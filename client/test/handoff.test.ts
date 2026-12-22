@@ -3,11 +3,12 @@ import type { PublicUser } from '@zapzap/shared';
 import { FakeSocket, fakeBrowser } from './browser';
 
 /**
- * Jouer dans Safari, puis poser ZapZap sur l'écran d'accueil.
+ * Un stockage vide n'est pas toujours celui d'un nouveau venu.
  *
- * L'application installée part d'un stockage vide. Elle demande au serveur qui
- * elle est avant de proposer un nouveau compte — et n'y touche plus jamais dès
- * qu'elle en a un.
+ * Safari efface celui d'un site après sept jours sans visite, et l'application
+ * posée sur l'écran d'accueil commence avec le sien. On demande donc au serveur
+ * qui l'on est avant de proposer un nouveau compte — et plus jamais dès qu'il y
+ * en a un.
  */
 
 const sockets: FakeSocket[] = [];
@@ -30,7 +31,8 @@ const SAFARI = `${IPHONE} Version/18.6 Mobile/15E148 Safari/604.1`;
 const ANDROID = 'Mozilla/5.0 (Linux; Android 15) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Mobile Safari/537.36';
 
 let browser: ReturnType<typeof fakeBrowser>;
-let asked: { path: string; bearer: string; proof: string }[];
+let asked: { path: string; bearer: string; device: string }[];
+let me: () => Promise<Response>;
 let claim: () => Promise<Response>;
 const reply = (status: number, body: unknown) => async () => Response.json(body, { status });
 const cut = async () => {
@@ -58,12 +60,13 @@ beforeEach(() => {
   sockets.length = 0;
   asked = [];
   claim = reply(404, { error: 'NO_HANDOFF' });
+  me = reply(200, { user: ALICE, stats });
   vi.stubGlobal('fetch', async (url: string, init: { method?: string; headers?: Record<string, string> } = {}) => {
     const path = `${init.method ?? 'GET'} ${url}`;
-    asked.push({ path, bearer: init.headers?.authorization?.replace('Bearer ', '') ?? '', proof: init.headers?.['x-zapzap-device'] ?? '' });
+    asked.push({ path, bearer: init.headers?.authorization?.replace('Bearer ', '') ?? '', device: init.headers?.['x-zapzap-device'] ?? '' });
     if (path === CLAIM) return claim();
     if (path === OFFER) return new Response(null, { status: 204 });
-    return Response.json({ user: ALICE, stats });
+    return me();
   });
 });
 afterEach(() => {
@@ -71,14 +74,17 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-describe('l’application installée, à sa première ouverture', () => {
-  beforeEach(() => device(`${IPHONE} Mobile/15E148`, true));
+describe.each([
+  ['l’application installée, à sa première ouverture', `${IPHONE} Mobile/15E148`, true, 'app'],
+  ['Safari, après avoir vidé le stockage', SAFARI, false, 'browser'],
+])('%s', (_, userAgent, installed, name) => {
+  beforeEach(() => device(userAgent, installed));
 
-  it('retrouve le compte de Safari sans jamais proposer d’en créer un', async () => {
+  it('retrouve le compte sans jamais proposer d’en créer un', async () => {
     let answer!: (res: Response) => void;
     claim = () => new Promise((resolve) => (answer = resolve));
     const session = await openApp();
-    expect(calls(CLAIM)).toHaveLength(1);
+    expect(calls(CLAIM).map((call) => call.device)).toEqual([name]);
     expect(showsSignUp(session.getState())).toBe(false);
 
     answer(Response.json({ token: TOKEN, user: ALICE }));
@@ -93,7 +99,7 @@ describe('l’application installée, à sa première ouverture', () => {
     expect(calls(CLAIM)).toHaveLength(1);
   });
 
-  it('attend le serveur plutôt que de repartir de zéro, et redemande avec la même preuve', async () => {
+  it('attend le serveur plutôt que de repartir de zéro', async () => {
     claim = cut;
     const session = await openApp();
     await vi.advanceTimersByTimeAsync(5_000);
@@ -103,12 +109,9 @@ describe('l’application installée, à sa première ouverture', () => {
     claim = reply(200, { token: TOKEN, user: ALICE });
     await vi.advanceTimersByTimeAsync(31_000);
     expect(session.getState()).toMatchObject({ user: { pseudo: 'Alice' }, unreachable: false, loading: false });
-    expect(calls(CLAIM).length).toBeGreaterThan(1);
-    expect(new Set(calls(CLAIM).map((call) => call.proof)).size).toBe(1);
-    expect(calls(CLAIM)[0]!.proof).toMatch(/^[\w-]{43,}$/);
   });
 
-  it('garde le compte qu’elle a déjà : elle ne demande rien', async () => {
+  it('garde le compte qui est là : on ne demande rien', async () => {
     browser.storage.set('zapzap.token', OTHER);
     claim = reply(200, { token: TOKEN, user: ALICE });
     await openApp();
@@ -117,7 +120,7 @@ describe('l’application installée, à sa première ouverture', () => {
     expect(browser.storage.get('zapzap.token')).toBe(OTHER);
   });
 
-  it('garde aussi celui qui arrive pendant qu’elle demande', async () => {
+  it('garde aussi celui qui arrive pendant qu’on demande', async () => {
     let answer!: (res: Response) => void;
     claim = () => new Promise((resolve) => (answer = resolve));
     await openApp();
@@ -127,17 +130,20 @@ describe('l’application installée, à sa première ouverture', () => {
     expect(browser.storage.get('zapzap.token')).toBe(OTHER);
   });
 
-  it('ne prépare rien pour elle-même', async () => {
-    browser.storage.set('zapzap.token', TOKEN);
-    await openApp();
-    expect(calls(OFFER)).toHaveLength(0);
+  it('demande aussi quand le jeton gardé ne vaut plus rien', async () => {
+    browser.storage.set('zapzap.token', OTHER);
+    me = reply(401, { error: 'INVALID_TOKEN' });
+    let answer!: (res: Response) => void;
+    claim = () => new Promise((resolve) => (answer = resolve));
+    const session = await openApp();
+    expect(calls(CLAIM)).toHaveLength(1);
+    expect(showsSignUp(session.getState())).toBe(false);
+    answer(Response.json({ token: TOKEN, user: ALICE }));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(session.getState().user?.pseudo).toBe('Alice');
   });
-});
 
-describe('dans Safari', () => {
-  beforeEach(() => device(SAFARI, false));
-
-  it('prépare l’installation dès qu’il y a un compte, et à chaque retour', async () => {
+  it('se rappelle au serveur à l’ouverture, et à chaque retour', async () => {
     browser.storage.set('zapzap.token', TOKEN);
     await openApp();
     expect(calls(OFFER).map((call) => call.bearer)).toEqual([TOKEN]);
@@ -149,25 +155,20 @@ describe('dans Safari', () => {
     expect(calls(OFFER)).toHaveLength(2);
   });
 
-  it('la refait au nom du nouveau compte quand il change', async () => {
+  it('le refait au nom du nouveau compte quand il change', async () => {
     browser.storage.set('zapzap.token', TOKEN);
     const session = await openApp();
     session.getState().adopt(OTHER, user('u_zoe', 'Zoé'));
     await vi.advanceTimersByTimeAsync(0);
     expect(calls(OFFER).at(-1)!.bearer).toBe(OTHER);
   });
-
-  it('sans compte, propose le formulaire et ne réclame rien', async () => {
-    const session = await openApp();
-    expect(showsSignUp(session.getState())).toBe(true);
-    expect(asked).toHaveLength(0);
-  });
 });
 
+// Rien n'y efface le stockage tout seul, et l'application installée lit le même.
 it.each([
   ['dans Chrome', false],
   ['une fois installée', true],
-])('Android partage son stockage : rien à faire %s', async (_, installed) => {
+])('Android garde son stockage : rien à faire %s', async (_, installed) => {
   device(ANDROID, installed, 'Google Inc.');
   const session = await openApp();
   expect(showsSignUp(session.getState())).toBe(true);

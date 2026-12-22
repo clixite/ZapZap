@@ -57,7 +57,19 @@ probablement). S'ils diffèrent, relancez avec le bon : `docker compose -p
 
 Remettez l'ancien `JWT_SECRET` dans `.env`, puis `bash deploy/install.sh`. Les
 joueurs qui ne se sont pas connectés entre-temps retrouvent leur compte. S'il est
-perdu, seuls ceux qui ont rattaché une adresse e-mail pourront revenir.
+perdu, seuls pourront revenir ceux qui ont rattaché une adresse e-mail, et ceux
+qui jouent sur un appareil Apple : leur navigateur garde un billet de reprise.
+
+**S'il a fuité**, le changer ne suffit pas : ces billets rouvriraient des comptes
+sans lui. Mettez le nouveau secret dans `.env`, relancez `bash deploy/install.sh`,
+puis videz-les :
+
+```bash
+docker exec zapzap node -e "require('better-sqlite3')(process.env.DB_PATH || '/data/zapzap.db').exec('DELETE FROM handoffs')"
+```
+
+Tout le monde repart alors de l'inscription, sauf les comptes rattachés à une
+adresse e-mail. C'est le prix : ne le faites que si la fuite est certaine.
 
 ## 4. Revenir à la version précédente
 

@@ -79,8 +79,11 @@ export function openDatabase(path = config.dbPath): Database.Database {
     CREATE INDEX IF NOT EXISTS idx_magic_links_expiry ON magic_links(expires_at);
 
     /*
-     * Le compte qui passe de Safari à l'application installée, voir
+     * De quoi rendre son compte à un navigateur au stockage vide, voir
      * auth/handoff.ts. L'empreinte seulement, comme pour les liens.
+     *
+     * used_at et proof_hash ne servent plus : ils restent pour que la version
+     * précédente sache encore lire la table.
      */
     CREATE TABLE IF NOT EXISTS handoffs (
       ticket_hash TEXT PRIMARY KEY,

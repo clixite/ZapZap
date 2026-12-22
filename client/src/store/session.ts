@@ -10,7 +10,7 @@ import {
   storedProfile,
   storedToken,
 } from '../api';
-import { expectsHandoff, offerHandoff } from '../handoff';
+import { mayHaveLostStorage, rememberAccount } from '../handoff';
 import { followAccount } from '../push';
 import { backoffMs, keepTrying, type Retrying } from '../retry';
 import { closeSocket, connectSocket, type GameSocket } from '../socket';
@@ -72,7 +72,7 @@ export const useSession = create<SessionState>((set, get) => ({
   restore: () => {
     const token = storedToken();
     if (!token) {
-      if (expectsHandoff()) claim();
+      if (mayHaveLostStorage()) claim();
       else set({ loading: false });
       return;
     }
@@ -104,7 +104,7 @@ export const useSession = create<SessionState>((set, get) => ({
     storeProfile(token, user);
     attach(token);
     void followAccount();
-    offerHandoff();
+    rememberAccount();
     set({ user, loading: false, unreachable: false });
   },
 
@@ -153,11 +153,11 @@ function recognise(token: string, user: PublicUser, renewed?: string): void {
   useSession.setState({ user: same ? shown : user, loading: false, unreachable: false });
   // Un changement de compte que le serveur n'a pas appris à temps se rattrape ici.
   void followAccount();
-  offerHandoff();
+  rememberAccount();
 }
 
 /**
- * L'application vient d'être installée : reprendre le compte joué dans Safari.
+ * Aucun jeton, mais ce navigateur tenait peut-être un compte : le demander.
  *
  * L'inscription attend la réponse, panne comprise : la proposer trop tôt, c'est
  * faire repartir de zéro quelqu'un dont le compte arrivait.
@@ -174,14 +174,15 @@ function claim(): void {
   });
 }
 
-/** L'API a refusé ce jeton en toutes lettres : on repart de l'inscription. */
+/** L'API a refusé ce jeton en toutes lettres : on repart d'un stockage vide. */
 function forget(token: string): void {
   const latest = storedToken();
   // Refusé, mais un autre onglet en a rangé un autre depuis : c'est lui qui vaut.
   closeSocket();
   if (latest !== null && latest !== token) return useSession.getState().restore();
   clearToken();
-  useSession.setState({ user: null, loading: false, unreachable: false, connected: false });
+  useSession.setState({ user: null, loading: true, unreachable: false, connected: false });
+  useSession.getState().restore();
 }
 
 /**
