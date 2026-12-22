@@ -136,6 +136,7 @@ export const da: Messages = {
     paused: 'PAUSE',
     eliminated: 'ude',
     left: 'gik',
+    deletedPlayer: 'Slettet konto',
     pt: (n) => `${n} p`,
     seatSummary: (pseudo, cards, score) => `${pseudo}, ${cards} kort på hånden, ${score} point`,
     myScore: (n, max) => `${n}/${max}`,
@@ -202,7 +203,7 @@ export const da: Messages = {
 
   push: {
     title: 'Notifikationer',
-    detail: 'Et vink når det er din tur, kun i spil hvor hver spiller når det passer. Aldrig under et direkte spil.',
+    detail: 'Et vink når det er din tur, eller når spillet slutter — kun i spil hvor hver spiller når det passer. Aldrig under et direkte spil.',
     on: 'Slå notifikationer til',
     off: 'Slå fra',
     blocked: 'Din browser har blokeret dem for dette websted. Slå dem til igen i indstillingerne.',
@@ -270,6 +271,9 @@ export const da: Messages = {
     title: 'Spillet er slut',
     winner: (pseudo) => `${pseudo} vinder`,
     youWin: 'Du vinder!',
+    sharedWin: 'Delt sejr',
+    tiedWith: (names) => `Du vinder med samme score som ${names}`,
+    tiedWinners: (names) => `${names} vinder`,
     rank: (n) => `${n}.`,
     first: '1.',
     rematch: 'Omkamp',
@@ -363,7 +367,8 @@ export const da: Messages = {
     send: 'Send',
     linkSent: 'Linket er sendt! Åbn din indbakke på denne enhed.',
     redZone: 'Rød zone',
-    deleteWarning: 'At slette kontoen sletter også historik og statistik. Det kan ikke fortrydes.',
+    deleteWarning:
+      'Vi sletter dit foto, din e-mail, dine notifikationer, din statistik og din historik. Dine igangværende spil opgives, og dit navn forsvinder hos dine modstandere. Det kan ikke fortrydes.',
     confirmDeleteFinal: 'Bekræft permanent sletning',
     keepMyAccount: 'Nej, jeg beholder min konto',
   },
@@ -403,7 +408,7 @@ export const da: Messages = {
         title: 'Målet',
         body: [
           'I modsætning til bridge eller whist handler det ikke om at tage stik. Det handler om at have den svageste hånd, så du kan melde **ZapZap** før de andre.',
-          'Spillet slutter, så snart en spiller kommer over 100 point — for alle på én gang. Laveste score vinder, og man starter et nyt.',
+          'Spillet slutter, så snart en spiller kommer over 100 point — for alle på én gang. Laveste score vinder, og man starter et nyt. Ved samme score deles sejren.',
         ],
       },
       {
@@ -516,6 +521,7 @@ export const da: Messages = {
     NOT_IN_ROOM: 'Du sidder ikke ved noget bord.',
     NO_OPEN_TABLE: 'Intet åbent bord lige nu.',
     TOO_MANY_ROOMS: 'Du har allerede flere partier i gang. Afslut et først.',
+    SERVER_FULL: 'Alle borde er optaget. Prøv igen om et par minutter.',
     RATE_LIMITED: 'Rolig! Prøv igen om lidt.',
     INVALID_TOKEN: 'Sessionen er udløbet, genindlæs siden.',
     INVALID_PAYLOAD: 'Ugyldig forespørgsel.',

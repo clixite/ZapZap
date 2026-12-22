@@ -136,6 +136,7 @@ export const fi: Messages = {
     paused: 'TAUKO',
     eliminated: 'ulkona',
     left: 'lähti',
+    deletedPlayer: 'Poistettu tili',
     pt: (n) => `${n} p`,
     seatSummary: (pseudo, cards, score) => `${pseudo}, ${cards} korttia kädessä, ${score} pistettä`,
     myScore: (n, max) => `${n}/${max}`,
@@ -202,7 +203,7 @@ export const fi: Messages = {
 
   push: {
     title: 'Ilmoitukset',
-    detail: 'Viesti kun on sinun vuorosi, vain peleissä joissa kukin pelaa omaan tahtiinsa. Ei koskaan suorassa pelissä.',
+    detail: 'Viesti kun on sinun vuorosi tai peli päättyy, vain peleissä joissa kukin pelaa omaan tahtiinsa. Ei koskaan suorassa pelissä.',
     on: 'Ota ilmoitukset käyttöön',
     off: 'Poista käytöstä',
     blocked: 'Selaimesi on estänyt ne tältä sivustolta. Salli ne uudelleen sen asetuksista.',
@@ -270,6 +271,9 @@ export const fi: Messages = {
     title: 'Peli päättyi',
     winner: (pseudo) => `${pseudo} voittaa`,
     youWin: 'Sinä voitat!',
+    sharedWin: 'Jaettu voitto',
+    tiedWith: (names) => `Voitat samoilla pisteillä kuin ${names}`,
+    tiedWinners: (names) => `${names} voittavat`,
     rank: (n) => `${n}.`,
     first: '1.',
     rematch: 'Uusinta',
@@ -363,7 +367,8 @@ export const fi: Messages = {
     send: 'Lähetä',
     linkSent: 'Linkki lähetetty! Avaa postilaatikkosi tällä laitteella.',
     redZone: 'Punainen alue',
-    deleteWarning: 'Tilin poistaminen pyyhkii myös historian ja tilastot. Tätä ei voi perua.',
+    deleteWarning:
+      'Poistamme kuvasi, sähköpostiosoitteesi, ilmoituksesi, tilastosi ja historiasi. Keskeneräiset pelisi luovutetaan, ja nimesi katoaa vastustajiltasi. Tätä ei voi perua.',
     confirmDeleteFinal: 'Vahvista lopullinen poisto',
     keepMyAccount: 'Ei, pidän tilini',
   },
@@ -403,7 +408,7 @@ export const fi: Messages = {
         title: 'Tavoite',
         body: [
           'Toisin kuin bridgessä tai whistissä, tikkejä ei kerätä. Tavoitteena on pitää heikointa kättä, jotta voit ilmoittaa **ZapZap** ennen muita.',
-          'Peli päättyy heti kun pelaaja ylittää 100 pistettä — kaikilta yhtä aikaa. Pienin pistemäärä voittaa, ja aloitetaan uusi.',
+          'Peli päättyy heti kun pelaaja ylittää 100 pistettä — kaikilta yhtä aikaa. Pienin pistemäärä voittaa, ja aloitetaan uusi. Tasapisteissä voitto jaetaan.',
         ],
       },
       {
@@ -516,6 +521,7 @@ export const fi: Messages = {
     NOT_IN_ROOM: 'Et ole missään pöydässä.',
     NO_OPEN_TABLE: 'Ei avoimia pöytiä juuri nyt.',
     TOO_MANY_ROOMS: 'Sinulla on jo useita pelejä kesken. Päätä ensin yksi.',
+    SERVER_FULL: 'Kaikki pöydät ovat varattuja. Yritä uudelleen muutaman minuutin kuluttua.',
     RATE_LIMITED: 'Rauhassa! Yritä hetken päästä.',
     INVALID_TOKEN: 'Istunto vanhentui, lataa sivu uudelleen.',
     INVALID_PAYLOAD: 'Virheellinen pyyntö.',

@@ -85,13 +85,11 @@ describe('historique', () => {
     expect(users.getHistory('u_a')).toEqual([entry]);
   });
 
-  it('rejouer le même code écrase plutôt que dupliquer', () => {
+  it('une seconde partie sous le même code s’ajoute, sans effacer la première', () => {
     users.create('u_a', 'Alice', '⚡');
     users.addHistoryEntry('u_a', entry);
-    users.addHistoryEntry('u_a', { ...entry, myScore: 50 });
-    const history = users.getHistory('u_a');
-    expect(history).toHaveLength(1);
-    expect(history[0].myScore).toBe(50);
+    users.addHistoryEntry('u_a', { ...entry, playedAt: 2_000, myScore: 50 });
+    expect(users.getHistory('u_a').map((game) => game.myScore)).toEqual([50, 42]);
   });
 
   it('part avec le compte à la suppression', () => {
@@ -193,10 +191,11 @@ describe('classement entre joueurs', () => {
   /** Une partie finie, avec le classement de chacun. */
   function playedTogether(code: string, results: { id: string; rank: number; score: number }[]): void {
     const standings = results.map((r) => ({ pseudo: r.id, avatar: '⚡', score: r.score }));
+    const playedAt = Date.now();
     for (const r of results) {
       users.addHistoryEntry(r.id, {
         code,
-        playedAt: Date.now(),
+        playedAt,
         playersCount: results.length,
         myScore: r.score,
         myRank: r.rank,

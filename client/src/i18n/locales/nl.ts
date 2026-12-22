@@ -136,6 +136,7 @@ export const nl: Messages = {
     paused: 'PAUZE',
     eliminated: 'uit',
     left: 'weg',
+    deletedPlayer: 'Verwijderd account',
     pt: (n) => `${n} ptn`,
     seatSummary: (pseudo, cards, score) =>
       `${pseudo}, ${cards} kaart${cards > 1 ? 'en' : ''} in de hand, ${score} punten`,
@@ -203,7 +204,7 @@ export const nl: Messages = {
 
   push: {
     title: 'Meldingen',
-    detail: 'Een seintje als jij aan zet bent, alleen in spellen op eigen tempo. Nooit tijdens een live spel.',
+    detail: 'Een seintje als jij aan zet bent of het spel is afgelopen, alleen in spellen op eigen tempo. Nooit tijdens een live spel.',
     on: 'Meldingen aanzetten',
     off: 'Uitzetten',
     blocked: 'Je browser heeft ze voor deze site geblokkeerd. Zet ze weer aan in de instellingen.',
@@ -272,6 +273,9 @@ export const nl: Messages = {
     title: 'Spel afgelopen',
     winner: (pseudo) => `${pseudo} wint`,
     youWin: 'Jij wint!',
+    sharedWin: 'Gedeelde overwinning',
+    tiedWith: (names) => `Jij wint, met dezelfde score als ${names}`,
+    tiedWinners: (names) => `${names} winnen`,
     rank: (n) => `${n}e`,
     first: '1e',
     rematch: 'Revanche',
@@ -365,7 +369,8 @@ export const nl: Messages = {
     send: 'Versturen',
     linkSent: 'Link verstuurd! Open je mailbox op dit toestel.',
     redZone: 'Rode zone',
-    deleteWarning: 'Je account verwijderen wist ook je geschiedenis en statistieken. Dit is definitief.',
+    deleteWarning:
+      'We wissen je foto, je e-mailadres, je meldingen, je statistieken en je geschiedenis. Je lopende spellen worden opgegeven en je naam verdwijnt bij je tegenstanders. Dit is definitief.',
     confirmDeleteFinal: 'Definitieve verwijdering bevestigen',
     keepMyAccount: 'Nee, ik hou mijn account',
   },
@@ -405,7 +410,7 @@ export const nl: Messages = {
         title: 'Het doel',
         body: [
           'Anders dan bij bridge of whist probeer je geen slagen te halen. Je probeert de zwakste hand te hebben, om als eerste **ZapZap** te kunnen roepen.',
-          'Het spel eindigt zodra een speler boven de 100 punten komt — voor iedereen tegelijk. De laagste score wint, en je begint opnieuw.',
+          'Het spel eindigt zodra een speler boven de 100 punten komt — voor iedereen tegelijk. De laagste score wint, en je begint opnieuw. Bij een gelijke stand wordt de overwinning gedeeld.',
         ],
       },
       {
@@ -518,6 +523,7 @@ export const nl: Messages = {
     NOT_IN_ROOM: 'Je zit aan geen enkele tafel.',
     NO_OPEN_TABLE: 'Op dit moment geen open tafel.',
     TOO_MANY_ROOMS: 'Je hebt al meerdere spellen lopen. Maak er eerst een af.',
+    SERVER_FULL: 'Alle tafels zijn bezet. Probeer het over een paar minuten opnieuw.',
     RATE_LIMITED: 'Rustig aan! Probeer het zo weer.',
     INVALID_TOKEN: 'Sessie verlopen, herlaad de pagina.',
     INVALID_PAYLOAD: 'Ongeldige aanvraag.',

@@ -1,7 +1,9 @@
 import type { Server } from 'socket.io';
-import { isBotId, type ActiveGame, type OpenTable, type Player } from '@zapzap/shared';
+import { isBotId, type ActiveGame, type GameState, type OpenTable, type Player } from '@zapzap/shared';
+import { newUserId } from '../auth/tokens';
 import { config } from '../config';
 import type { Db } from '../db/db';
+import { eraseFromGame } from '../db/erase';
 import { UsersRepo } from '../db/users.repo';
 import { Room, type RoomOptions } from './Room';
 import { RoomIndex } from './RoomIndex';
@@ -15,6 +17,28 @@ interface SavedRow {
 }
 
 type HostInfo = Pick<Player, 'id' | 'pseudo' | 'avatar'> & { photo?: string | null };
+
+/**
+ * Tables ouvertes proposées à l'accueil.
+ *
+ * La liste est au bas de l'écran et se redemande toutes les cinq secondes : au-
+ * delà d'une dizaine personne ne la lit, et cinq mille tables faisaient une
+ * réponse d'un mégaoctet. Qui veut simplement jouer a « partie rapide ».
+ */
+export const OPEN_TABLES_SHOWN = 10;
+
+/** Plus une table de libre. Les gestionnaires en font un refus lisible, pas une panne. */
+export class ServerFullError extends Error {}
+
+/**
+ * Un salon que son dernier humain a quitté.
+ *
+ * Quitté, pas perdu de vue : un hôte parti coller son invitation garde son
+ * siège, et ce salon-là n'est pas désert. Voir `Room.releaseSeat`.
+ */
+function isDeserted({ phase, players }: GameState): boolean {
+  return phase === 'lobby' && !players.some((p) => !isBotId(p.id));
+}
 
 /**
  * L'ensemble des tables.
@@ -156,7 +180,7 @@ export class RoomManager {
       try {
         const state = decodeState(row.state);
         const host = state.players.find((p) => p.id === state.hostId) ?? state.players[0];
-        if (!host) {
+        if (!host || isDeserted(state)) {
           this.forget(row.code);
           continue;
         }
@@ -168,13 +192,6 @@ export class RoomManager {
         }
         room = new Room(this.io, state.code, host, this.callbacks(), this.roomOptions, state);
         room.updatedAt = row.updated_at;
-        // Personne n'est connecté au redémarrage : l'état persisté peut affirmer
-        // le contraire, il faut le remettre d'équerre avant la première diffusion.
-        for (const player of state.players) {
-          if (!isBotId(player.id) && player.connected) {
-            room.apply({ type: 'SET_CONNECTED', playerId: player.id, connected: false });
-          }
-        }
         // Une table reprise s'est déjà annoncée par `onChanged` : elle est indexée.
         this.rooms.set(room.code, room);
       } catch (error) {
@@ -225,8 +242,11 @@ export class RoomManager {
         }
       },
       onEmpty: (room: Room) => {
-        // Une table vide n'est pas fermée sur-le-champ : quelqu'un peut revenir,
-        // et une partie asynchrone est vide par nature. Le balayage tranchera.
+        // Plus personne n'y est assis : son code ne mène à rien, il sert à d'autres.
+        if (isDeserted(room.state)) return this.remove(room.code, 'Partie fermée.');
+        // Sinon une table vide n'est pas fermée sur-le-champ : quelqu'un peut
+        // revenir, et une partie asynchrone est vide par nature. Le balayage
+        // tranchera.
         // Écriture immédiate : plus personne ne jouera pour déclencher le
         // regroupement.
         this.persist(room, true);
@@ -247,7 +267,9 @@ export class RoomManager {
   /* Cycle de vie                                                      */
   /* ---------------------------------------------------------------- */
 
+  /** Lève `ServerFullError` quand toutes les tables sont prises. */
   create(host: HostInfo): Room {
+    if (this.rooms.size >= config.maxRooms) throw new ServerFullError();
     const code = generateCode((c) => this.rooms.has(c));
     const room = new Room(this.io, code, host, this.callbacks(), this.roomOptions);
     this.rooms.set(code, room);
@@ -336,26 +358,64 @@ export class RoomManager {
     }
   }
 
+  /**
+   * Son compte n'existe plus : il quitte toutes ses tables, et son nom avec lui.
+   *
+   * L'effacement passe avant l'abandon. Dans l'autre ordre, la table annoncerait
+   * une dernière fois son départ sous son nom, à tout le monde.
+   */
+  forgetPlayer(userId: string): void {
+    const seats: { room: Room; ghostId: string }[] = [];
+    for (const room of this.index.roomsOf(userId)) {
+      if (!room.state.players.some((p) => p.id !== userId && !isBotId(p.id) && !p.deleted)) {
+        this.remove(room.code, 'Partie fermée.');
+        continue;
+      }
+      // Un identifiant neuf par table : rien ne doit les relier entre elles.
+      const ghostId = newUserId();
+      room.state = JSON.parse(eraseFromGame(JSON.stringify(room.state), userId, ghostId)!) as GameState;
+      seats.push({ room, ghostId });
+    }
+    // Ses onglets, avant la première diffusion : aucune place ne leur répond plus.
+    for (const socket of this.io.sockets.sockets.values()) {
+      if ((socket.data as { userId?: string }).userId === userId) socket.disconnect(true);
+    }
+    for (const { room, ghostId } of seats) {
+      const seat = room.state.players.find((p) => p.id === ghostId)!;
+      if (room.state.phase === 'game-over' || seat.eliminated) room.broadcastViews();
+      else room.forfeit(ghostId);
+      this.index.update(room);
+      this.persist(room, true);
+    }
+  }
+
   /* ---------------------------------------------------------------- */
   /* Tables publiques                                                  */
   /* ---------------------------------------------------------------- */
 
+  /** La plus remplie d'abord : on complète une table plutôt que d'en semer. */
+  private openRooms(): Room[] {
+    return this.index
+      .openRooms()
+      .sort(({ state: a }, { state: b }) => b.players.length - a.players.length || a.createdAt - b.createdAt);
+  }
+
   openTables(): OpenTable[] {
-    const tables = this.index.openRooms().map(({ state }): OpenTable => {
-      const host = state.players.find((p) => p.id === state.hostId);
-      return {
-        code: state.code,
-        hostPseudo: host?.pseudo ?? '?',
-        hostAvatar: host?.avatar ?? '⚡',
-        playersCount: state.players.length,
-        maxPlayers: state.maxPlayers,
-        variants: state.variants,
-        pace: state.pace,
-        createdAt: state.createdAt,
-      };
-    });
-    // La plus remplie d'abord : on complète une table plutôt que d'en semer.
-    return tables.sort((a, b) => b.playersCount - a.playersCount || a.createdAt - b.createdAt);
+    return this.openRooms()
+      .slice(0, OPEN_TABLES_SHOWN)
+      .map(({ state }) => {
+        const host = state.players.find((p) => p.id === state.hostId);
+        return {
+          code: state.code,
+          hostPseudo: host?.pseudo ?? '?',
+          hostAvatar: host?.avatar ?? '⚡',
+          playersCount: state.players.length,
+          maxPlayers: state.maxPlayers,
+          variants: state.variants,
+          pace: state.pace,
+          createdAt: state.createdAt,
+        };
+      });
   }
 
   /**
@@ -366,9 +426,8 @@ export class RoomManager {
    * ouvriraient dix tables d'un joueur et personne ne jouerait.
    */
   quickMatch(user: HostInfo): { room: Room; created: boolean } {
-    for (const table of this.openTables()) {
-      const room = this.rooms.get(table.code);
-      if (!room || room.isMember(user.id)) continue;
+    for (const room of this.openRooms()) {
+      if (room.isMember(user.id)) continue;
       const result = room.apply({ type: 'ADD_PLAYER', player: user });
       if (result.ok) return { room, created: false };
     }
@@ -384,6 +443,10 @@ export class RoomManager {
 
   sweep(now = Date.now()): void {
     for (const room of this.rooms.values()) {
+      if (isDeserted(room.state)) {
+        this.remove(room.code, 'Partie fermée.');
+        continue;
+      }
       room.checkStalled(now);
       if (room.connectedCount() > 0) continue;
       // Une partie asynchrone est vide par nature : la fermer parce que

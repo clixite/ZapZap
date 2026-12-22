@@ -90,6 +90,15 @@ export const config = {
   /** Délai de grâce avant de considérer qu'un joueur déconnecté a quitté. */
   disconnectGraceMs: num('DISCONNECT_GRACE_MS', 60_000),
 
+  /**
+   * Tables ouvertes à la fois, salons et parties confondus.
+   *
+   * Il n'y a que 130 321 codes, et chaque table occupe de la mémoire : sans
+   * plafond, un script finissait par empêcher tout le monde d'en ouvrir. Vingt
+   * mille parties tiennent en 150 Mo, et laissent six codes libres sur sept.
+   */
+  maxRooms: num('MAX_ROOMS', 20_000),
+
   /** Au-delà, une table sans personne est fermée et oubliée. */
   roomIdleMs: num('ROOM_IDLE_MS', 30 * 60_000),
 
