@@ -22,6 +22,7 @@ import { config } from '../config';
 import { describeError, log } from '../log';
 import type { Broadcaster, Tab } from '../sockets/contract';
 import { dealChoicesFor, viewFor } from '../sockets/views';
+import { KeyedTimer, PlayerTimers } from './timers';
 
 export interface RoomCallbacks {
   onChanged?: (room: Room) => void;
@@ -162,18 +163,15 @@ export class Room {
 
   private sockets = new Map<string, Set<Tab>>();
   /** Coupures récentes : le joueur est encore considéré comme là. */
-  private graceTimers = new Map<string, ReturnType<typeof setTimeout>>();
+  private graces = new PlayerTimers();
   /** Au salon, sièges gardés au-delà de la grâce ordinaire. */
-  private seatTimers = new Map<string, ReturnType<typeof setTimeout>>();
-  private autoplayTimer: ReturnType<typeof setTimeout> | null = null;
-  /** Le coup pour lequel ce minuteur est armé. */
-  private autoplayKey: string | null = null;
+  private seatHolds = new PlayerTimers();
+  /** Le prochain coup que la table joue d'elle-même. */
+  private autoplay = new KeyedTimer();
   /** Essais infructueux d'affilée du même coup : ils espacent les suivants. */
   private autoplayFailures = 0;
-  private turnTimer: ReturnType<typeof setTimeout> | null = null;
-  private turnDeadline: number | null = null;
-  /** Clé du tour courant : sert à ne pas réarmer le minuteur pour rien. */
-  private lastTurnKey: string | null = null;
+  /** Le compte à rebours du joueur attendu, en direct. */
+  private turnClock = new KeyedTimer();
   private disposed = false;
   /** Décalage du premier coup automatique, le temps du constructeur d'une table relue. */
   private restoreDelayMs = 0;
@@ -247,6 +245,11 @@ export class Room {
 
   get code(): string {
     return this.state.code;
+  }
+
+  /** Le coup automatique en attente, ou `null`. Le test des minuteurs le lit : une table qui attend le serveur en a un. */
+  private get autoplayTimer(): KeyedTimer['timer'] {
+    return this.autoplay.timer;
   }
 
   /* ---------------------------------------------------------------- */
@@ -391,7 +394,7 @@ export class Room {
   /** Un robot n'a pas de compte à rebours, même quand il tient le siège d'un humain. */
   private viewOf(userId: string): GameView {
     const pending = this.pendingPlayer();
-    const turnDeadline = pending && this.playsItself(pending) ? null : this.turnDeadline;
+    const turnDeadline = pending && this.playsItself(pending) ? null : this.turnClock.dueAt;
     return viewFor(this.state, userId, turnDeadline, pending && this.waitDeadline());
   }
 
@@ -450,20 +453,10 @@ export class Room {
    * personne ne l'attend, et le délai repart alors entier au retour de l'autre.
    */
   private armTurnTimer(): void {
-    const key = this.isTurnTimed() ? this.turnKey() : null;
-    if (key === this.lastTurnKey) return;
-    this.lastTurnKey = key;
-
-    if (this.turnTimer) clearTimeout(this.turnTimer);
-    this.turnTimer = null;
-    this.turnDeadline = null;
-
-    const pending = this.pendingPlayer();
-    if (!key || !pending) return;
-
+    const pending = this.isTurnTimed() ? this.pendingPlayer() : null;
+    if (!pending) return this.turnClock.disarm();
     const delay = this.options.turnTimeoutMs ?? config.turnTimeoutMs;
-    this.turnDeadline = Date.now() + delay;
-    this.turnTimer = setTimeout(() => this.onTurnTimeout(pending.id), delay);
+    this.turnClock.arm(this.turnKey()!, delay, () => this.onTurnTimeout(pending.id));
   }
 
   /**
@@ -508,7 +501,7 @@ export class Room {
     // Rien n'a bougé : le minuteur a servi pour rien, et personne d'autre ne
     // peut jouer ce tour. On le réarme plutôt que de laisser la table en plan.
     if (this.state === before) {
-      this.lastTurnKey = null;
+      this.turnClock.forget();
       this.armTurnTimer();
       this.broadcastViews();
     }
@@ -782,28 +775,19 @@ export class Room {
   /**
    * Arme le minuteur du prochain coup automatique.
    *
-   * Il appartient au tour qui l'a armé, comme le minuteur des joueurs. Tant que
-   * la clé ne change pas on n'y touche pas — un voisin qui se déconnecte ne
-   * repousse pas le robot — et dès qu'elle change, l'ancien est annulé. Sans
-   * cette clé, un minuteur armé pour un tour révolu occupait la place : l'hôte
-   * qui sortait de pause et lançait la manche dans les six secondes laissait le
-   * robot donneur sans minuteur, et la table figée.
+   * Il appartient au tour qui l'a armé, voir `KeyedTimer` : l'hôte qui sortait de
+   * pause et lançait la manche dans les six secondes laissait sinon le robot
+   * donneur sans minuteur, et la table figée.
    */
   private scheduleAutoplay(): void {
     const next = this.disposed ? null : this.nextAutoplay();
-    const key = next?.key ?? null;
-    if (key === this.autoplayKey) return;
-
-    if (this.autoplayTimer) clearTimeout(this.autoplayTimer);
-    this.autoplayTimer = null;
-    this.autoplayKey = key;
-    if (!next) return;
+    if (!next) return this.autoplay.disarm();
 
     // Un coup qui ne passe pas se retente de moins en moins souvent : assez pour
     // que la table reparte dès que la cause est levée, pas assez pour qu'elle
     // occupe le serveur et le journal en attendant.
     const delay = Math.min(next.delayMs * 2 ** this.autoplayFailures, AUTOPLAY_RETRY_MAX_MS);
-    this.autoplayTimer = setTimeout(() => this.runAutoplay(next.key), delay + this.restoreDelayMs);
+    this.autoplay.arm(next.key, delay + this.restoreDelayMs, () => this.runAutoplay(next.key));
   }
 
   /**
@@ -814,8 +798,7 @@ export class Room {
    * défaut — à condition que rien n'ait bougé, sinon on jouerait deux fois.
    */
   private runAutoplay(key: string): void {
-    this.autoplayTimer = null;
-    this.autoplayKey = null;
+    this.autoplay.forget();
     if (this.disposed) return;
 
     // On redemande au dernier moment plutôt que de croire la photo prise à
@@ -852,7 +835,7 @@ export class Room {
   checkStalled(now = Date.now()): void {
     if (this.disposed || this.state.pace === 'async' || !this.isWatched()) return;
     // Un tour minuté a le droit de durer jusqu'à son échéance, et pas au-delà.
-    const deadline = this.isTurnTimed() ? this.turnDeadline : null;
+    const deadline = this.isTurnTimed() ? this.turnClock.dueAt : null;
     if (now - Math.max(this.updatedAt, deadline ?? 0) <= STALLED_AFTER_MS) return;
     if (!this.awaitsServer()) return;
 
@@ -861,8 +844,8 @@ export class Room {
     log('error', 'table.stalled', { ...this.whereabouts(), seconds, sinceStart: Room.stalledTables });
     const before = this.state;
     this.autoplayFailures = 0;
-    this.autoplayKey = null;
-    this.lastTurnKey = null;
+    this.autoplay.forget();
+    this.turnClock.forget();
     try {
       if (this.state.phase === 'round-scoring') this.apply({ type: 'NEXT_ROUND', playerId: this.state.hostId });
       else this.forceDefaultMove();
@@ -1032,19 +1015,13 @@ export class Room {
   private startGrace(userId: string): number {
     this.clearAbsence(userId);
     const graceMs = this.options.disconnectGraceMs ?? config.disconnectGraceMs;
-    const timer = setTimeout(() => {
-      this.graceTimers.delete(userId);
-      this.onGraceExpired(userId, graceMs);
-    }, graceMs);
-    this.graceTimers.set(userId, timer);
+    this.graces.start(userId, graceMs, () => this.onGraceExpired(userId, graceMs));
     return graceMs;
   }
 
   private clearAbsence(userId: string): void {
-    for (const timers of [this.graceTimers, this.seatTimers]) {
-      clearTimeout(timers.get(userId));
-      timers.delete(userId);
-    }
+    this.graces.cancel(userId);
+    this.seatHolds.cancel(userId);
   }
 
   /**
@@ -1060,11 +1037,7 @@ export class Room {
     if (this.state.phase === 'lobby') {
       this.relieveAbsentHost();
       const lobbyMs = this.options.lobbyGraceMs ?? graceMs * LOBBY_GRACE_FACTOR;
-      const timer = setTimeout(() => {
-        this.seatTimers.delete(userId);
-        this.releaseSeat(userId);
-      }, Math.max(0, lobbyMs - graceMs));
-      this.seatTimers.set(userId, timer);
+      this.seatHolds.start(userId, Math.max(0, lobbyMs - graceMs), () => this.releaseSeat(userId));
     } else {
       // Le siège change de mains : à un robot, ou à personne si la table est vide.
       this.rearm();
@@ -1104,7 +1077,7 @@ export class Room {
   /** Un humain connecté, ou coupé depuis trop peu de temps pour le compter absent. */
   private isAround(player: Player): boolean {
     if (isBotId(player.id) || player.forfeited) return false;
-    return player.connected || this.graceTimers.has(player.id);
+    return player.connected || this.graces.has(player.id);
   }
 
   /** `pausedUntil` : il sort parce qu'il est écarté des tables ouvertes à tous, jusqu'à cette date. */
@@ -1212,14 +1185,10 @@ export class Room {
 
   dispose(): void {
     this.disposed = true;
-    if (this.autoplayTimer) clearTimeout(this.autoplayTimer);
-    if (this.turnTimer) clearTimeout(this.turnTimer);
-    for (const timers of [this.graceTimers, this.seatTimers]) {
-      for (const timer of timers.values()) clearTimeout(timer);
-      timers.clear();
-    }
-    this.autoplayTimer = null;
-    this.turnTimer = null;
+    this.autoplay.stop();
+    this.turnClock.stop();
+    this.graces.cancelAll();
+    this.seatHolds.cancelAll();
     for (const sockets of this.sockets.values()) {
       for (const socket of sockets) void socket.leave(this.code);
     }
