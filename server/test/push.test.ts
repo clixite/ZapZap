@@ -1,5 +1,6 @@
 import { createServer, type Server as HttpServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
+import { Server } from 'socket.io';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import webpush from 'web-push';
 import { LOCALES } from '../../client/src/i18n/types';
@@ -7,9 +8,19 @@ import { createApp } from '../src/app';
 import { signToken } from '../src/auth/tokens';
 import { openDatabase, type Db } from '../src/db/db';
 import { UsersRepo } from '../src/db/users.repo';
+import { stillAwaited } from '../src/push/awaited';
 import { pushServiceUrl } from '../src/push/endpoint';
 import { PUSH_LOCALES, turnMessage } from '../src/push/messages';
-import { MAX_SUBSCRIPTIONS_PER_USER, PushService, PUSH_COOLDOWN_MS } from '../src/push/push';
+import {
+  MAX_REMINDERS,
+  MAX_SUBSCRIPTIONS_PER_USER,
+  PushService,
+  PUSH_COOLDOWN_MS,
+  REMINDER_TICK_MS,
+  REMINDERS_PER_TICK,
+} from '../src/push/push';
+import type { Room } from '../src/rooms/Room';
+import { RoomManager } from '../src/rooms/RoomManager';
 
 /**
  * Les abonnements aux notifications.
@@ -50,6 +61,8 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  push.stop();
+  vi.useRealTimers();
   vi.restoreAllMocks();
   db.close();
 });
@@ -241,6 +254,142 @@ describe('échec d’envoi', () => {
     failWith(403, '{"reason":"BadJwtToken"}');
     await push.notify('u_alice', compose);
     expect(push.hasSubscription('u_alice')).toBe(true);
+  });
+});
+
+describe('rappel après le silence', () => {
+  const compose = () => ({ title: 'maintenant', body: 'b', url: '/' });
+  const later = () => () => ({ title: 'rappel', body: 'b', url: '/' });
+  const titles = () => sent.map((s) => s.payload.title);
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    push.subscribe('u_alice', sub(`${FCM}a`), 'fr');
+  });
+
+  it('prévient à l’échéance celui dont l’appel est tombé dans le silence', async () => {
+    await push.notify('u_alice', compose, later);
+    expect(titles()).toEqual(['maintenant']);
+    await vi.advanceTimersByTimeAsync(5 * 60_000);
+    await push.notify('u_alice', compose, later);
+    expect(titles()).toEqual(['maintenant']);
+    await vi.advanceTimersByTimeAsync(9 * 60_000);
+    expect(titles()).toEqual(['maintenant']);
+    await vi.advanceTimersByTimeAsync(60_000 + 2 * REMINDER_TICK_MS);
+    expect(titles()).toEqual(['maintenant', 'rappel']);
+  });
+
+  it('n’en envoie qu’un, quel que soit le nombre de tables qui attendent', async () => {
+    await push.notify('u_alice', compose, later);
+    for (let i = 0; i < 5; i++) await push.notify('u_alice', compose, later);
+    expect(push.pendingReminders()).toBe(1);
+    await vi.advanceTimersByTimeAsync(10 * PUSH_COOLDOWN_MS);
+    expect(titles()).toEqual(['maintenant', 'rappel']);
+    expect(push.pendingReminders()).toBe(0);
+  });
+
+  it('se tait si le joueur est repassé', async () => {
+    await push.notify('u_alice', compose, later);
+    await push.notify('u_alice', compose, later);
+    push.cancelReminder('u_alice');
+    await vi.advanceTimersByTimeAsync(2 * PUSH_COOLDOWN_MS);
+    expect(titles()).toEqual(['maintenant']);
+  });
+
+  it('se tait si plus rien ne l’attend à l’échéance', async () => {
+    await push.notify('u_alice', compose, later);
+    await push.notify('u_alice', compose, () => null);
+    await vi.advanceTimersByTimeAsync(2 * PUSH_COOLDOWN_MS);
+    expect(titles()).toEqual(['maintenant']);
+  });
+
+  it('ne programme rien pour qui n’a pas d’appareil abonné', async () => {
+    await push.notify('u_bob', compose, later);
+    expect(push.pendingReminders()).toBe(0);
+  });
+
+  it('retente une fois un envoi qui a échoué en chemin', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    vi.mocked(webpush.sendNotification).mockRejectedValueOnce(new Error('Socket timeout'));
+    await push.notify('u_alice', compose, later);
+    expect(push.pendingReminders()).toBe(1);
+    await vi.advanceTimersByTimeAsync(PUSH_COOLDOWN_MS + 2 * REMINDER_TICK_MS);
+    expect(titles()).toEqual(['rappel']);
+  });
+
+  it('ne double pas un envoi encore en cours', async () => {
+    // Deux tables qui l'attendent au même instant : la seconde demande arrive
+    // avant que le service de push n'ait répondu à la première.
+    await Promise.all([push.notify('u_alice', compose, later), push.notify('u_alice', compose, later)]);
+    expect(titles()).toEqual(['maintenant']);
+  });
+
+  it('tient des milliers de joueurs avec une seule minuterie, et étale les envois', async () => {
+    const users = new UsersRepo(db);
+    const total = REMINDERS_PER_TICK * 3;
+    for (let i = 0; i < total; i++) {
+      users.create(`u_${i}`, 'x', '⚡');
+      push.subscribe(`u_${i}`, sub(`${FCM}${i}`), 'fr');
+      db.prepare('UPDATE push_subscriptions SET notified_at = ? WHERE user_id = ?').run(Date.now(), `u_${i}`);
+      await push.notify(`u_${i}`, compose, later);
+    }
+    expect(push.pendingReminders()).toBe(total);
+    expect(vi.getTimerCount()).toBe(1);
+    await vi.advanceTimersByTimeAsync(PUSH_COOLDOWN_MS + REMINDER_TICK_MS);
+    expect(sent.length).toBeGreaterThan(0);
+    expect(sent.length).toBeLessThanOrEqual(REMINDERS_PER_TICK * 2);
+    await vi.advanceTimersByTimeAsync(5 * REMINDER_TICK_MS);
+    expect(sent).toHaveLength(total);
+    // Plus rien à rappeler : la minuterie s'arrête.
+    expect(vi.getTimerCount()).toBe(0);
+    expect(MAX_REMINDERS).toBeGreaterThanOrEqual(10_000);
+  });
+});
+
+describe('ce qui attend encore à l’échéance d’un rappel', () => {
+  const io = new Server();
+  let rooms: RoomManager;
+  let room: Room;
+
+  /** Une partie « chacun son heure », sans personne devant l'écran. */
+  beforeEach(() => {
+    rooms = new RoomManager(io, db);
+    room = open('u_alice', 'u_bob');
+  });
+  afterEach(() => rooms.stop());
+
+  function open(host: string, guest: string): Room {
+    const table = rooms.create({ id: host, pseudo: host, avatar: '⚡' });
+    table.apply({ type: 'ADD_PLAYER', player: { id: guest, pseudo: guest, avatar: '⚡' } });
+    table.apply({ type: 'SET_PACE', playerId: host, pace: 'async' });
+    table.apply({ type: 'START_GAME', playerId: host });
+    for (const id of [host, guest]) table.apply({ type: 'SET_CONNECTED', playerId: id, connected: false });
+    return table;
+  }
+  const awaitedOne = () => rooms.gamesOf('u_alice').some((g) => g.code === room.code && g.myTurn) ? 'u_alice' : 'u_bob';
+
+  it('nomme la table qui attend, et ne dit rien à celui qu’on n’attend pas', () => {
+    const awaited = awaitedOne();
+    const message = stillAwaited(rooms, awaited)?.('fr');
+    expect(message?.url).toContain(room.code);
+    expect(stillAwaited(rooms, awaited === 'u_alice' ? 'u_bob' : 'u_alice')).toBeNull();
+  });
+
+  it('se tait si le joueur a la table sous les yeux, ou sa place en pause', () => {
+    const playerId = awaitedOne();
+    room.apply({ type: 'SET_CONNECTED', playerId, connected: true });
+    expect(stillAwaited(rooms, playerId)).toBeNull();
+    room.apply({ type: 'SET_CONNECTED', playerId, connected: false });
+    expect(stillAwaited(rooms, playerId)).not.toBeNull();
+    expect(room.apply({ type: 'SET_AWAY', playerId, away: true }).ok).toBe(true);
+    expect(stillAwaited(rooms, playerId)).toBeNull();
+  });
+
+  it('se tait si la table a fermé entre-temps', () => {
+    const playerId = awaitedOne();
+    rooms.remove(room.code, 'fermée');
+    expect(stillAwaited(rooms, playerId)).toBeNull();
+    expect(stillAwaited(null, playerId)).toBeNull();
   });
 });
 
