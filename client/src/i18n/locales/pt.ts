@@ -582,7 +582,17 @@ export const pt: Messages = {
       'A sua sessão neste dispositivo foi terminada a partir de outro. Para recuperar a conta, mostre um código onde ela ainda esteja aberta e depois toque em “Já tenho uma conta”.',
     awayMail: 'Ou escolha um nome e depois peça, no seu perfil, uma ligação para o seu endereço de e-mail.',
     notYet: (date) =>
-      `Esta conta foi aberta aqui com um código. Por segurança, pode fazê-lo já onde esse código foi mostrado, mas aqui só a partir de ${date}.`,
+      `Esta conta foi aberta aqui com um código. Por segurança, algumas ações só serão possíveis aqui a partir de ${date}. Onde esse código foi mostrado, já pode fazê-las.`,
+    from: (date) => `Possível aqui a partir de ${date}.`,
+  },
+
+  myData: {
+    download: 'Transferir os meus dados',
+    what:
+      'O que o servidor guarda sobre si. Este ficheiro não nomeia nenhum outro jogador e não diz se há denúncias sobre si.',
+    save: 'Guardar o ficheiro',
+    look: (name) =>
+      `Procure ${name} nas suas transferências. Se não estiver lá, este navegador não consegue guardá-lo: tente noutro dispositivo.`,
   },
 
   verify: {

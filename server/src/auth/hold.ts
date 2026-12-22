@@ -40,7 +40,7 @@ export function refuseHeld(res: Response, until: number): void {
   res.status(403).json({ error: 'CODE_DEVICE', until });
 }
 
-/** Comme `requireUser`, pour les gestes qui coupent les autres appareils du compte. */
+/** Comme `requireUser`, pour les gestes qui coupent les autres appareils du compte, ou en emportent une copie. */
 export function requireSettledUser(req: Request, res: Response, users: UsersRepo): PublicUser | null {
   const user = requireUser(req, res, users);
   const until = user && heldUntil(req);

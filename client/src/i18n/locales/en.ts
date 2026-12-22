@@ -583,7 +583,17 @@ export const en: Messages = {
       'Your account was signed out of this device from another one. To get it back, show a code where it is still open, then tap “I already have an account”.',
     awayMail: 'Or choose a name, then ask for a link to your email address in your profile.',
     notYet: (date) =>
-      `This account was opened here with a code. For safety, you can do this right now where that code was shown, but here only from ${date}.`,
+      `This account was opened here with a code. For safety, some things will only be possible here from ${date}. Where that code was shown, you can do them right now.`,
+    from: (date) => `Possible here from ${date}.`,
+  },
+
+  myData: {
+    download: 'Download my data',
+    what:
+      'What the server keeps about you. This file names no other player and does not say whether anyone has reported you.',
+    save: 'Save the file',
+    look: (name) =>
+      `Look for ${name} in your downloads. If it isn’t there, this browser can’t save it: try on another device.`,
   },
 
   verify: {

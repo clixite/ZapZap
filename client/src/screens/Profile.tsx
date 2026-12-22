@@ -8,8 +8,9 @@ import { CardBackPicker } from '../components/CardBackPicker';
 import { Centered } from '../components/Centered';
 import { HiddenPlayers } from '../components/HiddenPlayers';
 import { LocalePicker } from '../components/LocalePicker';
+import { MyData } from '../components/MyData';
 import { NotKept } from '../components/NotKept';
-import { NotYet } from '../components/NotYet';
+import { NotYet, WhyNotYet } from '../components/NotYet';
 import { PushToggle } from '../components/PushToggle';
 import { useHeldUntil } from '../hooks/useHeldUntil';
 import { useTitle } from '../hooks/useTitle';
@@ -22,10 +23,10 @@ import { useSession } from '../store/session';
 /**
  * Le profil.
  *
- * Trois blocs, du plus courant au plus grave : l'identité (pseudo, avatar,
- * photo), la sauvegarde du compte par lien magique — c'est elle qui permet de
- * retrouver ses parties sur un autre appareil —, et la suppression, en deux
- * temps parce qu'elle emporte l'historique avec elle.
+ * Du plus courant au plus grave : l'identité (pseudo, avatar, photo), la
+ * sauvegarde du compte par lien magique — c'est elle qui permet de retrouver ses
+ * parties sur un autre appareil —, la copie de ses données, et la suppression, en
+ * deux temps parce qu'elle emporte l'historique avec elle.
  *
  * `back` remplace le lien vers l'accueil quand le profil s'ouvre par-dessus une
  * table ou un salon : on y revient, on ne les quitte pas.
@@ -147,6 +148,7 @@ export function Profile({ back }: { back?: React.ReactNode }) {
 
       {/* Une adresse e-mail suffit à retrouver le compte : rien n'est perdu. */}
       {!user.email && <NotKept />}
+      {held !== null && <WhyNotYet until={held} />}
 
       {/*
         La langue vit ici, en haut du profil : c'est l'écran où l'on va quand
@@ -278,16 +280,18 @@ export function Profile({ back }: { back?: React.ReactNode }) {
       </section>
       )}
 
+      <MyData />
+
       <section className="flex flex-col gap-2 rounded-2xl border border-danger/40 p-4">
         {/* Un cran plus grand : écran couché, ce rouge passe dans le halo du fond, trop peu contrasté pour un petit titre. */}
         <h2 className="font-display text-xl font-bold text-danger">{t.profile.redZone}</h2>
         <p className="text-sm text-paper-300">
           {t.profile.deleteWarning}
         </p>
-        {held !== null && <NotYet until={held} />}
         <button
           ref={deletion}
           type="button"
+          aria-describedby={held === null ? undefined : 'delete-wait'}
           disabled={held !== null}
           onClick={() => void destroy()}
           className={`rounded-xl py-3 font-display font-bold disabled:opacity-40 ${
@@ -296,6 +300,7 @@ export function Profile({ back }: { back?: React.ReactNode }) {
         >
           {confirmDelete ? t.profile.confirmDeleteFinal : t.profile.danger}
         </button>
+        {held !== null && <NotYet id="delete-wait" until={held} />}
         {notDeleted && <Failed why={notDeleted} />}
         {confirmDelete && (
           <button

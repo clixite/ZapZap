@@ -9,7 +9,7 @@ import { SignOutOthers } from './SignOutOthers';
  *
  * Avec de quoi y remédier sur place : prévenir sans rien proposer ne sert à rien.
  */
-export function CodeUsed() {
+export function CodeUsed({ explained }: { explained?: boolean }) {
   const t = useT();
   const { used, dismiss } = useCodeWatch();
   const [done, setDone] = useState(false);
@@ -32,7 +32,7 @@ export function CodeUsed() {
           ×
         </button>
       </div>
-      {!done && <SignOutOthers onDone={() => setDone(true)} />}
+      {!done && <SignOutOthers explained={explained} onDone={() => setDone(true)} />}
     </section>
   );
 }

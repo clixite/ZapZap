@@ -583,7 +583,17 @@ export const de: Messages = {
       'Dein Konto wurde von einem anderen Gerät aus hier abgemeldet. Um es zurückzubekommen, zeige dort, wo es noch offen ist, einen Code an und tippe dann auf „Ich habe schon ein Konto“.',
     awayMail: 'Oder wähle einen Namen und fordere dann in deinem Profil einen Link an deine E-Mail-Adresse an.',
     notYet: (date) =>
-      `Dieses Konto wurde hier mit einem Code geöffnet. Zur Sicherheit geht das sofort dort, wo dieser Code angezeigt wurde, hier aber erst ab dem ${date}.`,
+      `Dieses Konto wurde hier mit einem Code geöffnet. Zur Sicherheit geht manches hier erst ab dem ${date}. Dort, wo dieser Code angezeigt wurde, geht es sofort.`,
+    from: (date) => `Hier möglich ab dem ${date}.`,
+  },
+
+  myData: {
+    download: 'Meine Daten herunterladen',
+    what:
+      'Was der Server über dich speichert. Diese Datei nennt keine anderen Spieler und sagt nicht, ob dich jemand gemeldet hat.',
+    save: 'Datei speichern',
+    look: (name) =>
+      `Such ${name} in deinen Downloads. Ist die Datei nicht da, kann dieser Browser sie nicht speichern: Versuch es auf einem anderen Gerät.`,
   },
 
   verify: {

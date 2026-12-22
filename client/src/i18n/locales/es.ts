@@ -583,7 +583,17 @@ export const es: Messages = {
       'Tu cuenta se ha desconectado de este dispositivo desde otro. Para recuperarla, muestra un código donde siga abierta y luego toca «Ya tengo una cuenta».',
     awayMail: 'O elige un nombre y luego pide en tu perfil un enlace a tu dirección de correo.',
     notYet: (date) =>
-      `Esta cuenta se ha abierto aquí con un código. Por seguridad, puedes hacerlo ya donde se mostró ese código, pero aquí solo a partir del ${date}.`,
+      `Esta cuenta se ha abierto aquí con un código. Por seguridad, algunas cosas solo podrás hacerlas aquí a partir del ${date}. Donde se mostró ese código, puedes hacerlas ya.`,
+    from: (date) => `Posible aquí a partir del ${date}.`,
+  },
+
+  myData: {
+    download: 'Descargar mis datos',
+    what:
+      'Lo que el servidor guarda sobre ti. Este archivo no nombra a ningún otro jugador y no dice si alguien te ha denunciado.',
+    save: 'Guardar el archivo',
+    look: (name) =>
+      `Busca ${name} en tus descargas. Si no está, este navegador no puede guardarlo: prueba en otro dispositivo.`,
   },
 
   verify: {

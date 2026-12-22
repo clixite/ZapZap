@@ -518,8 +518,14 @@ export interface CodePeek {
 export type LinkPeek = { kind: 'another' } & CodePeek;
 
 /** La réponse, ou un échec que l'écran saura dire. */
-async function askAuth<T>(path: string, headers: Record<string, string>, json?: unknown): Promise<T> {
-  const reply = await ask(`/api/auth/${path}`, headers, 'POST', json);
+const askAuth = async <T>(path: string, headers: Record<string, string>, json?: unknown): Promise<T> =>
+  answered<T>(await ask(`/api/auth/${path}`, headers, 'POST', json));
+
+/** Ce que le serveur garde de lui, à emporter. */
+export const fetchMyData = async (): Promise<unknown> => answered(await ask('/api/me/data', authHeaders()));
+
+/** Le corps d'une réponse, ou un `ApiFailure` qui dit pourquoi il n'y en a pas. */
+function answered<T>(reply: { status: number; body: unknown } | null): T {
   if (!reply) throw new ApiFailure('OFFLINE');
   if (reply.status !== 200) {
     throw new ApiFailure(((reply.body as { error?: string } | null)?.error ?? 'INTERNAL') as ErrorKey);
