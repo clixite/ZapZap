@@ -130,7 +130,7 @@ export const fr = {
     detail:
       'Le jeu s’ouvre alors en plein écran, sans barre d’adresse — et se retrouve d’un seul geste.',
     iosBefore: 'Touchez ',
-    iosAfter: ' en bas de Safari, puis « Sur l’écran d’accueil ». Le jeu s’ouvrira en plein écran.',
+    iosAfter: ' dans Safari, au besoin sous «\u00a0•••\u00a0», puis «\u00a0Sur l’écran d’accueil\u00a0». Le jeu s’ouvrira en plein écran.',
     action: 'Ajouter',
     dismiss: 'Masquer cette suggestion',
   },
@@ -266,7 +266,7 @@ export const fr = {
 
   push: {
     title: 'Notifications',
-    detail: 'Un mot quand c’est à vous ou que la partie se termine, uniquement dans les parties « chacun son heure ». Jamais pendant une partie en direct.',
+    detail: 'Un mot quand c’est à vous ou que la partie se termine, uniquement dans les parties «\u00a0chacun son heure\u00a0». Jamais pendant une partie en direct.',
     on: 'Activer les notifications',
     off: 'Désactiver',
     blocked: 'Votre navigateur les a bloquées pour ce site. Réactivez-les dans ses réglages.',
@@ -605,6 +605,10 @@ export const fr = {
       'Le serveur ne répond pas pour l’instant, ou vous êtes hors connexion. Votre compte est bien gardé sur cet appareil, et on réessaie tout seul.',
     notKept:
       'Ce navigateur n’enregistre rien. Vous pouvez jouer, mais votre compte sera perdu dès que vous fermerez ou rechargerez cette page.',
+    leftInSafari:
+      'Vous jouiez déjà dans Safari ? Votre compte y est resté. Pour le reprendre ici, ouvrez ZapZap dans Safari, puis ajoutez-le de nouveau à l’écran d’accueil.',
+    leftInOldSafari:
+      'Vous jouiez déjà dans Safari ? Votre compte y est resté, et cette version d’iOS ne permet pas de l’apporter ici. Pour le garder, continuez dans Safari.',
     retry: 'Réessayer maintenant',
     linkWaiting: 'Le lien ne peut pas encore être vérifié',
     linkWaitingDetail:
@@ -709,6 +713,12 @@ export const fr = {
     inviteStarted: (code: string) => `À la table ${code}, la partie a commencé`,
     inviteStartedDetail: 'On ne s’assoit pas en cours de partie. Demandez le code de la prochaine, ou jouez à une autre table.',
     retry: 'Réessayer',
+    // Notifications sur iPhone. Les noms entre guillemets sont ceux qu’affiche iOS, tels que les
+    // cite le guide d’Apple dans chaque langue ; `◻` est remplacé par le pictogramme de partage.
+    iosWhy: 'Sur iPhone, Safari ne prévient que si ZapZap est sur l’écran d’accueil. Voici comment :',
+    iosShare: 'Touchez ◻ «\u00a0Partager\u00a0», dans la barre de Safari ou sous «\u00a0•••\u00a0».',
+    iosAdd: 'Choisissez «\u00a0Sur l’écran d’accueil\u00a0», puis «\u00a0Ajouter\u00a0».',
+    iosOpen: 'Ouvrez ZapZap par sa nouvelle icône : ce même bouton, dans votre profil, activera les notifications.',
   },
 };
 

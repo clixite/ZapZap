@@ -105,7 +105,7 @@ export const cs: Messages = {
     detail:
       'Hra se pak otevře na celou obrazovku, bez adresního řádku — a příště bude na jedno klepnutí.',
     iosBefore: 'Klepni na ',
-    iosAfter: ' dole v Safari a pak na „Přidat na plochu“. Hra se otevře na celou obrazovku.',
+    iosAfter: ' v Safari, případně pod „•••“, a pak na „Přidat na plochu“. Hra se otevře na celou obrazovku.',
     action: 'Přidat',
     dismiss: 'Skrýt tento tip',
   },
@@ -530,6 +530,10 @@ export const cs: Messages = {
       'Server zatím neodpovídá, nebo jsi offline. Tvůj účet je uložený v tomto zařízení a zkoušíme to dál sami.',
     notKept:
       'Tenhle prohlížeč nic neukládá. Hrát můžeš, ale o účet přijdeš, jakmile tuhle stránku zavřeš nebo načteš znovu.',
+    leftInSafari:
+      'Hraješ už v Safari? Tvůj účet tam zůstal. Chceš-li ho mít i tady, otevři ZapZap v Safari a znovu ho přidej na plochu.',
+    leftInOldSafari:
+      'Hraješ už v Safari? Tvůj účet tam zůstal a tahle verze iOS ho sem přenést neumí. Chceš-li si ho nechat, hraj dál v Safari.',
     retry: 'Zkusit hned',
     linkWaiting: 'Odkaz zatím nejde ověřit',
     linkWaitingDetail:
@@ -620,6 +624,10 @@ export const cs: Messages = {
     inviteStarted: (code) => `U stolu ${code} už partie začala`,
     inviteStartedDetail: 'Do rozehrané partie se přisednout nedá. Řekni si o kód příští, nebo hraj u jiného stolu.',
     retry: 'Zkusit znovu',
+    iosWhy: 'Na iPhonu tě Safari upozorní, jen když je ZapZap na ploše. Jak na to:',
+    iosShare: 'Klepni na ◻ „Sdílet“, v liště Safari nebo pod „•••“.',
+    iosAdd: 'Zvol „Přidat na plochu“ a pak „Přidat“.',
+    iosOpen: 'Otevři ZapZap novou ikonou: stejné tlačítko v tvém profilu oznámení zapne.',
   },
 };
 

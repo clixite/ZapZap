@@ -1813,6 +1813,32 @@ story('un écran qui casse', async () => {
   await closePlayer(player);
 });
 
+story('les règles sans exécuter de script', async () => {
+  // Ce que lit un moteur de recherche, ou un navigateur qui bloque les scripts.
+  const context = await newContext({ javaScriptEnabled: false });
+  const page = await context.newPage();
+  await page.goto('/nl/spelregels');
+  check(await eventuallyVisible(page.getByRole('heading', { level: 1 })), 'la page de règles se lit sans script');
+  check((await page.locator('html').getAttribute('lang')) === 'nl', 'elle dit sa langue');
+  check((await page.getByRole('heading', { level: 2 }).count()) > 5, 'et contient tout le texte, section par section');
+  await checkNoHorizontalOverflow(page, 'Règles sans script');
+  await capture(page, 'regles-sans-script');
+  const robots = async (path) => (await context.request.get(path)).headers()['x-robots-tag'];
+  check((await robots('/nl/spelregels')) === undefined, 'elle peut être trouvée');
+  check((await robots('/table/KRTL')) === 'noindex', 'une table, non');
+  check((await context.request.get('/nulle-part')).status() === 404, 'une adresse inconnue répond 404');
+  await context.close();
+
+  // Avec les scripts, la même adresse ouvre l'écran des règles du jeu.
+  const visitor = await newContext();
+  const live = await visitor.newPage();
+  await live.goto('/fr/regles');
+  await live.waitForFunction(() => document.title === 'Comment on joue — ZapZap' && performance.now() > 500);
+  await live.getByRole('link', { name: '← Retour' }).click();
+  check(await eventuallyVisible(live.getByLabel('Votre pseudo'), 15_000), 'on en revient à l’accueil');
+  await visitor.close();
+});
+
 story('règles, historique, profil', async () => {
   const player = await newPlayer('Curieux');
   const { page } = player;
@@ -1905,6 +1931,27 @@ story('notifications et classement', async () => {
     !(await eventuallyVisible(page.getByText('Classement entre vous'), 1_000)),
     'le classement se tait tant qu’on n’a joué avec personne',
   );
+  await closePlayer(player);
+});
+
+story('notifications dans Safari sur iPhone', async () => {
+  // Un onglet Safari n'a ni `PushManager` ni `Notification` : on les retire au
+  // navigateur de test, qui se présente déjà comme un iPhone.
+  const player = await newPlayer('Pommier');
+  const { page } = player;
+  await page.addInitScript(() => {
+    delete window.PushManager;
+    delete window.Notification;
+  });
+  await page.goto('/profil');
+  const enable = page.locator('[data-push-toggle]');
+  check(await eventuallyVisible(enable, 15_000), 'le réglage ne disparaît pas : on peut demander à être prévenu');
+  const gesture = page.getByRole('listitem').filter({ hasText: /Sur l’écran d’accueil/ });
+  check(!(await gesture.isVisible()), 'rien ne s’explique avant qu’on le demande');
+  await enable.click();
+  check(await eventuallyVisible(gesture), 'le toucher montre comment ajouter ZapZap à l’écran d’accueil');
+  await checkNoHorizontalOverflow(page, 'Notifications sur iPhone');
+  await capture(page, 'notifications-iphone');
   await closePlayer(player);
 });
 
@@ -2037,6 +2084,76 @@ story('ajouter à l’écran d’accueil', async () => {
   await page.getByRole('button', { name: /Jouer maintenant/ }).waitFor({ timeout: 15_000 });
   check(!(await eventuallyVisible(suggestion, 4_000)), 'et ne revient pas au rechargement suivant');
   await closePlayer(player);
+});
+
+/**
+ * L'installation vue d'iOS : un stockage vide, et la copie des cookies.
+ *
+ * C'est Apple qui fait la copie, à partir d'iOS 17.2 ; ici on l'imite. Ce que
+ * l'on vérifie est tout le reste : ce que Safari tient prêt, et ce que
+ * l'application en fait.
+ */
+async function installFrom(player) {
+  const cookies = await player.context.cookies();
+  const context = await newContext({ storageState: { cookies, origins: [] } });
+  await context.addInitScript(() => Object.defineProperty(navigator, 'standalone', { get: () => true }));
+  const page = await context.newPage();
+  const errors = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  return { context, page, errors, pseudo: `${player.pseudo} installé` };
+}
+
+story('l’application installée reprend le compte de Safari', async () => {
+  const player = await newPlayer('Pomme');
+  const idOf = (page) => page.evaluate(() => JSON.parse(localStorage.getItem('zapzap.profile')).user.id);
+  const account = await idOf(player.page);
+  check((await player.page.evaluate(() => document.cookie)) === '', 'la page de Safari ne voit aucun cookie');
+  const [cookie, ...others] = await player.context.cookies();
+  check(cookie?.httpOnly && others.length === 0, 'un seul est prêt, réservé au serveur');
+
+  // La première réponse se perd : l'application redemande, sans rien proposer d'autre.
+  const app = await installFrom(player);
+  let claims = 0;
+  await app.context.route('**/api/auth/handoff/claim', async (route) => {
+    if (++claims > 1) return route.continue();
+    await route.fetch();
+    return route.abort('connectionreset');
+  });
+  // Le formulaire, même un instant, inviterait à repartir de zéro : c'est la page qui surveille.
+  await app.page.addInitScript(() => {
+    new MutationObserver(() => {
+      if (document.querySelector('form input[maxlength="20"]')) window.askedForName = true;
+    }).observe(document, { childList: true, subtree: true });
+  });
+  await app.page.goto('/');
+  check(await eventuallyVisible(app.page.getByRole('button', { name: /Jouer maintenant/ }), 15_000), 'l’accueil s’ouvre');
+  check(!(await app.page.evaluate(() => window.askedForName)), 'sans avoir demandé de nom, même un instant');
+  check((await idOf(app.page)) === account, 'sur le même compte');
+  check(claims === 2, 'même si la première réponse s’est perdue');
+  await app.page.reload();
+  await app.page.getByRole('button', { name: /Jouer maintenant/ }).waitFor({ timeout: 15_000 });
+  check((await idOf(app.page)) === account, 'il y est encore à l’ouverture suivante');
+
+  // Le même cookie, une seconde fois : rien, et le formulaire le dit.
+  const again = await installFrom(player);
+  await again.page.goto('/');
+  check(
+    await eventuallyVisible(again.page.getByText(/Votre compte y est resté/), 15_000),
+    'un passage déjà servi n’ouvre rien : on dit où est resté le compte avant d’en créer un autre',
+  );
+  await checkNoHorizontalOverflow(again.page, 'Compte resté dans Safari');
+  await capture(again.page, 'compte-reste-dans-safari');
+
+  // Suivre ce conseil marche : un retour dans Safari, et l'on repose l'icône.
+  const ready = player.page.waitForResponse((res) => new URL(res.url()).pathname === '/api/auth/handoff');
+  await player.page.reload();
+  await ready;
+  const retry = await installFrom(player);
+  await retry.page.goto('/');
+  check(await eventuallyVisible(retry.page.getByRole('button', { name: /Jouer maintenant/ }), 15_000), 'reposer l’icône depuis Safari ramène le compte');
+  check((await idOf(retry.page)) === account, 'toujours le même');
+
+  for (const one of [app, again, retry, player]) await closePlayer(one);
 });
 
 /* -- La fin de partie, sur un serveur pressé --------------------------- */

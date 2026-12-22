@@ -106,7 +106,7 @@ export const fi: Messages = {
     detail:
       'Peli avautuu silloin koko näytölle, ilman osoitepalkkia — ja on ensi kerralla yhden kosketuksen päässä.',
     iosBefore: 'Napauta ',
-    iosAfter: ' Safarin alareunassa ja sitten “Lisää Koti-valikkoon”. Peli avautuu koko näytölle.',
+    iosAfter: ' Safarissa, tarvittaessa valikossa “•••”, ja sitten “Lisää Koti-valikkoon”. Peli avautuu koko näytölle.',
     action: 'Lisää',
     dismiss: 'Piilota tämä ehdotus',
   },
@@ -532,6 +532,10 @@ export const fi: Messages = {
       'Palvelin ei juuri nyt vastaa, tai olet offline-tilassa. Tilisi on tallessa tällä laitteella, ja yritämme itse uudelleen.',
     notKept:
       'Tämä selain ei tallenna mitään. Voit pelata, mutta menetät tilisi heti, kun suljet tämän sivun tai lataat sen uudelleen.',
+    leftInSafari:
+      'Pelasitko jo Safarissa? Tilisi on yhä siellä. Saat sen tänne, kun avaat ZapZapin Safarissa ja lisäät sen uudelleen Koti-valikkoon.',
+    leftInOldSafari:
+      'Pelasitko jo Safarissa? Tilisi on yhä siellä, eikä tämä iOS-versio pysty tuomaan sitä tänne. Säilytät sen, kun jatkat Safarissa.',
     retry: 'Yritä heti uudelleen',
     linkWaiting: 'Linkkiä ei voi vielä tarkistaa',
     linkWaitingDetail:
@@ -623,6 +627,10 @@ export const fi: Messages = {
     inviteStarted: (code) => `Pöydässä ${code} peli on jo alkanut`,
     inviteStartedDetail: 'Kesken pelin ei voi liittyä. Pyydä seuraavan pelin koodi tai pelaa toisessa pöydässä.',
     retry: 'Yritä uudelleen',
+    iosWhy: 'iPhonessa Safari ilmoittaa vain, jos ZapZap on Koti-valikossa. Näin se käy:',
+    iosShare: 'Napauta ◻ “Jaa” Safarin palkissa tai valikossa “•••”.',
+    iosAdd: 'Valitse “Lisää Koti-valikkoon” ja sitten “Lisää”.',
+    iosOpen: 'Avaa ZapZap uudesta kuvakkeesta: sama painike profiilissasi ottaa ilmoitukset käyttöön.',
   },
 };
 

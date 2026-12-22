@@ -106,7 +106,7 @@ export const ro: Messages = {
     detail:
       'Jocul se deschide atunci pe tot ecranul, fără bară de adresă — și e la o atingere data viitoare.',
     iosBefore: 'Atinge ',
-    iosAfter: ' jos în Safari, apoi „Adaugă la ecran principal”. Jocul se va deschide pe tot ecranul.',
+    iosAfter: ' în Safari, la nevoie sub „•••”, apoi „Adăugați la ecranul principal”. Jocul se va deschide pe tot ecranul.',
     action: 'Adaugă',
     dismiss: 'Ascunde această sugestie',
   },
@@ -528,6 +528,10 @@ export const ro: Messages = {
       'Serverul nu răspunde momentan sau nu ai conexiune. Contul tău e păstrat pe acest dispozitiv, iar noi încercăm singuri în continuare.',
     notKept:
       'Acest browser nu salvează nimic. Poți juca, dar îți pierzi contul imediat ce închizi sau reîncarci pagina.',
+    leftInSafari:
+      'Jucai deja în Safari? Contul tău a rămas acolo. Ca să îl ai și aici, deschide ZapZap în Safari și adaugă-l din nou pe ecranul principal.',
+    leftInOldSafari:
+      'Jucai deja în Safari? Contul tău a rămas acolo, iar această versiune de iOS nu îl poate aduce aici. Ca să îl păstrezi, continuă în Safari.',
     retry: 'Încearcă acum',
     linkWaiting: 'Linkul nu poate fi verificat încă',
     linkWaitingDetail:
@@ -618,6 +622,10 @@ export const ro: Messages = {
     inviteStarted: (code) => `La masa ${code} partida a început deja`,
     inviteStartedDetail: 'Nu te poți așeza în timpul partidei. Cere codul următoarei sau joacă la altă masă.',
     retry: 'Încearcă din nou',
+    iosWhy: 'Pe iPhone, Safari te anunță doar dacă ZapZap este pe ecranul principal. Iată cum:',
+    iosShare: 'Atinge ◻ „Partajați”, în bara Safari sau sub „•••”.',
+    iosAdd: 'Alege „Adăugați la ecranul principal”, apoi „Adăugați”.',
+    iosOpen: 'Deschide ZapZap din noua pictogramă: același buton, în profilul tău, va activa notificările.',
   },
 };
 

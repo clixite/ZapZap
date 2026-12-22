@@ -103,7 +103,7 @@ export const sv: Messages = {
     detail:
       'Spelet öppnas då i helskärm, utan adressfält — och är ett tryck bort nästa gång.',
     iosBefore: 'Tryck på ',
-    iosAfter: ' längst ner i Safari och sedan “Lägg till på hemskärmen”. Spelet öppnas i helskärm.',
+    iosAfter: ' i Safari, vid behov under “•••”, och sedan “Lägg till på hemskärmen”. Spelet öppnas i helskärm.',
     action: 'Lägg till',
     dismiss: 'Dölj det här förslaget',
   },
@@ -528,6 +528,10 @@ export const sv: Messages = {
       'Servern svarar inte just nu, eller så är du offline. Ditt konto finns kvar på den här enheten, och vi försöker själva igen.',
     notKept:
       'Den här webbläsaren sparar ingenting. Du kan spela, men ditt konto försvinner så fort du stänger eller laddar om sidan.',
+    leftInSafari:
+      'Har du redan spelat i Safari? Ditt konto finns kvar där. För att få hit det öppnar du ZapZap i Safari och lägger till det på hemskärmen igen.',
+    leftInOldSafari:
+      'Har du redan spelat i Safari? Ditt konto finns kvar där, och den här versionen av iOS kan inte ta hit det. Vill du behålla det, fortsätt i Safari.',
     retry: 'Försök igen nu',
     linkWaiting: 'Länken kan inte kontrolleras ännu',
     linkWaitingDetail:
@@ -619,6 +623,10 @@ export const sv: Messages = {
     inviteStarted: (code) => `Vid bord ${code} har spelet redan börjat`,
     inviteStartedDetail: 'Man kan inte sätta sig mitt i ett spel. Be om koden till nästa, eller spela vid ett annat bord.',
     retry: 'Försök igen',
+    iosWhy: 'På iPhone hör Safari bara av sig om ZapZap ligger på hemskärmen. Så här gör du:',
+    iosShare: 'Tryck på ◻ “Dela”, i Safaris fält eller under “•••”.',
+    iosAdd: 'Välj “Lägg till på hemskärmen” och sedan “Lägg till”.',
+    iosOpen: 'Öppna ZapZap från den nya symbolen: samma knapp, i din profil, slår på aviseringarna.',
   },
 };
 

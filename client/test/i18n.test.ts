@@ -91,6 +91,50 @@ describe.each(others)('%s, face au français', (code) => {
   });
 });
 
+/**
+ * « réagit » était écrit dans un composant : un lecteur d'écran le disait en
+ * français à tout le monde. Un accent, ou un attribut parlant écrit en toutes
+ * lettres, trahit presque toujours un texte resté hors des catalogues.
+ */
+describe('les composants', () => {
+  const sources = import.meta.glob<string>('../src/**/*.tsx', { eager: true, query: '?raw', import: 'default' });
+
+  it('ne contiennent aucun texte en dur', () => {
+    const found = Object.entries(sources).flatMap(([file, source]) =>
+      source
+        .replace(/\/\*[\s\S]*?\*\/|(^|\s)\/\/.*/g, '')
+        .split('\n')
+        .filter((line) => /[à-ÿœ’«]|\b(aria-label|title|alt)="[^"]*\p{L}{2}/iu.test(line))
+        .map((line) => `${file} : ${line.trim()}`),
+    );
+    expect(Object.keys(sources).length).toBeGreaterThan(30);
+    expect(found).toEqual([]);
+  });
+});
+
+/**
+ * Un seul registre par langue : le portugais tutoyait dans les règles et le
+ * profil, et vouvoyait partout ailleurs. Le message qu'on envoie à un ami
+ * garde son « tu » : c'est le joueur qui parle, pas l'application.
+ */
+describe('le portugais', () => {
+  const FAMILIAR = [
+    /(?<!\p{L})(tu|te|ti|teus?|tuas?|contigo)(?!\p{L})/iu,
+    /(?<!\p{L})(podes|tenhas|tiras|marcas|levas|dás|vais|és|estás|seres|guardes|anuncies)(?!\p{L})/iu,
+    // L'impératif familier est aussi la troisième personne : seule la majuscule, en tête de phrase, les distingue.
+    /(?<!\p{L})(Põe|Toca|Pede|Abre|Tenta|Tira(?!-se)|Descarta|Larga|Conta(?= as )|Vem)(?!\p{L})/u,
+  ];
+
+  it('dit « você » du début à la fin', () => {
+    const slips = [...leaves(catalogueOf('pt'))].flatMap(([path, text]) => {
+      if (path === 'invite.text') return [];
+      const phrase = typeof text === 'string' ? text : text(...marks(text.length));
+      return FAMILIAR.some((sign) => sign.test(phrase)) ? [`${path} : ${phrase}`] : [];
+    });
+    expect(slips).toEqual([]);
+  });
+});
+
 describe('le choix de la langue', () => {
   let saved: Map<string, string>;
   const speak = (...languages: string[]) => vi.stubGlobal('navigator', { languages, language: languages[0] });

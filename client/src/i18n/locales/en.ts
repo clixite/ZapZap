@@ -106,7 +106,7 @@ export const en: Messages = {
     detail:
       'The game then opens full screen, with no address bar — and is one tap away next time.',
     iosBefore: 'Tap ',
-    iosAfter: ' at the bottom of Safari, then “Add to Home Screen”. The game will open full screen.',
+    iosAfter: ' in Safari, under “•••” if needed, then “Add to Home Screen”. The game will open full screen.',
     action: 'Add',
     dismiss: 'Hide this suggestion',
   },
@@ -532,6 +532,10 @@ export const en: Messages = {
       'The server is not responding right now, or you are offline. Your account is safe on this device, and we keep trying on our own.',
     notKept:
       'This browser isn’t saving anything. You can play, but your account will be lost as soon as you close or reload this page.',
+    leftInSafari:
+      'Already played in Safari? Your account is still there. To bring it here, open ZapZap in Safari, then add it to your home screen again.',
+    leftInOldSafari:
+      'Already played in Safari? Your account is still there, and this version of iOS can’t bring it here. To keep it, carry on in Safari.',
     retry: 'Try again now',
     linkWaiting: 'The link cannot be checked yet',
     linkWaitingDetail:
@@ -623,6 +627,10 @@ export const en: Messages = {
     inviteStarted: (code) => `The game at table ${code} has started`,
     inviteStartedDetail: 'Nobody sits down mid-game. Ask for the code of the next one, or play at another table.',
     retry: 'Try again',
+    iosWhy: 'On iPhone, Safari only notifies you if ZapZap is on your home screen. Here is how:',
+    iosShare: 'Tap ◻ “Share”, in the Safari bar or under “•••”.',
+    iosAdd: 'Choose “Add to Home Screen”, then “Add”.',
+    iosOpen: 'Open ZapZap from its new icon: this same button, in your profile, will turn notifications on.',
   },
 };
 

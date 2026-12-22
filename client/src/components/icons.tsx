@@ -34,6 +34,16 @@ function Svg({ size = 22, className, children }: IconProps & { children: React.R
   );
 }
 
+/** « Partager », tel qu'iOS le dessine : c'est lui qu'il faut aller chercher dans Safari. */
+export function IconIosShare(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <path d="M12 3v12M12 3 8.5 6.5M12 3l3.5 3.5" />
+      <path d="M6 11H5a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-8a1 1 0 0 0-1-1h-1" />
+    </Svg>
+  );
+}
+
 /** La langue de l'interface. */
 export function IconGlobe(props: IconProps) {
   return (

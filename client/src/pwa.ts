@@ -1,5 +1,7 @@
 import { create } from 'zustand';
 import { registerSW } from 'virtual:pwa-register';
+import { alreadySought, reloadFor } from './reload';
+import { whenOutdated } from './socket';
 
 /**
  * La mise à jour de l'application.
@@ -20,6 +22,9 @@ import { registerSW } from 'virtual:pwa-register';
  *     effacerait la sélection de cartes pendant que le tour s'écoule. Voir
  *     `mayReload`.
  *
+ * Et quand le serveur dit parler un protocole plus récent, on cherche sans
+ * attendre d'être rouvert. La suite est la même. Voir `seekUpdate`.
+ *
  * Le mode `prompt` du plugin est conservé exprès : c'est lui qui laisse
  * l'application décider *quand* basculer. En `autoUpdate`, les fichiers
  * changeraient sous les pieds du joueur au milieu d'une manche.
@@ -32,6 +37,17 @@ interface PwaState {
 }
 
 let doUpdate: ((reload?: boolean) => Promise<void>) | undefined;
+let look: (() => void) | undefined;
+let seeking: ReturnType<typeof setTimeout> | undefined;
+
+/**
+ * Le temps sur lequel s'étalent les mises à jour demandées par le serveur.
+ *
+ * Il les demande à sa mise en ligne, à tout le monde à la fois. Cent cinquante
+ * kilo-octets chacune : cinq mille applications en demanderaient sept cents
+ * mégaoctets à la seconde où elles reviennent toutes à table.
+ */
+const SEEK_SPREAD_MS = 5 * 60_000;
 
 export const usePwa = create<PwaState>(() => ({
   updateReady: false,
@@ -40,8 +56,27 @@ export const usePwa = create<PwaState>(() => ({
   },
 }));
 
+/**
+ * Le serveur parle un protocole plus récent que cette page.
+ *
+ * Installée, l'application cherche la version qui va avec. Un navigateur qui
+ * n'installe rien tient sa page du réseau : la recharger suffit. Entre les deux
+ * — un service worker aux commandes, mais injoignable —, recharger rendrait la
+ * même page, et l'on attend.
+ */
+function seekUpdate(version: number): void {
+  if (seeking) return;
+  seeking = setTimeout(() => {
+    seeking = undefined;
+    if (look) return look();
+    if (navigator.serviceWorker?.controller || alreadySought(version)) return;
+    usePwa.setState({ updateReady: true, apply: () => reloadFor(version) });
+  }, Math.random() * SEEK_SPREAD_MS);
+}
+
 export function initPwa(): void {
   if (typeof window === 'undefined') return;
+  whenOutdated(seekUpdate);
   doUpdate = registerSW({
     onNeedRefresh() {
       usePwa.setState({ updateReady: true });
@@ -57,7 +92,7 @@ export function initPwa(): void {
        * est bon marché — une requête conditionnelle — et il est le seul moyen
        * de découvrir une publication sans que le joueur ait rechargé la page.
        */
-      const look = () => {
+      look = () => {
         if (document.visibilityState === 'visible') void registration.update().catch(() => {});
       };
       look();

@@ -75,7 +75,7 @@ export function isInstalled(): boolean {
   );
 }
 
-function isIos(): boolean {
+export function isIos(): boolean {
   const ua = navigator.userAgent;
   // `MacIntel` + écran tactile : c'est un iPad sous iPadOS, qui se déclare Mac
   // depuis iPadOS 13 et passait donc entre les mailles du filet.
@@ -97,6 +97,20 @@ function isRealSafari(): boolean {
   if (/FxiOS|CriOS|EdgiOS|OPiOS/.test(ua)) return false;
   // Les navigateurs embarqués n'annoncent pas « Safari » dans leur signature.
   return /Safari/.test(ua);
+}
+
+/**
+ * Faut-il installer ZapZap pour être notifié ?
+ *
+ * Apple n'ouvre les notifications qu'aux applications de l'écran d'accueil, et
+ * depuis Safari 16.4 seulement : sur un iPhone plus ancien, faire installer le
+ * jeu pour cela serait une promesse que rien ne tiendrait. C'est la version de
+ * Safari qu'on lit — celle du système est figée dans la signature depuis iOS 26.
+ */
+export function pushNeedsInstall(): boolean {
+  if (!isIos() || !isRealSafari() || isInstalled()) return false;
+  const [, major, minor] = /Version\/(\d+)\.(\d+)/.exec(navigator.userAgent) ?? [];
+  return Number(major) > 16 || (Number(major) === 16 && Number(minor) >= 4);
 }
 
 function dismissedRecently(): boolean {

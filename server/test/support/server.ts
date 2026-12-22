@@ -2,13 +2,14 @@ import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { Server } from 'socket.io';
 import { io as connect, type Socket as ClientSocket } from 'socket.io-client';
-import type { Ack, GameState, GameView } from '@zapzap/shared';
+import { PROTOCOL_VERSION, type Ack, type GameState, type GameView } from '@zapzap/shared';
 import { createApp } from '../../src/app';
 import { signToken } from '../../src/auth/tokens';
 import { openDatabase, type Db } from '../../src/db/db';
 import { UsersRepo } from '../../src/db/users.repo';
 import type { Room, RoomOptions } from '../../src/rooms/Room';
 import { RoomManager } from '../../src/rooms/RoomManager';
+import type { GameServer } from '../../src/sockets/contract';
 import { registerHandlers } from '../../src/sockets/handlers';
 
 /**
@@ -21,7 +22,7 @@ export interface TestServer {
   db: Db;
   users: UsersRepo;
   rooms: RoomManager;
-  io: Server;
+  io: GameServer;
   stop: () => Promise<void>;
 }
 
@@ -29,7 +30,7 @@ export async function startServer(options: RoomOptions = {}, onGameOver?: (room:
   const db = openDatabase(':memory:');
   const users = new UsersRepo(db);
   const http = createServer(createApp(db, () => rooms));
-  const io = new Server(http, { cors: { origin: false } });
+  const io: GameServer = new Server(http, { cors: { origin: false } });
   const rooms: RoomManager = new RoomManager(io, db, { botDelayMs: 1, ...options }, onGameOver);
   registerHandlers({ io, rooms, users });
   await new Promise<void>((resolve) => http.listen(0, resolve));
@@ -72,7 +73,7 @@ export async function join(server: TestServer, pseudo: string): Promise<TestPlay
   const id = `u_${pseudo}`;
   server.users.create(id, pseudo, '⚡');
   const token = signToken(id);
-  const socket = connect(server.url, { auth: { token }, transports: ['websocket'] });
+  const socket = connect(server.url, { auth: { token, v: PROTOCOL_VERSION }, transports: ['websocket'] });
 
   let latest: GameView | null = null;
   const waiters = new Set<(view: GameView) => void>();

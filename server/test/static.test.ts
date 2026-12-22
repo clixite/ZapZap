@@ -96,7 +96,7 @@ describe('fichiers absents', () => {
     '/workbox-ancien.js',
     '/favicon.ico',
     '/icons/disparue.png',
-    '/robots.txt',
+    '/ads.txt',
     '/salon/style.css',
   ])('répond un vrai 404 pour %s', async (path) => {
     const res = await fetch(`${url}${path}`);

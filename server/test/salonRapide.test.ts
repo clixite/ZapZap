@@ -9,6 +9,7 @@ import { signToken } from '../src/auth/tokens';
 import { openDatabase, type Db } from '../src/db/db';
 import { UsersRepo } from '../src/db/users.repo';
 import { RoomManager } from '../src/rooms/RoomManager';
+import type { GameServer } from '../src/sockets/contract';
 import { registerHandlers } from '../src/sockets/handlers';
 
 /**
@@ -20,7 +21,7 @@ import { registerHandlers } from '../src/sockets/handlers';
  */
 
 let http: HttpServer;
-let ioServer: Server;
+let ioServer: GameServer;
 let rooms: RoomManager;
 let db: Db;
 let url: string;
