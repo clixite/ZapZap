@@ -11,6 +11,9 @@ const count = {
   game: plural({ one: '# game', other: '# games' }),
 };
 
+const SUITS: Record<string, string> = { S: 'spades', H: 'hearts', D: 'diamonds', C: 'clubs' };
+const RANKS: Record<number, string> = { 1: 'Ace', 11: 'Jack', 12: 'Queen', 13: 'King' };
+
 export const en: Messages = {
   language: 'Language',
 
@@ -35,7 +38,7 @@ export const en: Messages = {
     enter: 'Enter',
     againstBots: 'Practise against two bots',
     openTables: 'Tables open right now',
-    tableOf: (pseudo) => `${pseudo}’s table · open to all`,
+    tableOf: (pseudo) => `${pseudo}’s table · open to anyone`,
     howToPlay: 'How to play',
     history: 'History',
   },
@@ -157,8 +160,8 @@ export const en: Messages = {
     pt: (n) => `${n} pts`,
     seatSummary: (pseudo, cards, score) => `${pseudo}, ${count.card(cards)} in hand, ${count.point(score)}`,
     myScore: (n, max) => `${n}/${max}`,
-    myScoreSpoken: (n, left) => `Your score: ${count.point(n)}, ${left} before being knocked out`,
-    nearOut: (n) => `, ${count.point(n)} from being knocked out`,
+    myScoreSpoken: (n, left) => `Your score: ${count.point(n)}, ${left} before you are out`,
+    nearOut: (n) => `, ${count.point(n)} from being out`,
     canZap: ' — can call',
     itsTheirTurn: ', it is their turn',
     isPaused: ', paused, a bot is playing for them',
@@ -218,7 +221,7 @@ export const en: Messages = {
     next: 'Next',
     play: 'Play',
     goal: 'The goal: the weakest hand',
-    goalBody: 'Every card is worth its points — ace 1, court cards 10. You are not trying to win cards, you are trying to get rid of them.',
+    goalBody: 'Every card is worth its points — ace 1, face cards 10. You are not trying to win cards, you are trying to get rid of them.',
     turn: 'Your turn: lay down, then draw',
     turnBody: (min, same) =>
       `Lay a single card, a set of the same rank, or a run of at least ${min} cards ${same ? 'in the same suit' : 'in any suit'}. One combination per turn.`,
@@ -312,8 +315,8 @@ export const en: Messages = {
     roundsPlayed: (n) => `${count.round(n)} played`,
     you: 'you',
     points: (n) => `${n} pt`,
-    outSuffix: ' · out',
-    expelledSuffix: ' · removed for not playing',
+    out: 'out',
+    expelled: 'removed for not playing',
   },
 
   passed: {
@@ -323,7 +326,7 @@ export const en: Messages = {
     close: 'Close',
     loading: 'Reading the log…',
     reshuffled:
-      'The stock was reshuffled: cards discarded before are back in the deck, the counts start over.',
+      'The stock was reshuffled: cards discarded before are back in the stock, the counts start over.',
     remaining: 'Still in play',
     remainingDetail:
       'Per rank, what is not buried: in a hand, in the stock, or still takeable.',
@@ -419,16 +422,15 @@ export const en: Messages = {
   },
 
   card: {
-    suits: { S: 'spades', H: 'hearts', D: 'diamonds', C: 'clubs' },
-    ranks: { 1: 'Ace', 11: 'Jack', 12: 'Queen', 13: 'King' },
+    ranks: RANKS,
     joker: 'Joker, 0 points',
-    named: (rank, suit, value) => `${rank} of ${suit}, ${value} point${value > 1 ? 's' : ''}`,
+    name: (rank, suit) => `${RANKS[rank] ?? rank} of ${SUITS[suit] ?? suit}`,
+    named: (name, value) => `${name}, ${value} point${value > 1 ? 's' : ''}`,
   },
 
   spoken: {
     table: (code) => `Table ${code}`,
     lobby: (code) => `Lobby ${code}`,
-    card: (rank, suit) => `${rank} of ${suit}`,
     joker: 'Joker',
     yourDiscard: 'Your turn to discard.',
     canZap: (n) => `Your hand is worth ${n} point${n === 1 ? '' : 's'}, you can call ZapZap.`,
@@ -496,7 +498,7 @@ export const en: Messages = {
           {
             title: 'The bounce',
             body: [
-              'If your score lands on **exactly** 50, it drops back to 25. If it lands on exactly 100, it drops back to 50 and you are not eliminated.',
+              'If your score lands on **exactly** 50, it drops back to 25. If it lands on exactly 100, it drops back to 50 and you are not out.',
               '~That is what revives games that stall — and players do sometimes aim for the precise number of points that saves them.',
             ],
           },
@@ -536,7 +538,7 @@ export const en: Messages = {
     removed: 'You have been removed from the table.',
     closed: 'This table has been closed.',
     openTablesPaused: (date) =>
-      `By decision of ZapZap, tables open to everyone are closed to you until ${date}. You can still play with your friends, at a table with a code.`,
+      `By decision of ZapZap, tables open to anyone are closed to you until ${date}. You can still play with your friends, at a table with a code.`,
     unknownError: 'Something went wrong. Try again.',
     invalidEmail: 'That email address is not valid.',
     mailDisabled: 'Emails cannot be sent at the moment.',
@@ -649,7 +651,7 @@ export const en: Messages = {
 
   parcours: {
     searching: 'Looking for players…',
-    searchingDetail: 'Your table is open to everyone. Wait for players, or start with bots.',
+    searchingDetail: 'Your table is open to anyone. Wait for players, or start with bots.',
     startWithBots: 'Start with two bots',
     orInvite: 'Or invite someone with this code',
     ruleZap: (n) => `Call at ${n} points or less`,

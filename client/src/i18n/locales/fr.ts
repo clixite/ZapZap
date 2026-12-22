@@ -12,6 +12,9 @@ const count = {
   game: plural({ one: '# partie', other: '# parties' }),
 };
 
+const SUITS: Record<string, string> = { S: 'pique', H: 'cœur', D: 'carreau', C: 'trèfle' };
+const RANKS: Record<number, string> = { 1: 'As', 11: 'Valet', 12: 'Dame', 13: 'Roi' };
+
 /**
  * Le français : la langue de référence.
  *
@@ -258,7 +261,7 @@ export const fr = {
       `Vous posez une carte seule, un ensemble de même rang, ou une suite d’au moins ${min} cartes ${same ? 'de même couleur' : 'de toutes couleurs'}. Une seule combinaison par tour.`,
     draw: 'On repioche toujours une carte',
     drawBody: (open: boolean) =>
-      `Au talon à l’aveugle, ou dans la défausse du tour précédent — ${open ? 'n’importe quelle carte d’une suite' : 'la tête ou la queue d’une suite'}. Jamais votre propre défausse.`,
+      `À la pioche, à l’aveugle, ou dans la défausse du tour précédent — ${open ? 'n’importe quelle carte d’une suite' : 'la tête ou la queue d’une suite'}. Jamais votre propre défausse.`,
     call: 'ZapZap\u00a0: le pari',
     callBody: (n: number) =>
       `Main à ${n} points ou moins, en début de tour\u00a0: vous annoncez. Personne en dessous, vous marquez 0. Quelqu’un vous égale ou vous bat, vous prenez 30.`,
@@ -353,8 +356,8 @@ export const fr = {
     roundsPlayed: plural({ one: '# manche jouée', other: '# manches jouées' }),
     you: 'vous',
     points: (n: number) => `${n} pt`,
-    outSuffix: ' · éliminé',
-    expelledSuffix: ' · exclu pour absence',
+    out: 'éliminé',
+    expelled: 'exclu pour absence',
   },
 
   /* Cartes passées -------------------------------------------------- */
@@ -365,10 +368,10 @@ export const fr = {
     close: 'Fermer',
     loading: 'Lecture du journal…',
     reshuffled:
-      'La pioche a été remélangée\u00a0: les cartes tombées avant sont revenues au talon, les comptes repartent.',
+      'La pioche a été remélangée\u00a0: les cartes tombées avant y sont revenues, les comptes repartent.',
     remaining: 'Ce qui court encore',
     remainingDetail:
-      'Par rang, ce qui n’est pas enterré\u00a0: en main, au talon, ou encore ramassable.',
+      'Par rang, ce qui n’est pas enterré\u00a0: en main, à la pioche, ou encore ramassable.',
     rankLeft: (left: number, total: number) => `${left} sur ${total} encore en jeu`,
     known: 'Ce qu’on sait des mains',
     knownDetail:
@@ -452,11 +455,10 @@ export const fr = {
    * dans toute autre langue pour ceux qui en dépendent le plus.
    */
   card: {
-    suits: { S: 'pique', H: 'cœur', D: 'carreau', C: 'trèfle' } as Record<string, string>,
-    ranks: { 1: 'As', 11: 'Valet', 12: 'Dame', 13: 'Roi' } as Record<number, string>,
+    ranks: RANKS,
     joker: 'Joker, 0 point',
-    named: (rank: string, suit: string, value: number) =>
-      `${rank} de ${suit}, ${value} point${value > 1 ? 's' : ''}`,
+    name: (rank: number, suit: string) => `${RANKS[rank] ?? rank} de ${SUITS[suit] ?? suit}`,
+    named: (name: string, value: number) => `${name}, ${value} point${value > 1 ? 's' : ''}`,
   },
 
   // Ce que dit le lecteur d’écran pendant une partie, et que l’écran montre autrement.
@@ -464,7 +466,6 @@ export const fr = {
   spoken: {
     table: (code: string) => `Table ${code}`,
     lobby: (code: string) => `Salon ${code}`,
-    card: (rank: string, suit: string) => `${rank} de ${suit}`,
     joker: 'Joker',
     yourDiscard: 'À vous de défausser.',
     canZap: (n: number) => `Votre main vaut ${n} point${n > 1 ? 's' : ''}, vous pouvez annoncer ZapZap.`,
@@ -525,7 +526,7 @@ export const fr = {
         title: 'Votre tour\u00a0: deux actions',
         body: [
           `**1. Défaussez.** Une carte seule, un ensemble (paire, brelan, carré), ou une suite d’au moins ${v.minRun} cartes ${v.sameSuitRuns ? 'de même couleur' : 'de toutes couleurs'}. L’As est bas\u00a0: A-2-3 est une suite, Dame-Roi-As non. Une seule combinaison par tour.`,
-          `**2. Repiochez exactement une carte.** Au talon, à l’aveugle, ou dans la défausse du tour précédent. ${v.pickMiddle ? 'Sur une suite ou un ensemble, n’importe laquelle.' : 'Sur une suite, seulement la carte de tête ou de queue. Sur un ensemble, n’importe laquelle.'}`,
+          `**2. Repiochez exactement une carte.** À la pioche, à l’aveugle, ou dans la défausse du tour précédent. ${v.pickMiddle ? 'Sur une suite ou un ensemble, n’importe laquelle.' : 'Sur une suite, seulement la carte de tête ou de queue. Sur un ensemble, n’importe laquelle.'}`,
           '~Vous repiochez toujours, même si vous venez de vider votre main. Il est donc impossible de finir un tour sans carte — et une main sans combinaison ne raccourcit jamais.',
         ],
       },

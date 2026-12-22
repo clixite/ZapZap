@@ -90,8 +90,8 @@ describe('le résultat', () => {
     expect(open('chloé', [left, ...table]).rows()).toEqual([
       expect.stringMatching(/^1 ⚡ Bruno 12 pt$/),
       expect.stringMatching(/^2 ⚡ Chloé vous 40 pt$/),
-      expect.stringMatching(/^3 ⚡ Alice 104 pt · éliminé$/),
-      expect.stringMatching(/^4 ⚡ Zoé 3 pt · exclu pour absence$/),
+      expect.stringMatching(/^3 ⚡ Alice éliminé 104 pt$/),
+      expect.stringMatching(/^4 ⚡ Zoé exclu pour absence 3 pt$/),
     ]);
   });
 

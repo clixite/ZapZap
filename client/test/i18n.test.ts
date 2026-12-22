@@ -1,9 +1,11 @@
 import { readFileSync } from 'node:fs';
 import ts from 'typescript';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { DEFAULT_VARIANTS, type ZapVariants } from '@zapzap/shared';
+import { DEFAULT_VARIANTS, type Card, type Rank, type Suit, type ZapVariants } from '@zapzap/shared';
 import { LOCALES, detectLocale, initialLocale, locale, setLocale, t, type Locale } from '../src/i18n';
 import { fr } from '../src/i18n/locales/fr';
+import { describeCard } from '../src/components/CardFace';
+import { cardName } from '../src/narration';
 import glossary from '../src/i18n/GLOSSAIRE.md?raw';
 
 /**
@@ -248,22 +250,12 @@ describe('le glossaire', () => {
     expect(['twoja kolej', 'Twoja kolej'].map((phrase) => says(phrase, '=twoja'))).toEqual([true, false]);
   });
 
-  /**
-   * Les langues pas encore reprises d'après le glossaire. `it.fails` réussit tant
-   * qu'il y reste un mot écarté et tombe au dernier corrigé : on retire alors la
-   * langue d'ici, et plus rien n'y revient.
-   */
-  const PENDING = {
-    registre: new Set<Locale>(['pl']),
-    vocabulaire: new Set<Locale>(['cs', 'da', 'de', 'en', 'es', 'fi', 'fr', 'it', 'nl', 'pl', 'pt', 'ro', 'sv']),
-  };
-
   describe.each(LOCALES)('%s', (code) => {
-    (PENDING.registre.has(code) ? it.fails : it)('garde son registre du début à la fin', () => {
+    it('garde son registre du début à la fin', () => {
       expect(slips(code, 'registre')).toEqual([]);
     });
 
-    (PENDING.vocabulaire.has(code) ? it.fails : it)('dit un mot, et un seul, par terme du jeu', () => {
+    it('dit un mot, et un seul, par terme du jeu', () => {
       expect(slips(code, 'vocabulaire')).toEqual([]);
     });
   });
@@ -318,6 +310,72 @@ describe('le seuil de l’annonce', () => {
         expect([where, phrase, phrase.includes(String(n)), says(phrase, atMost), says(phrase, from)]).toEqual([where, phrase, true, true, false]);
       }
     }
+  });
+});
+
+/** Le joueur aveugle ne connaît ses cartes que par ces noms : ils se disent comme à une vraie table. */
+describe('le nom des cartes', () => {
+  const card = (suit: Suit, rank: number): Card => ({ suit, rank: rank as Rank });
+
+  afterEach(() => setLocale('fr', false));
+
+  /** Roi de cœur, valet de trèfle, as de pique, sept de carreau. */
+  const SAID: Record<Locale, [string, string, string, string]> = {
+    fr: ['Roi de cœur', 'Valet de trèfle', 'As de pique', '7 de carreau'],
+    nl: ['hartenheer', 'klaverboer', 'schoppenaas', 'ruiten 7'],
+    de: ['Herzkönig', 'Kreuzbube', 'Pikass', 'Karo 7'],
+    en: ['King of hearts', 'Jack of clubs', 'Ace of spades', '7 of diamonds'],
+    da: ['hjerter konge', 'klør knægt', 'spar es', 'ruder 7'],
+    sv: ['hjärter kung', 'klöver knekt', 'spader ess', 'ruter 7'],
+    fi: ['herttakuningas', 'ristijätkä', 'pataässä', 'ruutu 7'],
+    it: ['Re di cuori', 'Fante di fiori', 'Asso di picche', '7 di quadri'],
+    es: ['Rey de corazones', 'Jota de tréboles', 'As de picas', '7 de diamantes'],
+    pt: ['Rei de copas', 'Valete de paus', 'Ás de espadas', '7 de ouros'],
+    ro: ['Rege de inimă roșie', 'Valet de treflă', 'As de pică', '7 de romb'],
+    cs: ['srdcový král', 'křížový kluk', 'pikové eso', 'kárová sedma'],
+    pl: ['Król kier', 'Walet trefl', 'As pik', '7 karo'],
+  };
+
+  it.each(LOCALES)('%s : comme on les dit, et chacune son nom', async (code) => {
+    await setLocale(code, false);
+    expect([card('H', 13), card('C', 11), card('S', 1), card('D', 7)].map(cardName)).toEqual(SAID[code]);
+    const deck = (['S', 'H', 'D', 'C'] as const).flatMap((suit) => Array.from({ length: 13 }, (_, i) => card(suit, i + 1)));
+    expect(new Set(deck.map(cardName)).size).toBe(52);
+    // À la table, le même nom, suivi de ce que la carte coûte.
+    for (const one of deck) expect(describeCard(one).startsWith(`${cardName(one)}, `)).toBe(true);
+  });
+
+  it('en tchèque, la couleur s’accorde avec chacun des 52 rangs, et le joker reste seul', async () => {
+    await setLocale('cs', false);
+    const suit = (key: Suit) => Array.from({ length: 13 }, (_, i) => cardName(card(key, i + 1))).join(', ');
+    expect([suit('S'), suit('H'), suit('D'), suit('C')]).toEqual([
+      'pikové eso, piková dvojka, piková trojka, piková čtyřka, piková pětka, piková šestka, piková sedma, piková osma, piková devítka, piková desítka, pikový kluk, piková dáma, pikový král',
+      'srdcové eso, srdcová dvojka, srdcová trojka, srdcová čtyřka, srdcová pětka, srdcová šestka, srdcová sedma, srdcová osma, srdcová devítka, srdcová desítka, srdcový kluk, srdcová dáma, srdcový král',
+      'kárové eso, kárová dvojka, kárová trojka, kárová čtyřka, kárová pětka, kárová šestka, kárová sedma, kárová osma, kárová devítka, kárová desítka, kárový kluk, kárová dáma, kárový král',
+      'křížové eso, křížová dvojka, křížová trojka, křížová čtyřka, křížová pětka, křížová šestka, křížová sedma, křížová osma, křížová devítka, křížová desítka, křížový kluk, křížová dáma, křížový král',
+    ]);
+    expect([describeCard(card('S', 1)), describeCard(card('H', 3)), describeCard(card('C', 12))]).toEqual([
+      'pikové eso, 1 bod',
+      'srdcová trojka, 3 body',
+      'křížová dáma, 10 bodů',
+    ]);
+    expect([cardName(card('X', 0)), describeCard(card('X', 1))]).toEqual(['Žolík', 'Žolík, 0 bodů']);
+  });
+
+  /** « bere pikovou dámu » : le nom changerait de forme après le verbe. Après deux-points, il reste tel quel. */
+  it.each(['cs', 'pl'] as const)('%s : une carte se nomme après deux-points, jamais derrière un verbe', (code) => {
+    const { feed, spoken } = catalogueOf(code) as typeof fr;
+    const phrases = [
+      feed.plays('Zoé', 'CARTE'),
+      spoken.playsTakes('Zoé', 'CARTE', 'CARTE'),
+      spoken.takes('Zoé', 'CARTE'),
+      spoken.drew('CARTE'),
+      spoken.took('CARTE'),
+      spoken.takeable('CARTE'),
+      spoken.playedForYou('CARTE'),
+      spoken.take('CARTE'),
+    ];
+    for (const phrase of phrases) expect(phrase.replaceAll(': CARTE', '')).not.toContain('CARTE');
   });
 });
 

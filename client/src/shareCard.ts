@@ -118,7 +118,7 @@ export function drawShareCard(view: GameView): HTMLCanvasElement {
     ctx.fillStyle = PAPER_300;
     ctx.font = `${Math.round(rowH * 0.34)}px system-ui, sans-serif`;
     ctx.fillText(
-      `${t().gameOver.points(player.totalScore)}${player.eliminated ? t().gameOver.outSuffix : ''}`,
+      `${t().gameOver.points(player.totalScore)}${player.eliminated ? ` · ${t().gameOver.out}` : ''}`,
       SIZE - 120,
       y + rowH * 0.62,
     );

@@ -112,13 +112,20 @@ export function GameOver() {
               {player.finishRank ?? i + 1}
             </span>
             <Avatar emoji={player.avatar} photo={player.photo} size={30} />
-            <span className="min-w-0 flex-1 truncate">
-              {player.pseudo}
-              {player.id === view.you && <span className="ml-1 text-xs text-paper-300">{t.gameOver.you}</span>}
+            {/* Le sort du joueur se dit sous son nom : à côté du score, il ne laissait que trois lettres au nom. */}
+            <span className="min-w-0 flex-1">
+              <span className="block truncate">
+                {player.pseudo}
+                {player.id === view.you && <span className="ml-1 text-xs text-paper-300">{t.gameOver.you}</span>}
+              </span>
+              {(player.expelled || player.eliminated) && (
+                <span className="block text-xs text-paper-300">
+                  {player.expelled ? t.gameOver.expelled : t.gameOver.out}
+                </span>
+              )}
             </span>
             <span className="shrink-0 text-sm tabular-nums text-paper-300">
               {t.gameOver.points(player.totalScore)}
-              {player.expelled ? t.gameOver.expelledSuffix : player.eliminated ? t.gameOver.outSuffix : ''}
             </span>
           </li>
         ))}

@@ -398,8 +398,7 @@ export function MiniCards({ cards, size = LEGIBLE, column = false }: { cards: Ca
 export function describeCard(card: Card): string {
   const names = t().card;
   if (isJoker(card)) return names.joker;
-  const rank = names.ranks[card.rank] ?? String(card.rank);
-  return names.named(rank, names.suits[card.suit] ?? card.suit, cardValue(card));
+  return names.named(names.name(card.rank, card.suit), cardValue(card));
 }
 
 /**
