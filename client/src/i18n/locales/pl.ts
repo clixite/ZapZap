@@ -569,6 +569,16 @@ export const pl: Messages = {
     replace: (name) => `Zamień na konto ${name}`,
   },
 
+  devices: {
+    explain:
+      'Twoje konto pozostanie otwarte tutaj, a wszędzie indziej zostanie zamknięte. Aby otworzyć je znowu na innym urządzeniu albo w zainstalowanej aplikacji, potrzebny będzie nowy kod.',
+    signOut: 'Wyloguj inne urządzenia',
+    done: 'Gotowe: twoje konto jest teraz otwarte tylko tutaj.',
+    away:
+      'Twoje konto zostało wylogowane na tym urządzeniu przez inne urządzenie. Aby je odzyskać, pokaż kod tam, gdzie jest nadal otwarte, a potem dotknij „Mam już konto”.',
+    awayMail: 'Możesz też wybrać nazwę, a potem w profilu poprosić o link na swój adres e-mail.',
+  },
+
   verify: {
     checking: 'Sprawdzanie linku…',
     invalid: 'Link nieprawidłowy lub wygasły',

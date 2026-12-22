@@ -8,9 +8,9 @@ import { useInviteStatus } from '../invite';
 import { AvatarPicker } from './AvatarPicker';
 import { CodeForm } from './CodeForm';
 import { DeadInvite } from './DeadInvite';
-import { LeftInSafari } from './LeftInSafari';
 import { LocalePicker } from './LocalePicker';
 import { NotKept } from './NotKept';
+import { SignedOut } from './SignedOut';
 import { randomAvatar, useSession } from '../store/session';
 
 /**
@@ -42,6 +42,7 @@ export function SignIn({
   /** « J'ai déjà un compte » : recopier un code plutôt que choisir un nom. */
   const [returning, setReturning] = useState(false);
   const openCode = useSession((s) => s.openCode);
+  const signedOut = useSession((s) => s.signedOut) !== null;
   const [error, setError] = useState<ErrorKey | null>(null);
   const { code } = useParams<{ code: string }>();
   const { status, recheck } = useInviteStatus(code);
@@ -51,7 +52,9 @@ export function SignIn({
     if (error) field.current?.focus();
   }, [error]);
 
-  if (code && status !== null && status !== 'open') {
+  // Déconnecté depuis un autre appareil, c'est peut-être à sa propre table qu'il
+  // était : lui dire qu'elle a commencé sans lui serait faux.
+  if (code && !signedOut && status !== null && status !== 'open') {
     return (
       <div className="zz-safe mx-auto flex min-h-full w-full max-w-sm flex-col justify-center gap-6 pb-10">
         <Wordmark />
@@ -96,11 +99,10 @@ export function SignIn({
       }}
     >
       <Wordmark />
-      {intro ?? (
-        <p className="text-center text-sm text-paper-300">{t.signIn.intro}</p>
-      )}
+      {(!signedOut || status === 'open') &&
+        (intro ?? <p className="text-center text-sm text-paper-300">{t.signIn.intro}</p>)}
       <NotKept />
-      <LeftInSafari />
+      <SignedOut />
 
       <input
         ref={field}

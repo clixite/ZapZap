@@ -28,7 +28,10 @@ export function openDatabase(path = config.dbPath): Database.Database {
       email       TEXT UNIQUE,
       is_guest    INTEGER NOT NULL DEFAULT 1,
       created_at  INTEGER NOT NULL,
-      seen_at     INTEGER NOT NULL
+      seen_at     INTEGER NOT NULL,
+      /* « Déconnecter les autres appareils », voir auth/devices.ts. */
+      tokens_since INTEGER NOT NULL DEFAULT 0,
+      kept_token  TEXT
     );
 
     /*
@@ -95,6 +98,21 @@ export function openDatabase(path = config.dbPath): Database.Database {
 
     CREATE INDEX IF NOT EXISTS idx_handoffs_user ON handoffs(user_id);
     CREATE INDEX IF NOT EXISTS idx_handoffs_expiry ON handoffs(expires_at);
+
+    /*
+     * Les billets que le joueur a retirés à ses autres appareils.
+     *
+     * Ils n'ouvrent rien. Ils permettent seulement de dire à ce navigateur
+     * pourquoi il n'a plus son compte, au lieu de lui proposer d'en créer un.
+     */
+    CREATE TABLE IF NOT EXISTS signed_out_tickets (
+      ticket_hash TEXT PRIMARY KEY,
+      user_id     TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      expires_at  INTEGER NOT NULL
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_signed_out_tickets_user ON signed_out_tickets(user_id);
+    CREATE INDEX IF NOT EXISTS idx_signed_out_tickets_expiry ON signed_out_tickets(expires_at);
 
     /*
      * Les codes à recopier d'un appareil à l'autre, voir auth/accountCode.ts.
@@ -225,6 +243,13 @@ export function openDatabase(path = config.dbPath): Database.Database {
   // La version d'avant n'écrit pas cette colonne, et n'en a pas besoin.
   if (!columnsOf(db, 'magic_links').includes('proof_hash')) {
     db.exec('ALTER TABLE magic_links ADD COLUMN proof_hash TEXT');
+  }
+  // Zéro pour tous : aucun jeton déjà distribué n'est retiré.
+  if (!columnsOf(db, 'users').includes('tokens_since')) {
+    db.exec('ALTER TABLE users ADD COLUMN tokens_since INTEGER NOT NULL DEFAULT 0');
+  }
+  if (!columnsOf(db, 'users').includes('kept_token')) {
+    db.exec('ALTER TABLE users ADD COLUMN kept_token TEXT');
   }
 
   return db;

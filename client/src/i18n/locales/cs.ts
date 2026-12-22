@@ -569,6 +569,16 @@ export const cs: Messages = {
     replace: (name) => `Nahradit účtem ${name}`,
   },
 
+  devices: {
+    explain:
+      'Tvůj účet zůstane otevřený tady a všude jinde se zavře. K otevření na jiném zařízení nebo v nainstalované aplikaci pak bude potřeba nový kód.',
+    signOut: 'Odhlásit ostatní zařízení',
+    done: 'Hotovo: tvůj účet je teď otevřený jen tady.',
+    away:
+      'Tvůj účet byl na tomhle zařízení odhlášen z jiného zařízení. Vrátíš se k němu tak, že ukážeš kód tam, kde je pořád otevřený, a pak klepneš na „Už mám účet“.',
+    awayMail: 'Nebo si vyber jméno a potom si v profilu nech poslat odkaz na svou e-mailovou adresu.',
+  },
+
   verify: {
     checking: 'Ověřuji odkaz…',
     invalid: 'Neplatný nebo vypršelý odkaz',

@@ -573,6 +573,16 @@ export const en: Messages = {
     replace: (name) => `Replace with ${name}`,
   },
 
+  devices: {
+    explain:
+      'Your account will stay open here and close everywhere else. To open it again on another device or in the installed app, you will need a new code.',
+    signOut: 'Sign out other devices',
+    done: 'Done: your account is now open only here.',
+    away:
+      'Your account was signed out of this device from another one. To get it back, show a code where it is still open, then tap “I already have an account”.',
+    awayMail: 'Or choose a name, then ask for a link to your email address in your profile.',
+  },
+
   verify: {
     checking: 'Checking the link…',
     invalid: 'Invalid or expired link',

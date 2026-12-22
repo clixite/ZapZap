@@ -500,15 +500,20 @@ export class RoomManager {
       seats.push({ room, ghostId });
     }
     // Ses onglets, avant la première diffusion : aucune place ne leur répond plus.
-    for (const socket of this.io.sockets.sockets.values()) {
-      if (socket.data.userId === userId) socket.disconnect(true);
-    }
+    this.closeTabs(userId);
     for (const { room, ghostId } of seats) {
       const seat = room.state.players.find((p) => p.id === ghostId)!;
       if (room.state.phase === 'game-over' || seat.eliminated) room.broadcastViews();
       else room.forfeit(ghostId);
       this.index.update(room);
       this.persist(room, true);
+    }
+  }
+
+  /** Raccroche aux onglets du joueur, sauf `except`. Il garde ses places. */
+  closeTabs(userId: string, except?: string): void {
+    for (const [id, socket] of this.io.sockets.sockets) {
+      if (id !== except && socket.data.userId === userId) socket.disconnect(true);
     }
   }
 

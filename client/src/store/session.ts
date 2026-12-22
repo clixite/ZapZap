@@ -2,20 +2,26 @@ import { create } from 'zustand';
 import type { PublicUser } from '@zapzap/shared';
 import { followCode } from '../accountCode';
 import {
+  ApiFailure,
   claimHandoff,
   clearToken,
   createGuest,
   fetchMe,
+  freshToken,
   openAccountCode,
+  signOutOthers,
   storeProfile,
+  storeSignedOut,
   storeToken,
   storedProfile,
+  storedSignedOut,
   storedToken,
+  type WayBack,
 } from '../api';
 import { mayHaveLostStorage, rememberAccount } from '../handoff';
 import { followAccount } from '../push';
 import { backoffMs, keepTrying, type Retrying } from '../retry';
-import { closeSocket, connectSocket, type GameSocket } from '../socket';
+import { closeSocket, connectSocket, getSocket, type GameSocket } from '../socket';
 import { hiddenReceived } from './hidden';
 
 const AVATARS = ['⚡', '🌩️', '🔥', '❄️', '🌊', '🍀', '🎲', '🐙', '🦊', '🐺', '🦅', '🐉'] as const;
@@ -39,6 +45,8 @@ interface SessionState {
   /** Le serveur n'a pas répondu au sujet du jeton ; on réessaie. */
   unreachable: boolean;
   connected: boolean;
+  /** Sans compte parce que le joueur a déconnecté cet appareil : l'inscription le dit. */
+  signedOut: WayBack | null;
   restore: () => void;
   /** Réessayer sans attendre le prochain essai — le bouton de l'écran d'attente. */
   retry: () => void;
@@ -48,6 +56,11 @@ interface SessionState {
    * le joueur vient d'accepter de le quitter.
    */
   openCode: (code: string, how?: { replace: boolean }) => Promise<void>;
+  /**
+   * Fermer le compte partout sauf ici. Lève un `ApiFailure` si ce n'est pas fait :
+   * recommencer est sans danger.
+   */
+  signOutOthers: () => Promise<void>;
   /** Adoption d'une identité venue d'ailleurs — le lien magique vérifié. */
   adopt: (token: string, user: PublicUser) => void;
   setUser: (user: PublicUser) => void;
@@ -76,12 +89,13 @@ export const useSession = create<SessionState>((set, get) => ({
   loading: true,
   unreachable: false,
   connected: false,
+  signedOut: null,
 
   restore: () => {
     const token = storedToken();
     if (!token) {
       if (mayHaveLostStorage()) claim();
-      else set({ loading: false });
+      else signUp();
       return;
     }
     const profile = storedProfile(token);
@@ -109,6 +123,29 @@ export const useSession = create<SessionState>((set, get) => ({
     get().adopt(token, user);
   },
 
+  signOutOthers: async () => {
+    try {
+      const { token } = await freshToken();
+      const { user } = get();
+      const held = storedProfile(storedToken() ?? '');
+      // Un autre onglet a changé de compte pendant l'aller-retour : le sien reste.
+      if (!user || (held && held.id !== user.id)) return get().restore();
+      // La vérification en vol porte sur l'ancien jeton : son refus ne dirait plus rien.
+      checking?.stop();
+      storeToken(token);
+      storeProfile(token, user);
+      attach(token);
+      await signOutOthers(getSocket()?.id);
+    } catch (cause) {
+      // Un autre appareil a appuyé avant celui-ci : l'écran va le dire.
+      if (cause instanceof ApiFailure && cause.code === 'INVALID_TOKEN') get().restore();
+      throw cause;
+    }
+    // Après seulement : tous les abonnements et tous les cookies viennent de tomber.
+    void followAccount();
+    rememberAccount();
+  },
+
   adopt: (token, user) => {
     checking?.stop();
     // L'identité se présente à la poignée de main et plus jamais ensuite :
@@ -117,11 +154,12 @@ export const useSession = create<SessionState>((set, get) => ({
     if (before && before.id !== user.id) closeSocket();
     storeToken(token);
     storeProfile(token, user);
+    storeSignedOut(null);
     attach(token);
     void followAccount();
     rememberAccount();
     followCode(user.id);
-    set({ user, loading: false, unreachable: false });
+    set({ user, loading: false, unreachable: false, signedOut: null });
   },
 
   setUser: (user) => {
@@ -141,7 +179,7 @@ function check(token: string, delayMs = 0): void {
         useSession.setState({ unreachable: true });
         return false;
       }
-      if (reply.kind === 'refused') forget(token);
+      if (reply.kind === 'refused') forget(token, reply.signedOut);
       else recognise(token, reply.user, reply.token);
       return true;
     },
@@ -186,19 +224,28 @@ function claim(): void {
     // Un compte rangé ici entre-temps ne se remplace pas.
     if (storedToken()) restore();
     else if (reply.kind === 'known') adopt(reply.token, reply.user);
-    else useSession.setState(reply.kind === 'refused' ? { loading: false, unreachable: false } : { unreachable: true });
+    else if (reply.kind === 'refused') signUp(reply.signedOut);
+    else useSession.setState({ unreachable: true });
     return storedToken() !== null || reply.kind !== 'unreachable';
   });
 }
 
+/** Pas de compte ici : l'inscription, et pourquoi si le joueur l'a voulu ainsi d'ailleurs. */
+function signUp(signedOut = false): void {
+  const known = storedSignedOut() ?? useSession.getState().signedOut;
+  useSession.setState({ loading: false, unreachable: false, signedOut: known ?? (signedOut ? 'code' : null) });
+}
+
 /** L'API a refusé ce jeton en toutes lettres : on repart d'un stockage vide. */
-function forget(token: string): void {
+function forget(token: string, signedOut: boolean): void {
   const latest = storedToken();
   // Refusé, mais un autre onglet en a rangé un autre depuis : c'est lui qui vaut.
   closeSocket();
   if (latest !== null && latest !== token) return useSession.getState().restore();
+  const way = signedOut ? (useSession.getState().user?.email ? 'mail' : 'code') : null;
   clearToken();
-  useSession.setState({ user: null, loading: true, unreachable: false, connected: false });
+  storeSignedOut(way);
+  useSession.setState({ user: null, loading: true, unreachable: false, connected: false, signedOut: way });
   useSession.getState().restore();
 }
 

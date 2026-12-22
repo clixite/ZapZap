@@ -573,6 +573,16 @@ export const es: Messages = {
     replace: (name) => `Cambiar a ${name}`,
   },
 
+  devices: {
+    explain:
+      'Tu cuenta seguirá abierta aquí y se cerrará en todos los demás sitios. Para volver a abrirla en otro dispositivo o en la aplicación instalada, hará falta un código nuevo.',
+    signOut: 'Desconectar los demás dispositivos',
+    done: 'Hecho: tu cuenta ya solo está abierta aquí.',
+    away:
+      'Tu cuenta se ha desconectado de este dispositivo desde otro. Para recuperarla, muestra un código donde siga abierta y luego toca «Ya tengo una cuenta».',
+    awayMail: 'O elige un nombre y luego pide en tu perfil un enlace a tu dirección de correo.',
+  },
+
   verify: {
     checking: 'Comprobando el enlace…',
     invalid: 'Enlace no válido o caducado',

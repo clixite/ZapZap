@@ -2,12 +2,14 @@ import { existsSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import compression from 'compression';
-import express, { type Express, type Request } from 'express';
+import express, { type Express } from 'express';
 import { z } from 'zod';
 import type { ActiveGame, ExpulsionNotice, PublicUser } from '@zapzap/shared';
 import { accountCodeRoutes } from './auth/accountCode';
+import { bearerToken, requireUser } from './auth/bearer';
+import { deviceRoutes } from './auth/devices';
 import { clearHandoff, handoffRoutes } from './auth/handoff';
-import { newUserId, renewedToken, signToken, verifyToken } from './auth/tokens';
+import { newUserId, renewedToken, signToken } from './auth/tokens';
 import type { Db } from './db/db';
 import { hashFromName, jpegFromDataUrl } from './db/photos';
 import { UsersRepo } from './db/users.repo';
@@ -26,17 +28,7 @@ export interface RoomsPort extends InvitePort {
   expulsionsOf(userId: string, hidden?: ReadonlySet<string>): ExpulsionNotice[];
   profileChanged(user: Pick<PublicUser, 'id' | 'pseudo' | 'avatar' | 'photo'>): void;
   forgetPlayer(userId: string): void;
-}
-
-function bearerToken(req: Request): string {
-  const header = req.header('authorization') ?? '';
-  return header.startsWith('Bearer ') ? header.slice(7) : '';
-}
-
-/** L'identité portée par l'en-tête Authorization, ou null. */
-function bearerUserId(req: Request): string | null {
-  const token = bearerToken(req);
-  return token ? verifyToken(token) : null;
+  closeTabs(userId: string, except?: string): void;
 }
 
 const subscriptionSchema = z.object({
@@ -106,6 +98,7 @@ export function createApp(
   app.use('/api', healthRoutes(db));
   app.use('/api', handoffRoutes(db, users));
   app.use('/api', accountCodeRoutes(db, users, (userId) => getRooms()?.gamesOf(userId) ?? []));
+  app.use('/api', deviceRoutes(db, users, (userId, except) => getRooms()?.closeTabs(userId, except)));
 
   /**
    * Un compte en cinq secondes.
@@ -152,13 +145,8 @@ export function createApp(
   });
 
   app.post('/api/push/subscribe', (req, res) => {
-    const userId = bearerUserId(req);
-    // Le compte, pas seulement le jeton : un jeton survit au compte supprimé, et
-    // l'abonnement d'un compte absent ferait échouer l'écriture.
-    if (!userId || !users.get(userId)) {
-      res.status(401).json({ error: 'INVALID_TOKEN' });
-      return;
-    }
+    const userId = requireUser(req, res, users)?.id;
+    if (!userId) return;
     if (!push) {
       res.status(503).json({ error: 'PUSH_UNAVAILABLE' });
       return;
@@ -176,9 +164,10 @@ export function createApp(
   });
 
   app.post('/api/push/unsubscribe', (req, res) => {
-    const userId = bearerUserId(req);
-    if (!userId || !push) {
-      res.status(userId ? 503 : 401).json({ error: userId ? 'PUSH_UNAVAILABLE' : 'INVALID_TOKEN' });
+    const userId = requireUser(req, res, users)?.id;
+    if (!userId) return;
+    if (!push) {
+      res.status(503).json({ error: 'PUSH_UNAVAILABLE' });
       return;
     }
     const endpoint = (req.body as { endpoint?: unknown })?.endpoint;
@@ -203,15 +192,11 @@ export function createApp(
    * route à chaque ouverture. Un ancien client ignore simplement le champ.
    */
   app.get('/api/me', (req, res) => {
-    const userId = bearerUserId(req);
-    const user = userId ? users.get(userId) : null;
-    if (!user || !userId) {
-      res.status(401).json({ error: 'INVALID_TOKEN' });
-      return;
-    }
-    const token = renewedToken(bearerToken(req));
+    const user = requireUser(req, res, users);
+    if (!user) return;
+    const token = renewedToken(bearerToken(req), users.tokensSince(user.id));
     if (token) res.set('cache-control', 'no-store');
-    res.json({ user, stats: users.getStats(userId), ...(token ? { token } : {}) });
+    res.json({ user, stats: users.getStats(user.id), ...(token ? { token } : {}) });
   });
 
   /**
@@ -221,11 +206,8 @@ export function createApp(
    * faut pouvoir les lister et voir d'un coup d'œil laquelle attend après nous.
    */
   app.get('/api/me/games', (req, res) => {
-    const userId = bearerUserId(req);
-    if (!userId || !users.get(userId)) {
-      res.status(401).json({ error: 'INVALID_TOKEN' });
-      return;
-    }
+    const userId = requireUser(req, res, users)?.id;
+    if (!userId) return;
     const rooms = getRooms();
     const hidden = users.moderation.hiddenBy(userId);
     res.json({ games: rooms?.gamesOf(userId, hidden) ?? [], expulsions: rooms?.expulsionsOf(userId, hidden) ?? [] });
@@ -236,21 +218,15 @@ export function createApp(
    * encore, et il le faut pour choisir qui démasquer.
    */
   app.get('/api/me/hidden', (req, res) => {
-    const userId = bearerUserId(req);
-    if (!userId || !users.get(userId)) {
-      res.status(401).json({ error: 'INVALID_TOKEN' });
-      return;
-    }
+    const userId = requireUser(req, res, users)?.id;
+    if (!userId) return;
     res.json({ hidden: users.moderation.hiddenPlayers(userId) });
   });
 
   /** Mes parties passées, les plus récentes d'abord. */
   app.get('/api/me/history', (req, res) => {
-    const userId = bearerUserId(req);
-    if (!userId || !users.get(userId)) {
-      res.status(401).json({ error: 'INVALID_TOKEN' });
-      return;
-    }
+    const userId = requireUser(req, res, users)?.id;
+    if (!userId) return;
     res.json({ history: users.getHistory(userId) });
   });
 
@@ -263,21 +239,15 @@ export function createApp(
    * dit rien à personne.
    */
   app.get('/api/me/leaderboard', (req, res) => {
-    const userId = bearerUserId(req);
-    if (!userId || !users.get(userId)) {
-      res.status(401).json({ error: 'INVALID_TOKEN' });
-      return;
-    }
+    const userId = requireUser(req, res, users)?.id;
+    if (!userId) return;
     res.json({ leaderboard: users.getLeaderboard(userId) });
   });
 
   /** Mise à jour du profil : pseudo et avatar. */
   app.patch('/api/me', (req, res) => {
-    const userId = bearerUserId(req);
-    if (!userId || !users.get(userId)) {
-      res.status(401).json({ error: 'INVALID_TOKEN' });
-      return;
-    }
+    const userId = requireUser(req, res, users)?.id;
+    if (!userId) return;
     if (!profileLimiter.allow(userId)) {
       res.status(429).json({ error: 'RATE_LIMITED' });
       return;
@@ -301,11 +271,8 @@ export function createApp(
    * garderait afficherait un trou à la place du visage.
    */
   app.put('/api/me/photo', (req, res) => {
-    const userId = bearerUserId(req);
-    if (!userId || !users.get(userId)) {
-      res.status(401).json({ error: 'INVALID_TOKEN' });
-      return;
-    }
+    const userId = requireUser(req, res, users)?.id;
+    if (!userId) return;
     // Le compte d'abord : ce qu'il a en trop ne prend rien à ses voisins.
     if (!profileLimiter.allow(userId) || !photoQuota.mayUpload(req.ip)) {
       res.status(429).json({ error: 'RATE_LIMITED' });
@@ -354,12 +321,8 @@ export function createApp(
    * gardent son siège et ses points, sous un nom neutre.
    */
   app.delete('/api/me', (req, res) => {
-    const userId = bearerUserId(req);
-    const user = userId ? users.get(userId) : null;
-    if (!user) {
-      res.status(401).json({ error: 'INVALID_TOKEN' });
-      return;
-    }
+    const user = requireUser(req, res, users);
+    if (!user) return;
     users.deleteAccount(user.id);
     getRooms()?.forgetPlayer(user.id);
     clearHandoff(req, res);

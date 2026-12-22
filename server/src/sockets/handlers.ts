@@ -25,7 +25,7 @@ import { REPORT_BURST, REPORTS_PER_SECOND, RateLimiter } from '../rateLimit';
 import { normalizeCode } from '../rooms/roomCodes';
 import { ServerFullError, type RoomManager } from '../rooms/RoomManager';
 import type { Room } from '../rooms/Room';
-import { verifyToken } from '../auth/tokens';
+import { readToken } from '../auth/tokens';
 import type { GameServer, GameSocket, ReceivedEvent, ReceivedEvents } from './contract';
 
 /**
@@ -157,11 +157,10 @@ export function registerHandlers({ io, rooms, users }: HandlerDeps): void {
   const reportLimiter = new RateLimiter(REPORT_BURST, REPORTS_PER_SECOND);
   io.use((socket, next) => {
     const token = socket.handshake.auth?.token as string | undefined;
-    const userId = token ? verifyToken(token) : null;
-    if (!userId) return next(new Error('INVALID_TOKEN'));
-    const user = users.get(userId);
-    if (!user) return next(new Error('INVALID_TOKEN'));
-    socket.data.userId = userId;
+    const user = token ? users.openedBy(readToken(token)) : null;
+    // Déconnecté depuis un autre appareil : le client demande la raison à l'API.
+    if (!user || user === 'signed-out') return next(new Error('INVALID_TOKEN'));
+    socket.data.userId = user.id;
     next();
   });
 

@@ -2398,6 +2398,91 @@ story('un code à recopier ouvre le compte ailleurs', async () => {
   for (const one of [alice, zoe]) await closePlayer(one);
 });
 
+/**
+ * « Déconnecter les autres appareils », depuis l'avis « un code a servi ».
+ *
+ * L'autre est en pleine partie, sur un iPhone dont le cookie rend d'ordinaire le
+ * compte : il doit le perdre aussitôt, ne pas le récupérer seul, et savoir pourquoi.
+ */
+story('déconnecter les autres appareils', async () => {
+  const alice = await newPlayer('Alice');
+  const account = await idOf(alice.page);
+  const code = await openTable(alice.page);
+  await alice.page.goto('/profil');
+  const openElsewhere = async () => {
+    await alice.page.getByRole('button', { name: 'Afficher un code' }).click();
+    const key = await alice.page.getByText(/^[2-9A-Z]{4} [2-9A-Z]{4}$/).innerText({ timeout: SETUP_TIMEOUT });
+    const context = await newContext();
+    const page = await context.newPage();
+    const errors = [];
+    page.on('pageerror', (error) => errors.push(error.message));
+    await page.goto('/');
+    await page.getByRole('button', { name: 'J’ai déjà un compte' }).click();
+    await page.getByLabel('Code de l’autre appareil').fill(key);
+    await page.getByRole('button', { name: 'Retrouver mon compte' }).click();
+    await page.getByRole('link', { name: /Mon profil — Alice/ }).waitFor({ timeout: 15_000 });
+    return { context, page, errors, pseudo: 'L’autre appareil' };
+  };
+  const other = await openElsewhere();
+  await other.page.goto(`/table/${code}`);
+  await handCards(other.page).first().waitFor({ timeout: SETUP_TIMEOUT });
+  check((await other.context.cookies()).length === 1, 'l’autre appareil a de quoi retrouver le compte seul');
+
+  // Un second onglet d'Alice, à la table : le même appareil, il reste.
+  const tab = await alice.context.newPage();
+  await tab.goto('/');
+  await tab.getByRole('button', { name: /Jouer maintenant/ }).waitFor({ timeout: SETUP_TIMEOUT });
+
+  await alice.page.goto('/');
+  const notice = alice.page.getByRole('alert').filter({ hasText: 'Un code a servi' });
+  check(await eventuallyVisible(notice, 15_000), 'l’avis est là');
+  await checkNoHorizontalOverflow(alice.page, 'Avis avec son remède');
+  await checkTapTargets(alice.page, 'Avis avec son remède');
+  await capture(alice.page, 'appareils-avis');
+  const away = other.page.getByText(/Votre compte a été déconnecté de cet appareil/);
+  await alice.page.getByRole('button', { name: 'Déconnecter les autres appareils' }).click();
+  check(await eventuallyVisible(away, 5_000), 'l’autre le perd en pleine partie, et l’écran dit pourquoi');
+  check((await idOf(other.page).catch(() => null)) !== account, 'il n’a plus la clé');
+  await checkNoHorizontalOverflow(other.page, 'Appareil déconnecté');
+  await checkTapTargets(other.page, 'Appareil déconnecté');
+  await capture(other.page, 'appareil-deconnecte');
+  const done = alice.page.getByRole('alert').filter({ hasText: 'n’est plus ouvert qu’ici' });
+  check(await eventuallyVisible(done), 'ici, on lit que c’est fait');
+  check(await done.evaluate((node) => node === document.activeElement), 'et le focus y est');
+  await capture(alice.page, 'appareils-fait');
+
+  // Son cookie seul, stockage vidé : il ne rend rien, et l'explication demeure.
+  await other.page.evaluate(() => localStorage.clear());
+  await other.page.reload();
+  check(await eventuallyVisible(away, 15_000), 'son cookie ne le ramène pas, et on le lui dit encore');
+
+  // Ici, rien n'a bougé : ni cet onglet, ni l'autre, ni après un stockage vidé.
+  check((await idOf(alice.page)) === account && (await idOf(tab)) === account, 'ici, le compte est resté, dans les deux onglets');
+  await tab.waitForTimeout(2_000);
+  await tab.getByRole('button', { name: /Créer une table/ }).click();
+  check(await reaches(tab, /\/salon\//), 'l’autre onglet joue encore, sans recharger');
+  await alice.page.evaluate(() => localStorage.clear());
+  await alice.page.reload();
+  await alice.page.getByRole('button', { name: /Jouer maintenant/ }).waitFor({ timeout: 15_000 });
+  check((await idOf(alice.page)) === account, 'et son propre cookie le lui rend toujours');
+
+  // Le chemin que l'écran indique marche, puis on referme depuis le profil.
+  await alice.page.goto('/profil');
+  const back = await openElsewhere();
+  check((await idOf(back.page)) === account, 'un nouveau code rouvre le compte ailleurs');
+  await alice.page.reload();
+  await alice.page.getByRole('button', { name: 'Fermer', exact: true }).click({ timeout: SETUP_TIMEOUT });
+  const button = alice.page.getByRole('button', { name: 'Déconnecter les autres appareils' });
+  await button.scrollIntoViewIfNeeded();
+  await checkNoHorizontalOverflow(alice.page, 'Profil, autres appareils');
+  await capture(alice.page, 'appareils-profil');
+  await button.click();
+  check(await eventuallyVisible(back.page.getByText(/déconnecté de cet appareil/), 5_000), 'le bouton du profil le referme');
+  await alice.page.reload();
+  check((await idOf(alice.page)) === account, 'et Alice joue toujours');
+  for (const one of [other, back, alice]) await closePlayer(one);
+});
+
 /* -- La fin de partie, sur un serveur pressé --------------------------- */
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));

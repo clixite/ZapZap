@@ -50,7 +50,7 @@ describe('le ménage de la base', () => {
     expect(sweepStale(db, NOW)).toBe(false);
     expect(links()).toEqual([]);
 
-    for (const [table, column] of [['magic_links', 'expires_at'], ['live_rooms_aside', 'aside_at'], ['account_codes', 'expires_at']]) {
+    for (const [table, column] of [['magic_links', 'expires_at'], ['live_rooms_aside', 'aside_at'], ['account_codes', 'expires_at'], ['signed_out_tickets', 'expires_at']]) {
       const plan = db.prepare(`EXPLAIN QUERY PLAN SELECT rowid FROM ${table} WHERE ${column} < 1 LIMIT 5`).all();
       expect(JSON.stringify(plan)).toMatch(/SEARCH .* INDEX/);
     }

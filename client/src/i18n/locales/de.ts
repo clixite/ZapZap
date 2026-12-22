@@ -573,6 +573,16 @@ export const de: Messages = {
     replace: (name) => `Durch ${name} ersetzen`,
   },
 
+  devices: {
+    explain:
+      'Dein Konto bleibt dann hier offen und wird überall sonst geschlossen. Um es auf einem anderen Gerät oder in der installierten App wieder zu öffnen, brauchst du einen neuen Code.',
+    signOut: 'Andere Geräte abmelden',
+    done: 'Erledigt: Dein Konto ist jetzt nur noch hier offen.',
+    away:
+      'Dein Konto wurde von einem anderen Gerät aus hier abgemeldet. Um es zurückzubekommen, zeige dort, wo es noch offen ist, einen Code an und tippe dann auf „Ich habe schon ein Konto“.',
+    awayMail: 'Oder wähle einen Namen und fordere dann in deinem Profil einen Link an deine E-Mail-Adresse an.',
+  },
+
   verify: {
     checking: 'Link wird geprüft…',
     invalid: 'Ungültiger oder abgelaufener Link',
