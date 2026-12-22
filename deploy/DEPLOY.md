@@ -235,6 +235,42 @@ relancées : zéro est la seule bonne valeur. Les compteurs repartent de zéro �
 chaque démarrage. Les journaux ne dépassent pas 50 Mo et ne contiennent ni
 pseudo, ni adresse, ni jeton.
 
+## Les signalements des joueurs
+
+Un joueur peut en signaler un autre depuis la table ou le salon, pour l'un de
+trois motifs : nom, photo, comportement. Rien ne vous est envoyé : `openReports`,
+dans les mesures, dit combien attendent, et chaque signalement écrit une ligne
+`report.received` au journal, sans nom ni motif. C'est là qu'une alerte se
+branche.
+
+```bash
+docker exec zapzap node deploy/moderation.mjs signalements
+docker exec zapzap node deploy/moderation.mjs photo   u_3fK9…               # retire sa photo
+docker exec zapzap node deploy/moderation.mjs pseudo  u_3fK9… Joueur 12     # remplace son pseudo
+docker exec zapzap node deploy/moderation.mjs classer u_3fK9…               # rien à changer, dossier clos
+```
+
+La première donne l'identifiant de chaque joueur signalé, ce qu'il affichait et
+ce qu'il affiche aujourd'hui. L'effet des deux suivantes est immédiat, tables
+ouvertes comprises. `photo` retire aussi la même image des autres comptes ;
+`pseudo` change aussi le nom dans les parties passées de ses adversaires.
+Chacune classe les signalements de son motif : `classer` sert au reste.
+
+Il n'existe **aucune adresse web** pour cela. La commande parle au serveur en
+marche par `admin.sock`, un fichier posé à côté de la base et réservé au compte
+du serveur. Si elle répond que le jeu ne répond pas, cherchez
+`admin.unavailable` au journal ; le jeu, lui, tourne sans.
+
+**Ce qui est gardé.** Le pseudo et l'empreinte de la photo au moment des faits,
+le code de la table, le motif et la date, pendant 90 jours, traité ou non. Tout
+part avec le compte signalé. Si c'est l'auteur du signalement qui supprime le
+sien, la trace reste, mais plus rien ne dit de qui elle vient.
+
+**Ce que cela ne fait pas.** Aucun compte n'est bloqué : le joueur peut remettre
+un nom ou une autre photo. Les sauvegardes déjà faites gardent les anciens
+jusqu'à leur remplacement. Ne copiez pas la liste dans un ticket : elle contient
+des pseudos.
+
 ## Abandonner les droits de root
 
 Le serveur tourne en root dans son conteneur, sans les capacités dont il n'a pas

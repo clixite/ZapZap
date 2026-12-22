@@ -107,6 +107,19 @@ export class UsersRepo {
     this.touch(id);
   }
 
+  /**
+   * Retire la photo d'un joueur, et la même image chez tous ceux qui la portent :
+   * son adresse est la leur, et elle répondrait encore. Rend les comptes touchés.
+   */
+  removePhotoOf(id: string): string[] {
+    const accounts = this.db
+      .prepare('SELECT user_id FROM photos WHERE hash = (SELECT hash FROM photos WHERE user_id = ?)')
+      .pluck()
+      .all(id) as string[];
+    this.db.transaction(() => accounts.forEach((account) => this.storePhoto(account, null)))();
+    return accounts;
+  }
+
   /** Les octets servis à cette adresse, tant qu'au moins un compte la porte. */
   getPhoto(hash: string): Buffer | null {
     return (this.db.prepare('SELECT jpeg FROM photos WHERE hash = ? LIMIT 1').pluck().get(hash) as Buffer) ?? null;
@@ -160,32 +173,39 @@ export class UsersRepo {
       this.db
         .prepare('DELETE FROM magic_links WHERE user_id = @id OR email = (SELECT email FROM users WHERE id = @id)')
         .run({ id });
-      this.eraseFromHistory(id);
+      this.rewriteHistory(id, eraseFromStandings);
       this.eraseFromSavedGames(id);
       this.db.prepare('DELETE FROM users WHERE id = ?').run(id);
     })();
   }
 
+  /** Un autre pseudo, y compris dans les parties passées de ses adversaires. */
+  rename(id: string, pseudo: string): void {
+    this.db.transaction(() => {
+      this.rewriteHistory(id, (standings, seat) => {
+        const theirs = lineOf(standings, seat);
+        return standings.map((entry, i) => (i === theirs ? { ...entry, pseudo } : entry));
+      });
+      this.db.prepare('UPDATE users SET pseudo = ? WHERE id = ?').run(pseudo, id);
+    })();
+  }
+
   /** Chaque adversaire garde ses parties ; toutes leurs lignes portent le même classement. */
-  private eraseFromHistory(id: string): void {
+  private rewriteHistory(
+    id: string,
+    rewrite: (standings: GameHistoryEntry['standings'], seat: Seat) => GameHistoryEntry['standings'],
+  ): void {
     const games = this.db
       .prepare(
         `SELECT game_id, my_line AS line, my_rank AS rank, my_score AS score, standings, users.pseudo AS pseudo
          FROM game_history JOIN users ON users.id = user_id
          WHERE user_id = ?`,
       )
-      .all(id) as {
-      game_id: string;
-      line: number | null;
-      rank: number;
-      score: number;
-      standings: string;
-      pseudo: string;
-    }[];
+      .all(id) as (Seat & { game_id: string; standings: string })[];
     const update = this.db.prepare('UPDATE game_history SET standings = ? WHERE game_id = ?');
     for (const game of games) {
       const standings = JSON.parse(game.standings) as GameHistoryEntry['standings'];
-      update.run(JSON.stringify(eraseFromStandings(standings, game)), game.game_id);
+      update.run(JSON.stringify(rewrite(standings, game)), game.game_id);
     }
   }
 
