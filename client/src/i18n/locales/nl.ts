@@ -667,7 +667,7 @@ export const nl: Messages = {
     iosShare: 'Tik op ◻ “Deel”, in de balk van Safari of onder “•••”.',
     iosAdd: 'Kies “Zet op beginscherm” en dan “Voeg toe”.',
     iosOpen: 'Open ZapZap met het nieuwe symbool: dezelfde knop, in je profiel, zet de meldingen aan.',
-    photoSeen: 'Je foto is te zien voor wie met je speelt aan een tafel met code. Aan een tafel die voor iedereen open is, verschijnt je getekende avatar.',
+    photoSeen: 'Je foto is te zien voor wie met je speelt aan een tafel met code, en daarna in hun klassement. Aan een tafel die voor iedereen open is, verschijnt je getekende avatar.',
     hiddenPlayer: 'Verborgen',
     aboutPlayer: (pseudo) => `${pseudo} verbergen of melden`,
     aboutPlayers: 'Verbergen of melden',

@@ -759,7 +759,7 @@ export const fr = {
     iosAdd: 'Choisissez «\u00a0Sur l’écran d’accueil\u00a0», puis «\u00a0Ajouter\u00a0».',
     iosOpen: 'Ouvrez ZapZap par sa nouvelle icône : ce même bouton, dans votre profil, activera les notifications.',
     // Sous le bouton photo du profil : qui la verra, avant de la choisir.
-    photoSeen: 'Votre photo se voit aux tables sur code, par ceux qui y jouent avec vous. À une table ouverte à tout le monde, c’est votre avatar dessiné qui s’affiche.',
+    photoSeen: 'Votre photo se voit aux tables sur code, par ceux qui y jouent avec vous, puis dans leur classement. À une table ouverte à tout le monde, c’est votre avatar dessiné qui s’affiche.',
     // Celui qu’on a masqué, partout où son nom s’afficherait ; à deux, le second est « Masqué 2 ».
     hiddenPlayer: 'Masqué',
     // Masquer ou signaler quelqu’un : depuis le salon, la table, son menu ou la fin de partie.

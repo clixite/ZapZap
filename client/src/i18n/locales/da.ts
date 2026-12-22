@@ -665,7 +665,7 @@ export const da: Messages = {
     iosShare: 'Tryk på ◻ “Del”, i Safaris værktøjslinje eller under “•••”.',
     iosAdd: 'Vælg “Føj til hjemmeskærm” og derefter “Tilføj”.',
     iosOpen: 'Åbn ZapZap fra det nye symbol: den samme knap, i din profil, slår notifikationerne til.',
-    photoSeen: 'Dit billede ses af dem, du spiller med ved et bord med kode. Ved et bord, der er åbent for alle, vises din tegnede avatar.',
+    photoSeen: 'Dit billede ses af dem, du spiller med ved et bord med kode, og bagefter på deres rangliste. Ved et bord, der er åbent for alle, vises din tegnede avatar.',
     hiddenPlayer: 'Skjult',
     aboutPlayer: (pseudo) => `Skjul eller anmeld ${pseudo}`,
     aboutPlayers: 'Skjul eller anmeld',

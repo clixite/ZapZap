@@ -314,8 +314,9 @@ export function createApp(
    *
    * Immuable parce que l'adresse est l'empreinte du contenu, et `private` pour
    * qu'aucun cache partagé ne la garde : une photo retirée doit cesser d'être
-   * servie, et nous ne pourrions pas la lui faire oublier. Un refus de débit,
-   * lui, ne se garde pas (voir `/api` plus haut) : l'image reviendra.
+   * servie, et nous ne pourrions pas la lui faire oublier. Pour la même raison,
+   * les navigateurs qui l'ont vue ne la gardent qu'une semaine. Un refus de
+   * débit, lui, ne se garde pas (voir `/api` plus haut) : l'image reviendra.
    */
   app.get('/api/photo/:name', (req, res) => {
     if (!photoQuota.mayDownload(req.ip)) {
@@ -329,7 +330,7 @@ export function createApp(
       return;
     }
     res
-      .set({ 'Cache-Control': 'private, max-age=31536000, immutable', 'X-Content-Type-Options': 'nosniff' })
+      .set({ 'Cache-Control': 'private, max-age=604800, immutable', 'X-Content-Type-Options': 'nosniff' })
       .type('jpg')
       .send(jpeg);
   });

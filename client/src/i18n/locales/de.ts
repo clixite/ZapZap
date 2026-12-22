@@ -667,7 +667,7 @@ export const de: Messages = {
     iosShare: 'Tippe auf ◻ „Teilen“, in der Leiste von Safari oder unter „•••“.',
     iosAdd: 'Wähle „Zu Home-Bildschirm hinzufügen“ und dann „Hinzufügen“.',
     iosOpen: 'Öffne ZapZap über das neue Symbol: Derselbe Knopf in deinem Profil schaltet die Benachrichtigungen ein.',
-    photoSeen: 'Dein Foto sehen alle, die mit dir an einem Tisch mit Code spielen. An einem Tisch, der allen offensteht, erscheint dein gezeichneter Avatar.',
+    photoSeen: 'Dein Foto sehen alle, die mit dir an einem Tisch mit Code spielen, danach auch in ihrer Rangliste. An einem Tisch, der allen offensteht, erscheint dein gezeichneter Avatar.',
     hiddenPlayer: 'Ausgeblendet',
     aboutPlayer: (pseudo) => `${pseudo} ausblenden oder melden`,
     aboutPlayers: 'Ausblenden oder melden',

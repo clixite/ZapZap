@@ -664,7 +664,7 @@ export const sv: Messages = {
     iosShare: 'Tryck på ◻ “Dela”, i Safaris fält eller under “•••”.',
     iosAdd: 'Välj “Lägg till på hemskärmen” och sedan “Lägg till”.',
     iosOpen: 'Öppna ZapZap från den nya symbolen: samma knapp, i din profil, slår på aviseringarna.',
-    photoSeen: 'Ditt foto syns för dem du spelar med vid ett bord med kod. Vid ett bord som är öppet för alla visas din ritade avatar.',
+    photoSeen: 'Ditt foto syns för dem du spelar med vid ett bord med kod, och sedan i deras rangordning. Vid ett bord som är öppet för alla visas din ritade avatar.',
     hiddenPlayer: 'Dold',
     aboutPlayer: (pseudo) => `Dölj eller anmäl ${pseudo}`,
     aboutPlayers: 'Dölj eller anmäl',
