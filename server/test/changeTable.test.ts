@@ -140,6 +140,21 @@ describe('un onglet qui change de table', () => {
       expect(bob.view().code).toBe(next);
     });
 
+    it('un retardataire la trouve ouverte, et son écran l’y suit', async () => {
+      cleo.leave();
+      const { code: next } = ok(await alice.emit<{ code: string }>('room:rematch'));
+      const late = await bench.player('cleo');
+      ok(await late.emit('room:join', { code }));
+      late.events.length = bob.events.length = 0;
+
+      expect(ok(await late.emit<{ code: string }>('room:rematch')).code).toBe(next);
+      // Sans cet appel, le client écarte la vue d'une table qu'il n'a pas
+      // demandée : assis à la nouvelle, il restait devant l'écran de fin.
+      expect(late.events).toContainEqual({ type: 'rematch', code: next });
+      await settled(bob);
+      expect(bob.events).not.toContainEqual({ type: 'rematch', code: next });
+    });
+
     it('elle appelle tous les onglets restés devant l’écran de fin', async () => {
       const other = await bench.player('alice');
       ok(await other.emit('room:join', { code }));

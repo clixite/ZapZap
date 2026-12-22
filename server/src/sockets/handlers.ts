@@ -443,6 +443,10 @@ export function registerHandlers({ io, rooms, users }: HandlerDeps): void {
             if (!joined.ok) return fail(joined.error);
             existing.emitEvent({ type: 'player-joined', playerId: userId, pseudo: profile().pseudo });
           }
+          // L'appel est passé avant qu'il n'arrive. Son écran n'affiche que la
+          // table qu'il a demandée : sans le refaire pour lui seul, il restait
+          // devant les scores alors que la nouvelle table le comptait assis.
+          socket.emit('game:event', { type: 'rematch', code: existing.code });
           focusOn(existing).attach(userId, socket);
           return { ok: true, code: existing.code };
         }
