@@ -175,8 +175,9 @@ describe('ce qu’on peut déduire', () => {
     room.broadcastViews();
 
     await current.nextView((v) => v.round!.canZap);
-    const seen = await other.nextView((v) => v.phase === 'playing');
-    expect(seen.round).toMatchObject({ canZap: false, legalCombos: null, drawOptions: null });
+    // Un aller-retour : la vue lue est bien celle d'après, et non la donne.
+    expectOk(await other.emit('game:log'));
+    expect(other.view().round).toMatchObject({ canZap: false, legalCombos: null, drawOptions: null });
   });
 
   it('n’envoie rien à qui n’est pas à la table', async () => {
