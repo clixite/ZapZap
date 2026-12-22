@@ -3,6 +3,8 @@ import { beforeEach, expect, it, vi } from 'vitest';
 import { Table } from '../src/screens/Table';
 import { useGame } from '../src/store/game';
 import { useSession } from '../src/store/session';
+import { PlayerSeats } from '../src/components/PlayerSeats';
+import { RoundRecap } from '../src/components/RoundRecap';
 import { TableSounds } from '../src/components/TableEvents';
 import { find, mount, useEffect } from './miniReact';
 
@@ -111,4 +113,11 @@ it('écoute les sons dès l’attente, à la même place : la vue qui arrive ne 
   const playing = mount(Table, {}).output() as typeof waiting;
   for (const screen of [waiting, playing]) expect(screen.props.children[0].type).toBe(TableSounds);
   expect(find(playing, (node) => node.type === TableSounds)).toHaveLength(1);
+});
+
+it('ne laisse pas les sièges sous la feuille du décompte, où seuls un lecteur d’écran et le clavier les trouvaient', () => {
+  useGame.setState({ serverView: { ...view(1, 'discard'), phase: 'round-scoring' } });
+  const scoring = mount(Table, {}).output();
+  expect(find(scoring, (node) => node.type === RoundRecap)).toHaveLength(1);
+  expect(find(scoring, (node) => node.type === PlayerSeats)).toHaveLength(0);
 });

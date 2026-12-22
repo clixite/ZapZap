@@ -144,7 +144,12 @@ export function Table() {
             <FeltOverlays view={view} />
             {about && <PlayerSheet view={view} about={about} onClose={() => setAbout(null)} />}
 
-            {round && view.phase !== 'dealing' && (
+            {/*
+              Au décompte, la feuille des scores couvre tout le tapis. Les sièges
+              restaient dessous : un lecteur d'écran les lisait avant elle, et le
+              clavier s'arrêtait sur leurs boutons sans que rien ne se voie.
+            */}
+            {round && view.phase !== 'dealing' && view.phase !== 'round-scoring' && (
               <PlayerSeats view={view} layout={layout} bubbles={bubbles} onPlayer={setAbout} />
             )}
             {round && view.phase === 'playing' && (
