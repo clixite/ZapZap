@@ -166,9 +166,13 @@ const FLAT = `
 const lookForFaults = (page) =>
   page.evaluate(
     async ({ flat, notAFault }) => {
-      // À mi-fondu, un texte est trop pâle : on attend la fin de ce qui finit.
-      const ending = document.getAnimations().filter((a) => Number.isFinite(a.effect?.getComputedTiming().endTime));
-      await Promise.allSettled(ending.map((a) => a.finished));
+      // À mi-fondu, un texte est trop pâle : on attend la fin de ce qui finit bientôt.
+      // Jamais plus : la jauge d'un tour dure une minute, et une animation annulée
+      // au mauvais instant ne finit pas du tout.
+      const soon = 2_000;
+      const ending = document.getAnimations().filter((a) => a.effect?.getComputedTiming().endTime <= soon);
+      const late = new Promise((resolve) => setTimeout(resolve, soon));
+      await Promise.race([Promise.allSettled(ending.map((a) => a.finished)), late]);
 
       const { axe } = window;
       const serious = ({ impact }) => impact === 'serious' || impact === 'critical';
