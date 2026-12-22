@@ -5,6 +5,7 @@ import { createApp } from './app';
 import { config } from './config';
 import { openDatabase } from './db/db';
 import { GuestPurge } from './db/guestPurge';
+import { startHousekeeping } from './db/housekeeping';
 import { UsersRepo } from './db/users.repo';
 import { createMailer } from './mail/mailer';
 import { stillAwaited } from './push/awaited';
@@ -69,6 +70,7 @@ io.on('connection', (socket) => push.cancelReminder(socket.data.userId as string
 
 const guestPurge = new GuestPurge(db, (userId) => rooms?.findRoomOf(userId) !== undefined, config.guestRetentionDays);
 guestPurge.start();
+const stopHousekeeping = startHousekeeping(db);
 
 http.listen(config.port, () => {
   console.log(`ZapZap écoute sur le port ${config.port} — ${config.publicUrl}`);
@@ -79,6 +81,7 @@ function shutdown(signal: string): void {
   rooms?.stop();
   push.stop();
   guestPurge.stop();
+  stopHousekeeping();
   void io.close();
   http.close(() => {
     db.close();

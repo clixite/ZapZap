@@ -73,6 +73,8 @@ export function openDatabase(path = config.dbPath): Database.Database {
     );
 
     CREATE INDEX IF NOT EXISTS idx_magic_links_email ON magic_links(email);
+    /* Pour le ménage horaire, voir housekeeping.ts. */
+    CREATE INDEX IF NOT EXISTS idx_magic_links_expiry ON magic_links(expires_at);
 
     /*
      * Les parties en cours.
@@ -100,6 +102,8 @@ export function openDatabase(path = config.dbPath): Database.Database {
       reason     TEXT NOT NULL,
       aside_at   INTEGER NOT NULL
     );
+
+    CREATE INDEX IF NOT EXISTS idx_live_rooms_aside_at ON live_rooms_aside(aside_at);
 
     /*
      * Abonnements aux notifications, un par appareil.
