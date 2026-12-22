@@ -75,14 +75,28 @@ async function github(path) {
   return res.json();
 }
 
-/** Ce qui empêche de déployer ce commit ; vide si tous ses contrôles sont verts. */
+const isRed = ({ conclusion }) => !['success', 'neutral', 'skipped'].includes(conclusion);
+const describe = ({ name, status, conclusion }) => `${name} : ${status === 'completed' ? conclusion : 'en cours'}`;
+
+/**
+ * Ce qui empêche de déployer ce commit ; vide si tous ses contrôles sont verts.
+ *
+ * Seuls comptent ceux que sa publication a lancés. GitHub accroche au même commit
+ * les passages de la surveillance (.github/workflows/surveillance.yml) : une panne
+ * en production interdirait de déployer son correctif, et leur nombre finirait par
+ * pousser les vrais tests hors de la page lue.
+ */
 async function ciProblems(sha) {
-  const { check_runs: runs } = await github(`/commits/${sha}/check-runs?per_page=100`);
+  const { workflow_runs: runs } = await github(`/actions/runs?head_sha=${sha}&event=push&per_page=100`);
   // Aucun contrôle n'est pas « rien à signaler » : c'est un commit que personne n'a vérifié.
   if (runs.length === 0) return ['aucun contrôle n’a encore démarré'];
-  return runs
-    .filter((run) => !['success', 'neutral', 'skipped'].includes(run.conclusion))
-    .map((run) => `${run.name} : ${run.status === 'completed' ? run.conclusion : 'en cours'}`);
+  const problems = [];
+  for (const run of runs.filter(isRed)) {
+    const { jobs } = await github(`/actions/runs/${run.id}/jobs?per_page=100`);
+    const red = jobs.filter(isRed);
+    problems.push(...(red.length > 0 ? red : [run]).map(describe));
+  }
+  return problems;
 }
 
 async function readHealth(site = SITE) {
