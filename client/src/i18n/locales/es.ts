@@ -192,7 +192,7 @@ export const es: Messages = {
     whyFour: 'Cuatro cartas como mucho para un póquer.',
     whyPair: 'Dos cartas solo hacen pareja si comparten valor.',
     whySuit: 'Una escalera tiene que ser de un solo palo.',
-    whyAce: 'El as va bajo: A-2-3 sí, dama-rey-as no.',
+    whyAce: 'El as va bajo: A-2-3 sí, reina-rey-as no.',
     whyGap: 'Falta una carta para que la escalera se sostenga.',
   },
 
@@ -326,11 +326,11 @@ export const es: Messages = {
       'El mazo se ha barajado de nuevo: las cartas descartadas antes han vuelto, la cuenta empieza otra vez.',
     remaining: 'Lo que sigue vivo',
     remainingDetail:
-      'Por valor, lo que no está enterrado: en mano, en el mazo, o aún cogible.',
+      'Por valor, lo que no está enterrado: en mano, en el mazo, o lo que aún se puede llevar.',
     rankLeft: (left, total) => `${left} de ${total} aún en juego`,
     known: 'Lo que sabemos de las manos',
     knownDetail:
-      'Cartas cogidas del descarte, a la vista de todos, y aún no bajadas.',
+      'Cartas que alguien se ha llevado del descarte, a la vista de todos, y aún no bajadas.',
     buried: (n) => `Enterrado — ${count.card(n)}`,
   },
 
@@ -464,7 +464,7 @@ export const es: Messages = {
         title: 'Cuánto valen las cartas',
         body: [
           'As: 1 punto. Del 2 al 10: su valor. Jota, Reina, Rey: 10 puntos. Comodín: 0.',
-          '~Ese valor solo cuenta al puntuar. No influye en lo que puedes bajar — ahí lo que manda es el rango. Un Rey y una Reina valen 10 los dos, pero no forman pareja.',
+          '~Estos puntos solo cuentan al puntuar. No influyen en lo que puedes bajar — ahí lo que manda es el valor de la carta. Un Rey y una Reina valen 10 los dos, pero no forman pareja.',
         ],
       },
       {
@@ -477,13 +477,13 @@ export const es: Messages = {
       {
         title: 'Tu turno: dos acciones',
         body: [
-          `**1. Descarta.** Una carta suelta, un grupo (pareja, trío, póker) o una escalera de al menos ${v.minRun} cartas ${v.sameSuitRuns ? 'del mismo palo' : 'de cualquier palo'}. El As es bajo: A-2-3 es escalera, Q-K-A no. Una sola combinación por turno.`,
+          `**1. Descarta.** Una carta suelta, un grupo (pareja, trío, póquer) o una escalera de al menos ${v.minRun} cartas ${v.sameSuitRuns ? 'del mismo palo' : 'de cualquier palo'}. El As es bajo: A-2-3 es escalera, Q-K-A no. Una sola combinación por turno.`,
           `**2. Roba exactamente una carta.** Del mazo, a ciegas, o del descarte del turno anterior. ${v.pickMiddle ? 'En una escalera o en un grupo, cualquiera.' : 'En una escalera, solo la carta de cabeza o de cola. En un grupo, cualquiera.'}`,
           '~Siempre robas, aunque acabes de vaciar la mano. Es imposible terminar un turno sin cartas — y una mano sin combinación nunca se acorta.',
         ],
       },
       {
-        title: 'El canto',
+        title: 'El cante',
         body: [
           `Al empezar tu turno, antes de descartar, si tu mano vale ${v.zapThreshold} puntos o menos: puedes cantar. Todo el mundo enseña.`,
           '**¿Nadie por debajo?** Tú marcas 0, cada cual marca el total de su mano.',
@@ -506,7 +506,7 @@ export const es: Messages = {
         title: 'Algunos hábitos',
         body: [
           '-Suelta las figuras primero. Tres figuras son 30 puntos si alguien canta.',
-          '-Roba a ciegas por defecto. Coger del descarte le cuenta a toda la mesa lo que estás construyendo.',
+          '-Roba a ciegas por defecto. Llevarse una carta del descarte le cuenta a toda la mesa lo que estás construyendo.',
           `-Cuenta las cartas de los demás. Quien baja tres cartas por turno y solo roba una, baja rápido: no cantes con ${v.zapThreshold} contra él.`,
           '-Nunca guardes una combinación para después. Una pareja de Reyes son 20 puntos durmiendo.',
           '-Cuando repartas, reparte corto si vas por delante.',

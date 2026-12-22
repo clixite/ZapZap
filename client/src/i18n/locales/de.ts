@@ -116,7 +116,7 @@ export const de: Messages = {
     menu: 'Partiemenü',
     yourHand: 'Deine Hand',
     stock: 'Talon',
-    discard: 'Ablage',
+    discard: 'Ablagestapel',
     turnedUp: 'Aufgedeckt',
     youPlayed: 'Du hast gelegt',
     cardsLeft: count.card,
@@ -223,7 +223,7 @@ export const de: Messages = {
       `Lege eine Einzelkarte, einen Satz gleichen Werts oder eine Folge von mindestens ${min} Karten ${same ? 'derselben Farbe' : 'beliebiger Farben'}. Eine Kombination pro Zug.`,
     draw: 'Du ziehst immer eine Karte nach',
     drawBody: (open) =>
-      `Blind vom Talon, oder aus der Ablage des letzten Zuges — ${open ? 'jede beliebige Karte einer Folge' : 'Kopf oder Ende einer Folge'}. Nie deine eigene Ablage.`,
+      `Blind vom Talon, oder vom Ablagestapel des letzten Zuges — ${open ? 'jede beliebige Karte einer Folge' : 'Kopf oder Ende einer Folge'}. Nie, was du selbst abgelegt hast.`,
     call: 'ZapZap: die Wette',
     callBody: (n) =>
       `Hand mit ${n} Punkten oder weniger, zu Zugbeginn: du sagst an. Niemand darunter, du bekommst 0. Jemand gleichauf oder darunter, du bekommst 30.`,
@@ -322,10 +322,10 @@ export const de: Messages = {
     close: 'Schließen',
     loading: 'Protokoll wird gelesen…',
     reshuffled:
-      'Der Stapel wurde neu gemischt: zuvor abgelegte Karten sind zurück, die Zählung beginnt von vorn.',
+      'Der Talon wurde neu gemischt: zuvor abgelegte Karten sind zurück, die Zählung beginnt von vorn.',
     remaining: 'Noch im Spiel',
     remainingDetail:
-      'Nach Wert, was nicht begraben ist: auf der Hand, im Stapel, oder noch nehmbar.',
+      'Nach Wert, was nicht begraben ist: auf der Hand, im Talon oder noch nehmbar.',
     rankLeft: (left, total) => `${left} von ${total} noch im Spiel`,
     known: 'Was wir von den Blättern wissen',
     knownDetail:
@@ -463,7 +463,7 @@ export const de: Messages = {
         title: 'Was die Karten wert sind',
         body: [
           'Ass: 1 Punkt. 2 bis 10: ihr Wert. Bube, Dame, König: 10 Punkte. Joker: 0.',
-          '~Dieser Wert zählt nur beim Abrechnen. Er sagt nichts darüber, was du ablegen darfst — dort zählt der Rang. König und Dame sind beide 10 wert, ein Paar sind sie deshalb nicht.',
+          '~Diese Punkte zählen nur beim Abrechnen. Sie sagen nichts darüber, was du ablegen darfst — dort zählt der Wert der Karte. König und Dame bringen beide 10 Punkte, ein Paar sind sie deshalb nicht.',
         ],
       },
       {
@@ -477,7 +477,7 @@ export const de: Messages = {
         title: 'Dein Zug: zwei Handlungen',
         body: [
           `**1. Ablegen.** Eine einzelne Karte, ein Satz (Paar, Drilling, Vierling) oder eine Folge aus mindestens ${v.minRun} Karten ${v.sameSuitRuns ? 'derselben Farbe' : 'beliebiger Farben'}. Das Ass ist niedrig: A-2-3 ist eine Folge, D-K-A nicht. Eine Kombination pro Zug.`,
-          `**2. Genau eine Karte ziehen.** Blind vom Stapel oder aus dem Ablagestapel des vorherigen Zuges. ${v.pickMiddle ? 'Bei einer Folge oder einem Satz eine beliebige.' : 'Bei einer Folge nur die Kopf- oder Endkarte. Bei einem Satz eine beliebige.'}`,
+          `**2. Genau eine Karte ziehen.** Blind vom Talon oder vom Ablagestapel des vorherigen Zuges. ${v.pickMiddle ? 'Bei einer Folge oder einem Satz eine beliebige.' : 'Bei einer Folge nur die Kopf- oder Endkarte. Bei einem Satz eine beliebige.'}`,
           '~Du ziehst immer, auch wenn du dein Blatt gerade geleert hast. Ohne Karten kann ein Zug also nie enden — und ein Blatt ohne Kombination wird nie kürzer.',
         ],
       },
@@ -493,7 +493,7 @@ export const de: Messages = {
       ...(v.rebound
         ? [
           {
-            title: 'Der Rückfall',
+            title: 'Der Rückprall',
             body: [
               'Landet dein Punktestand **genau** auf 50, fällt er auf 25 zurück. Landet er genau auf 100, fällt er auf 50 und du scheidest nicht aus.',
               '~Das bringt festgefahrene Partien wieder in Gang — und manchmal zielt jemand tatsächlich auf genau die rettende Punktzahl.',

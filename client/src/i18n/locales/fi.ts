@@ -73,7 +73,7 @@ export const fi: Messages = {
     onCode: 'Koodilla',
     everyone: 'Kaikki',
     pace: 'Tahti',
-    live: 'Suorana',
+    live: 'Reaaliajassa',
     async: 'Kukin omaan tahtiin',
     asyncRule: 'Jokaisella on 24 tuntia aikaa pelata. Sen jälkeen hänet poistetaan pelistä; tauon aikana botti pelaa hänen puolestaan.',
     zapAt: 'Huuto: enintään',
@@ -189,7 +189,7 @@ export const fi: Messages = {
     choose: 'Valitse kortti, sarja tai suora.',
     worth: (n) => `Kätesi on ${n} pisteen arvoinen.`,
     whyJoker: 'Jokeri lasketaan yksin tai jokeriparina.',
-    whyFour: 'Neljä korttia enintään neloseen.',
+    whyFour: 'Nelosissa on enintään neljä korttia.',
     whyPair: 'Kaksi korttia on pari vain, jos arvo on sama.',
     whySuit: 'Suoran on oltava yhtä maata.',
     whyAce: 'Ässä on matala: A-2-3 kyllä, rouva-kuningas-ässä ei.',
@@ -461,10 +461,10 @@ export const fi: Messages = {
         ],
       },
       {
-        title: 'Korttien arvot',
+        title: 'Korttien pisteet',
         body: [
           'Ässä: 1 piste. 2–10: oma arvonsa. Jätkä, Rouva, Kuningas: 10 pistettä. Jokeri: 0.',
-          '~Arvo merkitsee vain laskennassa. Se ei vaikuta siihen, mitä voit laskea pöytään — siinä ratkaisee arvoluokka. Kuningas ja Rouva ovat molemmat 10 arvoisia, mutta eivät muodosta paria.',
+          '~Pisteet merkitsevät vain laskennassa. Ne eivät vaikuta siihen, mitä voit laskea pöytään — siinä ratkaisee kortin arvo. Kuningas ja Rouva antavat molemmat 10 pistettä, mutta eivät muodosta paria.',
         ],
       },
       {
@@ -494,7 +494,7 @@ export const fi: Messages = {
       ...(v.rebound
         ? [
           {
-            title: 'Kimmahdus',
+            title: 'Kimmotus',
             body: [
               'Jos pistemääräsi osuu **täsmälleen** 50:een, se putoaa takaisin 25:een. Jos se osuu täsmälleen 100:aan, se putoaa 50:een etkä putoa pelistä.',
               '~Se herättää jumiin jääneet pelit henkiin — ja joskus joku tähtää juuri siihen pelastavaan pistemäärään.',

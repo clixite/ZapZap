@@ -143,7 +143,7 @@ brelan. Reeks, set : [Phase 10][mattel]. Schoppenvrouw, en un mot : [Hartenjagen
 | annonce | melde, melding | |
 | suite | række (?) | `sekvens*` |
 | ensemble | sæt (par, tre ens, fire ens) | `firer` |
-| rang / points | værdi / point | `rang` |
+| rang / points | værdi / point | `rang` `rangen` |
 | figure | billedkort | |
 | table ouverte | åbent for alle / med kode | |
 | en direct | direkte | |
@@ -298,7 +298,7 @@ Portugais du Portugal. Baralho, descarte, sequência, ronda, jogo : [Rummy][pt-r
 | manche | rundă | |
 | partie | partidă | |
 | annonce | a anunța, anunț | |
-| suite | suită (?) | `chint*` `scară` `scări` `scării` `scările` |
+| suite | suită (?) | `chint*` `scar*` `scăr*` |
 | ensemble | set (pereche, trei la fel, patru la fel) | `careu` |
 | rang / points | valoare / puncte | `rang` `rangul` |
 | figure | figură | |
@@ -338,17 +338,17 @@ Líznout, balíček : [Prší][cs-prsi]. Odhazovací hromádka, postupka, skupin
 Une « hláška » est au [mariáš][cs-marias] le couple roi et dame : ce n'est pas notre annonce. La
 couleur est un adjectif accordé au rang : [Piková dáma][cs-pikova].
 
-## pl — Ty, avec la majuscule (?)
+## pl — Ty, toujours avec la majuscule
 
 | Notion | Mot | À écarter |
 |---|---|---|
 | registre | Ty, Twój | `=ty` `=ciebie` `=cię` `=ci` `=tobie` `=tobą` `=twój` `=twoja` `=twoje` `=twojej` `=twoją` `=twoich` |
-| pioche | talia (?) | |
+| pioche | talia (?) | `stos przetasowano` `w stosie` `ze stosu, w ciemno` |
 | défausse | stos zrzutów, zrzucić (?) | |
 | donneur | rozdający | |
 | hôte | gospodarz | |
 | manche | runda | |
-| partie | gra (?) | `partia` `partii` `partię` `partie` |
+| partie | partia ; « gra » est le jeu lui-même | `gier` `grach` `koniec gry` `z gry;` `z tej gry` `ta gra` `tę grę` `opuścił grę` `w trakcie gry` `gra się skończyła` `gra już się` `gra kończy się` `gra skończona` `gra trwa` `pierwsza gra` `skończonej gry` `rozegrane gry` `trwające gry` `twoje gry` |
 | annonce | ogłosić, ogłoszenie (?) | `zapowie*` `zapowiad*` |
 | suite | sekwens | |
 | ensemble | komplet (para, trójka, kareta) | `zestaw*` |
@@ -361,6 +361,8 @@ couleur est un adjectif accordé au rang : [Piková dáma][cs-pikova].
 | nom de carte | król kier | |
 
 Sekwens, komplet, « karty tej samej wartości », rozdający : [Remik][pl-remik], [Kurnik][pl-kurnik].
+« Partia » est une partie entière, « część gry […] stanowiąca pewną całość » ([SJP PWN][pl-partia]),
+qu'on gagne ou qu'on perd ([Wiktionnaire][pl-partia-karty], sens « szach. karc. ») ; « gra », le jeu.
 Une « figura » est une tête, jamais un rang ([SJP PWN][pl-figura]) ; kareta : [SJP PWN][pl-kareta].
 
 [mattel]: https://service.mattel.com/instruction-sheets/files/FFY05%20Phase%2010%20%5BEnglish_French_German_Italian_Dutch%5D%20%5B5LD%5D.PDF
@@ -414,5 +416,7 @@ Une « figura » est une tête, jamais un rang ([SJP PWN][pl-figura]) ; kareta :
 [cs-pikova]: https://cs.wikipedia.org/wiki/Pikov%C3%A1_d%C3%A1ma
 [pl-remik]: https://pl.wikipedia.org/wiki/Remik
 [pl-kurnik]: https://www.kurnik.pl/remik/zasady.phtml
+[pl-partia]: https://sjp.pwn.pl/slowniki/partia.html
+[pl-partia-karty]: https://pl.wiktionary.org/wiki/partia
 [pl-figura]: https://sjp.pwn.pl/slowniki/figura.html
 [pl-kareta]: https://sjp.pwn.pl/slowniki/kareta.html

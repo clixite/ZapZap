@@ -248,22 +248,12 @@ describe('le glossaire', () => {
     expect(['twoja kolej', 'Twoja kolej'].map((phrase) => says(phrase, '=twoja'))).toEqual([true, false]);
   });
 
-  /**
-   * Les langues pas encore reprises d'après le glossaire. `it.fails` réussit tant
-   * qu'il y reste un mot écarté et tombe au dernier corrigé : on retire alors la
-   * langue d'ici, et plus rien n'y revient.
-   */
-  const PENDING = {
-    registre: new Set<Locale>(['pl']),
-    vocabulaire: new Set<Locale>(['cs', 'da', 'de', 'en', 'es', 'fi', 'fr', 'it', 'nl', 'pl', 'pt', 'ro', 'sv']),
-  };
-
   describe.each(LOCALES)('%s', (code) => {
-    (PENDING.registre.has(code) ? it.fails : it)('garde son registre du début à la fin', () => {
+    it('garde son registre du début à la fin', () => {
       expect(slips(code, 'registre')).toEqual([]);
     });
 
-    (PENDING.vocabulaire.has(code) ? it.fails : it)('dit un mot, et un seul, par terme du jeu', () => {
+    it('dit un mot, et un seul, par terme du jeu', () => {
       expect(slips(code, 'vocabulaire')).toEqual([]);
     });
   });

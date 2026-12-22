@@ -177,7 +177,7 @@ export const da: Messages = {
     bySuit: 'Farver',
     byRank: 'Værdier',
     sortToRank: 'Sortér hånden efter værdi for at se sæt',
-    sortToSuit: 'Sortér hånden efter farve for at se sekvenser',
+    sortToSuit: 'Sortér hånden efter farve for at se rækker',
     dealing: 'Givningen er på vej…',
     yourHand: 'Din hånd',
     single: 'Enkelt kort',
@@ -187,7 +187,7 @@ export const da: Messages = {
     choose: 'Vælg et kort, et sæt eller en række.',
     worth: (n) => `Din hånd er ${n} point værd.`,
     whyJoker: 'En joker lægges alene, eller som et par jokere.',
-    whyFour: 'Højst fire kort i en firer.',
+    whyFour: 'Højst fire kort i et sæt.',
     whyPair: 'To kort er kun et par, hvis de har samme værdi.',
     whySuit: 'En række skal være i én farve.',
     whyAce: 'Esset er lavt: A-2-3 ja, dame-konge-es nej.',
@@ -222,7 +222,7 @@ export const da: Messages = {
       `Læg et enkelt kort, et sæt med samme værdi, eller en række på mindst ${min} kort ${same ? 'i samme farve' : 'i vilkårlige farver'}. Én kombination pr. tur.`,
     draw: 'Du trækker altid ét kort igen',
     drawBody: (open) =>
-      `Blindt fra bunken, eller fra sidste turs kastebunke — ${open ? 'et hvilket som helst kort i en række' : 'rækkens begyndelse eller slutning'}. Aldrig din egen afkastning.`,
+      `Blindt fra bunken, eller fra sidste turs kastebunke — ${open ? 'et hvilket som helst kort i en række' : 'rækkens begyndelse eller slutning'}. Aldrig det, du selv har smidt af.`,
     call: 'ZapZap: væddemålet',
     callBody: (n) =>
       `Hånd på ${n} point eller mindre, i starten af din tur: du melder. Ingen under — du får 0. Nogen lige eller lavere — du tager 30.`,
@@ -305,7 +305,7 @@ export const da: Messages = {
     share: 'Del resultatet',
     shared: 'Delt',
     cardTitle: (rounds) => `Spillet er slut — ${count.round(rounds)}`,
-    cardText: (url) => `Vi har lige spillet et parti ZapZap ⚡ ${url}`,
+    cardText: (url) => `Vi har lige spillet et spil ZapZap ⚡ ${url}`,
     roundsPlayed: plural({ one: '# spillet runde', other: '# spillede runder' }),
     you: 'dig',
     points: (n) => `${n} p`,
@@ -366,7 +366,7 @@ export const da: Messages = {
     sending: 'Sender…',
     sent: 'Link sendt — se din e-mail.',
     stats: 'Min statistik',
-    gamesPlayed: 'Spillede partier',
+    gamesPlayed: 'Antal spil',
     wins: 'Sejre',
     zapsWon: 'Meldinger der holdt',
     zapsLost: 'Meldinger der blev slået',
@@ -399,8 +399,8 @@ export const da: Messages = {
   history: {
     title: 'Historik',
     back: '← Hovedmenu',
-    empty: 'Endnu ingen afsluttede partier.',
-    emptyDetail: 'Dine partier dukker op her, så snart et slutter.',
+    empty: 'Endnu ingen afsluttede spil.',
+    emptyDetail: 'Dine spil dukker op her, så snart et slutter.',
     players: (n) => `${n} spillere`,
     youRanked: (rank) => (rank === 1 ? 'Sejr' : `${rank}. plads`),
     backShort: '← Tilbage',
@@ -461,21 +461,21 @@ export const da: Messages = {
         title: 'Hvad kortene er værd',
         body: [
           'Es: 1 point. 2 til 10: deres værdi. Knægt, Dame, Konge: 10 point. Joker: 0.',
-          '~Værdien tæller kun ved optællingen. Den siger intet om, hvad du må lægge ned — dér er det rangen, der gælder. En Konge og en Dame er begge 10 værd, men de danner ikke et par.',
+          '~Disse point tæller kun ved optællingen. De siger intet om, hvad du må lægge ned — dér er det kortets værdi, der gælder. En Konge og en Dame giver begge 10 point, men de danner ikke et par.',
         ],
       },
       {
         title: 'Givet',
         body: [
           'Hver runde vælger giveren, hvor mange kort der skal deles ud, mellem 3 og 7 — **lige mange til alle, ham selv iberegnet**. Given går til venstre, så alle får den magt på skift.',
-          '~Kort, og runden bliver et kapløb mod bunden. Lang, og der er plads til at bygge sekvenser og smide stort på én gang — men også meget at sluge, hvis nogen melder.',
+          '~Kort, og runden bliver et kapløb mod bunden. Lang, og der er plads til at bygge rækker og smide stort på én gang — men også meget at sluge, hvis nogen melder.',
         ],
       },
       {
         title: 'Din tur: to handlinger',
         body: [
-          `**1. Smid af.** Et enkelt kort, et sæt (par, tre eller fire ens) eller en sekvens på mindst ${v.minRun} kort ${v.sameSuitRuns ? 'i samme farve' : 'i vilkårlige farver'}. Esset er lavt: A-2-3 er en sekvens, D-K-A ikke. Én kombination pr. tur.`,
-          `**2. Træk præcis ét kort.** Fra bunken, i blinde, eller fra sidste turs afsmidning. ${v.pickMiddle ? 'På en sekvens eller et sæt et hvilket som helst.' : 'På en sekvens kun kortet i hver ende. På et sæt et hvilket som helst.'}`,
+          `**1. Smid af.** Et enkelt kort, et sæt (par, tre eller fire ens) eller en række på mindst ${v.minRun} kort ${v.sameSuitRuns ? 'i samme farve' : 'i vilkårlige farver'}. Esset er lavt: A-2-3 er en række, D-K-A ikke. Én kombination pr. tur.`,
+          `**2. Træk præcis ét kort.** Fra bunken, i blinde, eller fra sidste turs kastebunke. ${v.pickMiddle ? 'På en række eller et sæt et hvilket som helst.' : 'På en række kun kortet i hver ende. På et sæt et hvilket som helst.'}`,
           '~Du trækker altid, også hvis du lige har tømt hånden. Det er derfor umuligt at slutte en tur uden kort — og en hånd uden kombination bliver aldrig kortere.',
         ],
       },
@@ -491,7 +491,7 @@ export const da: Messages = {
       ...(v.rebound
         ? [
           {
-            title: 'Rebounden',
+            title: 'Afbøjningen',
             body: [
               'Lander din score på **præcis** 50, falder den tilbage til 25. Lander den på præcis 100, falder den til 50, og du ryger ikke ud.',
               '~Det er dét, der får fastlåste spil i gang igen — og somme tider sigter nogen netop efter det reddende pointtal.',
@@ -605,7 +605,7 @@ export const da: Messages = {
 
   app: {
     reconnecting: 'Forbinder igen…',
-    updateReady: 'Ny version klar — den installeres efter partiet',
+    updateReady: 'Ny version klar — den installeres efter spillet',
     loading: 'Et øjeblik…',
   },
 
@@ -623,13 +623,13 @@ export const da: Messages = {
     ILLEGAL_DRAW: 'Det kort er ikke tilgængeligt.',
     ZAP_TOO_HIGH: 'Din hånd er for stærk til at melde.',
     ILLEGAL_VARIANT: 'Ugyldig indstilling.',
-    ROOM_NOT_FOUND: 'Dette parti findes ikke, eller er slut.',
-    GAME_ALREADY_STARTED: 'Partiet er allerede begyndt.',
+    ROOM_NOT_FOUND: 'Dette spil findes ikke, eller er slut.',
+    GAME_ALREADY_STARTED: 'Spillet er allerede begyndt.',
     EXPELLED: 'Du er udelukket fra dette spil: mere end 24 timer uden at spille.',
     ALREADY_IN_ROOM: 'Du sidder allerede ved et bord.',
     NOT_IN_ROOM: 'Du sidder ikke ved noget bord.',
     NO_OPEN_TABLE: 'Intet åbent bord lige nu.',
-    TOO_MANY_ROOMS: 'Du har allerede flere partier i gang. Afslut et først.',
+    TOO_MANY_ROOMS: 'Du har allerede flere spil i gang. Afslut et først.',
     SERVER_FULL: 'Alle borde er optaget. Prøv igen om et par minutter.',
     RATE_LIMITED: 'Rolig! Prøv igen om lidt.',
     INVALID_TOKEN: 'Sessionen er udløbet, genindlæs siden.',

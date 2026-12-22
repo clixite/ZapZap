@@ -175,7 +175,7 @@ export const sv: Messages = {
   hand: {
     bySuit: 'Färger',
     byRank: 'Valörer',
-    sortToRank: 'Sortera handen efter valör, för att se uppsättningar',
+    sortToRank: 'Sortera handen efter valör, för att se samlingar',
     sortToSuit: 'Sortera handen efter färg, för att se stegar',
     dealing: 'Given är på väg…',
     yourHand: 'Din hand',
@@ -186,7 +186,7 @@ export const sv: Messages = {
     choose: 'Välj ett kort, en samling eller en stege.',
     worth: (n) => `Din hand är värd ${n} poäng.`,
     whyJoker: 'En joker läggs ensam, eller som ett par jokrar.',
-    whyFour: 'Högst fyra kort i en fyrtal.',
+    whyFour: 'Högst fyra kort i ett fyrtal.',
     whyPair: 'Två kort bildar bara par om de har samma valör.',
     whySuit: 'En stege måste vara i en enda färg.',
     whyAce: 'Esset är lågt: A-2-3 ja, dam-kung-ess nej.',
@@ -406,7 +406,7 @@ export const sv: Messages = {
     yourGames: 'Dina partier',
     tileGames: plural({ one: 'parti', other: 'partier' }),
     tileWins: plural({ one: 'vinst', other: 'vinster' }),
-    tileZaps: (won, called) => `lyckade utrop (${won}/${called})`,
+    tileZaps: (won, called) => `lyckade rop (${won}/${called})`,
     loading: 'Laddar…',
     none: 'Inget avslutat parti ännu. Din första vinst väntar på dig.',
     won: 'Vinst',
@@ -473,13 +473,13 @@ export const sv: Messages = {
       {
         title: 'Din tur: två handlingar',
         body: [
-          `**1. Kasta.** Ett ensamt kort, en uppsättning (par, tretal, fyrtal) eller en stege på minst ${v.minRun} kort ${v.sameSuitRuns ? 'i samma färg' : 'i valfria färger'}. Esset är lågt: A-2-3 är en stege, D-K-A inte. En kombination per tur.`,
-          `**2. Dra exakt ett kort.** Från talongen, blint, eller från förra turens kastade kort. ${v.pickMiddle ? 'På en stege eller en uppsättning vilket som helst.' : 'På en stege bara kortet i början eller slutet. På en uppsättning vilket som helst.'}`,
+          `**1. Kasta.** Ett ensamt kort, en samling (par, triss, fyrtal) eller en stege på minst ${v.minRun} kort ${v.sameSuitRuns ? 'i samma färg' : 'i valfria färger'}. Esset är lågt: A-2-3 är en stege, D-K-A inte. En kombination per tur.`,
+          `**2. Dra exakt ett kort.** Från talongen, blint, eller från förra turens kastade kort. ${v.pickMiddle ? 'På en stege eller en samling vilket som helst.' : 'På en stege bara kortet i början eller slutet. På en samling vilket som helst.'}`,
           '~Du drar alltid, även om du just tömt handen. Det går alltså aldrig att avsluta en tur utan kort — och en hand utan kombination blir aldrig kortare.',
         ],
       },
       {
-        title: 'Utropet',
+        title: 'Ropet',
         body: [
           `I början av din tur, innan du kastar, om din hand är värd ${v.zapThreshold} poäng eller mindre: du får ropa. Alla visar sina kort.`,
           '**Ingen under dig?** Du får 0, alla andra får summan av sin hand.',
@@ -511,7 +511,7 @@ export const sv: Messages = {
       {
         title: 'Bra att veta',
         body: [
-          '~Appen låter dig aldrig göra ett otillåtet drag: inget utrop utanför din tur, ingen ogiltig kombination, alltså ingen av bordsspelets straffpoäng för slarv. Om en omgång kör fast — det händer när ingen längre kan para ihop sina kort — tar den slut av sig själv efter en lång stund: alla räknar sin hand, utan straff.',
+          '~Appen låter dig aldrig göra ett otillåtet drag: inget rop utanför din tur, ingen ogiltig kombination, alltså ingen av bordsspelets straffpoäng för slarv. Om en omgång kör fast — det händer när ingen längre kan para ihop sina kort — tar den slut av sig själv efter en lång stund: alla räknar sin hand, utan straff.',
         ],
       },
     ],

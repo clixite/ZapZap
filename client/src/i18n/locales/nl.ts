@@ -116,7 +116,7 @@ export const nl: Messages = {
     backHome: 'Terug naar start',
     menu: 'Spelmenu',
     yourHand: 'Je hand',
-    stock: 'Stok',
+    stock: 'Trekstapel',
     discard: 'Aflegstapel',
     turnedUp: 'Opengelegd',
     youPlayed: 'Jij legde',
@@ -224,7 +224,7 @@ export const nl: Messages = {
       `Leg één kaart, een set van dezelfde waarde, of een reeks van minstens ${min} kaarten ${same ? 'in dezelfde kleur' : 'in willekeurige kleuren'}. Eén combinatie per beurt.`,
     draw: 'Je trekt altijd één kaart terug',
     drawBody: (open) =>
-      `Blind van de stok, of uit de aflegstapel van de vorige beurt — ${open ? 'om het even welke kaart van een reeks' : 'kop of staart van een reeks'}. Nooit je eigen aflegging.`,
+      `Blind van de trekstapel, of uit de aflegstapel van de vorige beurt — ${open ? 'om het even welke kaart van een reeks' : 'kop of staart van een reeks'}. Nooit wat je zelf hebt afgelegd.`,
     call: 'ZapZap: de gok',
     callBody: (n) =>
       `Hand op ${n} punten of minder, aan het begin van je beurt: je roept. Niemand eronder, je scoort 0. Iemand gelijk of lager, je krijgt er 30.`,
@@ -307,8 +307,8 @@ export const nl: Messages = {
     home: 'Terug naar start',
     share: 'Resultaat delen',
     shared: 'Gedeeld',
-    cardTitle: (rounds) => `Partij afgelopen — ${count.round(rounds)}`,
-    cardText: (url) => `We hebben net een partij ZapZap gespeeld ⚡ ${url}`,
+    cardTitle: (rounds) => `Spel afgelopen — ${count.round(rounds)}`,
+    cardText: (url) => `We hebben net een spel ZapZap gespeeld ⚡ ${url}`,
     roundsPlayed: (n) => `${count.round(n)} gespeeld`,
     you: 'jij',
     points: (n) => `${n} pt`,
@@ -323,10 +323,10 @@ export const nl: Messages = {
     close: 'Sluiten',
     loading: 'Logboek lezen…',
     reshuffled:
-      'De stapel is geschud: eerder afgelegde kaarten zitten er weer in, het tellen begint opnieuw.',
+      'De trekstapel is geschud: eerder afgelegde kaarten zitten er weer in, het tellen begint opnieuw.',
     remaining: 'Nog in het spel',
     remainingDetail:
-      'Per waarde wat niet begraven is: in een hand, op de stapel, of nog te pakken.',
+      'Per waarde wat niet begraven is: in een hand, op de trekstapel, of nog te pakken.',
     rankLeft: (left, total) => `${left} van ${total} nog in het spel`,
     known: 'Wat we van de handen weten',
     knownDetail:
@@ -385,7 +385,7 @@ export const nl: Messages = {
     avatarNamed: (emoji) => `Avatar ${emoji}`,
     saveAccount: 'Mijn account bewaren',
     linkedTo: 'Account gekoppeld aan',
-    linkedDetail: 'Je partijen volgen je op al je toestellen.',
+    linkedDetail: 'Je spellen volgen je op al je toestellen.',
     noEmail:
       'Zonder e-mail kun je dit account alleen openen vanaf een toestel waar het al open is. Een magische link — geen wachtwoord — maakt het overal terugvindbaar.',
     emailPlaceholder: 'jij@voorbeeld.be',
@@ -407,12 +407,12 @@ export const nl: Messages = {
     players: (n) => `${n} spelers`,
     youRanked: (rank) => (rank === 1 ? 'Overwinning' : `${rank}e plaats`),
     backShort: '← Terug',
-    yourGames: 'Je partijen',
-    tileGames: plural({ one: 'partij', other: 'partijen' }),
+    yourGames: 'Je spellen',
+    tileGames: plural({ one: 'spel', other: 'spellen' }),
     tileWins: plural({ one: 'overwinning', other: 'overwinningen' }),
-    tileZaps: (won, called) => `geslaagde calls (${won}/${called})`,
+    tileZaps: (won, called) => `geslaagde roepen (${won}/${called})`,
     loading: 'Laden…',
-    none: 'Nog geen afgelopen partij. Je eerste overwinning wacht op je.',
+    none: 'Nog geen afgelopen spel. Je eerste overwinning wacht op je.',
     won: 'Gewonnen',
     ranked: (rank, total) => `${rank}e van ${total}`,
     home: 'Terug naar het begin',
@@ -464,13 +464,13 @@ export const nl: Messages = {
         title: 'Wat de kaarten waard zijn',
         body: [
           'Aas: 1 punt. 2 tot 10: hun waarde. Boer, Vrouw, Heer: 10 punten. Joker: 0.',
-          '~Die waarde telt alleen bij het optellen. Ze zegt niets over wat je mag neerleggen — daar telt de rang. Een Heer en een Vrouw zijn allebei 10 waard, maar vormen daarom nog geen paar.',
+          '~Die punten tellen alleen bij het optellen. Ze zeggen niets over wat je mag afleggen — daar telt de waarde van de kaart. Een Heer en een Vrouw zijn allebei 10 punten waard, maar vormen daarom nog geen paar.',
         ],
       },
       {
         title: 'De deal',
         body: [
-          'Elke ronde kiest de gever hoeveel kaarten hij deelt, tussen 3 en 7 — **evenveel voor iedereen, hijzelf inbegrepen**. De gever schuift naar links op, zodat iedereen die macht op zijn beurt krijgt.',
+          'Elke ronde kiest de deler hoeveel kaarten hij deelt, tussen 3 en 7 — **evenveel voor iedereen, hijzelf inbegrepen**. Het delen schuift naar links op, zodat iedereen die macht op zijn beurt krijgt.',
           '~Kort, en de ronde is een race naar beneden. Lang, en er is ruimte om reeksen te bouwen en groot te lossen — maar veel te slikken als iemand roept.',
         ],
       },
@@ -478,12 +478,12 @@ export const nl: Messages = {
         title: 'Jouw beurt: twee handelingen',
         body: [
           `**1. Leg af.** Eén kaart, een set (paar, drie gelijke of vier gelijke) of een reeks van minstens ${v.minRun} kaarten ${v.sameSuitRuns ? 'in dezelfde kleur' : 'in willekeurige kleuren'}. De aas is laag: A-2-3 is een reeks, V-H-A niet. Eén combinatie per beurt.`,
-          `**2. Pak precies één kaart.** Blind van de stapel, of uit de aflegstapel van de vorige beurt. ${v.pickMiddle ? 'Bij een reeks of een set om het even welke.' : 'Bij een reeks alleen de kop- of staartkaart. Bij een set om het even welke.'}`,
+          `**2. Pak precies één kaart.** Blind van de trekstapel, of uit de aflegstapel van de vorige beurt. ${v.pickMiddle ? 'Bij een reeks of een set om het even welke.' : 'Bij een reeks alleen de kop- of staartkaart. Bij een set om het even welke.'}`,
           '~Je pakt altijd, ook als je je hand net leeg hebt gespeeld. Je kunt dus nooit zonder kaarten eindigen — en een hand zonder combinatie wordt nooit korter.',
         ],
       },
       {
-        title: 'De call',
+        title: 'Het roepen',
         body: [
           `Aan het begin van je beurt, vóór je aflegt, als je hand ${v.zapThreshold} punten of minder waard is: je mag roepen. Iedereen legt open.`,
           '**Niemand lager?** Jij scoort 0, alle anderen scoren hun hand.',
@@ -494,10 +494,10 @@ export const nl: Messages = {
       ...(v.rebound
         ? [
           {
-            title: 'De terugval',
+            title: 'Het terugkaatsen',
             body: [
               'Komt je score **precies** op 50, dan zakt hij terug naar 25. Komt hij precies op 100, dan zakt hij naar 50 en lig je er niet uit.',
-              '~Dat blaast vastgelopen partijen weer leven in — en soms mikt iemand echt op dat ene reddende aantal punten.',
+              '~Dat blaast vastgelopen spellen weer leven in — en soms mikt iemand echt op dat ene reddende aantal punten.',
             ],
           },
           ]

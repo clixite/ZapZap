@@ -35,7 +35,7 @@ export const en: Messages = {
     enter: 'Enter',
     againstBots: 'Practise against two bots',
     openTables: 'Tables open right now',
-    tableOf: (pseudo) => `${pseudo}’s table · open to all`,
+    tableOf: (pseudo) => `${pseudo}’s table · open to anyone`,
     howToPlay: 'How to play',
     history: 'History',
   },
@@ -218,7 +218,7 @@ export const en: Messages = {
     next: 'Next',
     play: 'Play',
     goal: 'The goal: the weakest hand',
-    goalBody: 'Every card is worth its points — ace 1, court cards 10. You are not trying to win cards, you are trying to get rid of them.',
+    goalBody: 'Every card is worth its points — ace 1, face cards 10. You are not trying to win cards, you are trying to get rid of them.',
     turn: 'Your turn: lay down, then draw',
     turnBody: (min, same) =>
       `Lay a single card, a set of the same rank, or a run of at least ${min} cards ${same ? 'in the same suit' : 'in any suit'}. One combination per turn.`,
@@ -536,7 +536,7 @@ export const en: Messages = {
     removed: 'You have been removed from the table.',
     closed: 'This table has been closed.',
     openTablesPaused: (date) =>
-      `By decision of ZapZap, tables open to everyone are closed to you until ${date}. You can still play with your friends, at a table with a code.`,
+      `By decision of ZapZap, tables open to anyone are closed to you until ${date}. You can still play with your friends, at a table with a code.`,
     unknownError: 'Something went wrong. Try again.',
     invalidEmail: 'That email address is not valid.',
     mailDisabled: 'Emails cannot be sent at the moment.',
@@ -649,7 +649,7 @@ export const en: Messages = {
 
   parcours: {
     searching: 'Looking for players…',
-    searchingDetail: 'Your table is open to everyone. Wait for players, or start with bots.',
+    searchingDetail: 'Your table is open to anyone. Wait for players, or start with bots.',
     startWithBots: 'Start with two bots',
     orInvite: 'Or invite someone with this code',
     ruleZap: (n) => `Call at ${n} points or less`,
