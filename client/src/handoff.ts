@@ -1,50 +1,36 @@
 import { postHandoff, storedToken } from './api';
-import { isInstalled, isIos } from './install';
+import { isIos } from './install';
 import { keepTrying, type Retrying } from './retry';
 
 /**
- * Safari et l'application installée ne partagent rien.
+ * Chez Apple, le stockage peut être vide sans que le joueur l'ait vidé.
  *
- * Chez Apple, l'icône de l'écran d'accueil ouvre un ZapZap au stockage vide : le
- * compte joué dans Safari n'y est pas. Seuls les cookies sont copiés, à
- * l'installation. Safari en tient donc un prêt (server/src/auth/handoff.ts), que
- * l'application échange contre le compte à sa première ouverture.
+ * Safari l'efface après sept jours d'usage sans visite, et l'icône de l'écran
+ * d'accueil ouvre un ZapZap qui a le sien, neuf. Le serveur pose donc un cookie
+ * qui, lui, reste et suit (server/src/auth/handoff.ts) : avant de proposer un
+ * nouveau compte, on lui demande s'il y en avait un.
  *
- * Android n'a rien de tout cela à faire : Chrome et l'application installée
- * lisent le même stockage.
+ * Ailleurs, rien n'efface le stockage tout seul, et l'application installée lit
+ * celui du navigateur.
  */
-const storageSplits = (): boolean => isIos() || navigator.vendor === 'Apple Computer, Inc.';
-
-/** L'application installée, sans compte : il y en a peut-être un à reprendre. */
-export const expectsHandoff = (): boolean => storageSplits() && isInstalled();
-
-/**
- * iOS ne copie les cookies que depuis sa version 17.2.
- *
- * Un iPad se présente comme un Mac et tait sa version : on le suppose à jour.
- */
-export function cookiesFollowInstall(): boolean {
-  const [, major, minor] = /OS (\d+)_(\d+)(?:_\d+)? like Mac/.exec(navigator.userAgent) ?? [];
-  return !major || Number(major) > 17 || (Number(major) === 17 && Number(minor) >= 2);
-}
+export const mayHaveLostStorage = (): boolean => isIos() || navigator.vendor === 'Apple Computer, Inc.';
 
 let offering: Retrying | null = null;
 let watching = false;
 
 /**
- * Tenir le passage prêt, au nom du compte présent.
+ * Que ce navigateur sache retrouver le compte présent.
  *
- * Rien ne prévient que le joueur est en train d'installer. On s'en occupe donc à
- * chaque ouverture et à chaque retour dans la page ; le serveur ne refait que ce
- * qui a servi ou vieilli.
+ * À chaque ouverture et à chaque retour dans la page : le serveur ne réécrit que
+ * ce qui a vieilli ou changé de compte.
  */
-export function offerHandoff(): void {
-  if (!storageSplits() || isInstalled()) return;
+export function rememberAccount(): void {
+  if (!mayHaveLostStorage()) return;
   offering?.stop();
   offering = keepTrying(postHandoff, (status) => status !== null && status < 500);
   if (watching) return;
   watching = true;
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible' && storedToken()) offerHandoff();
+    if (document.visibilityState === 'visible' && storedToken()) rememberAccount();
   });
 }

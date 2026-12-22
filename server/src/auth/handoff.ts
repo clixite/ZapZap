@@ -1,44 +1,41 @@
 import crypto from 'node:crypto';
-import { Router, type Request } from 'express';
-import type { PublicUser } from '@zapzap/shared';
+import { Router, type Request, type Response } from 'express';
 import type { Db } from '../db/db';
 import type { UsersRepo } from '../db/users.repo';
-import { addressKey, RateLimiter } from '../rateLimit';
-import { bearerUserId, hashToken, LINK_RETRY_MS, proofHash } from './magicLink';
+import { RateLimiter } from '../rateLimit';
+import { bearerUserId, hashToken } from './magicLink';
 import { signToken } from './tokens';
 
 /**
- * Le compte passe de Safari à l'application posée sur l'écran d'accueil.
+ * Rendre son compte à un navigateur dont le stockage est vide.
  *
- * Les deux ne partagent aucun stockage : le jeton reste dans Safari, et
- * l'application s'ouvrait sur « choisissez un nom ». Depuis iOS 17.2 (macOS 14
- * pour le Dock), une seule chose est copiée, une fois, à l'installation : les
- * cookies. Voir webkit.org/blog/14787.
+ * Chez Apple, cela arrive de deux façons sans que le joueur ait rien effacé :
  *
- * Safari en garde donc un tout prêt, qui n'ouvre rien d'autre que ceci :
- * l'application installée, sans compte, l'échange contre son jeton. La page ne
- * peut pas le lire, il n'est dans aucune adresse, et un lien ne peut ni le poser
- * ni le faire servir.
+ *  - Safari vide le stockage d'un site après sept jours d'usage sans visite
+ *    (webkit.org/blog/10218) ;
+ *  - l'application posée sur l'écran d'accueil a le sien, neuf. Seuls les
+ *    cookies y sont copiés, une fois, depuis iOS 17.2 (webkit.org/blog/14787).
  *
- * Ce n'est pas le jeton lui-même : copié, il vaudrait un an.
+ * Un cookie posé par le serveur échappe au premier et passe dans la seconde. Le
+ * même sert donc aux deux : en tenir un autre, bref, pour l'installation
+ * n'apporterait rien, puisqu'iOS les copie tous.
+ *
+ * Il n'ouvre que la route ci-dessous, et aucune autre ne le regarde. Il s'en va
+ * avec les données de site : qui les efface repart de zéro.
  */
 
-/**
- * Un jour, renouvelé à mi-vie à chaque retour dans Safari.
- *
- * On ne sait pas quand le joueur installe, et il peut n'ouvrir l'icône que le
- * soir : il lui reste toujours au moins douze heures.
- */
-export const HANDOFF_TTL_MS = 24 * 60 * 60_000;
-/** Un par appareil du joueur ; au-delà, les plus anciens s'en vont. */
-const MAX_PER_ACCOUNT = 5;
+const DAY_MS = 24 * 60 * 60_000;
+/** Le plus long que Chrome accorde, et le plafond auquel WebKit s'est dit favorable. */
+export const HANDOFF_TTL_MS = 400 * DAY_MS;
+/** La base n'apprend pas chaque visite : une fois par semaine suffit à ne jamais s'éteindre. */
+const RENEW_AFTER_MS = 7 * DAY_MS;
+/** Un par navigateur du joueur ; au-delà, le moins récemment vu s'en va. */
+const MAX_PER_ACCOUNT = 10;
 const TICKET = /^[\w-]{43}$/;
 
 interface HandoffRow {
   user_id: string;
   expires_at: number;
-  used_at: number | null;
-  proof_hash: string | null;
 }
 
 /**
@@ -47,100 +44,122 @@ interface HandoffRow {
  */
 const cookieName = (req: Request): string => (req.secure ? '__Host-zapzap-handoff' : 'zapzap-handoff');
 
-function presentedHash(req: Request): string | null {
+function presentedTicket(req: Request): string | null {
   const name = `${cookieName(req)}=`;
   const ticket = (req.headers.cookie ?? '')
     .split(';')
     .map((part) => part.trim())
     .find((part) => part.startsWith(name))
     ?.slice(name.length);
-  return ticket && TICKET.test(ticket) ? hashToken(ticket) : null;
+  return ticket && TICKET.test(ticket) ? ticket : null;
 }
 
 /**
  * `Lax` et le chemin entier : la copie se fait à l'installation, par le système,
- * et c'est la forme de cookie dont on l'a vue marcher. `Strict` n'ajouterait
- * rien, l'échange étant un POST.
+ * et c'est la forme de cookie dont on l'a vue marcher.
  */
 const cookieOptions = (req: Request) => ({ httpOnly: true, secure: req.secure, sameSite: 'lax' as const, path: '/' });
 
+/** Le compte vient d'être supprimé ici : ce navigateur l'oublie. */
+export function clearHandoff(req: Request, res: Response): void {
+  res.clearCookie(cookieName(req), cookieOptions(req));
+}
+
 export function handoffRoutes(db: Db, users: UsersRepo): Router {
   const router = Router();
-  const offers = new RateLimiter(20, 1 / 30);
-  const claims = new RateLimiter(60, 1);
-  const find = (hash: string) =>
-    db.prepare('SELECT user_id, expires_at, used_at, proof_hash FROM handoffs WHERE ticket_hash = ?').get(hash) as
-      | HandoffRow
-      | undefined;
+  const visits = new RateLimiter(20, 1 / 30);
+  const claims = new RateLimiter(120, 2);
 
-  const replace = db.transaction((userId: string, before: string | null, ticket: string, now: number): void => {
-    // Déjà servi, on le laisse s'éteindre : l'application peut encore le représenter.
-    if (before) db.prepare('DELETE FROM handoffs WHERE ticket_hash = ? AND used_at IS NULL').run(before);
-    db.prepare('INSERT INTO handoffs (ticket_hash, user_id, expires_at) VALUES (?, ?, ?)').run(
-      hashToken(ticket),
-      userId,
-      now + HANDOFF_TTL_MS,
-    );
-    db.prepare(
-      `DELETE FROM handoffs WHERE user_id = @userId AND ticket_hash NOT IN
-         (SELECT ticket_hash FROM handoffs WHERE user_id = @userId ORDER BY expires_at DESC, rowid DESC LIMIT ${MAX_PER_ACCOUNT})`,
-    ).run({ userId });
-  });
+  const find = (ticket: string) =>
+    db
+      .prepare('SELECT user_id, expires_at FROM handoffs WHERE ticket_hash = ? AND expires_at > ?')
+      .get(hashToken(ticket), Date.now()) as HandoffRow | undefined;
 
-  /** Depuis Safari, compte en main : préparer l'installation, au cas où. */
+  const setCookie = (req: Request, res: Response, ticket: string) =>
+    res.cookie(cookieName(req), ticket, { ...cookieOptions(req), maxAge: HANDOFF_TTL_MS });
+
+  /** Écrire le billet, neuf ou prolongé, et le poser. */
+  function keep(req: Request, res: Response, userId: string, ticket: string): void {
+    db.transaction(() => {
+      db.prepare(
+        `INSERT INTO handoffs (ticket_hash, user_id, expires_at) VALUES (?, ?, ?)
+         ON CONFLICT (ticket_hash) DO UPDATE SET expires_at = excluded.expires_at`,
+      ).run(hashToken(ticket), userId, Date.now() + HANDOFF_TTL_MS);
+      db.prepare(
+        `DELETE FROM handoffs WHERE user_id = @userId AND ticket_hash NOT IN
+           (SELECT ticket_hash FROM handoffs WHERE user_id = @userId ORDER BY expires_at DESC, rowid DESC LIMIT ${MAX_PER_ACCOUNT})`,
+      ).run({ userId });
+    })();
+    setCookie(req, res, ticket);
+  }
+
+  const newTicket = () => crypto.randomBytes(32).toString('base64url');
+
+  /**
+   * À chaque visite, compte en main : que ce navigateur sache le retrouver.
+   *
+   * Le même billet dure tant que le compte ne change pas. En changer à chaque
+   * prolongation ferait perdre le compte à qui une réponse n'arrive pas.
+   */
   router.post('/auth/handoff', (req, res) => {
     const userId = bearerUserId(req);
     if (!userId || !users.get(userId)) {
       res.status(401).json({ error: 'INVALID_TOKEN' });
       return;
     }
-    const now = Date.now();
-    const before = presentedHash(req);
-    const row = before ? find(before) : undefined;
-    const ready = row?.user_id === userId && row.used_at === null && row.expires_at - now > HANDOFF_TTL_MS / 2;
-    if (!ready) {
-      if (!offers.allow(userId)) {
+    const ticket = presentedTicket(req);
+    const row = ticket ? find(ticket) : undefined;
+    const same = row?.user_id === userId;
+    if (same && row.expires_at - Date.now() > HANDOFF_TTL_MS - RENEW_AFTER_MS) {
+      // Reposé à chaque visite : Safari écourte à sept jours celui d'une réponse
+      // venue d'une autre adresse que la page (IPv4 puis IPv6, par exemple).
+      setCookie(req, res, ticket!);
+    } else {
+      if (!visits.allow(userId)) {
         res.status(429).json({ error: 'RATE_LIMITED' });
         return;
       }
-      const ticket = crypto.randomBytes(32).toString('base64url');
-      replace(userId, before, ticket, now);
-      res.cookie(cookieName(req), ticket, { ...cookieOptions(req), maxAge: HANDOFF_TTL_MS });
+      // Un autre compte s'est installé ici : le billet du précédent ne vaut plus rien.
+      if (ticket && !same) db.prepare('DELETE FROM handoffs WHERE ticket_hash = ?').run(hashToken(ticket));
+      keep(req, res, userId, ticket && same ? ticket : newTicket());
     }
     res.status(204).end();
   });
 
-  /** L'usage unique, et la même reprise que pour un lien de connexion (voir magicLink.ts). */
-  function redeem(hash: string, proof: string | null): PublicUser | null {
-    const row = find(hash);
-    const now = Date.now();
-    if (!row || row.expires_at < now) return null;
-    if (row.used_at === null) {
-      db.prepare('UPDATE handoffs SET used_at = ?, expires_at = ?, proof_hash = ? WHERE ticket_hash = ?').run(
-        now,
-        now + LINK_RETRY_MS,
-        proof,
-        hash,
-      );
-    } else if (proof === null || proof !== row.proof_hash) return null;
-    return users.get(row.user_id);
-  }
-
-  /** Depuis l'application installée, sans compte : retrouver celui de Safari. */
+  /**
+   * Stockage vide : à qui est ce navigateur ?
+   *
+   * L'en-tête est exigé parce qu'un autre site ne peut pas le poser : ni un lien
+   * ni un formulaire n'en envoient, et un script devrait d'abord en demander la
+   * permission, que personne ne lui donne.
+   *
+   * L'application installée reçoit son propre billet. Partagé avec Safari, un
+   * changement de compte chez l'une aurait révoqué celui de l'autre.
+   */
   router.post('/auth/handoff/claim', (req, res) => {
-    if (!claims.allow(addressKey(req.ip))) {
-      res.status(429).json({ error: 'RATE_LIMITED' });
+    const device = req.header('x-zapzap-device');
+    if (!device) {
+      res.status(400).json({ error: 'INVALID_PAYLOAD' });
       return;
     }
-    const hash = presentedHash(req);
-    const user = hash && redeem(hash, proofHash(req));
-    if (!user) {
-      // Au refus seulement : une réponse coupée après ses en-têtes emporterait
-      // sinon de quoi redemander.
-      if (hash) res.clearCookie(cookieName(req), cookieOptions(req));
+    const ticket = presentedTicket(req);
+    const row = ticket ? find(ticket) : undefined;
+    const user = row ? users.get(row.user_id) : null;
+    if (!ticket || !user) {
+      // Le cookie inconnu reste en place. Si la base est absente ou vide le temps
+      // d'un incident, il rendra le compte une fois celle-ci restaurée ; d'ici là
+      // il n'ouvre rien, et le premier compte installé ici le remplace.
       res.status(404).json({ error: 'NO_HANDOFF' });
       return;
     }
+    // Compté par compte, et seulement quand il y en a un : un billet ne se devine
+    // pas, et compter les refus par adresse ferait attendre l'inscription à toute
+    // une école.
+    if (!claims.allow(user.id)) {
+      res.status(429).json({ error: 'RATE_LIMITED' });
+      return;
+    }
+    keep(req, res, user.id, device === 'browser' ? ticket : newTicket());
     res.json({ token: signToken(user.id), user });
   });
 

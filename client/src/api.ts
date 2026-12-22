@@ -1,6 +1,7 @@
 import type { ActiveGame, ExpulsionNotice, GameHistoryEntry, LeaderboardRow, PublicUser, UserStats } from '@zapzap/shared';
 import { t } from './i18n';
 import type { ErrorKey } from './i18n/errors';
+import { isInstalled } from './install';
 
 const TOKEN_KEY = 'zapzap.token';
 const PROFILE_KEY = 'zapzap.profile';
@@ -148,11 +149,17 @@ async function ask(
   url: string,
   headers?: Record<string, string>,
   method = 'GET',
+  json?: unknown,
 ): Promise<{ status: number; body: unknown } | null> {
   const abort = new AbortController();
   const timer = setTimeout(() => abort.abort(), ANSWER_TIMEOUT_MS);
   try {
-    const res = await fetch(url, { method, headers, signal: abort.signal });
+    const res = await fetch(url, {
+      method,
+      headers: json === undefined ? headers : { 'content-type': 'application/json', ...headers },
+      body: json === undefined ? undefined : JSON.stringify(json),
+      signal: abort.signal,
+    });
     // La page d'erreur d'un proxy est du HTML : `json()` lève, et c'est une panne.
     return { status: res.status, body: await res.json() };
   } catch {
@@ -330,7 +337,7 @@ export type FoundReply =
 
 const PROOF_KEY = 'zapzap.link-proof';
 let volatileProof: LinkProof | null = null;
-/** `link` n'est que la fin du lien (ou `HANDOFF`) : de quoi le reconnaître, pas de quoi l'ouvrir. */
+/** `link` n'est que la fin du lien : de quoi le reconnaître, pas de quoi l'ouvrir. */
 interface LinkProof {
   link: string;
   proof: string;
@@ -382,10 +389,7 @@ function found(reply: { status: number; body: unknown } | null): FoundReply {
   return { kind: 'unreachable' };
 }
 
-/** Le cookie n'est pas lisible d'ici : un seul nom suffit à sa preuve. */
-const HANDOFF = 'handoff';
-
-/** Depuis Safari : tenir prêt le passage vers l'application installée. Rend le statut, `null` sans réponse. */
+/** Compte en main : que ce navigateur sache le retrouver. Rend le statut, `null` sans réponse. */
 export async function postHandoff(): Promise<number | null> {
   return fetch('/api/auth/handoff', { method: 'POST', headers: authHeaders() }).then(
     (res) => res.status,
@@ -393,10 +397,51 @@ export async function postHandoff(): Promise<number | null> {
   );
 }
 
-/** Depuis l'application installée : le compte que Safari lui a laissé, s'il y en a un. */
+/** Stockage vide : le compte que ce navigateur tenait, ou celui de Safari pour l'application installée. */
 export async function claimHandoff(): Promise<FoundReply> {
-  const reply = await ask('/api/auth/handoff/claim', { 'x-zapzap-device': linkProof(HANDOFF) }, 'POST');
+  const reply = await ask('/api/auth/handoff/claim', { 'x-zapzap-device': isInstalled() ? 'app' : 'browser' }, 'POST');
   const body = reply?.body as { error?: string } | null | undefined;
   if (reply?.status === 404 && body?.error === 'NO_HANDOFF') return { kind: 'refused' };
   return found(reply);
+}
+
+/** Un code recopié : à qui il est, et ce que l'on quitterait en l'ouvrant. */
+export interface CodePeek {
+  opens: { id: string; pseudo: string; games: number };
+  here: { games: number; playing: boolean };
+}
+
+/** La réponse, ou un échec que l'écran saura dire. */
+async function askCode<T>(path: string, headers: Record<string, string>, json?: unknown): Promise<T> {
+  const reply = await ask(`/api/auth/code${path}`, headers, 'POST', json);
+  if (!reply) throw new ApiFailure('OFFLINE');
+  if (reply.status !== 200) {
+    throw new ApiFailure(((reply.body as { error?: string } | null)?.error ?? 'INTERNAL') as ErrorKey);
+  }
+  return reply.body as T;
+}
+
+/** « Afficher un code » : le précédent s'éteint. */
+export const showCode = () => askCode<{ id: string; code: string }>('', authHeaders());
+
+/** Regarder n'ouvre rien : le code reste bon. */
+export const peekCode = (code: string) => askCode<CodePeek>('/peek', authHeaders(), { code });
+
+/**
+ * Ouvrir le compte. La preuve permet de redemander une réponse perdue ; elle ne
+ * retient que la fin du code, qui n'ouvre rien à elle seule.
+ */
+export const openAccountCode = (code: string) =>
+  askCode<{ token: string; user: PublicUser }>(
+    '/open',
+    { 'x-zapzap-device': linkProof(`code:${code.replace(/[\s-]/g, '').slice(-4).toUpperCase()}`) },
+    { code },
+  );
+
+/** Ce que devient un code affiché ici. `null` : pas de réponse, on ne sait pas. */
+export async function codeState(id: string): Promise<'live' | 'used' | 'gone' | null> {
+  const reply = await ask(`/api/auth/code/${id}`, authHeaders());
+  const body = reply?.body as { state?: 'live' | 'used' | 'gone'; error?: string } | null | undefined;
+  if (body?.error === 'NO_CODE' || body?.error === 'INVALID_TOKEN') return 'gone';
+  return reply?.status === 200 ? (body?.state ?? null) : null;
 }

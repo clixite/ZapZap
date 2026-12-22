@@ -532,9 +532,7 @@ export const de: Messages = {
     notKept:
       'Dieser Browser speichert nichts. Du kannst spielen, aber dein Konto ist weg, sobald du diese Seite schließt oder neu lädst.',
     leftInSafari:
-      'Hast du schon in Safari gespielt? Dein Konto ist noch dort. Um es hierher zu holen, öffne ZapZap in Safari und füge es noch einmal zum Home-Bildschirm hinzu.',
-    leftInOldSafari:
-      'Hast du schon in Safari gespielt? Dein Konto ist noch dort, und diese iOS-Version kann es nicht hierher holen. Um es zu behalten, spiel in Safari weiter.',
+      'Hast du schon in Safari gespielt? Dein Konto ist noch dort. Tippe auf „Ich habe schon ein Konto“, um es hier zu öffnen.',
     retry: 'Jetzt erneut versuchen',
     linkWaiting: 'Der Link lässt sich noch nicht prüfen',
     linkWaitingDetail:
@@ -549,6 +547,32 @@ export const de: Messages = {
     crashedDetail:
       'Lade die Seite neu. Falls eine Partie läuft, geht sie auf dem Server weiter, und du bist gleich wieder dabei.',
     reload: 'Neu laden',
+  },
+
+  accountCode: {
+    title: 'Dieses Konto woanders öffnen',
+    intro:
+      'Installierte App oder anderes Handy: Tippe dort auf „Ich habe schon ein Konto“ und gib diesen Code ein.',
+    show: 'Code anzeigen',
+    warning: 'Er gilt nur ein einziges Mal, zehn Minuten lang. Gib ihn niemandem: Er öffnet dein Konto.',
+    used:
+      'Ein Code wurde benutzt: Dieses Konto ist jetzt auf einem anderen Gerät offen. Wenn das nicht dein Gerät ist, kann jemand anders mit deinem Konto spielen.',
+    haveCode: 'Ich habe einen Code von einem anderen Gerät',
+    haveAccount: 'Ich habe schon ein Konto',
+    where: 'Öffne dort, wo du schon spielst, dein Profil und tippe auf „Code anzeigen“. Gib ihn hier ein.',
+    field: 'Code vom anderen Gerät',
+    open: 'Mein Konto öffnen',
+    createInstead: 'Lieber ein neues Konto erstellen',
+    same: 'Dieser Code öffnet das Konto, das du hier schon benutzt.',
+    opens: (name, games) => `Dieser Code öffnet ein anderes Konto: ${name}, ${count.game(games)}.`,
+    here: (name, games) => `Das Konto auf diesem Gerät: ${name}, ${count.game(games)}.`,
+    playing:
+      'Mit dem Konto auf diesem Gerät läuft gerade eine Partie. Wenn du es ersetzt, kannst du sie hier nicht mehr spielen.',
+    lost:
+      'Das Konto auf diesem Gerät wird beim Ersetzen nicht gelöscht, aber du kannst es dann nicht mehr öffnen, außer von einem anderen Gerät aus, auf dem es schon offen ist.',
+    kept: (email) => `Das Konto auf diesem Gerät ist mit ${email} verknüpft: Ein Link an diese Adresse kann es wieder öffnen.`,
+    keep: (name) => `${name} behalten`,
+    replace: (name) => `Durch ${name} ersetzen`,
   },
 
   verify: {
@@ -595,6 +619,7 @@ export const de: Messages = {
     TOO_MANY_ACCOUNTS: 'Von deinem Anschluss wurden gerade viele Konten erstellt. Versuch es in einer Minute nochmal.',
     ACCOUNT_FAILED: 'Konto konnte nicht erstellt werden.',
     MAIL_FAILED: 'Senden fehlgeschlagen. Versuch es später noch einmal.',
+    CODE_REFUSED: 'Dieser Code ist falsch oder abgelaufen. Prüfe ihn, oder lass dir einen neuen anzeigen.',
   },
 
   parcours: {

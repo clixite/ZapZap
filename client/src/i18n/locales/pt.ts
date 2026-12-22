@@ -533,9 +533,7 @@ export const pt: Messages = {
     notKept:
       'Este navegador não guarda nada. Pode jogar, mas a sua conta perde-se assim que fechar ou recarregar esta página.',
     leftInSafari:
-      'Já jogava no Safari? A sua conta continua lá. Para a recuperar aqui, abra o ZapZap no Safari e adicione-o de novo ao ecrã principal.',
-    leftInOldSafari:
-      'Já jogava no Safari? A sua conta continua lá, e esta versão do iOS não permite trazê-la para aqui. Para a manter, continue no Safari.',
+      'Já jogava no Safari? A sua conta continua lá. Toque em “Já tenho uma conta” para a abrir aqui.',
     retry: 'Tentar agora',
     linkWaiting: 'A ligação ainda não pode ser verificada',
     linkWaitingDetail:
@@ -550,6 +548,30 @@ export const pt: Messages = {
     crashedDetail:
       'Recarregue a página. Se tem um jogo a decorrer, ele continua no servidor e volta já a ele.',
     reload: 'Recarregar',
+  },
+
+  accountCode: {
+    title: 'Abrir esta conta noutro lado',
+    intro: 'Aplicação instalada ou outro telemóvel: toque lá em “Já tenho uma conta” e copie este código.',
+    show: 'Mostrar um código',
+    warning: 'Serve uma só vez, durante dez minutos. Não o dê a ninguém: ele abre a sua conta.',
+    used:
+      'Um código foi usado: esta conta está agora aberta noutro dispositivo. Se esse dispositivo não é seu, outra pessoa pode jogar com a sua conta.',
+    haveCode: 'Tenho um código de outro dispositivo',
+    haveAccount: 'Já tenho uma conta',
+    where: 'Onde já joga, abra o seu perfil e toque em “Mostrar um código”. Copie-o aqui.',
+    field: 'Código do outro dispositivo',
+    open: 'Recuperar a minha conta',
+    createInstead: 'Criar antes uma conta nova',
+    same: 'Este código abre a conta que já usa aqui.',
+    opens: (name, games) => `Este código abre outra conta: ${name}, ${count.game(games)}.`,
+    here: (name, games) => `A conta deste dispositivo: ${name}, ${count.game(games)}.`,
+    playing: 'Há um jogo a decorrer com a conta deste dispositivo. Se a substituir, já não o poderá jogar aqui.',
+    lost:
+      'Substituir a conta deste dispositivo não a elimina, mas não terá forma de a voltar a abrir, exceto a partir de outro dispositivo onde já esteja aberta.',
+    kept: (email) => `A conta deste dispositivo está associada a ${email}: uma ligação enviada para esse endereço pode voltar a abri-la.`,
+    keep: (name) => `Manter ${name}`,
+    replace: (name) => `Substituir por ${name}`,
   },
 
   verify: {
@@ -596,6 +618,7 @@ export const pt: Messages = {
     TOO_MANY_ACCOUNTS: 'Acabaram de ser criadas muitas contas a partir da sua ligação. Tente daqui a um minuto.',
     ACCOUNT_FAILED: 'Não foi possível criar a conta.',
     MAIL_FAILED: 'O envio falhou. Tente mais tarde.',
+    CODE_REFUSED: 'Este código está errado ou expirou. Verifique-o, ou mostre um novo.',
   },
 
   parcours: {

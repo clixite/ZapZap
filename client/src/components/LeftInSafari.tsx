@@ -1,6 +1,5 @@
-import { cookiesFollowInstall, expectsHandoff } from '../handoff';
 import { useT } from '../i18n';
-import { isIos } from '../install';
+import { isInstalled, isIos } from '../install';
 
 /**
  * « Votre compte est resté dans Safari » — avant d'en créer un autre.
@@ -11,10 +10,10 @@ import { isIos } from '../install';
  */
 export function LeftInSafari() {
   const t = useT();
-  if (!isIos() || !expectsHandoff()) return null;
+  if (!isIos() || !isInstalled()) return null;
   return (
     <p className="rounded-lg bg-storm-800 px-3 py-2 text-sm text-paper-300">
-      {cookiesFollowInstall() ? t.session.leftInSafari : t.session.leftInOldSafari}
+      {t.session.leftInSafari}
     </p>
   );
 }

@@ -5,7 +5,8 @@ import compression from 'compression';
 import express, { type Express, type Request } from 'express';
 import { z } from 'zod';
 import type { ActiveGame, ExpulsionNotice, PublicUser } from '@zapzap/shared';
-import { handoffRoutes } from './auth/handoff';
+import { accountCodeRoutes } from './auth/accountCode';
+import { clearHandoff, handoffRoutes } from './auth/handoff';
 import { newUserId, renewedToken, signToken, verifyToken } from './auth/tokens';
 import type { Db } from './db/db';
 import { hashFromName, jpegFromDataUrl } from './db/photos';
@@ -104,6 +105,7 @@ export function createApp(
 
   app.use('/api', healthRoutes(db));
   app.use('/api', handoffRoutes(db, users));
+  app.use('/api', accountCodeRoutes(db, users, (userId) => getRooms()?.gamesOf(userId) ?? []));
 
   /**
    * Un compte en cinq secondes.
@@ -346,6 +348,7 @@ export function createApp(
     }
     users.deleteAccount(user.id);
     getRooms()?.forgetPlayer(user.id);
+    clearHandoff(req, res);
     res.json({ ok: true });
   });
 

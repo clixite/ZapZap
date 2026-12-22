@@ -7,7 +7,9 @@ import type { Db } from './db';
  *
  *  - les liens de connexion, qui portent une adresse e-mail. Passé leur quart
  *    d'heure ils n'ouvrent plus rien, qu'ils aient servi ou non ;
- *  - les passages vers l'application installée, périmés au bout d'un jour ;
+ *  - les billets de reprise d'un compte, passé quatre cents jours sans visite ;
+ *  - les codes à recopier : dix minutes, puis un mois pour que l'appareil qui
+ *    les a affichés apprenne s'ils ont servi ;
  *  - les parties mises de côté faute de savoir les relire, avec les pseudos de
  *    toute la tablée. On les garde le temps de comprendre pourquoi, pas plus.
  *
@@ -18,6 +20,8 @@ import type { Db } from './db';
 /** Lignes retirées d'une traite, par table, avant de rendre la main. */
 export const PAGE = 200;
 export const ASIDE_RETENTION_MS = 30 * 24 * 60 * 60_000;
+/** Le temps que l'appareil d'origine rouvre le jeu et apprenne que son code a servi. */
+export const CODE_NOTICE_MS = 30 * 24 * 60 * 60_000;
 /** Le démarrage a mieux à faire. */
 const FIRST_RUN_MS = 60_000;
 const EVERY_MS = 60 * 60_000;
@@ -32,8 +36,9 @@ export function sweepStale(db: Db, now: number): boolean {
 
   const links = remove('magic_links', 'expires_at', now);
   const handoffs = remove('handoffs', 'expires_at', now);
+  const codes = remove('account_codes', 'expires_at', now - CODE_NOTICE_MS);
   const aside = remove('live_rooms_aside', 'aside_at', now - ASIDE_RETENTION_MS);
-  return [links, handoffs, aside].includes(PAGE);
+  return [links, handoffs, codes, aside].includes(PAGE);
 }
 
 /** Lance le ménage, toutes les heures. Rend de quoi l'arrêter avant de fermer la base. */

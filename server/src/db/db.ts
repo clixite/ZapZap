@@ -79,8 +79,11 @@ export function openDatabase(path = config.dbPath): Database.Database {
     CREATE INDEX IF NOT EXISTS idx_magic_links_expiry ON magic_links(expires_at);
 
     /*
-     * Le compte qui passe de Safari à l'application installée, voir
+     * De quoi rendre son compte à un navigateur au stockage vide, voir
      * auth/handoff.ts. L'empreinte seulement, comme pour les liens.
+     *
+     * used_at et proof_hash ne servent plus : ils restent pour que la version
+     * précédente sache encore lire la table.
      */
     CREATE TABLE IF NOT EXISTS handoffs (
       ticket_hash TEXT PRIMARY KEY,
@@ -92,6 +95,25 @@ export function openDatabase(path = config.dbPath): Database.Database {
 
     CREATE INDEX IF NOT EXISTS idx_handoffs_user ON handoffs(user_id);
     CREATE INDEX IF NOT EXISTS idx_handoffs_expiry ON handoffs(expires_at);
+
+    /*
+     * Les codes à recopier d'un appareil à l'autre, voir auth/accountCode.ts.
+     * Le début est en clair, c'est lui qu'on cherche ; le reste, une empreinte.
+     */
+    CREATE TABLE IF NOT EXISTS account_codes (
+      id         TEXT PRIMARY KEY,
+      user_id    TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      prefix     TEXT NOT NULL,
+      code_hash  TEXT NOT NULL,
+      tries      INTEGER NOT NULL DEFAULT 0,
+      expires_at INTEGER NOT NULL,
+      used_at    INTEGER,
+      proof_hash TEXT
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_account_codes_user ON account_codes(user_id);
+    CREATE INDEX IF NOT EXISTS idx_account_codes_prefix ON account_codes(prefix);
+    CREATE INDEX IF NOT EXISTS idx_account_codes_expiry ON account_codes(expires_at);
 
     /*
      * Les parties en cours.

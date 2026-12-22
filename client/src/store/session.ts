@@ -1,16 +1,18 @@
 import { create } from 'zustand';
 import type { PublicUser } from '@zapzap/shared';
+import { followCode } from '../accountCode';
 import {
   claimHandoff,
   clearToken,
   createGuest,
   fetchMe,
+  openAccountCode,
   storeProfile,
   storeToken,
   storedProfile,
   storedToken,
 } from '../api';
-import { expectsHandoff, offerHandoff } from '../handoff';
+import { mayHaveLostStorage, rememberAccount } from '../handoff';
 import { followAccount } from '../push';
 import { backoffMs, keepTrying, type Retrying } from '../retry';
 import { closeSocket, connectSocket, type GameSocket } from '../socket';
@@ -40,6 +42,11 @@ interface SessionState {
   /** Réessayer sans attendre le prochain essai — le bouton de l'écran d'attente. */
   retry: () => void;
   signIn: (pseudo: string, avatar: string) => Promise<void>;
+  /**
+   * Le code recopié d'un autre appareil. `replace` : il y a déjà un compte ici, et
+   * le joueur vient d'accepter de le quitter.
+   */
+  openCode: (code: string, how?: { replace: boolean }) => Promise<void>;
   /** Adoption d'une identité venue d'ailleurs — le lien magique vérifié. */
   adopt: (token: string, user: PublicUser) => void;
   setUser: (user: PublicUser) => void;
@@ -72,7 +79,7 @@ export const useSession = create<SessionState>((set, get) => ({
   restore: () => {
     const token = storedToken();
     if (!token) {
-      if (expectsHandoff()) claim();
+      if (mayHaveLostStorage()) claim();
       else set({ loading: false });
       return;
     }
@@ -94,6 +101,13 @@ export const useSession = create<SessionState>((set, get) => ({
     get().adopt(token, user);
   },
 
+  openCode: async (code, how) => {
+    // Un autre onglet a pu créer un compte entre-temps : personne n'a choisi de le quitter.
+    if (!how?.replace && storedToken()) return get().restore();
+    const { token, user } = await openAccountCode(code);
+    get().adopt(token, user);
+  },
+
   adopt: (token, user) => {
     checking?.stop();
     // L'identité se présente à la poignée de main et plus jamais ensuite :
@@ -104,7 +118,8 @@ export const useSession = create<SessionState>((set, get) => ({
     storeProfile(token, user);
     attach(token);
     void followAccount();
-    offerHandoff();
+    rememberAccount();
+    followCode(user.id);
     set({ user, loading: false, unreachable: false });
   },
 
@@ -153,11 +168,12 @@ function recognise(token: string, user: PublicUser, renewed?: string): void {
   useSession.setState({ user: same ? shown : user, loading: false, unreachable: false });
   // Un changement de compte que le serveur n'a pas appris à temps se rattrape ici.
   void followAccount();
-  offerHandoff();
+  rememberAccount();
+  followCode(user.id);
 }
 
 /**
- * L'application vient d'être installée : reprendre le compte joué dans Safari.
+ * Aucun jeton, mais ce navigateur tenait peut-être un compte : le demander.
  *
  * L'inscription attend la réponse, panne comprise : la proposer trop tôt, c'est
  * faire repartir de zéro quelqu'un dont le compte arrivait.
@@ -174,14 +190,15 @@ function claim(): void {
   });
 }
 
-/** L'API a refusé ce jeton en toutes lettres : on repart de l'inscription. */
+/** L'API a refusé ce jeton en toutes lettres : on repart d'un stockage vide. */
 function forget(token: string): void {
   const latest = storedToken();
   // Refusé, mais un autre onglet en a rangé un autre depuis : c'est lui qui vaut.
   closeSocket();
   if (latest !== null && latest !== token) return useSession.getState().restore();
   clearToken();
-  useSession.setState({ user: null, loading: false, unreachable: false, connected: false });
+  useSession.setState({ user: null, loading: true, unreachable: false, connected: false });
+  useSession.getState().restore();
 }
 
 /**

@@ -1,5 +1,6 @@
 import { Suspense, useEffect, useState } from 'react';
 import { Navigate, Route, BrowserRouter as Router, Routes, useLocation, useParams } from 'react-router-dom';
+import { storedToken } from './api';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { Narrator } from './components/Narrator';
 import { Reconnecting } from './components/Reconnecting';
@@ -229,16 +230,21 @@ function useLasting(condition: boolean, ms: number): boolean {
 }
 
 /**
- * Un jeton est là, le serveur se tait, et l'on n'a aucun profil à montrer.
+ * Le serveur se tait, et l'on n'a aucun profil à montrer.
  *
  * L'inscription n'a pas sa place ici : elle proposerait de créer un compte à
  * quelqu'un qui en a déjà un, et l'accepter écraserait la seule clé du premier.
+ *
+ * Sans jeton, on ne sait pas encore s'il y avait un compte : ne pas le promettre.
  */
 function WhileUnreachable({ children }: { children: React.ReactNode }) {
   const t = useT();
   const waiting = useSession((s) => s.loading && s.unreachable);
   const retry = useSession((s) => s.retry);
   if (!waiting) return <>{children}</>;
+  if (!storedToken()) {
+    return <Reconnecting title={t.app.reconnecting} detail={t.session.linkWaitingDetail} onRetry={retry} />;
+  }
   return <Reconnecting title={t.session.recovering} detail={t.session.recoveringDetail} onRetry={retry} />;
 }
 

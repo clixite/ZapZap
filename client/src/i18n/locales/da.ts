@@ -6,6 +6,7 @@ const plural = plurals('da');
 const count = {
   player: plural({ one: '# spiller', other: '# spillere' }),
   round: plural({ one: '# runde', other: '# runder' }),
+  game: (n: number) => `${n} spil`,
 };
 
 export const da: Messages = {
@@ -529,9 +530,7 @@ export const da: Messages = {
     notKept:
       'Denne browser gemmer ikke noget. Du kan spille, men din konto er væk, så snart du lukker eller genindlæser siden.',
     leftInSafari:
-      'Har du allerede spillet i Safari? Din konto er der stadig. Vil du have den her, så åbn ZapZap i Safari og føj det til hjemmeskærmen igen.',
-    leftInOldSafari:
-      'Har du allerede spillet i Safari? Din konto er der stadig, og denne version af iOS kan ikke hente den hertil. Vil du beholde den, så spil videre i Safari.',
+      'Har du allerede spillet i Safari? Din konto er der stadig. Tryk på “Jeg har allerede en konto” for at åbne den her.',
     retry: 'Prøv igen nu',
     linkWaiting: 'Linket kan ikke kontrolleres endnu',
     linkWaitingDetail:
@@ -546,6 +545,32 @@ export const da: Messages = {
     crashedDetail:
       'Genindlæs siden. Er du i gang med et spil, fortsætter det på serveren, og du er straks med igen.',
     reload: 'Genindlæs',
+  },
+
+  accountCode: {
+    title: 'Åbn denne konto et andet sted',
+    intro:
+      'Installeret app eller en anden telefon: tryk dér på “Jeg har allerede en konto”, og indtast denne kode.',
+    show: 'Vis en kode',
+    warning: 'Den virker kun én gang, i ti minutter. Giv den ikke til nogen: den åbner din konto.',
+    used:
+      'En kode er blevet brugt: denne konto er nu åben på en anden enhed. Hvis enheden ikke er din, kan en anden spille med din konto.',
+    haveCode: 'Jeg har en kode fra en anden enhed',
+    haveAccount: 'Jeg har allerede en konto',
+    where: 'Åbn din profil dér, hvor du allerede spiller, og tryk på “Vis en kode”. Indtast den her.',
+    field: 'Kode fra den anden enhed',
+    open: 'Find min konto',
+    createInstead: 'Opret hellere en ny konto',
+    same: 'Denne kode åbner den konto, du allerede bruger her.',
+    opens: (name, games) => `Denne kode åbner en anden konto: ${name}, ${count.game(games)}.`,
+    here: (name, games) => `Kontoen på denne enhed: ${name}, ${count.game(games)}.`,
+    playing:
+      'Et spil er i gang med kontoen på denne enhed. Hvis du udskifter kontoen, kan du ikke længere spille det her.',
+    lost:
+      'Kontoen på denne enhed bliver ikke slettet, når du udskifter den, men du kan ikke åbne den igen, undtagen fra en anden enhed, hvor den allerede er åben.',
+    kept: (email) => `Kontoen på denne enhed er knyttet til ${email}: et link sendt til adressen kan åbne den igen.`,
+    keep: (name) => `Behold ${name}`,
+    replace: (name) => `Skift til ${name}`,
   },
 
   verify: {
@@ -592,6 +617,7 @@ export const da: Messages = {
     TOO_MANY_ACCOUNTS: 'Der er lige oprettet mange konti fra din forbindelse. Prøv igen om et minut.',
     ACCOUNT_FAILED: 'Kontoen kunne ikke oprettes.',
     MAIL_FAILED: 'Afsendelsen mislykkedes. Prøv igen senere.',
+    CODE_REFUSED: 'Koden er forkert eller udløbet. Tjek den, eller vis en ny.',
   },
 
   parcours: {
