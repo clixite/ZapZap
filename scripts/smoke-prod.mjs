@@ -64,7 +64,8 @@ const seen = (locator, timeout = 12_000) =>
  * `ignoreHTTPSErrors` est cantonné à ce script de contrôle, qui vise une
  * adresse écrite en dur : on ne désactive rien pour l'application elle-même.
  */
-const proxy = process.env.HTTPS_PROXY || process.env.HTTP_PROXY;
+const isLocal = ['localhost', '127.0.0.1'].includes(new URL(BASE_URL).hostname);
+const proxy = isLocal ? undefined : process.env.HTTPS_PROXY || process.env.HTTP_PROXY;
 const browser = await chromium.launch({
   ...(existsSync(PRESET_CHROME) ? { executablePath: PRESET_CHROME } : {}),
   ...(proxy ? { proxy: { server: proxy } } : {}),
@@ -83,6 +84,14 @@ const errors = [];
 page.on('pageerror', (e) => errors.push(e.message));
 
 console.log(`▸ Contrôle à chaud — ${BASE_URL}\n`);
+
+/* -- L'état du service, avant d'y toucher --------------------------- */
+const health = await context.request
+  .get('/api/health')
+  .then((r) => r.json())
+  .catch(() => null);
+check(health?.ok, `la base répond (version ${health?.version ?? 'inconnue'})`);
+check(health?.concerns?.length === 0, `rien à signaler${health?.concerns?.length ? ` — ${health.concerns.join(', ')}` : ''}`);
 
 /* -- Le compte, et la table ---------------------------------------- */
 await page.goto('/');
@@ -175,6 +184,14 @@ await page.getByRole('button', { name: /Quitter définitivement/ }).first().clic
 await page.waitForTimeout(500);
 await page.getByRole('button', { name: /Quitter définitivement/ }).first().click().catch(() => {});
 await page.waitForTimeout(800);
+
+/* -- Ni le compte : c'est la vraie base, et chaque contrôle en laissait un -- */
+const erased = await page.evaluate(async () => {
+  const token = localStorage.getItem('zapzap.token');
+  const res = await fetch('/api/me', { method: 'DELETE', headers: { authorization: `Bearer ${token}` } });
+  return res.ok;
+});
+check(erased, 'le compte de contrôle est effacé');
 
 await context.close();
 await browser.close();

@@ -1,0 +1,46 @@
+# Le déployeur : un conteneur à usage unique, qui met la branche en ligne.
+#
+# À installer sur le VPS comme projet Compose « zapzap-deployer ». Le relancer,
+# c'est déployer : `npm run deploy` ne fait que cela. Il ne crée, ne modifie et
+# n'efface rien qui n'appartienne à ZapZap.
+#
+# Ce fichier ne contient que l'amorce ; le travail est dans deploy/deployer.sh,
+# qu'on relit et qu'on corrige comme le reste du code. Il est déjà celui de la
+# version qu'on installe.
+#
+# Pour revenir en arrière ou restaurer une base : créer un SECOND projet, avec le
+# même contenu et ACTION renseignée. La laisser dans celui-ci ferait revenir en
+# arrière à chaque déploiement. Voir deploy/INCIDENT.md, point 4.
+#
+# Le nom du projet n'est pas écrit ici, sinon le second remplacerait le premier.
+# À la main, toujours le préciser : `docker compose -p zapzap-deployer -f …`.
+
+services:
+  deployer:
+    image: docker:cli
+    restart: 'no'
+    working_dir: /opt/zapzap
+    environment:
+      ACTION: ${ACTION:-}
+      FICHIER: ${FICHIER:-}
+      BRANCH: ${BRANCH:-claude/zapzap-card-game-rikiki-qs9gn5}
+    volumes:
+      # La socket vaut un accès root à la machine : rien d'autre que ce dépôt ne
+      # doit tourner ici.
+      - /var/run/docker.sock:/var/run/docker.sock
+      - /opt/zapzap:/opt/zapzap
+      # Hors du volume de données : ces copies survivent à sa perte.
+      - /var/backups/zapzap:/var/backups/zapzap
+    entrypoint: ['sh', '-ec']
+    # scripts/deploy.mjs lit la dernière ligne ; la date la distingue de celle du
+    # passage précédent. Les délais : un miroir qui se tait figerait le déployeur
+    # sans un mot. L'image fournit déjà git et compose.
+    command:
+      - |
+        trap '[ $$? = 0 ] || echo "ZAPZAP_DEPLOY_ECHEC $$(date -u +%FT%TZ)"' EXIT
+        timeout 120 apk add --no-cache bash
+        git config --global safe.directory /opt/zapzap
+        timeout 120 git fetch origin "$$BRANCH"
+        git reset --hard "origin/$$BRANCH"
+        bash deploy/deployer.sh
+        echo "ZAPZAP_DEPLOY_OK $$(date -u +%FT%TZ)"

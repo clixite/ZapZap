@@ -3,7 +3,11 @@
 node_modules
 **/node_modules
 **/dist
-.git
+# Rien de l'historique, sauf de quoi lire l'empreinte du commit construit.
+.git/*
+!.git/HEAD
+!.git/packed-refs
+!.git/refs/heads
 .github
 data
 *.db

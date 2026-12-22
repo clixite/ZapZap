@@ -9,7 +9,9 @@ import { newUserId, renewedToken, signToken, verifyToken } from './auth/tokens';
 import type { Db } from './db/db';
 import { hashFromName, jpegFromDataUrl } from './db/photos';
 import { UsersRepo } from './db/users.repo';
+import { healthRoutes } from './health';
 import { inviteRoutes, type InvitePort } from './invitePreview';
+import { countHttp } from './metrics';
 import { profileSchema } from './profile';
 import type { PushService } from './push/push';
 import { GuestQuota, RateLimiter } from './rateLimit';
@@ -83,6 +85,7 @@ export function createApp(
    * une quarantaine — sur un premier lancement en 4G, c'est une seconde et
    * demie rendue au joueur pour une ligne de code.
    */
+  app.use(countHttp);
   app.use(compression());
   app.use(express.json({ limit: '256kb' }));
   app.disable('x-powered-by');
@@ -97,9 +100,7 @@ export function createApp(
     next();
   });
 
-  app.get('/api/health', (_req, res) => {
-    res.json({ ok: true });
-  });
+  app.use('/api', healthRoutes(db));
 
   /**
    * Un compte en cinq secondes.
