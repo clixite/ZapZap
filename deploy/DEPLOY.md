@@ -7,27 +7,28 @@ fichier de routeur ajouté à la configuration du proxy.
 
 Quelque chose est cassé maintenant ? → [INCIDENT.md](INCIDENT.md)
 
-## Avant le prochain déploiement, une fois
+## Le prochain déploiement, une fois
 
-La chaîne change : l'image, son démarrage et ses limites. Sur le VPS, en root,
-avant d'appuyer sur le bouton :
+La chaîne change : l'image, son démarrage, ses limites, et le déployeur. Rien ici
+ne demande d'accès à la machine.
 
-```bash
-cd /opt/zapzap && git pull
+1. **Gardez une copie** de la définition actuelle du projet `zapzap-deployer`,
+   lue par l'API. Et, hors du serveur, le `JWT_SECRET` de production.
+2. **Poussez la branche** avec `deploy/deployer.sh` dedans, puis attendez que
+   `npm run deploy -- --check` dise oui. Le déployeur cherche ce fichier sur la
+   branche : l'installer avant de pousser le ferait échouer, sans rien toucher.
+3. **Remplacez le contenu du projet `zapzap-deployer`** par
+   [`deployer.yml`](deployer.yml). Le créer le lance : **c'est le déploiement**.
+4. **Lisez son journal.** Il doit montrer, dans l'ordre : `Volume :
+   deploy_zapzap-data`, un nombre de comptes plausible, `intégrité vérifiée`,
+   `Mise en service`, `En service : …`, `ZAPZAP_DEPLOY_OK`. Un nombre de comptes
+   qui surprend se prend au sérieux avant d'aller plus loin.
+5. **Vérifiez** : `/api/health` donne le bon commit et `"concerns":[]`, puis
+   `node scripts/smoke-prod.mjs`.
 
-# 1. Le vrai volume de la production. Notez-le.
-docker container inspect zapzap --format '{{range .Mounts}}{{.Name}} → {{.Destination}}{{end}}'
-
-# 2. Une sauvegarde vérifiée, hors du conteneur. Marche avec la version en place.
-bash deploy/backup.sh
-
-# 3. Un second nom pour l'image en service : sans lui, la prochaine construction
-#    lui prend le sien, et il n'y a plus rien vers quoi revenir.
-docker tag "$(docker container inspect zapzap --format '{{.Image}}')" zapzap:avant-exploitation
-```
-
-Mettez aussi en lieu sûr, **hors du serveur**, le `JWT_SECRET` de
-`/opt/zapzap/.env`.
+L'ancien déployeur mènerait au même résultat, mais sans filet : il annonce
+`ZAPZAP_DEPLOY_OK` même quand la nouvelle version redémarre en boucle, et ne garde
+rien vers quoi revenir.
 
 ## Pousser une nouvelle version
 
@@ -43,9 +44,10 @@ BASE_URL=https://zapzap.clixite-prod.cloud node scripts/smoke-prod.mjs   # 4. es
 
 `npm run deploy` **refuse un commit dont un contrôle GitHub est rouge, en cours
 ou absent**. Pour réparer dans l'urgence malgré tout : `npm run deploy --
---ignore-ci`. Il presse ensuite un bouton posé sur le VPS, le déployeur (voir
-plus bas), attend la nouvelle version, puis vérifie que la base répond, qu'elle
-n'est pas neuve, et que le commit servi est bien celui demandé.
+--ignore-ci`. Il relance ensuite le déployeur du VPS (voir plus bas), attend la
+nouvelle version, puis vérifie que la base répond, qu'elle n'est pas neuve, et que
+le commit servi est bien celui demandé. Derrière un proxy, ajoutez
+`NODE_USE_ENV_PROXY=1` : sans lui, Node ignore `HTTPS_PROXY`.
 
 **Depuis le VPS**, si l'on y est déjà connecté :
 
@@ -53,9 +55,10 @@ n'est pas neuve, et que le commit servi est bien celui demandé.
 cd /opt/zapzap && git pull && bash deploy/install.sh
 ```
 
-Cette voie en fait plus que l'autre : elle s'arrête si la mise à jour devait
-monter un autre volume que celui des joueurs, garde l'image en place sous un
-second nom, et sauvegarde la base avant de commencer.
+Les deux voies s'arrêtent si la mise à jour devait monter un autre volume que
+celui des joueurs ou changer leur secret, sauvegardent la base, et gardent
+l'image en place sous un second nom. Seul le déployeur remet de lui-même
+l'ancienne version quand la nouvelle ne démarre pas.
 
 **Ce que le déploiement préserve** : le `.env`, donc les comptes des joueurs, et
 le volume de données. La seule interruption est la bascule du conteneur,
@@ -147,6 +150,12 @@ dernières puis une par semaine pendant quatre semaines. Un compte supprimé y
 subsiste donc cinq semaines environ : à écrire dans la politique de
 confidentialité. Cela protège d'une erreur ou d'un fichier abîmé, **pas de la
 perte du disque**.
+
+**Avant chaque nouvelle version aussi.** La première fois qu'une version ouvre la
+base, le serveur en fait une copie, `sauvegardes/avant-mise-a-jour-<date>.db`,
+avant de transformer quoi que ce soit, quel que soit l'outil qui l'a déployé. Les
+trois dernières sont gardées. S'il n'y arrive pas, faute de place par exemple, il
+refuse de démarrer et la base reste intacte : c'est `upgrade.backup_failed`.
 
 **À la demande, sans arrêter le jeu :**
 
@@ -261,23 +270,22 @@ et un second nom de service. `CONTAINER_NAME=zapzap-preprod bash
 deploy/backup.sh` et `restore.sh` s'y appliquent aussi : c'est l'endroit où
 s'entraîner à restaurer.
 
-## Le déployeur, à verser au dépôt
+## Le déployeur
 
-`npm run deploy` relance un projet Compose nommé `zapzap-deployer`, installé à la
-main sur le VPS et **absent de ce dépôt**. On en sait ceci : il tire la branche,
-reconstruit l'image, relance le service et s'éteint. Tant que sa définition n'est
-pas ici, personne ne peut la relire ni la refaire si la machine est perdue. Pour
-la récupérer :
+Un projet Compose du VPS, `zapzap-deployer`, à usage unique : `npm run deploy` le
+relance, il travaille et s'éteint. Sa définition est [`deployer.yml`](deployer.yml),
+réduite à une amorce ; son travail est dans [`deployer.sh`](deployer.sh), pris sur
+la branche déployée. Corriger le second suffit donc à le changer ; toucher au
+premier demande de le réinstaller.
 
-```bash
-docker ps -a --filter label=com.docker.compose.project=zapzap-deployer
-docker inspect <conteneur> --format '{{json .Config.Cmd}} {{json .Config.Entrypoint}} {{json .Mounts}} {{json .Config.Labels}}'
-```
+Dans l'ordre : même volume et même secret que le conteneur en place, sinon arrêt ;
+base présente, sinon arrêt ; sauvegarde vérifiée dans `/var/backups/zapzap`, sinon
+arrêt ; image en service étiquetée `zapzap:avant-<date>` (trois gardées) ;
+construction ; bascule. Si la nouvelle version redémarre en boucle ou ne répond
+pas en une minute et demie, l'ancienne revient.
 
-Puis la recopier dans `deploy/deployer/`, **sans ses secrets**, et vérifier trois
-choses : la branche tirée est celle que contrôle `scripts/deploy.mjs`
-(`DEPLOY_BRANCH`), il utilise bien ce `docker-compose.yml`, et il ne lance pas de
-`docker image prune`, qui effacerait les versions vers lesquelles revenir.
+Il a la main sur Docker, donc sur toute la machine : rien d'autre que ce dépôt ne
+doit y tourner. Il ne nomme que ce qui est à ZapZap, et ne fait aucun `prune`.
 
 La suite logique est de construire l'image une fois dans la CI, étiquetée par son
 commit, et de ne plus faire que la tirer ici.
