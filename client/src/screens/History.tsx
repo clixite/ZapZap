@@ -34,7 +34,7 @@ export function History() {
     const token = storedToken();
     if (token) {
       void fetchMe(token).then((me) => {
-        if (alive && me) setStats(me.stats);
+        if (alive && me.kind === 'known') setStats(me.stats);
       });
     }
     return () => {

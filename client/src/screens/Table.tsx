@@ -340,7 +340,9 @@ export function Table() {
               }}
               onQuit={async () => {
                 setShowMenu(false);
-                await send('room:forfeit');
+                // Un départ définitif ne se suppose pas : sans l'accord du
+                // serveur, on reste à table et le bandeau dit pourquoi.
+                if (!(await send('room:forfeit'))) return;
                 setError(null);
                 navigate('/');
               }}

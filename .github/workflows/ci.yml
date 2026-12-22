@@ -10,15 +10,26 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
+# Lire le code, rien d'autre : une dépendance piégée qui s'exécuterait ici ne
+# doit pouvoir ni pousser, ni publier.
+permissions:
+  contents: read
+
+# Les actions sont épinglées par empreinte. Une étiquette comme « v7 » se déplace,
+# et avec elle le code qu'on exécute ; une empreinte, non. Dependabot propose les
+# montées de version et tient le commentaire à jour.
 jobs:
   tests:
     name: Types, tests unitaires et intégration
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          node-version: 22
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
           cache: npm
 
       - name: Installer les dépendances
@@ -27,21 +38,43 @@ jobs:
       - name: Vérifier les types
         run: npm run typecheck
 
+      - name: Relire le code (promesses oubliées, effets, accessibilité)
+        run: npm run lint
+
       - name: Tests (cartes, combinaisons, moteur, robots, sockets, géométrie)
         run: npx vitest run
 
       - name: Compiler le client et le serveur
         run: npm run build
 
+  # À part, et sans que rien n'en dépende : un avis publié cette nuit doit se
+  # voir, pas empêcher de savoir si le code de ce matin marche.
+  dependances:
+    name: Failles connues en production
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+      # npm audit --omit=dev --audit-level=high, plus les exceptions datées.
+      - run: npm run audit:prod
+
   bots:
     name: Banc d'essai des robots
     runs-on: ubuntu-latest
     needs: tests
+    timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          node-version: 22
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
           cache: npm
       - run: npm ci
       # Vérifie qu'aucune manche ne se fige, que les annonces gardent leur part
@@ -52,33 +85,56 @@ jobs:
     name: Une partie dans un vrai navigateur
     runs-on: ubuntu-latest
     needs: tests
+    timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          node-version: 22
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
           cache: npm
       - run: npm ci
+      # Pose le Chromium complet et sa version allégée. C'est le complet qu'il
+      # faut : l'allégée refuse toujours les notifications.
       - run: npx playwright install --with-deps chromium
       - run: npm run build -w client
       - name: Démarrer le serveur
+        # BOT_DELAY_MS : le rythme réel. À 30 ms, une pose ne restait que
+        # soixante millisecondes sur la défausse, et l'histoire qui vient la lire
+        # sept dixièmes plus tard ne pouvait pas passer.
         run: |
-          PORT=3111 DB_PATH=:memory: JWT_SECRET=ci-secret BOT_DELAY_MS=30 \
-            npx tsx server/src/index.ts &
+          mkdir -p /tmp/journaux
+          PORT=3111 DB_PATH=:memory: JWT_SECRET=ci-secret BOT_DELAY_MS=800 \
+            npx tsx server/src/index.ts > /tmp/journaux/serveur.log 2>&1 &
           for i in $(seq 1 30); do
             curl -fsS http://localhost:3111/api/health >/dev/null 2>&1 && break
             sleep 1
           done
           curl -fsS http://localhost:3111/api/health
       - name: Partie de bout en bout
+        # Le délai de l'étape est plus court que celui du job : dépassé, il
+        # compte comme un échec, et les journaux ci-dessous sont conservés.
+        timeout-minutes: 15
+        # `bash` nommé explicitement active « pipefail » : sans lui, `tee`
+        # réussirait à la place des tests.
+        shell: bash
         env:
           BASE_URL: http://localhost:3111
           SHOTS_DIR: /tmp/shots
-        run: node scripts/e2e.mjs
-      - name: Conserver les captures en cas d'échec
+          # La partie jouée jusqu'au bout, revanche comprise : le critère de
+          # succès du produit. Dix minutes au pire, elle s'arrête d'elle-même.
+          FULL_GAME: '1'
+        run: node scripts/e2e.mjs 2>&1 | tee /tmp/journaux/e2e.log
+      - name: Montrer la fin du journal du serveur en cas d'échec
         if: failure()
-        uses: actions/upload-artifact@v4
+        run: tail -n 200 /tmp/journaux/serveur.log
+      - name: Conserver les captures et les journaux en cas d'échec
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: captures
-          path: /tmp/shots
+          name: captures-et-journaux
+          path: |
+            /tmp/shots
+            /tmp/journaux
           retention-days: 7

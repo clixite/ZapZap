@@ -1,25 +1,34 @@
 import { existsSync } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
+import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import compression from 'compression';
 import express, { type Express, type Request } from 'express';
 import { z } from 'zod';
-import type { ActiveGame } from '@zapzap/shared';
-import { newUserId, signToken, verifyToken } from './auth/tokens';
+import type { ActiveGame, PublicUser } from '@zapzap/shared';
+import { newUserId, renewedToken, signToken, verifyToken } from './auth/tokens';
 import type { Db } from './db/db';
+import { hashFromName, jpegFromDataUrl } from './db/photos';
 import { UsersRepo } from './db/users.repo';
+import { profileSchema } from './profile';
 import type { PushService } from './push/push';
-import { RateLimiter } from './rateLimit';
+import { GuestQuota, RateLimiter } from './rateLimit';
+import { securityHeaders } from './security';
+import { serveClient } from './staticFiles';
 
-/** Ce que l'API attend du gestionnaire de tables — juste la liste par joueur. */
+/** Ce que l'API attend du gestionnaire de tables. */
 export interface RoomsPort {
   gamesOf(userId: string): ActiveGame[];
+  profileChanged(user: Pick<PublicUser, 'id' | 'pseudo' | 'avatar' | 'photo'>): void;
+}
+
+function bearerToken(req: Request): string {
+  const header = req.header('authorization') ?? '';
+  return header.startsWith('Bearer ') ? header.slice(7) : '';
 }
 
 /** L'identité portée par l'en-tête Authorization, ou null. */
 function bearerUserId(req: Request): string | null {
-  const header = req.header('authorization') ?? '';
-  const token = header.startsWith('Bearer ') ? header.slice(7) : '';
+  const token = bearerToken(req);
   return token ? verifyToken(token) : null;
 }
 
@@ -31,23 +40,13 @@ const subscriptionSchema = z.object({
   locale: z.string().max(8).optional(),
 });
 
-const guestSchema = z.object({
-  pseudo: z.string().trim().min(1).max(20),
-  avatar: z.string().trim().min(1).max(8),
-});
-
 /**
- * Création de comptes : 30 d'un coup, puis un toutes les vingt secondes.
+ * Changements de profil : vingt d'un coup, puis un toutes les trois secondes.
  *
- * Chaque compte est une ligne en base pour toujours : sans plafond, une boucle
- * `curl` remplit le disque. Mais la limite est par **adresse IP**, et une
- * adresse IP n'est pas une personne : derrière la box d'un café, d'une école ou
- * d'une famille, tout le monde partage la même. Dix d'un coup — la valeur
- * précédente — refusait le compte au onzième joueur d'une soirée, avec pour
- * seul recours d'attendre une minute sans savoir pourquoi. Trente laisse passer
- * une tablée entière et arrête toujours net une boucle automatisée.
+ * Chacun est rediffusé à toutes les tables du joueur. Personne n'essaie vingt
+ * photos d'affilée ; une boucle, si, et c'est la tablée qui la recevrait.
  */
-const guestLimiter = new RateLimiter(30, 1 / 20);
+const profileLimiter = new RateLimiter(20, 1 / 3);
 
 /**
  * L'API.
@@ -68,6 +67,10 @@ export function createApp(
 ): Express {
   const app = express();
   const users = new UsersRepo(db);
+  const guestQuota = new GuestQuota();
+  const quotaJournal = new RateLimiter(1, 1 / 60);
+
+  app.use(securityHeaders());
 
   /*
    * Compression : le bundle, les traductions, les polices, l'API.
@@ -84,6 +87,13 @@ export function createApp(
   // réglage, tout le monde partagerait l'IP du proxy — et son seau de jetons.
   app.set('trust proxy', 1);
 
+  // Des réponses propres à un joueur et à un instant : rien à conserver. Une
+  // route qui sert autre chose — une image — pose son propre en-tête après.
+  app.use('/api', (_req, res, next) => {
+    res.setHeader('Cache-Control', 'no-store');
+    next();
+  });
+
   app.get('/api/health', (_req, res) => {
     res.json({ ok: true });
   });
@@ -96,13 +106,19 @@ export function createApp(
    * premier coup.
    */
   app.post('/api/guest', (req, res) => {
-    if (!guestLimiter.allow(req.ip ?? 'unknown')) {
-      res.status(429).json({ error: 'RATE_LIMITED' });
-      return;
-    }
-    const parsed = guestSchema.safeParse(req.body);
+    // La demande d'abord : un pseudo refusé ne crée rien, il ne coûte rien.
+    const parsed = profileSchema.safeParse(req.body);
     if (!parsed.success) {
       res.status(400).json({ error: 'INVALID_PAYLOAD' });
+      return;
+    }
+    const blockedBy = guestQuota.blockedBy(req.ip);
+    if (blockedBy) {
+      // Le plafond commun ne se touche pas en temps normal : que cela se voie.
+      if (blockedBy === 'plafond' && quotaJournal.allow('plafond')) {
+        console.error('[comptes] plafond de création atteint, toutes adresses confondues');
+      }
+      res.status(429).json({ error: 'RATE_LIMITED' });
       return;
     }
     const id = newUserId();
@@ -128,8 +144,14 @@ export function createApp(
 
   app.post('/api/push/subscribe', (req, res) => {
     const userId = bearerUserId(req);
-    if (!userId || !push) {
-      res.status(userId ? 503 : 401).json({ error: userId ? 'PUSH_UNAVAILABLE' : 'INVALID_TOKEN' });
+    // Le compte, pas seulement le jeton : un jeton survit au compte supprimé, et
+    // l'abonnement d'un compte absent ferait échouer l'écriture.
+    if (!userId || !users.get(userId)) {
+      res.status(401).json({ error: 'INVALID_TOKEN' });
+      return;
+    }
+    if (!push) {
+      res.status(503).json({ error: 'PUSH_UNAVAILABLE' });
       return;
     }
     const parsed = subscriptionSchema.safeParse(req.body);
@@ -137,7 +159,10 @@ export function createApp(
       res.status(400).json({ error: 'INVALID_PAYLOAD' });
       return;
     }
-    push.subscribe(userId, parsed.data.subscription, parsed.data.locale ?? 'fr');
+    if (!push.subscribe(userId, parsed.data.subscription, parsed.data.locale ?? 'fr')) {
+      res.status(400).json({ error: 'INVALID_PAYLOAD' });
+      return;
+    }
     res.json({ ok: true });
   });
 
@@ -152,11 +177,22 @@ export function createApp(
       res.status(400).json({ error: 'INVALID_PAYLOAD' });
       return;
     }
-    push.unsubscribe(endpoint);
+    push.unsubscribe(userId, endpoint);
     res.json({ ok: true });
   });
 
-  /** Qui suis-je — avec les statistiques, pour l'écran d'historique. */
+  /**
+   * Qui suis-je — avec les statistiques, pour l'écran d'historique.
+   *
+   * Ce 401 est le seul signal qui fait oublier son jeton à un appareil : il ne
+   * doit sortir d'ici que pour un verdict, jamais pour une panne. Il couvre
+   * aussi le jeton valide dont le compte n'existe plus — supprimé depuis un
+   * autre appareil. C'est voulu : sans lui, cet appareil attendrait sans fin un
+   * compte qui ne reviendra pas, au lieu de pouvoir en créer un autre.
+   *
+   * C'est aussi ici que le jeton se prolonge : l'application passe par cette
+   * route à chaque ouverture. Un ancien client ignore simplement le champ.
+   */
   app.get('/api/me', (req, res) => {
     const userId = bearerUserId(req);
     const user = userId ? users.get(userId) : null;
@@ -164,7 +200,9 @@ export function createApp(
       res.status(401).json({ error: 'INVALID_TOKEN' });
       return;
     }
-    res.json({ user, stats: users.getStats(userId) });
+    const token = renewedToken(bearerToken(req));
+    if (token) res.set('cache-control', 'no-store');
+    res.json({ user, stats: users.getStats(userId), ...(token ? { token } : {}) });
   });
 
   /**
@@ -216,20 +254,27 @@ export function createApp(
       res.status(401).json({ error: 'INVALID_TOKEN' });
       return;
     }
-    const parsed = guestSchema.safeParse(req.body);
+    if (!profileLimiter.allow(userId)) {
+      res.status(429).json({ error: 'RATE_LIMITED' });
+      return;
+    }
+    const parsed = profileSchema.safeParse(req.body);
     if (!parsed.success) {
       res.status(400).json({ error: 'INVALID_PAYLOAD' });
       return;
     }
     users.updateProfile(userId, parsed.data.pseudo, parsed.data.avatar);
-    res.json({ user: users.get(userId) });
+    const user = users.get(userId)!;
+    getRooms()?.profileChanged(user);
+    res.json({ user });
   });
 
   /**
-   * Photo de profil : un JPEG en data URL, réduit côté client (96–192 px).
+   * Photo de profil : un JPEG en data URL, réduit côté client à 96 px.
    *
-   * La borne est stricte parce que la photo repart dans chaque vue de partie
-   * diffusée à toute la table : une image lourde ralentirait chaque coup.
+   * Seule son adresse repart dans les vues. Les tables du joueur sont prévenues
+   * aussitôt : l'ancienne adresse cesse de répondre, et une table qui la
+   * garderait afficherait un trou à la place du visage.
    */
   app.put('/api/me/photo', (req, res) => {
     const userId = bearerUserId(req);
@@ -237,13 +282,40 @@ export function createApp(
       res.status(401).json({ error: 'INVALID_TOKEN' });
       return;
     }
+    if (!profileLimiter.allow(userId)) {
+      res.status(429).json({ error: 'RATE_LIMITED' });
+      return;
+    }
     const photo = (req.body as { photo?: unknown } | undefined)?.photo;
-    if (photo !== null && (typeof photo !== 'string' || !photo.startsWith('data:image/jpeg;base64,') || photo.length > 64_000)) {
+    const jpeg = jpegFromDataUrl(photo);
+    if (photo !== null && !jpeg) {
       res.status(400).json({ error: 'INVALID_PAYLOAD' });
       return;
     }
-    users.updatePhoto(userId, photo);
-    res.json({ user: users.get(userId) });
+    users.updatePhoto(userId, jpeg);
+    const user = users.get(userId)!;
+    getRooms()?.profileChanged(user);
+    res.json({ user });
+  });
+
+  /**
+   * L'image elle-même. Sans jeton : c'est un `<img>` qui la demande.
+   *
+   * Immuable parce que l'adresse est l'empreinte du contenu, et `private` pour
+   * qu'aucun cache partagé ne la garde : une photo retirée doit cesser d'être
+   * servie, et nous ne pourrions pas la lui faire oublier.
+   */
+  app.get('/api/photo/:name', (req, res) => {
+    const hash = hashFromName(req.params.name);
+    const jpeg = hash && users.getPhoto(hash);
+    if (!jpeg) {
+      res.status(404).set('Cache-Control', 'no-store').json({ error: 'NOT_FOUND' });
+      return;
+    }
+    res
+      .set({ 'Cache-Control': 'private, max-age=31536000, immutable', 'X-Content-Type-Options': 'nosniff' })
+      .type('jpg')
+      .send(jpeg);
   });
 
   /**
@@ -252,11 +324,13 @@ export function createApp(
    */
   app.delete('/api/me', (req, res) => {
     const userId = bearerUserId(req);
-    if (!userId || !users.get(userId)) {
+    const user = userId ? users.get(userId) : null;
+    if (!user) {
       res.status(401).json({ error: 'INVALID_TOKEN' });
       return;
     }
-    users.deleteAccount(userId);
+    users.deleteAccount(user.id);
+    getRooms()?.profileChanged({ ...user, photo: null });
     res.json({ ok: true });
   });
 
@@ -268,12 +342,7 @@ export function createApp(
    * Une pièce de moins à déployer.
    */
   const clientDist = resolve(dirname(fileURLToPath(import.meta.url)), '../../client/dist');
-  if (existsSync(clientDist)) {
-    app.use(express.static(clientDist));
-    app.get(/^(?!\/api|\/socket\.io).*/, (_req, res) => {
-      res.sendFile(join(clientDist, 'index.html'));
-    });
-  }
+  if (existsSync(clientDist)) serveClient(app, clientDist);
 
   return app;
 }

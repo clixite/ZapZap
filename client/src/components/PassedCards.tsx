@@ -45,22 +45,29 @@ export function PassedCards({ view, onClose }: { view: GameView; onClose: () => 
   const t = useT();
   const panel = useModal<HTMLDivElement>(onClose);
   /*
-   * Le journal se demande à l'ouverture, il ne suit plus la vue.
+   * Le journal se demande tant que le panneau est ouvert, il ne voyage pas
+   * avec la vue.
    *
    * Cumulatif et renvoyé à chaque coup à chaque joueur, il représentait à lui
    * seul près des trois quarts du trafic d'une partie — pour un écran que
-   * personne n'ouvre plus d'une fois ou deux par manche.
+   * personne n'ouvre plus d'une fois ou deux par manche. La vue dit en revanche
+   * quand il s'est allongé : `moment` change à chaque pose, chaque pioche et
+   * chaque fin de manche. Un compte qui ne suivrait pas les coups des autres
+   * serait faux sans le dire.
    */
   const [log, setLog] = useState<RoundEvent[] | null>(null);
+  const { phase, round } = view;
+  const moment = `${phase}:${round?.roundIndex}:${round?.turnsPlayed}:${round?.turnStep}`;
   useEffect(() => {
     let alive = true;
     void request<{ log: RoundEvent[] }>('game:log').then((ack) => {
-      if (alive) setLog(ack.ok ? ack.log : []);
+      // Une demande perdue garde ce qu'on savait, plutôt que de tout effacer.
+      if (alive) setLog((known) => (ack.ok ? ack.log : (known ?? [])));
     });
     return () => {
       alive = false;
     };
-  }, []);
+  }, [moment]);
 
   const memory = useMemo(() => readRoundMemory(log ?? []), [log]);
   const counts = useMemo(() => deadByRank(memory.dead), [memory]);

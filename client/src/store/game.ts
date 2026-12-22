@@ -1,8 +1,9 @@
 import { useEffect } from 'react';
 import { create } from 'zustand';
-import type { CardId, GameView, TransientEvent } from '@zapzap/shared';
+import type { CardId, ErrorCode, GameView, RoomClosedCode, TransientEvent } from '@zapzap/shared';
 import { vibrate } from '../haptics';
-import { getSocket, request } from '../socket';
+import { errorText, roomClosedText } from '../i18n/errors';
+import { dropConnection, getSocket, request } from '../socket';
 import { applyPending, type Pending } from './optimistic';
 import { useSession } from './session';
 
@@ -11,7 +12,7 @@ interface GameStore {
   serverView: GameView | null;
   /** Le coup parti mais pas encore confirmé. */
   pending: Pending;
-  /** Dernier message d'erreur à montrer au joueur, effacé dès qu'il agit. */
+  /** Dernière erreur à montrer au joueur, dans sa langue, effacée dès qu'il agit. */
   error: string | null;
   /** Un coup est parti, on attend la réponse : sert à figer les boutons. */
   busy: boolean;
@@ -46,6 +47,88 @@ interface GameStore {
   /** Un coup de jeu, montré immédiatement puis confirmé (ou repris) par le serveur. */
   play: (event: Parameters<typeof request>[0], payload: unknown, pending: Pending) => Promise<boolean>;
   clear: () => void;
+}
+
+/**
+ * La vue d'après montre-t-elle l'effet de la demande ?
+ *
+ * Pour un coup, il suffit que le tour ait bougé : c'était le nôtre, nul autre ne
+ * pouvait le faire avancer. Le départ et la pause se demandent à tout moment ;
+ * là, seul notre propre siège répond.
+ */
+function tookEffect(event: string, before: GameView, after: GameView | null): boolean {
+  if (!after) return false;
+  const seat = (view: GameView) => view.players.find((p) => p.id === view.you);
+  if (event === 'room:forfeit') return seat(after)?.eliminated ?? true;
+  if (event === 'game:away') return seat(after)?.away !== seat(before)?.away;
+  const moment = ({ phase, roundIndex, round }: GameView) =>
+    [phase, roundIndex, round?.turnsPlayed, round?.currentSeat, round?.turnStep].join();
+  return moment(after) !== moment(before);
+}
+
+/** Ce que le serveur répond à « me revoilà » quand la table n'existe plus pour nous. */
+const GONE: ReadonlySet<ErrorCode> = new Set(['ROOM_NOT_FOUND', 'GAME_ALREADY_STARTED']);
+
+interface Failure {
+  code: ErrorCode;
+  /** La table n'est plus là, ou plus pour nous : inutile d'y rester. */
+  gone: boolean;
+}
+
+/**
+ * Demander, et savoir.
+ *
+ * Un silence du serveur ne dit pas si le coup est passé : la demande a pu
+ * arriver et sa réponse se perdre. Annoncer un échec ferait rejouer un coup
+ * déjà joué. On redemande donc la table : sur une même connexion tout arrive
+ * dans l'ordre, et cette réponse-là prouve que la demande d'avant a été traitée
+ * ou ne le sera plus. La partie a bougé : rien à signaler, la vue le montre.
+ *
+ * Muet encore, le lien est mort : on le referme, et la reconnexion ramène la vue.
+ *
+ * Rend l'échec, ou `null`.
+ */
+async function ask(
+  view: () => GameView | null,
+  event: Parameters<typeof request>[0],
+  payload: unknown,
+): Promise<Failure | null> {
+  const before = view();
+  const ack = await request(event, payload);
+  if (ack.ok) return null;
+  const { code } = ack.error;
+  const refused = { code, gone: event === 'room:join' && GONE.has(code) };
+  // Redemander la table d'un salon qu'on quitte nous y rassoirait.
+  const inGame = event.startsWith('game:') || event === 'room:forfeit';
+  // `NOT_IN_ROOM` mérite la même question : le serveur a redémarré et ne sait
+  // plus quelle table on regarde, ou bien elle a disparu.
+  if (!(code === 'TIMEOUT' || code === 'NOT_IN_ROOM') || !inGame || !before) return refused;
+
+  const resync = await request('room:join', { code: before.code }, 4_000);
+  if (resync.ok) return tookEffect(event, before, view()) ? null : refused;
+  if (resync.error.code !== 'TIMEOUT') return { code: resync.error.code, gone: GONE.has(resync.error.code) };
+  dropConnection();
+  return { code: 'OFFLINE', gone: false };
+}
+
+/**
+ * Ce que l'échec change à l'écran.
+ *
+ * Une table disparue ne se garde pas : « À vous », la main et le compte à
+ * rebours y restaient affichés, et plus rien ne répondait. L'écran voit
+ * `denied` et ramène à l'accueil, qui dit pourquoi. Seule exception, une partie
+ * finie : le serveur l'efface vite, et ses scores ne changeront plus.
+ */
+function afterFailure({ serverView, wantedCode }: GameStore, { code, gone }: Failure): Partial<GameStore> {
+  if (!gone) return { error: errorText(code) };
+  if (serverView?.phase === 'game-over') return { pending: null, wantedCode: null };
+  return {
+    serverView: null,
+    pending: null,
+    error: errorText(code),
+    wantedCode: null,
+    denied: wantedCode ?? serverView?.code ?? null,
+  };
 }
 
 /**
@@ -106,11 +189,11 @@ export const useGame = create<GameStore>((set, get) => ({
        */
       if (event.type === 'rematch') void get().join(event.code);
     };
-    const onClosed = ({ reason }: { reason: string }) =>
+    const onClosed = ({ code }: { code?: RoomClosedCode }) =>
       set({
         serverView: null,
         pending: null,
-        error: reason,
+        error: roomClosedText(code),
         wantedCode: null,
         denied: get().serverView?.code ?? get().wantedCode ?? null,
       });
@@ -156,13 +239,17 @@ export const useGame = create<GameStore>((set, get) => ({
 
   send: async (event, payload) => {
     set({ busy: true, error: null });
-    const ack = await request(event, payload);
+    // On quitte la table qu'on a sous les yeux, et on la nomme : le serveur qui
+    // redémarre ne sait plus laquelle on regardait, et l'on peut en avoir cinq.
+    const leaving = event === 'room:leave' || event === 'room:forfeit';
+    const code = get().serverView?.code;
+    const failure = await ask(() => get().serverView, event, payload ?? (leaving && code ? { code } : undefined));
     set({ busy: false });
-    if (!ack.ok) {
+    if (failure) {
       // Un refus se sent : le bandeau est en bas de l'écran, sous le pouce, et
       // le joueur qui regarde sa main ne le voyait pas passer.
       vibrate('failure');
-      set({ error: ack.error.message });
+      set(afterFailure(get(), failure));
       return false;
     }
     return true;
@@ -171,14 +258,14 @@ export const useGame = create<GameStore>((set, get) => ({
   play: async (event, payload, pending) => {
     // On montre d'abord, on demande ensuite : le geste doit répondre au doigt.
     set({ pending, error: null, busy: true });
-    const ack = await request(event, payload);
+    const failure = await ask(() => get().serverView, event, payload);
     set({ busy: false });
-    if (!ack.ok) {
+    if (failure) {
       // Refusé : on remet la vue du serveur telle quelle et on dit pourquoi.
       // Le cas est rare — le coup venait de la liste des coups légaux — mais il
       // existe : minuteur expiré, tour passé entre-temps.
       vibrate('failure');
-      set({ pending: null, error: ack.error.message });
+      set({ pending: null, ...afterFailure(get(), failure) });
       return false;
     }
     // On ne vide pas `pending` ici : la vue serveur qui suit s'en charge, et
@@ -189,6 +276,17 @@ export const useGame = create<GameStore>((set, get) => ({
   clear: () =>
     set({ serverView: null, pending: null, error: null, lastEvent: null, wantedCode: null, denied: null }),
 }));
+
+/*
+ * Une partie appartient à celui qui la regardait.
+ *
+ * Changer de compte sans rien effacer laissait à l'écran la vue de l'ancien —
+ * sa main, son siège — et l'écran, voyant la bonne table déjà affichée, ne
+ * demandait jamais à s'y asseoir sous le nouveau nom.
+ */
+useSession.subscribe((now, before) => {
+  if (before.user && now.user?.id !== before.user.id) useGame.getState().clear();
+});
 
 /**
  * Brancher l'écoute de la partie — et la rebrancher quand la connexion arrive.

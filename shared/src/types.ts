@@ -48,7 +48,7 @@ export interface PublicUser {
   id: string;
   pseudo: string;
   avatar: string;
-  /** Photo de profil en JPEG data URL (96×96) ; `null` pour un avatar dessiné. */
+  /** Adresse de la photo de profil (JPEG 96×96) ; `null` pour un avatar dessiné. */
   photo: string | null;
   email: string | null;
   isGuest: boolean;
@@ -106,8 +106,8 @@ export interface Player {
  * Compter les cartes qui sont passées est une compétence centrale du jeu (§9.3
  * des règles) : l'information ne peut donc pas être reconstruite après coup ou
  * approximée côté client. Le journal est la source unique — il alimente le
- * panneau « cartes déjà passées », il sert de mémoire aux robots, et il permet
- * de rejouer une manche à l'identique.
+ * panneau « cartes déjà passées », et il permet de rejouer une manche à
+ * l'identique. Les robots, eux, ne le lisent pas.
  *
  * Il ne contient **que** de l'information publique. Une pioche à l'aveugle y
  * figure comme un événement sans carte : tout le monde sait que le joueur a
