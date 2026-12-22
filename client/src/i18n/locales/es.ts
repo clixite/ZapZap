@@ -501,6 +501,7 @@ export const es: Messages = {
     RATE_LIMITED: '¡Con calma! Inténtalo dentro de un momento.',
     INVALID_TOKEN: 'Sesión caducada, recarga la página.',
     INVALID_PAYLOAD: 'Petición no válida.',
+    INTERNAL: 'Ha fallado algo por nuestra parte. Inténtalo de nuevo.',
     OFFLINE: 'Sin conexión con el servidor.',
     TIMEOUT: 'El servidor no responde.',
     TOO_MANY_ACCOUNTS: 'Se acaban de crear muchas cuentas desde tu conexión. Inténtalo dentro de un minuto.',

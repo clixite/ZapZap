@@ -497,6 +497,7 @@ export const ro: Messages = {
     RATE_LIMITED: 'Încet! Încearcă peste o clipă.',
     INVALID_TOKEN: 'Sesiune expirată, reîncarcă pagina.',
     INVALID_PAYLOAD: 'Cerere nevalidă.',
+    INTERNAL: 'Ceva n-a mers la noi. Încearcă din nou.',
     OFFLINE: 'Nicio conexiune la server.',
     TIMEOUT: 'Serverul nu răspunde.',
     TOO_MANY_ACCOUNTS: 'Tocmai s-au creat multe conturi de pe conexiunea ta. Încearcă peste un minut.',

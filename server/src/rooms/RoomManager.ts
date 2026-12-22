@@ -59,6 +59,8 @@ export class RoomManager {
   /** Tables dont l'état a changé et attend d'être écrit. */
   private dirty = new Map<string, Room>();
   private flushTimer: ReturnType<typeof setTimeout> | null = null;
+  /** Tables que la base refuse d'écrire : dit une fois au journal, pas toutes les deux secondes. */
+  private unsaved = new Set<string>();
 
   /**
    * L'état part sur le disque, mais pas à chaque coup.
@@ -84,10 +86,15 @@ export class RoomManager {
     if (this.flushTimer || this.dirty.size === 0) return;
     this.flushTimer = setTimeout(() => {
       this.flushTimer = null;
-      this.save(this.dirty.values());
+      this.flush();
       this.scheduleFlush();
     }, 2_000);
     this.flushTimer.unref?.();
+  }
+
+  /** Écrit tout ce qui attend. Appelé par le minuteur et à l'arrêt. */
+  private flush(): void {
+    this.save(this.dirty.values());
   }
 
   /**
@@ -95,8 +102,9 @@ export class RoomManager {
    *
    * Un disque plein ne doit rien arrêter d'autre que la sauvegarde : l'exception
    * remontait jusqu'au coup qui venait d'être joué, privait la fin de partie de
-   * ses statistiques et empêchait le serveur de s'éteindre. Une seule ligne de
-   * journal pour tout le lot — ce n'est pas le moment d'en remplir le disque.
+   * ses statistiques et empêchait le serveur de s'éteindre. Le journal n'a
+   * qu'une ligne par lot, et ne redit pas une table déjà signalée : ce n'est pas
+   * le moment de remplir le disque.
    */
   private save(rooms: Iterable<Room>): void {
     const refused: string[] = [];
@@ -105,8 +113,10 @@ export class RoomManager {
       try {
         this.write(room);
         this.dirty.delete(room.code);
+        if (this.unsaved.delete(room.code)) console.log(`[room ${room.code}] enregistrée de nouveau.`);
       } catch (error) {
-        refused.push(room.code);
+        if (!this.unsaved.has(room.code)) refused.push(room.code);
+        this.unsaved.add(room.code);
         reason = error;
       }
     }
@@ -125,6 +135,9 @@ export class RoomManager {
   }
 
   private forget(code: string): void {
+    // Sans quoi une écriture en attente ferait renaître la table effacée.
+    this.dirty.delete(code);
+    this.unsaved.delete(code);
     try {
       this.db?.prepare('DELETE FROM live_rooms WHERE code = ?').run(code);
     } catch (error) {
@@ -371,6 +384,7 @@ export class RoomManager {
 
   sweep(now = Date.now()): void {
     for (const room of this.rooms.values()) {
+      room.checkStalled(now);
       if (room.connectedCount() > 0) continue;
       // Une partie asynchrone est vide par nature : la fermer parce que
       // personne n'est en ligne serait exactement l'inverse du mode.
@@ -385,11 +399,9 @@ export class RoomManager {
 
   stop(): void {
     clearInterval(this.sweepTimer);
-    if (this.flushTimer) clearTimeout(this.flushTimer);
-    this.flushTimer = null;
     // Rien ne doit rester en attente d'écriture quand le processus s'arrête :
     // c'est le seul moment où le regroupement pourrait coûter une partie.
-    this.save(this.dirty.values());
+    this.flush();
     this.dirty.clear();
     for (const room of this.rooms.values()) room.dispose();
     this.rooms.clear();
