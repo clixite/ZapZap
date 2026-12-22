@@ -191,6 +191,8 @@ describe('ce qu’on peut déduire', () => {
 
     // Un aller-retour : tout ce que le serveur lui aurait envoyé est arrivé.
     expectOk(await outsider.emit('room:openTables'));
-    expect(outsider.received.map((p) => p.event)).toEqual(['accusé de room:openTables']);
+    // Sa propre liste de joueurs masqués, dite à la connexion, et rien d'autre.
+    expect(outsider.received[0]).toEqual({ event: 'players:hidden', payload: { ids: [] } });
+    expect(outsider.received.slice(1).map((p) => p.event)).toEqual(['accusé de room:openTables']);
   });
 });

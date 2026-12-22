@@ -87,6 +87,19 @@ export function isEmoteId(value: unknown): value is EmoteId {
   return typeof value === 'string' && (EMOTES as readonly string[]).includes(value);
 }
 
+/**
+ * Ce qu'on peut reprocher à un joueur.
+ *
+ * Fermée elle aussi : un texte libre serait une messagerie de plus, à lire et à
+ * modérer à son tour. `photo` ne vaut que là où une photo se voit.
+ */
+export const REPORT_REASONS = ['name', 'photo', 'behaviour'] as const;
+export type ReportReason = (typeof REPORT_REASONS)[number];
+
+export function isReportReason(value: unknown): value is ReportReason {
+  return typeof value === 'string' && (REPORT_REASONS as readonly string[]).includes(value);
+}
+
 /** Un moment précis d'une partie : la manche, le tour, et ce qu'on y attend. */
 export interface TurnRef {
   round: number;
@@ -169,6 +182,12 @@ export interface ClientToServerEvents {
   'game:log': (ack: (res: Ack<{ log: RoundEvent[] }>) => void) => void;
   'profile:update': (payload: { pseudo: string; avatar: string }, ack: (res: Ack) => void) => void;
   'game:emote': (payload: { emote: EmoteId }, ack: (res: Ack) => void) => void;
+  /** Signaler à l'éditeur quelqu'un assis à la même table. Lui n'en apprend rien. */
+  'player:report': (payload: { code: string; playerId: string; reason: ReportReason }, ack: (res: Ack) => void) => void;
+  /** Ne plus voir le nom de quelqu'un assis à la même table, ici et partout ensuite. */
+  'player:hide': (payload: { code: string; playerId: string }, ack: (res: Ack) => void) => void;
+  /** Sans table : on doit pouvoir revenir sur son choix sans recroiser la personne. */
+  'player:unhide': (payload: { playerId: string }, ack: (res: Ack) => void) => void;
 }
 
 export interface ServerToClientEvents {
@@ -179,6 +198,13 @@ export interface ServerToClientEvents {
    * d'aujourd'hui traduisent ; absent, il vaut `REMOVED`, seul cas émis jusqu'ici.
    */
   'room:closed': (payload: { reason: string; code?: RoomClosedCode }) => void;
+  /**
+   * Ceux que ce compte a masqués, une fois par connexion et avant toute vue.
+   *
+   * L'application les renomme elle-même : la vue reste la même pour toute la
+   * table, et n'a rien à recalculer pour chacun à chaque coup.
+   */
+  'players:hidden': (payload: { ids: string[] }) => void;
   /** Ce serveur parle un protocole plus récent que cette application, qui peut continuer en attendant. */
   'app:outdated': (payload: { version: number }) => void;
 }

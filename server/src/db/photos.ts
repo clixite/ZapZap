@@ -60,6 +60,11 @@ export function photoAddress(hash: string): string {
   return `/api/photo/${hash}.jpg`;
 }
 
+/** L'empreinte d'une photo telle qu'un joueur la porte, ou `null` s'il n'en a pas. */
+export function hashFromAddress(address: string | null | undefined): string | null {
+  return address ? hashFromName(address.slice(address.lastIndexOf('/') + 1)) : null;
+}
+
 /** L'empreinte portée par le nom demandé, ou `null` si ce n'est pas un nom de photo. */
 export function hashFromName(name: string): string | null {
   return /^([0-9a-f]{32})\.jpg$/.exec(name)?.[1] ?? null;

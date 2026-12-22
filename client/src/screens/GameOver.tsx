@@ -8,6 +8,7 @@ import { useT } from '../i18n';
 import { Avatar } from '../components/Avatar';
 import { Confetti } from '../components/Confetti';
 import { IconShare } from '../components/icons';
+import { PlayerSheet, othersAt } from '../components/PlayerSheet';
 import { shareResult } from '../shareCard';
 import { sharedWinLine } from '../sharedWin';
 import { useGame, useGameChannel, useView } from '../store/game';
@@ -22,6 +23,7 @@ export function GameOver() {
   const view = useView();
   const navigate = useNavigate();
   const [shared, setShared] = useState(false);
+  const [problem, setProblem] = useState(false);
 
   useGameChannel();
   useTitle(t.gameOver.title);
@@ -158,7 +160,18 @@ export function GameOver() {
         >
           {t.gameOver.home}
         </button>
+        {/* Une seule ligne, tout en bas : le podium reste au vainqueur. */}
+        {othersAt(view).length > 0 && (
+          <button
+            type="button"
+            onClick={() => setProblem(true)}
+            className="min-h-11 text-xs text-paper-300 underline underline-offset-4"
+          >
+            {t.parcours.problem}
+          </button>
+        )}
       </div>
+      {problem && <PlayerSheet view={view} onClose={() => setProblem(false)} />}
     </div>
   );
 }

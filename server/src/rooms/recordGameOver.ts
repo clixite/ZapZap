@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { isBotId, type GameState } from '@zapzap/shared';
+import { amongStrangers, isBotId, type GameState } from '@zapzap/shared';
 import type { UsersRepo } from '../db/users.repo';
 import type { Room } from './Room';
 
@@ -53,6 +53,6 @@ export function recordGameOver(
       won: rank === 1,
       standings,
     };
-    users.addHistoryEntry(player.id, entry, gameId, line);
+    users.addHistoryEntry(player.id, entry, gameId, line, amongStrangers(state));
   }
 }

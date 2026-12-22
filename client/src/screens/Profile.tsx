@@ -4,6 +4,7 @@ import { deleteAccount, mailEnabled, requestMagicLink, updateProfile, uploadPhot
 import { AccountCode } from '../components/AccountCode';
 import { AvatarPicker } from '../components/AvatarPicker';
 import { CardBackPicker } from '../components/CardBackPicker';
+import { HiddenPlayers } from '../components/HiddenPlayers';
 import { LocalePicker } from '../components/LocalePicker';
 import { NotKept } from '../components/NotKept';
 import { PushToggle } from '../components/PushToggle';
@@ -154,6 +155,7 @@ export function Profile({ back }: { back?: React.ReactNode }) {
             type="button"
             onClick={() => fileRef.current?.click()}
             aria-label={t.profile.photoLabel}
+            aria-describedby="photo-seen"
             className="relative h-16 w-16 shrink-0 overflow-hidden rounded-full bg-storm-700 text-3xl"
           >
             {user.photo ? (
@@ -182,6 +184,10 @@ export function Profile({ back }: { back?: React.ReactNode }) {
           />
         </div>
 
+        <p id="photo-seen" className="text-xs text-paper-300">
+          {t.parcours.photoSeen}
+        </p>
+
         {user.photo && (
           <button
             type="button"
@@ -209,6 +215,8 @@ export function Profile({ back }: { back?: React.ReactNode }) {
         </button>
         {failed === 'save' && <Failed />}
       </section>
+
+      <HiddenPlayers />
 
       <AccountCode user={user} canMail={canMail !== false} />
 

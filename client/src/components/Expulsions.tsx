@@ -1,7 +1,7 @@
 import type { ExpulsionNotice } from '@zapzap/shared';
-import { shownPseudo } from '../deletedPlayer';
 import { markExpulsionSeen } from '../expulsions';
 import { useT } from '../i18n';
+import { shownPseudo } from '../shownNames';
 
 /**
  * « Votre partie n'est plus là, voici pourquoi. »
@@ -11,14 +11,14 @@ import { useT } from '../i18n';
  */
 export function Expulsions({ notices, onSeen }: { notices: ExpulsionNotice[]; onSeen: (code: string) => void }) {
   const t = useT();
-  return notices.map(({ code, pseudo, deleted }) => (
+  return notices.map(({ code, pseudo, deleted, hidden }) => (
     <section
       key={code}
       className="flex items-center gap-3 rounded-2xl border border-flash-400/40 bg-storm-800/80 p-3"
     >
       {/* La phrase seule, sans la croix : elle arrive après l'écran, et doit s'entendre. */}
       <p role="alert" className="min-w-0 flex-1 text-sm">
-        {pseudo === null ? t.home.expelled(code) : t.home.endedByExpulsion(code, shownPseudo({ pseudo, deleted }))}
+        {pseudo === null ? t.home.expelled(code) : t.home.endedByExpulsion(code, shownPseudo({ pseudo, deleted, hidden }))}
       </p>
       <button
         type="button"

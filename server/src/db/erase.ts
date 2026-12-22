@@ -38,8 +38,16 @@ export function eraseFromGame(saved: string, userId: string, ghostId: string): s
   }
 }
 
+/** Ce qu'une partie enregistrée sait de la place d'un joueur. */
+export interface Seat {
+  line: number | null;
+  rank: number;
+  score: number;
+  pseudo: string;
+}
+
 /**
- * Un classement final, sans cette personne.
+ * Sa ligne dans un classement final.
  *
  * La partie dit quelle ligne est la sienne. Son rang n'y suffit pas : à égalité,
  * plusieurs le partagent, et il a pu changer de nom depuis.
@@ -49,11 +57,16 @@ export function eraseFromGame(saved: string, userId: string, ghostId: string): s
  * toutes premières versions, où deux joueurs sortis ensemble partageaient déjà
  * le même — là, son nom départage, s'il n'en a pas changé.
  */
+export function lineOf(standings: GameHistoryEntry['standings'], { line, rank, score, pseudo }: Seat): number {
+  const seats = [rank - 1, ...standings.keys()].filter((i) => standings[i]?.score === score);
+  return line ?? seats.find((i) => standings[i]!.pseudo === pseudo) ?? seats[0] ?? rank - 1;
+}
+
+/** Un classement final, sans cette personne. */
 export function eraseFromStandings(
   standings: GameHistoryEntry['standings'],
-  { line, rank, score, pseudo }: { line: number | null; rank: number; score: number; pseudo: string },
+  seat: Seat,
 ): GameHistoryEntry['standings'] {
-  const seats = [rank - 1, ...standings.keys()].filter((i) => standings[i]?.score === score);
-  const theirs = line ?? seats.find((i) => standings[i]!.pseudo === pseudo) ?? seats[0] ?? rank - 1;
+  const theirs = lineOf(standings, seat);
   return standings.map((entry, i) => (i === theirs ? { ...NOBODY, score: entry.score } : entry));
 }

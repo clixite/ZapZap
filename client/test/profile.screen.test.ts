@@ -1,15 +1,21 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { PublicUser } from '@zapzap/shared';
 import { Profile } from '../src/screens/Profile';
+import { hiddenReceived } from '../src/store/hidden';
 import { useNarrator } from '../src/store/narrator';
 import { useSession } from '../src/store/session';
 import { fakeBrowser } from './browser';
 import { closeScreens, openScreen, settle } from './screen';
+import { request } from '../src/socket';
 
 vi.mock('react', () => import('./miniReact'));
 vi.mock('zustand', async () => (await import('./screen')).stores);
 vi.mock('react-router-dom', async () => (await import('./screen')).router);
 // Pas de notifications ici : le réglage a son histoire dans `scripts/e2e.mjs`.
+vi.mock('../src/socket', async (original) => ({
+  ...(await original<typeof import('../src/socket')>()),
+  request: vi.fn(async () => ({ ok: true })),
+}));
 vi.mock('../src/push', () => ({ usePushSubscription: () => ({ state: 'unsupported' }) }));
 
 /** Le compte : ce qui s'enregistre, ce qui se dit quand cela échoue, et ce qui s'efface. */
@@ -98,6 +104,12 @@ describe('l’identité', () => {
     expect(screen.alerts()).toEqual([]);
   });
 
+  it('dit qui verra la photo avant qu’on ne la choisisse', async () => {
+    const screen = await open();
+    expect(screen.text()).toContain('À une table ouverte à tout le monde, c’est votre avatar dessiné qui s’affiche.');
+    expect(screen.button('Changer la photo de profil')['aria-describedby']).toBe('photo-seen');
+  });
+
   it('ne propose de retirer une photo qu’à celui qui en a une', async () => {
     expect((await open()).buttons()).not.toContain('Retirer la photo, garder l’avatar dessiné');
     closeScreens();
@@ -184,5 +196,33 @@ describe('la suppression', () => {
     expect(screen.alerts()).toHaveLength(1);
     expect(goTo).not.toHaveBeenCalled();
     expect(localStorage.getItem('zapzap.token')).toBe('jeton');
+  });
+});
+
+describe('les joueurs masqués', () => {
+  afterEach(() => hiddenReceived({ ids: [] }));
+
+  it('ne prennent aucune place tant qu’il n’y en a pas', async () => {
+    expect((await open()).text()).not.toContain('Joueurs masqués');
+  });
+
+  it('se démasquent d’ici, même quand on ne les croise plus', async () => {
+    server['GET /api/me/hidden'] = () => Response.json({ hidden: [{ id: 'u_b', pseudo: 'Grossier', avatar: '🐺' }] });
+    hiddenReceived({ ids: ['u_b'] });
+    const screen = await open();
+    expect(screen.text()).not.toContain('Grossier');
+    await screen.press(/^Joueurs masqués/);
+    expect(screen.text()).toContain('Grossier');
+    await screen.press('Ne plus masquer Grossier');
+    expect(vi.mocked(request)).toHaveBeenLastCalledWith('player:unhide', { playerId: 'u_b' });
+    expect(screen.text()).not.toContain('Grossier');
+    expect(screen.text()).toContain('Vous ne masquez personne.');
+  });
+
+  it('le disent quand la liste n’arrive pas', async () => {
+    hiddenReceived({ ids: ['u_b'] });
+    const screen = await open();
+    await screen.press(/^Joueurs masqués/);
+    expect(screen.alerts()).toHaveLength(1);
   });
 });

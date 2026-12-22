@@ -47,7 +47,7 @@ COPY --from=modules /app ./
 COPY --from=build /app/BUILD_ID ./
 COPY --from=build /app/server/dist server/dist
 COPY --from=build /app/client/dist client/dist
-COPY deploy/entrypoint.sh deploy/smoke-image.mjs deploy/
+COPY deploy/entrypoint.sh deploy/moderation.mjs deploy/smoke-image.mjs deploy/
 
 RUN node deploy/smoke-image.mjs
 

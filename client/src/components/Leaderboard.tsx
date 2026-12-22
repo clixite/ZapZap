@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import type { LeaderboardRow } from '@zapzap/shared';
 import { fetchLeaderboard } from '../api';
 import { useT } from '../i18n';
+import { shownPseudo } from '../shownNames';
 import { Avatar } from './Avatar';
 
 /**
@@ -56,7 +57,7 @@ export function Leaderboard() {
             <Avatar emoji={row.avatar} photo={row.photo} size={32} />
             <span className="min-w-0 flex-1">
               <span className="block truncate text-sm font-medium">
-                {row.pseudo}
+                {shownPseudo(row)}
                 {row.isMe && <span className="ml-1 text-xs text-volt-300">{t.leaderboard.you}</span>}
               </span>
               <span className="block text-xs text-paper-300">

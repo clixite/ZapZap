@@ -26,6 +26,8 @@ export interface SocketData {
   userId: string;
   /** La table que cet onglet regarde. */
   roomCode?: string;
+  /** Ceux que ce compte a masqués, relus à chaque connexion : la liste des tables ouvertes s'en sert. */
+  hidden?: ReadonlySet<string>;
 }
 
 type Nothing = Record<string, never>;

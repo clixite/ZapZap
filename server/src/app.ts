@@ -22,8 +22,8 @@ import { serveClient } from './staticFiles';
 
 /** Ce que l'API attend du gestionnaire de tables. */
 export interface RoomsPort extends InvitePort {
-  gamesOf(userId: string): ActiveGame[];
-  expulsionsOf(userId: string): ExpulsionNotice[];
+  gamesOf(userId: string, hidden?: ReadonlySet<string>): ActiveGame[];
+  expulsionsOf(userId: string, hidden?: ReadonlySet<string>): ExpulsionNotice[];
   profileChanged(user: Pick<PublicUser, 'id' | 'pseudo' | 'avatar' | 'photo'>): void;
   forgetPlayer(userId: string): void;
 }
@@ -227,7 +227,21 @@ export function createApp(
       return;
     }
     const rooms = getRooms();
-    res.json({ games: rooms?.gamesOf(userId) ?? [], expulsions: rooms?.expulsionsOf(userId) ?? [] });
+    const hidden = users.moderation.hiddenBy(userId);
+    res.json({ games: rooms?.gamesOf(userId, hidden) ?? [], expulsions: rooms?.expulsionsOf(userId, hidden) ?? [] });
+  });
+
+  /**
+   * Ceux que j'ai masqués, avec leur nom : c'est le seul endroit où il se lit
+   * encore, et il le faut pour choisir qui démasquer.
+   */
+  app.get('/api/me/hidden', (req, res) => {
+    const userId = bearerUserId(req);
+    if (!userId || !users.get(userId)) {
+      res.status(401).json({ error: 'INVALID_TOKEN' });
+      return;
+    }
+    res.json({ hidden: users.moderation.hiddenPlayers(userId) });
   });
 
   /** Mes parties passées, les plus récentes d'abord. */

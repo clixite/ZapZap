@@ -76,6 +76,16 @@ describe('le résultat', () => {
     ]);
   });
 
+  it('laisse masquer ou signaler quelqu’un, d’une seule ligne sous le podium', async () => {
+    const screen = open('bruno');
+    expect(screen.buttons().at(-1)).toBe('Un problème avec un joueur ?');
+    await screen.press('Un problème avec un joueur ?');
+    expect(screen.text()).toContain('Masquer ou signaler');
+    closeScreens();
+    const bots = [player('bruno', 12, 1), player('bot:0', 104, 2)];
+    expect(open('bruno', bots).buttons()).not.toContain('Un problème avec un joueur ?');
+  });
+
   it('ne rejoue pas la fanfare quand la vue se redit', () => {
     const screen = open('bruno');
     useGame.setState({ serverView: over('bruno', [...table]) });

@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Ack, GameView, TransientEvent } from '@zapzap/shared';
 import * as socketModule from '../src/socket';
 import { useGame } from '../src/store/game';
+import { hiddenReceived, hidePlayer, unhidePlayer } from '../src/store/hidden';
 
 /**
  * La partie vue du client : à quelle table on est, ce qu'on affiche, et ce
@@ -95,6 +96,55 @@ describe('à quelle table on est', () => {
     expect(asked).toMatchObject([{ event: 'room:join', payload: { code: 'BBBB' } }]);
     serverSends('game:view', view('BBBB'));
     expect(game().view()?.code).toBe('BBBB');
+  });
+});
+
+describe('quelqu’un que j’ai masqué', () => {
+  const table = { ...view('AAAA'), players: [{ id: 'moi', pseudo: 'Moi' }, { id: 'u_b', pseudo: 'Grossier', avatar: '🐺' }] } as GameView;
+  const names = () => game().view()!.players.map((p) => p.pseudo);
+
+  beforeEach(() => {
+    void game().join('AAAA');
+    asked.length = 0;
+  });
+  afterEach(() => hiddenReceived({ ids: [] }));
+
+  it('n’a plus de nom dans la vue, dès la première', () => {
+    hiddenReceived({ ids: ['u_b'] });
+    serverSends('game:view', table);
+    expect(names()).toEqual(['Moi', 'Masqué']);
+  });
+
+  it('le perd et le retrouve sans attendre la vue suivante', async () => {
+    serverSends('game:view', table);
+    const hiding = hidePlayer('AAAA', 'u_b');
+    expect(asked[0]).toMatchObject({ event: 'player:hide', payload: { code: 'AAAA', playerId: 'u_b' } });
+    expect(names()).toEqual(['Moi', 'Grossier']);
+    asked[0].answer(OK);
+    await hiding;
+    expect(names()).toEqual(['Moi', 'Masqué']);
+
+    const back = unhidePlayer('u_b');
+    expect(asked[1]).toMatchObject({ event: 'player:unhide', payload: { playerId: 'u_b' } });
+    asked[1].answer(OK);
+    await back;
+    expect(names()).toEqual(['Moi', 'Grossier']);
+  });
+
+  it('le garde si le serveur refuse', async () => {
+    serverSends('game:view', table);
+    const hiding = hidePlayer('AAAA', 'u_b');
+    asked[0].answer(NO);
+    expect(await hiding).toMatchObject({ ok: false });
+    expect(names()).toEqual(['Moi', 'Grossier']);
+  });
+
+  it('ses réactions n’arrivent pas jusqu’à l’écran', () => {
+    hiddenReceived({ ids: ['u_b'] });
+    serverSends('game:view', table);
+    serverSends('game:event', { type: 'dealt', dealerId: 'u_b', handSize: 5 });
+    serverSends('game:event', { type: 'emote', playerId: 'u_b', emote: 'wow' });
+    expect(game().lastEvent).toMatchObject({ type: 'dealt' });
   });
 });
 

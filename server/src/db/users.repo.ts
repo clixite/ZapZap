@@ -1,7 +1,8 @@
 import { type GameHistoryEntry, type LeaderboardRow, type PublicUser, type UserStats } from '@zapzap/shared';
 import { newUserId } from '../auth/tokens';
 import type { Db } from './db';
-import { eraseFromGame, eraseFromStandings } from './erase';
+import { eraseFromGame, eraseFromStandings, lineOf, type Seat } from './erase';
+import { HIDDEN_NAME, ModerationRepo } from './moderation.repo';
 import { jpegFromDataUrl, photoAddress, photoHash } from './photos';
 
 export interface UserRow {
@@ -15,11 +16,15 @@ export interface UserRow {
 }
 
 export class UsersRepo {
+  /** Qui a masqué ou signalé qui. */
+  readonly moderation: ModerationRepo;
+
   /** Les deux requêtes de chaque connexion. Compilées une fois : cinq mille joueurs arrivent parfois ensemble. */
   private readonly selectById;
   private readonly updateSeen;
 
   constructor(private db: Db) {
+    this.moderation = new ModerationRepo(db);
     this.selectById = db.prepare('SELECT * FROM users WHERE id = ?');
     this.updateSeen = db.prepare('UPDATE users SET seen_at = ? WHERE id = ?');
   }
@@ -102,6 +107,19 @@ export class UsersRepo {
     this.touch(id);
   }
 
+  /**
+   * Retire la photo d'un joueur, et la même image chez tous ceux qui la portent :
+   * son adresse est la leur, et elle répondrait encore. Rend les comptes touchés.
+   */
+  removePhotoOf(id: string): string[] {
+    const accounts = this.db
+      .prepare('SELECT user_id FROM photos WHERE hash = (SELECT hash FROM photos WHERE user_id = ?)')
+      .pluck()
+      .all(id) as string[];
+    this.db.transaction(() => accounts.forEach((account) => this.storePhoto(account, null)))();
+    return accounts;
+  }
+
   /** Les octets servis à cette adresse, tant qu'au moins un compte la porte. */
   getPhoto(hash: string): Buffer | null {
     return (this.db.prepare('SELECT jpeg FROM photos WHERE hash = ? LIMIT 1').pluck().get(hash) as Buffer) ?? null;
@@ -155,32 +173,39 @@ export class UsersRepo {
       this.db
         .prepare('DELETE FROM magic_links WHERE user_id = @id OR email = (SELECT email FROM users WHERE id = @id)')
         .run({ id });
-      this.eraseFromHistory(id);
+      this.rewriteHistory(id, eraseFromStandings);
       this.eraseFromSavedGames(id);
       this.db.prepare('DELETE FROM users WHERE id = ?').run(id);
     })();
   }
 
+  /** Un autre pseudo, y compris dans les parties passées de ses adversaires. */
+  rename(id: string, pseudo: string): void {
+    this.db.transaction(() => {
+      this.rewriteHistory(id, (standings, seat) => {
+        const theirs = lineOf(standings, seat);
+        return standings.map((entry, i) => (i === theirs ? { ...entry, pseudo } : entry));
+      });
+      this.db.prepare('UPDATE users SET pseudo = ? WHERE id = ?').run(pseudo, id);
+    })();
+  }
+
   /** Chaque adversaire garde ses parties ; toutes leurs lignes portent le même classement. */
-  private eraseFromHistory(id: string): void {
+  private rewriteHistory(
+    id: string,
+    rewrite: (standings: GameHistoryEntry['standings'], seat: Seat) => GameHistoryEntry['standings'],
+  ): void {
     const games = this.db
       .prepare(
         `SELECT game_id, my_line AS line, my_rank AS rank, my_score AS score, standings, users.pseudo AS pseudo
          FROM game_history JOIN users ON users.id = user_id
          WHERE user_id = ?`,
       )
-      .all(id) as {
-      game_id: string;
-      line: number | null;
-      rank: number;
-      score: number;
-      standings: string;
-      pseudo: string;
-    }[];
+      .all(id) as (Seat & { game_id: string; standings: string })[];
     const update = this.db.prepare('UPDATE game_history SET standings = ? WHERE game_id = ?');
     for (const game of games) {
       const standings = JSON.parse(game.standings) as GameHistoryEntry['standings'];
-      update.run(JSON.stringify(eraseFromStandings(standings, game)), game.game_id);
+      update.run(JSON.stringify(rewrite(standings, game)), game.game_id);
     }
   }
 
@@ -243,22 +268,25 @@ export class UsersRepo {
    * `gameId` désigne la partie, pas la table : le code resservira. Enregistrer
    * deux fois la même partie n'en fait pas deux. `line` est la sienne dans
    * `entry.standings` : elle sert à l'en retirer le jour où il s'en va.
+   * `strangers` : jouée à une table ouverte à tous, ce que lit le classement.
    */
   addHistoryEntry(
     userId: string,
     entry: GameHistoryEntry,
     gameId = `${entry.code}-${entry.playedAt}`,
     line: number | null = null,
+    strangers = false,
   ): void {
     this.db
       .prepare(
         `INSERT OR REPLACE INTO game_history
-           (game_id, my_line, code, user_id, played_at, players_count, my_score, my_rank, won, standings)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+           (game_id, my_line, strangers, code, user_id, played_at, players_count, my_score, my_rank, won, standings)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
       .run(
         gameId,
         line,
+        strangers ? 1 : 0,
         entry.code,
         userId,
         entry.playedAt,
@@ -283,8 +311,13 @@ export class UsersRepo {
    * gagne une fois sur une partie ne passe pas devant un habitué — et enfin le
    * score moyen, le plus bas gagnant : c'est un jeu où l'on cherche à ne pas
    * marquer.
+   *
+   * La photo ne se montre qu'à ceux avec qui l'on a joué sur invitation au moins
+   * une fois. Une partie d'avant ne dit pas ce qu'était sa table, mais ses
+   * joueurs s'y sont déjà vus : elle compte comme une partie entre connaissances.
    */
   getLeaderboard(userId: string, limit = 20): LeaderboardRow[] {
+    const hidden = this.moderation.hiddenBy(userId);
     const rows = this.db
       .prepare(
         `SELECT other.user_id AS user_id,
@@ -293,7 +326,8 @@ export class UsersRepo {
                 users.photo   AS photo,
                 COUNT(*)      AS games,
                 SUM(other.won) AS wins,
-                AVG(other.my_score) AS average
+                AVG(other.my_score) AS average,
+                MIN(COALESCE(mine.strangers, 0)) AS strangers
          FROM game_history mine
          JOIN game_history other ON other.game_id = mine.game_id
          JOIN users ON users.id = other.user_id
@@ -310,17 +344,19 @@ export class UsersRepo {
       games: number;
       wins: number;
       average: number;
+      strangers: number;
     }[];
 
     return rows.map((row) => ({
       userId: row.user_id,
       pseudo: row.pseudo,
       avatar: row.avatar,
-      photo: this.addressOf(row.user_id, row.photo),
+      photo: row.strangers === 0 || row.user_id === userId ? this.addressOf(row.user_id, row.photo) : null,
       games: row.games,
       wins: row.wins,
       averageScore: Math.round(row.average),
       isMe: row.user_id === userId,
+      ...(hidden.has(row.user_id) && { ...HIDDEN_NAME, photo: null }),
     }));
   }
 
@@ -328,6 +364,7 @@ export class UsersRepo {
     const rows = this.db
       .prepare('SELECT * FROM game_history WHERE user_id = ? ORDER BY played_at DESC LIMIT ?')
       .all(userId, limit) as {
+      game_id: string;
       code: string;
       played_at: number;
       players_count: number;
@@ -343,7 +380,22 @@ export class UsersRepo {
       myScore: row.my_score,
       myRank: row.my_rank,
       won: row.won === 1,
-      standings: JSON.parse(row.standings) as GameHistoryEntry['standings'],
+      standings: this.hideNames(userId, row.game_id, JSON.parse(row.standings) as GameHistoryEntry['standings']),
     }));
+  }
+
+  /** Une partie passée, sans le nom de ceux que ce joueur a masqués. */
+  private hideNames(userId: string, gameId: string, standings: GameHistoryEntry['standings']): GameHistoryEntry['standings'] {
+    const seats = this.db
+      .prepare(
+        `SELECT my_line AS line, my_rank AS rank, my_score AS score, users.pseudo AS pseudo
+         FROM hidden_players
+         JOIN game_history ON game_id = ? AND game_history.user_id = hidden_id
+         JOIN users ON users.id = hidden_id
+         WHERE hidden_players.user_id = ?`,
+      )
+      .all(gameId, userId) as Seat[];
+    const hidden = new Set(seats.map((seat) => lineOf(standings, seat)));
+    return standings.map((entry, i) => (hidden.has(i) ? { ...HIDDEN_NAME, score: entry.score } : entry));
   }
 }

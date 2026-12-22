@@ -1,18 +1,21 @@
 import { useEffect } from 'react';
 import { create } from 'zustand';
 import { turnOf, type CardId, type ErrorCode, type GameView, type RoomClosedCode, type TransientEvent } from '@zapzap/shared';
-import { nameDeletedPlayers, nameLeaver } from '../deletedPlayer';
 import { vibrate } from '../haptics';
 import { markExpulsionSeen } from '../expulsions';
 import { errorText, roomClosedText } from '../i18n/errors';
+import { neutralEvent, neutralView } from '../shownNames';
 import { dropConnection, getSocket, request } from '../socket';
 import { onPhoneClock } from './clock';
+import { useHidden } from './hidden';
 import { applyPending, type Pending } from './optimistic';
 import { useSession } from './session';
 
 interface GameStore {
-  /** La vue du serveur, brute. Les écrans lisent `view()`. */
+  /** La vue du serveur, aux noms neutres près (`shownNames.ts`). Les écrans lisent `view()`. */
   serverView: GameView | null;
+  /** La même, telle qu'elle est arrivée : de quoi refaire l'autre quand on masque quelqu'un. */
+  received: GameView | null;
   /** Le coup parti mais pas encore confirmé. */
   pending: Pending;
   /** Dernière erreur à montrer au joueur, dans sa langue, effacée dès qu'il agit. */
@@ -161,6 +164,7 @@ function afterFailure({ serverView, wantedCode }: GameStore, { code, gone }: Fai
  */
 export const useGame = create<GameStore>((set, get) => ({
   serverView: null,
+  received: null,
   pending: null,
   error: null,
   busy: false,
@@ -190,12 +194,14 @@ export const useGame = create<GameStore>((set, get) => ({
     const onView = (view: GameView) => {
       const wanted = get().wantedCode;
       if (wanted && view.code !== wanted) return;
-      set({ serverView: onPhoneClock(nameDeletedPlayers(view)), pending: null });
+      const received = onPhoneClock(view);
+      set({ received, serverView: neutralView(received, useHidden.getState().ids), pending: null });
       // L'écran de fin dit qui a été exclu : l'accueil n'a plus à le faire.
       if (view.phase === 'game-over' && view.players.some((p) => p.expelled)) markExpulsionSeen(view.code);
     };
     const onEvent = (event: TransientEvent) => {
-      set({ lastEvent: nameLeaver(event, get().serverView) });
+      const lastEvent = neutralEvent(event, get().serverView, useHidden.getState().ids);
+      if (lastEvent) set({ lastEvent });
       /*
        * La revanche bascule toute la table : l'hôte a ouvert une nouvelle
        * partie, chacun la rejoint de lui-même en entendant l'événement.
@@ -291,7 +297,15 @@ export const useGame = create<GameStore>((set, get) => ({
   },
 
   clear: () =>
-    set({ serverView: null, pending: null, error: null, lastEvent: null, wantedCode: null, denied: null }),
+    set({
+      serverView: null,
+      received: null,
+      pending: null,
+      error: null,
+      lastEvent: null,
+      wantedCode: null,
+      denied: null,
+    }),
 }));
 
 /*
@@ -303,6 +317,12 @@ export const useGame = create<GameStore>((set, get) => ({
  */
 useSession.subscribe((now, before) => {
   if (before.user && now.user?.id !== before.user.id) useGame.getState().clear();
+});
+
+/** Masquer quelqu'un se voit aussitôt, sans attendre le coup suivant. */
+useHidden.subscribe(({ ids }) => {
+  const { received, serverView } = useGame.getState();
+  if (received && serverView) useGame.setState({ serverView: neutralView(received, ids) });
 });
 
 /**

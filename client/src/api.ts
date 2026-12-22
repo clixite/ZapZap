@@ -1,4 +1,12 @@
-import type { ActiveGame, ExpulsionNotice, GameHistoryEntry, LeaderboardRow, PublicUser, UserStats } from '@zapzap/shared';
+import type {
+  ActiveGame,
+  ExpulsionNotice,
+  GameHistoryEntry,
+  HiddenPlayer,
+  LeaderboardRow,
+  PublicUser,
+  UserStats,
+} from '@zapzap/shared';
 import { t } from './i18n';
 import type { ErrorKey } from './i18n/errors';
 import { isInstalled } from './install';
@@ -241,9 +249,28 @@ function cacheHistory(userId: string, games: GameHistoryEntry[]): void {
   }
 }
 
+export function forgetHistory(): void {
+  try {
+    localStorage.removeItem(HISTORY_CACHE_KEY);
+  } catch {
+    /* rien à purger */
+  }
+}
+
 /* ------------------------------------------------------------------ */
 /* Compte                                                              */
 /* ------------------------------------------------------------------ */
+
+/** Ceux que ce compte a masqués, sous leur vrai nom : c'est pour les reconnaître. */
+export async function fetchHiddenPlayers(): Promise<HiddenPlayer[] | null> {
+  try {
+    const res = await fetch('/api/me/hidden', { headers: authHeaders() });
+    if (!res.ok) return null;
+    return ((await res.json()) as { hidden: HiddenPlayer[] }).hidden;
+  } catch {
+    return null;
+  }
+}
 
 /**
  * Le classement entre joueurs qui se connaissent.
@@ -286,11 +313,7 @@ export async function deleteAccount(): Promise<boolean> {
   const res = await fetch('/api/me', { method: 'DELETE', headers: authHeaders() }).catch(() => null);
   if (res?.ok) {
     clearToken();
-    try {
-      localStorage.removeItem(HISTORY_CACHE_KEY);
-    } catch {
-      /* rien à purger */
-    }
+    forgetHistory();
   }
   return res?.ok ?? false;
 }

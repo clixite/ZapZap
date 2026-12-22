@@ -3,9 +3,11 @@ import {
   DEAL_MAX,
   DEAL_MIN,
   PROTOCOL_VERSION,
+  amongStrangers,
   isBotId,
   isEmoteId,
   isGamePace,
+  isReportReason,
   isVisibility,
   isZapVariants,
   turnOf,
@@ -14,11 +16,12 @@ import {
   type GameAction,
   type Player,
 } from '@zapzap/shared';
+import { hashFromAddress } from '../db/photos';
 import type { UsersRepo } from '../db/users.repo';
 import { describeError, log } from '../log';
 import { metrics } from '../metrics';
 import { profileSchema } from '../profile';
-import { RateLimiter } from '../rateLimit';
+import { REPORT_BURST, REPORTS_PER_SECOND, RateLimiter } from '../rateLimit';
 import { normalizeCode } from '../rooms/roomCodes';
 import { ServerFullError, type RoomManager } from '../rooms/RoomManager';
 import type { Room } from '../rooms/Room';
@@ -114,6 +117,7 @@ const drawSchema = z.union([
   z.object({ source: z.literal('discard'), cardId: cardIdSchema }),
 ]);
 const joinSchema = z.object({ code: z.string().min(1).max(16) });
+const playerSchema = z.object({ code: z.string().min(1).max(16), playerId: z.string().min(1).max(64) });
 const targetSchema = z.object({
   code: z.string().min(1).max(16).optional(),
   turn: z
@@ -150,6 +154,7 @@ export function registerHandlers({ io, rooms, users }: HandlerDeps): void {
    * jamais de jouer.
    */
   const readLimiter = new RateLimiter(30, 5);
+  const reportLimiter = new RateLimiter(REPORT_BURST, REPORTS_PER_SECOND);
   io.use((socket, next) => {
     const token = socket.handshake.auth?.token as string | undefined;
     const userId = token ? verifyToken(token) : null;
@@ -169,10 +174,15 @@ export function registerHandlers({ io, rooms, users }: HandlerDeps): void {
       socket.emit('app:outdated', { version: PROTOCOL_VERSION });
     }
     try {
+      // Avant toute vue : le nom qu'on ne veut plus lire ne doit pas passer à
+      // l'écran, même un instant.
+      const hidden = users.moderation.hiddenBy(userId);
+      socket.data.hidden = hidden;
+      socket.emit('players:hidden', { ids: [...hidden] });
       users.touch(userId);
     } catch (error) {
-      // Une date de passage perdue ne vaut pas une connexion : sans ce filet,
-      // disque plein, le socket restait ouvert sans aucun gestionnaire.
+      // Une base en panne ne vaut pas une connexion : sans ce filet, disque
+      // plein, le socket restait ouvert sans aucun gestionnaire.
       console.error('Date de passage non enregistrée :', error instanceof Error ? error.message : 'erreur inconnue');
     }
 
@@ -296,6 +306,22 @@ export function registerHandlers({ io, rooms, users }: HandlerDeps): void {
       });
     };
 
+    /**
+     * Quelqu'un d'autre, assis à la même table que nous — ou pourquoi ce n'est
+     * pas le cas. Un robot n'a ni nom choisi ni photo, un compte supprimé n'en a
+     * plus : il n'y a rien à masquer ni à signaler.
+     */
+    const tablemate = (payload: unknown): { room: Room; player: Player } | ErrorCode => {
+      const parsed = playerSchema.safeParse(payload);
+      if (!parsed.success) return 'INVALID_PAYLOAD';
+      const { playerId } = parsed.data;
+      if (playerId === userId || isBotId(playerId)) return 'INVALID_PAYLOAD';
+      const room = rooms.get(normalizeCode(parsed.data.code));
+      if (!room?.isMember(userId)) return 'NOT_IN_ROOM';
+      const player = room.state.players.find((p) => p.id === playerId);
+      return player && !player.deleted && users.get(playerId) ? { room, player } : 'PLAYER_NOT_FOUND';
+    };
+
     const profile = (): Pick<Player, 'id' | 'pseudo' | 'avatar'> & { photo?: string | null } => {
       const user = users.get(userId)!;
       return { id: user.id, pseudo: user.pseudo, avatar: user.avatar, photo: user.photo };
@@ -359,7 +385,7 @@ export function registerHandlers({ io, rooms, users }: HandlerDeps): void {
 
       'room:openTables': (ack) =>
         reply(socket, 'room:openTables', ack, () =>
-          readLimiter.allow(userId) ? { ok: true, tables: rooms.openTables() } : fail('RATE_LIMITED'),
+          readLimiter.allow(userId) ? { ok: true, tables: rooms.openTables(socket.data.hidden) } : fail('RATE_LIMITED'),
         ),
 
       'room:leave': (...args) =>
@@ -464,7 +490,7 @@ export function registerHandlers({ io, rooms, users }: HandlerDeps): void {
           // `rematch` est diffusé à l'ancienne : chaque client encore connecté
           // rejoint la nouvelle de lui-même — c'est ce qui fait basculer toute
           // la tablée sans que personne n'ait à retaper un code.
-          const next = rooms.create(profile());
+          const next = rooms.create(profile(), amongStrangers(room.state));
           room.rematchCode = next.code;
           room.emitEvent({ type: 'rematch', code: next.code });
           focusOn(next).attach(userId, socket);
@@ -570,6 +596,51 @@ export function registerHandlers({ io, rooms, users }: HandlerDeps): void {
           const emote = (payload as { emote?: unknown } | undefined)?.emote;
           if (!isEmoteId(emote)) return fail('INVALID_PAYLOAD');
           room.emitEvent({ type: 'emote', playerId: userId, emote });
+          return { ok: true };
+        }),
+
+      /* -------------------------------------------------------------- */
+      /* Entre joueurs : rien de ceci n'est dit à la table               */
+      /* -------------------------------------------------------------- */
+
+      'player:report': (payload, ack) =>
+        reply(socket, 'player:report', ack, () => {
+          if (!reportLimiter.allow(userId)) return fail('RATE_LIMITED');
+          const target = tablemate(payload);
+          if (typeof target === 'string') return fail(target);
+          const { room, player } = target;
+          const { reason } = payload as { reason?: unknown };
+          // Ce que l'auteur avait sous les yeux : à une table ouverte, aucune photo.
+          const photo = amongStrangers(room.state) ? null : hashFromAddress(player.photo);
+          if (!isReportReason(reason) || (reason === 'photo' && !photo)) return fail('INVALID_PAYLOAD');
+          const isNew = users.moderation.report({
+            reporterId: userId,
+            reportedId: player.id,
+            pseudo: player.pseudo,
+            photo: photo ?? '',
+            code: room.code,
+            reason,
+          });
+          // Un doublon est accepté comme le premier : il n'y a rien à refaire.
+          if (isNew) log('warn', 'report.received', { open: users.moderation.openReports() });
+          return { ok: true };
+        }),
+
+      'player:hide': (payload, ack) =>
+        limited('player:hide', ack, () => {
+          const target = tablemate(payload);
+          if (typeof target === 'string') return fail(target);
+          users.moderation.hide(userId, target.player.id);
+          socket.data.hidden = users.moderation.hiddenBy(userId);
+          return { ok: true };
+        }),
+
+      'player:unhide': (payload, ack) =>
+        limited('player:unhide', ack, () => {
+          const playerId = (payload as { playerId?: unknown } | undefined)?.playerId;
+          if (typeof playerId !== 'string') return fail('INVALID_PAYLOAD');
+          users.moderation.unhide(userId, playerId);
+          socket.data.hidden = users.moderation.hiddenBy(userId);
           return { ok: true };
         }),
 

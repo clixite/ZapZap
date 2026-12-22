@@ -4,7 +4,7 @@ import type { GameHistoryEntry, UserStats } from '@zapzap/shared';
 import { fetchHistory, fetchMe, readCachedHistory, storedToken } from '../api';
 import { IconTrophy } from '../components/icons';
 import { Leaderboard } from '../components/Leaderboard';
-import { shownPseudo } from '../deletedPlayer';
+import { shownPseudo } from '../shownNames';
 import { useTitle } from '../hooks/useTitle';
 import { useLocale, useT } from '../i18n';
 import { useSession } from '../store/session';

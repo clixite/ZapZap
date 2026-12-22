@@ -1,5 +1,6 @@
 import { createServer } from 'node:http';
 import { Server } from 'socket.io';
+import { openAdminDoor, runAdminCommand } from './admin';
 import { magicLinkRoutes } from './auth/magicLink';
 import { createApp } from './app';
 import { config } from './config';
@@ -105,12 +106,17 @@ metrics.gauge('rooms', () => rooms?.size ?? 0);
 // Zéro est la seule bonne valeur : au-delà, le chien de garde a dû relancer une table.
 metrics.gauge('stalledTables', () => Room.stalledTables);
 metrics.gauge('connections', () => io.engine.clientsCount);
+metrics.gauge('openReports', () => users.moderation.openReports());
 // Ouvrir l'application, c'est voir la liste de ses parties : plus rien à rappeler.
 io.on('connection', (socket) => push.cancelReminder(socket.data.userId));
 
 const guestPurge = new GuestPurge(db, (userId) => rooms?.findRoomOf(userId) !== undefined, config.guestRetentionDays);
 guestPurge.start();
 const stopHousekeeping = startHousekeeping(db);
+const { dbPath, publicUrl } = config;
+const manager = rooms;
+const closeAdminDoor =
+  dbPath === ':memory:' ? null : openAdminDoor(dbPath, (args) => runAdminCommand(args, { users, rooms: manager, publicUrl }));
 
 const backups =
   config.backupDaily && config.dbPath !== ':memory:' ? startDailyBackups(config.dbPath, config.backupMaxBytes) : null;
@@ -148,6 +154,7 @@ function shutdown(signal: string): void {
   push.stop();
   guestPurge.stop();
   stopHousekeeping();
+  closeAdminDoor?.();
   try {
     rooms?.stop();
     log('info', 'server.stopping', { signal, rooms: saved, saveMs: Date.now() - startedAt });
