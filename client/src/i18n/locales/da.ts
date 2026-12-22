@@ -463,6 +463,16 @@ export const da: Messages = {
     ],
   },
 
+  session: {
+    recovering: 'Vi finder din konto igen',
+    recoveringDetail:
+      'Serveren svarer ikke lige nu, eller også er du offline. Din konto er gemt på denne enhed, og vi prøver selv igen.',
+    retry: 'Prøv igen nu',
+    linkWaiting: 'Linket kan ikke kontrolleres endnu',
+    linkWaitingDetail:
+      'Serveren svarer ikke lige nu, eller også er du offline. Lad siden være åben, vi prøver selv igen.',
+  },
+
   verify: {
     checking: 'Kontrollerer linket…',
     invalid: 'Ugyldigt eller udløbet link',

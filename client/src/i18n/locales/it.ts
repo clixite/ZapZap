@@ -465,6 +465,16 @@ export const it: Messages = {
     ],
   },
 
+  session: {
+    recovering: 'Stiamo ritrovando il tuo account',
+    recoveringDetail:
+      'Il server per ora non risponde, oppure sei offline. Il tuo account è al sicuro su questo dispositivo e continuiamo a riprovare da soli.',
+    retry: 'Riprova adesso',
+    linkWaiting: 'Il link non può ancora essere verificato',
+    linkWaitingDetail:
+      'Il server per ora non risponde, oppure sei offline. Tieni aperta questa pagina, continuiamo a riprovare da soli.',
+  },
+
   verify: {
     checking: 'Verifica del link…',
     invalid: 'Link non valido o scaduto',

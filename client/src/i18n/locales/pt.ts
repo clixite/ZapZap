@@ -465,6 +465,16 @@ export const pt: Messages = {
     ],
   },
 
+  session: {
+    recovering: 'A recuperar a sua conta',
+    recoveringDetail:
+      'O servidor não responde de momento, ou está sem ligação. A sua conta está guardada neste dispositivo e continuamos a tentar sozinhos.',
+    retry: 'Tentar agora',
+    linkWaiting: 'A ligação ainda não pode ser verificada',
+    linkWaitingDetail:
+      'O servidor não responde de momento, ou está sem ligação. Deixe esta página aberta, continuamos a tentar sozinhos.',
+  },
+
   verify: {
     checking: 'A verificar a ligação…',
     invalid: 'Ligação inválida ou expirada',

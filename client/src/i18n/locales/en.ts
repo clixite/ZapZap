@@ -465,6 +465,16 @@ export const en: Messages = {
     ],
   },
 
+  session: {
+    recovering: 'Finding your account',
+    recoveringDetail:
+      'The server is not responding right now, or you are offline. Your account is safe on this device, and we keep trying on our own.',
+    retry: 'Try again now',
+    linkWaiting: 'The link cannot be checked yet',
+    linkWaitingDetail:
+      'The server is not responding right now, or you are offline. Keep this page open, we keep trying on our own.',
+  },
+
   verify: {
     checking: 'Checking the link…',
     invalid: 'Invalid or expired link',

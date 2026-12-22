@@ -1,5 +1,6 @@
-import { Suspense, lazy, useEffect } from 'react';
+import { Suspense, lazy, useEffect, useState } from 'react';
 import { Navigate, Route, BrowserRouter as Router, Routes, useParams } from 'react-router-dom';
+import { Reconnecting } from './components/Reconnecting';
 import { SignIn } from './components/SignIn';
 import { useT } from './i18n';
 import { isLaunching, usePwa } from './pwa';
@@ -35,9 +36,9 @@ export function App() {
   const view = useView();
   const inGame = view !== null && view.phase !== 'lobby' && view.phase !== 'game-over';
 
-  useEffect(() => {
-    void restore();
-  }, [restore]);
+  const disconnected = useLasting(user !== null && !connected, 1_000);
+
+  useEffect(() => restore(), [restore]);
 
   /*
    * La nouvelle version s'installe d'elle-même.
@@ -64,8 +65,11 @@ export function App() {
         La perte de connexion est signalée en permanence plutôt qu'en fugace :
         sur un téléphone qui change de réseau, le joueur doit comprendre
         pourquoi ses coups ne partent pas, sans avoir à deviner.
+
+        Une seconde de patience, pourtant : l'accueil s'ouvre avant que la
+        connexion ne soit faite, et le bandeau clignoterait à chaque lancement.
       */}
-      {user && !connected && (
+      {disconnected && (
         <div
           className="fixed inset-x-0 top-0 z-50 bg-flash-400 py-1 text-center text-xs font-medium text-storm-950"
           role="status"
@@ -88,7 +92,14 @@ export function App() {
       )}
       <Suspense fallback={<div className="h-full" />}>
           <Routes>
-          <Route path="/" element={<Home />} />
+          <Route
+            path="/"
+            element={
+              <WhileUnreachable>
+                <Home />
+              </WhileUnreachable>
+            }
+          />
           <Route
             path="/salon/:code"
             element={
@@ -146,6 +157,34 @@ function InviteLink() {
   return <Navigate to={`/salon/${(code ?? '').toUpperCase()}`} replace />;
 }
 
+/** Vrai quand la condition dure depuis `ms`, et faux dès qu'elle cesse. */
+function useLasting(condition: boolean, ms: number): boolean {
+  const [lasting, setLasting] = useState(false);
+  useEffect(() => {
+    if (!condition) return;
+    const timer = setTimeout(() => setLasting(true), ms);
+    return () => {
+      clearTimeout(timer);
+      setLasting(false);
+    };
+  }, [condition, ms]);
+  return condition && lasting;
+}
+
+/**
+ * Un jeton est là, le serveur se tait, et l'on n'a aucun profil à montrer.
+ *
+ * L'inscription n'a pas sa place ici : elle proposerait de créer un compte à
+ * quelqu'un qui en a déjà un, et l'accepter écraserait la seule clé du premier.
+ */
+function WhileUnreachable({ children }: { children: React.ReactNode }) {
+  const t = useT();
+  const waiting = useSession((s) => s.loading && s.unreachable);
+  const retry = useSession((s) => s.retry);
+  if (!waiting) return <>{children}</>;
+  return <Reconnecting title={t.session.recovering} detail={t.session.recoveringDetail} onRetry={retry} />;
+}
+
 /**
  * Le passage obligé par le compte — et le point de rupture de l'invitation.
  *
@@ -166,7 +205,11 @@ function RequireAccount({ children }: { children: React.ReactNode }) {
   const { code } = useParams<{ code: string }>();
 
   if (loading) {
-    return <div className="flex h-full items-center justify-center text-paper-300">{t.app.loading}</div>;
+    return (
+      <WhileUnreachable>
+        <div className="flex h-full items-center justify-center text-paper-300">{t.app.loading}</div>
+      </WhileUnreachable>
+    );
   }
   if (user) return <>{children}</>;
 

@@ -12,10 +12,14 @@ let socket: GameSocket | null = null;
  * Elle n'est pas recréée d'un écran à l'autre : reconnecter à chaque navigation
  * ferait perdre sa place à table le temps du rétablissement, et le serveur
  * verrait un joueur partir puis revenir à chaque clic.
+ *
+ * `restart` la rouvre malgré tout, sans attendre le prochain essai de
+ * socket.io : on vient d'apprendre que le serveur répond.
  */
-export function connectSocket(token: string): GameSocket {
+export function connectSocket(token: string, restart = false): GameSocket {
   if (socket) {
     socket.auth = { token };
+    if (restart) socket.disconnect();
     if (!socket.connected) socket.connect();
     return socket;
   }
@@ -33,6 +37,11 @@ export function connectSocket(token: string): GameSocket {
 
 export function getSocket(): GameSocket | null {
   return socket;
+}
+
+/** Raccrocher. L'objet reste : la prochaine session le reprendra. */
+export function closeSocket(): void {
+  socket?.disconnect();
 }
 
 /**

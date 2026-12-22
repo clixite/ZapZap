@@ -465,6 +465,16 @@ export const de: Messages = {
     ],
   },
 
+  session: {
+    recovering: 'Dein Konto wird wiedergefunden',
+    recoveringDetail:
+      'Der Server antwortet gerade nicht, oder du bist offline. Dein Konto ist auf diesem Gerät gespeichert, und wir versuchen es von selbst weiter.',
+    retry: 'Jetzt erneut versuchen',
+    linkWaiting: 'Der Link lässt sich noch nicht prüfen',
+    linkWaitingDetail:
+      'Der Server antwortet gerade nicht, oder du bist offline. Lass diese Seite offen, wir versuchen es von selbst weiter.',
+  },
+
   verify: {
     checking: 'Link wird geprüft…',
     invalid: 'Ungültiger oder abgelaufener Link',

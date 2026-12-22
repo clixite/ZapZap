@@ -465,6 +465,16 @@ export const es: Messages = {
     ],
   },
 
+  session: {
+    recovering: 'Recuperando tu cuenta',
+    recoveringDetail:
+      'El servidor no responde por ahora, o no tienes conexión. Tu cuenta está guardada en este dispositivo y seguimos intentándolo solos.',
+    retry: 'Reintentar ahora',
+    linkWaiting: 'Aún no se puede comprobar el enlace',
+    linkWaitingDetail:
+      'El servidor no responde por ahora, o no tienes conexión. Deja esta página abierta, seguimos intentándolo solos.',
+  },
+
   verify: {
     checking: 'Comprobando el enlace…',
     invalid: 'Enlace no válido o caducado',

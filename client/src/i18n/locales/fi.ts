@@ -463,6 +463,16 @@ export const fi: Messages = {
     ],
   },
 
+  session: {
+    recovering: 'Etsitään tiliäsi',
+    recoveringDetail:
+      'Palvelin ei juuri nyt vastaa, tai olet offline-tilassa. Tilisi on tallessa tällä laitteella, ja yritämme itse uudelleen.',
+    retry: 'Yritä heti uudelleen',
+    linkWaiting: 'Linkkiä ei voi vielä tarkistaa',
+    linkWaitingDetail:
+      'Palvelin ei juuri nyt vastaa, tai olet offline-tilassa. Pidä tämä sivu auki, yritämme itse uudelleen.',
+  },
+
   verify: {
     checking: 'Tarkistetaan linkkiä…',
     invalid: 'Virheellinen tai vanhentunut linkki',

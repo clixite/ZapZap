@@ -463,6 +463,16 @@ export const pl: Messages = {
     ],
   },
 
+  session: {
+    recovering: 'Odzyskujemy Twoje konto',
+    recoveringDetail:
+      'Serwer na razie nie odpowiada albo jesteś offline. Twoje konto jest zapisane na tym urządzeniu, a my sami próbujemy dalej.',
+    retry: 'Spróbuj teraz',
+    linkWaiting: 'Nie można jeszcze sprawdzić linku',
+    linkWaitingDetail:
+      'Serwer na razie nie odpowiada albo jesteś offline. Zostaw tę stronę otwartą, sami próbujemy dalej.',
+  },
+
   verify: {
     checking: 'Sprawdzanie linku…',
     invalid: 'Link nieprawidłowy lub wygasły',

@@ -461,6 +461,16 @@ export const ro: Messages = {
     ],
   },
 
+  session: {
+    recovering: 'Îți regăsim contul',
+    recoveringDetail:
+      'Serverul nu răspunde momentan sau nu ai conexiune. Contul tău e păstrat pe acest dispozitiv, iar noi încercăm singuri în continuare.',
+    retry: 'Încearcă acum',
+    linkWaiting: 'Linkul nu poate fi verificat încă',
+    linkWaitingDetail:
+      'Serverul nu răspunde momentan sau nu ai conexiune. Lasă pagina deschisă, încercăm singuri în continuare.',
+  },
+
   verify: {
     checking: 'Se verifică linkul…',
     invalid: 'Link invalid sau expirat',

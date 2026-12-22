@@ -463,6 +463,16 @@ export const cs: Messages = {
     ],
   },
 
+  session: {
+    recovering: 'Hledáme tvůj účet',
+    recoveringDetail:
+      'Server zatím neodpovídá, nebo jsi offline. Tvůj účet je uložený v tomto zařízení a zkoušíme to dál sami.',
+    retry: 'Zkusit hned',
+    linkWaiting: 'Odkaz zatím nejde ověřit',
+    linkWaitingDetail:
+      'Server zatím neodpovídá, nebo jsi offline. Nech tuhle stránku otevřenou, zkoušíme to dál sami.',
+  },
+
   verify: {
     checking: 'Ověřuji odkaz…',
     invalid: 'Neplatný nebo vypršelý odkaz',

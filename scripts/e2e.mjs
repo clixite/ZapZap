@@ -284,6 +284,103 @@ story('compte invité', async () => {
   await context.close();
 });
 
+/**
+ * Ouvrir le jeu quand le serveur ne répond pas.
+ *
+ * Le jeton rangé sur l'appareil est la seule clé d'un compte invité : personne
+ * ne peut le lui rendre. L'application l'effaçait pourtant dès que `/api/me` ne
+ * répondait pas — dans le métro, en avion, pendant un redéploiement — et
+ * proposait de créer un nouveau compte par-dessus l'ancien. Aucune de ces
+ * pannes ne dure ; la perte, si.
+ *
+ * Trois pannes, une seule promesse : le compte est toujours là, l'inscription
+ * ne se montre jamais, et tout revient sans que le joueur recharge quoi que ce
+ * soit. La dernière vérification est le contrepoids — un vrai refus de notre
+ * API doit, lui, ramener à l'inscription, sinon l'appareil resterait bloqué.
+ */
+story('panne du serveur à l’ouverture', async () => {
+  const player = await newPlayer('Fidèle');
+  const { context, page } = player;
+  const signUp = page.getByLabel('Votre pseudo');
+  const home = page.getByRole('link', { name: /Mon profil — Fidèle/ });
+  const waiting = page.getByText('On retrouve votre compte');
+
+  /** À qui appartient le jeton de l'appareil — ou `null` s'il a disparu. */
+  const owner = () =>
+    page.evaluate(() => {
+      const token = localStorage.getItem('zapzap.token');
+      return token ? JSON.parse(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))).sub : null;
+    });
+  const mine = await owner();
+
+  // Le service worker sert l'application hors ligne : c'est lui qui rend le cas
+  // possible en vrai, donc c'est avec lui qu'on le joue.
+  await page.evaluate(() => navigator.serviceWorker.ready);
+  await page.reload();
+  await home.waitFor({ timeout: SETUP_TIMEOUT });
+
+  /* 1. Réseau coupé pour de bon, comme dans un tunnel. */
+  await context.setOffline(true);
+  await page.reload();
+  check(await eventuallyVisible(home), 'réseau coupé : l’accueil s’ouvre avec le dernier profil connu');
+  check(!(await signUp.isVisible()), 'réseau coupé : l’inscription ne se montre pas');
+  check((await owner()) === mine, 'réseau coupé : le compte est toujours sur l’appareil');
+  await capture(page, 'panne-reseau');
+
+  await page.evaluate(() => (window.__sansRecharger = true));
+  await context.setOffline(false);
+  await page
+    .getByRole('status')
+    .filter({ hasText: 'Reconnexion' })
+    .waitFor({ state: 'hidden', timeout: 15_000 })
+    .catch(() => {});
+  await page.getByRole('button', { name: /Créer une table/ }).click({ timeout: 5_000 }).catch(() => {});
+  check(
+    await page.waitForURL(/\/salon\//, { timeout: 15_000 }).then(() => true, () => false),
+    'réseau revenu : on joue, avec le même compte',
+  );
+  check(await page.evaluate(() => window.__sansRecharger === true), 'réseau revenu : sans recharger la page');
+
+  /*
+   * 2. Le proxy répond, le jeu non : c'est à quoi ressemble un redéploiement.
+   *
+   * On retire aussi le profil gardé en mémoire. C'est la situation de tous ceux
+   * qui avaient déjà un compte avant que l'application ne sache le retenir : un
+   * jeton, et rien d'autre à montrer en attendant.
+   */
+  let reply = { status: 502, contentType: 'text/html', body: '<html><h1>502 Bad Gateway</h1></html>' };
+  await context.route('**/api/me', (route) => (reply ? route.fulfill(reply) : route.continue()));
+  await page.evaluate(() => localStorage.removeItem('zapzap.profile'));
+  await page.goto('/');
+  check(await eventuallyVisible(waiting), '502 : l’écran dit qu’on retrouve le compte');
+  check(!(await signUp.isVisible()), '502 : l’inscription ne se montre pas');
+  check((await owner()) === mine, '502 : le compte est toujours sur l’appareil');
+  await capture(page, 'panne-reconnexion');
+  await checkNoHorizontalOverflow(page, 'Reconnexion');
+  await checkTapTargets(page, 'Reconnexion');
+
+  /* 3. Un 401 qui ne vient pas de nous : une page d'erreur, pas un verdict. */
+  reply = { status: 401, contentType: 'text/html', body: '<html><h1>401 Authorization Required</h1></html>' };
+  await page.reload();
+  check(await eventuallyVisible(waiting), '401 du proxy : on attend, on ne conclut pas');
+  check((await owner()) === mine, '401 du proxy : le compte est toujours sur l’appareil');
+
+  /* Et le service revient, sans que personne ne touche à rien. */
+  await page.evaluate(() => (window.__sansRecharger = true));
+  reply = null;
+  check(await eventuallyVisible(home, 20_000), 'service revenu : l’accueil s’ouvre de lui-même');
+  check(await page.evaluate(() => window.__sansRecharger === true), 'service revenu : sans recharger la page');
+  check((await owner()) === mine, 'service revenu : c’est le même compte');
+
+  /* 4. Le contrepoids : quand notre API refuse le jeton, on le croit. */
+  reply = { status: 401, contentType: 'application/json', body: '{"error":"INVALID_TOKEN"}' };
+  await page.reload();
+  check(await eventuallyVisible(signUp), 'refus de notre API : on repart de l’inscription');
+  check((await owner()) === null, 'refus de notre API : le jeton mort est retiré');
+
+  await closePlayer(player);
+});
+
 story('changer de langue', async () => {
   const player = await newPlayer('Polyglotte');
   const { page } = player;

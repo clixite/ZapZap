@@ -2,19 +2,24 @@ import type { ActiveGame, GameHistoryEntry, LeaderboardRow, PublicUser, UserStat
 import { t } from './i18n';
 
 const TOKEN_KEY = 'zapzap.token';
+const PROFILE_KEY = 'zapzap.profile';
 const HISTORY_CACHE_KEY = 'zapzap.history-cache';
+
+/** Copie de travail : elle sert seule quand l'appareil refuse le stockage. */
+let volatileToken: string | null = null;
 
 export function storedToken(): string | null {
   try {
-    return localStorage.getItem(TOKEN_KEY);
+    return localStorage.getItem(TOKEN_KEY) ?? volatileToken;
   } catch {
     // Navigation privée sur iOS : `localStorage` peut lever. On joue sans
     // mémoire plutôt que d'afficher une page blanche.
-    return null;
+    return volatileToken;
   }
 }
 
 export function storeToken(token: string): void {
+  volatileToken = token;
   try {
     localStorage.setItem(TOKEN_KEY, token);
   } catch {
@@ -22,11 +27,45 @@ export function storeToken(token: string): void {
   }
 }
 
+/**
+ * Oublier le compte. Pour un invité, c'est définitif.
+ *
+ * Deux raisons seulement d'arriver ici : le joueur a supprimé son compte, ou
+ * notre API a refusé le jeton en toutes lettres. Une panne n'en est pas une.
+ */
 export function clearToken(): void {
+  volatileToken = null;
   try {
     localStorage.removeItem(TOKEN_KEY);
+    localStorage.removeItem(PROFILE_KEY);
   } catch {
     /* rien à nettoyer */
+  }
+}
+
+/**
+ * Le dernier profil connu, pour ouvrir l'accueil sans attendre le serveur.
+ *
+ * Rangé avec la fin du jeton auquel il appartient : si celui-ci a changé sans
+ * que le profil suive, on préfère ne rien montrer que montrer quelqu'un d'autre.
+ */
+export function storedProfile(token: string): PublicUser | null {
+  try {
+    const cached = JSON.parse(localStorage.getItem(PROFILE_KEY) ?? 'null') as {
+      token: string;
+      user: PublicUser;
+    } | null;
+    return cached?.user?.id && cached.token === token.slice(-16) ? cached.user : null;
+  } catch {
+    return null;
+  }
+}
+
+export function storeProfile(token: string, user: PublicUser): void {
+  try {
+    localStorage.setItem(PROFILE_KEY, JSON.stringify({ token: token.slice(-16), user }));
+  } catch {
+    /* sans mémoire, l'accueil attendra le serveur */
   }
 }
 
@@ -51,11 +90,49 @@ function authHeaders(): Record<string, string> {
   return token ? { authorization: `Bearer ${token}` } : {};
 }
 
-/** Valide le jeton conservé sur l'appareil. `null` s'il a expiré ou été révoqué. */
-export async function fetchMe(token: string): Promise<{ user: PublicUser; stats: UserStats } | null> {
-  const res = await fetch('/api/me', { headers: { authorization: `Bearer ${token}` } });
-  if (!res.ok) return null;
-  return (await res.json()) as { user: PublicUser; stats: UserStats };
+/**
+ * Ce que le serveur dit de notre jeton — ou qu'il n'a rien dit.
+ *
+ * Trois réponses et non deux : confondre « refusé » et « pas de réponse » a
+ * effacé des comptes entiers à la première coupure de réseau.
+ */
+export type MeReply =
+  | { kind: 'known'; user: PublicUser; stats: UserStats; token?: string }
+  | { kind: 'refused' }
+  | { kind: 'unreachable' };
+
+/** Au-delà, une requête partie dans un tunnel ne reviendra pas : autant la relancer. */
+const ANSWER_TIMEOUT_MS = 8_000;
+
+/** Un appel qui ne lève jamais : le statut et le corps, ou `null` sans réponse lisible. */
+async function ask(url: string, headers?: Record<string, string>): Promise<{ status: number; body: unknown } | null> {
+  const abort = new AbortController();
+  const timer = setTimeout(() => abort.abort(), ANSWER_TIMEOUT_MS);
+  try {
+    const res = await fetch(url, { headers, signal: abort.signal });
+    // La page d'erreur d'un proxy est du HTML : `json()` lève, et c'est une panne.
+    return { status: res.status, body: await res.json() };
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/**
+ * Présente au serveur le jeton gardé sur l'appareil.
+ *
+ * `refused` exige le statut **et** le code de notre API : un 401 posé par un
+ * proxy ou un portail d'hôtel ne dit rien du compte.
+ */
+export async function fetchMe(token: string): Promise<MeReply> {
+  const reply = await ask('/api/me', { authorization: `Bearer ${token}` });
+  const body = reply?.body as { user?: PublicUser; stats: UserStats; token?: string; error?: string } | null | undefined;
+  if (reply?.status === 401 && body?.error === 'INVALID_TOKEN') return { kind: 'refused' };
+  if (reply?.status === 200 && body?.user?.id) {
+    return { kind: 'known', user: body.user, stats: body.stats, token: body.token };
+  }
+  return { kind: 'unreachable' };
 }
 
 /**
@@ -182,8 +259,18 @@ export async function requestMagicLink(email: string): Promise<string | null> {
   return body?.message ?? t().errors.MAIL_FAILED;
 }
 
-export async function verifyMagicLink(token: string): Promise<{ token: string; user: PublicUser } | null> {
-  const res = await fetch(`/api/auth/verify?t=${encodeURIComponent(token)}`);
-  if (!res.ok) return null;
-  return (await res.json()) as { token: string; user: PublicUser };
+/** Le verdict du serveur sur un lien magique — avec la même distinction que `MeReply`. */
+export type LinkReply =
+  | { kind: 'known'; token: string; user: PublicUser }
+  | { kind: 'refused' }
+  | { kind: 'unreachable' };
+
+export async function verifyMagicLink(link: string): Promise<LinkReply> {
+  const reply = await ask(`/api/auth/verify?t=${encodeURIComponent(link)}`);
+  const body = reply?.body as { token?: string; user?: PublicUser; error?: string } | null | undefined;
+  if (reply?.status === 400 && body?.error) return { kind: 'refused' };
+  if (reply?.status === 200 && body?.token && body.user?.id) {
+    return { kind: 'known', token: body.token, user: body.user };
+  }
+  return { kind: 'unreachable' };
 }

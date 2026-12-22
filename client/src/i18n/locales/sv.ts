@@ -463,6 +463,16 @@ export const sv: Messages = {
     ],
   },
 
+  session: {
+    recovering: 'Vi hittar ditt konto igen',
+    recoveringDetail:
+      'Servern svarar inte just nu, eller så är du offline. Ditt konto finns kvar på den här enheten, och vi försöker själva igen.',
+    retry: 'Försök igen nu',
+    linkWaiting: 'Länken kan inte kontrolleras ännu',
+    linkWaitingDetail:
+      'Servern svarar inte just nu, eller så är du offline. Låt sidan vara öppen, vi försöker själva igen.',
+  },
+
   verify: {
     checking: 'Kontrollerar länken…',
     invalid: 'Ogiltig eller utgången länk',
