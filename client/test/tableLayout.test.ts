@@ -7,7 +7,9 @@ import {
   TOUCH,
   computeLayout,
   discardFan,
+  handLayout,
   stockRect,
+  tableFrame,
   type DiscardFan,
 } from '../src/components/tableLayout';
 
@@ -269,19 +271,24 @@ describe('la défausse étalée', () => {
   const FELT_HEIGHTS = [226, 260, 290, 322, 360, 420, 478, 560, 700, 844, 1000];
   const COUNTS = Array.from({ length: 13 }, (_, i) => i + 1);
 
+  // Construits une fois : trente mille étalements suffisent, inutile de les refaire à chaque test.
+  const cases = [...WIDTHS, 1366, 1440, 1920].flatMap((w) =>
+    FELT_HEIGHTS.flatMap((h) =>
+      OPPONENTS.flatMap((opp) =>
+        [0, 59].flatMap((inset) => {
+          const layout = computeLayout(w, h, opp, inset);
+          return COUNTS.map((n) => ({
+            fan: discardFan(layout, n),
+            layout,
+            where: `${w}×${h}, ${opp + 1} joueurs, ${n} cartes, encoche ${inset}`,
+          }));
+        }),
+      ),
+    ),
+  );
+
   function everyFan(check: (fan: DiscardFan, layout: ReturnType<typeof computeLayout>, where: string) => void): void {
-    for (const w of [...WIDTHS, 1366, 1440, 1920]) {
-      for (const h of FELT_HEIGHTS) {
-        for (const opp of OPPONENTS) {
-          for (const inset of [0, 59]) {
-            const layout = computeLayout(w, h, opp, inset);
-            for (const n of COUNTS) {
-              check(discardFan(layout, n), layout, `${w}×${h}, ${opp + 1} joueurs, ${n} cartes, encoche ${inset}`);
-            }
-          }
-        }
-      }
-    }
+    for (const { fan, layout, where } of cases) check(fan, layout, where);
   }
 
   /** La partie d'une carte que sa voisine de droite laisse voir, à mi-hauteur. */
@@ -313,17 +320,19 @@ describe('la défausse étalée', () => {
   it('ne descend jamais sur sa légende', () => {
     everyFan((fan, layout, where) => {
       const floor = stockRect(layout).bottom;
-      for (const card of fan.cards) {
-        const a = (Math.abs(card.angle) * Math.PI) / 180;
-        const half = (fan.cardW * Math.sin(a) + fan.cardH * Math.cos(a)) / 2;
-        expect(card.y + half, where).toBeLessThanOrEqual(floor + 0.5);
-      }
+      const lowest = Math.max(
+        ...fan.cards.map((card) => {
+          const a = (Math.abs(card.angle) * Math.PI) / 180;
+          return card.y + (fan.cardW * Math.sin(a) + fan.cardH * Math.cos(a)) / 2;
+        }),
+      );
+      expect(lowest, where).toBeLessThanOrEqual(floor + 0.5);
     });
   });
 
   it('range les cartes de gauche à droite, toutes visibles', () => {
     everyFan((fan, _layout, where) => {
-      fan.cards.forEach((_, i) => expect(visible(fan, i), where).toBeGreaterThan(0));
+      expect(Math.min(...fan.cards.map((_, i) => visible(fan, i))), where).toBeGreaterThan(0);
     });
   });
 
@@ -334,6 +343,87 @@ describe('la défausse étalée', () => {
     // Quatre cartes et plus : le rang de chacune reste lisible sur un téléphone.
     const five = discardFan(layout, 5);
     expect(five.cards[2].x - five.cards[1].x).toBeGreaterThanOrEqual(five.cardW * 0.25);
+  });
+});
+
+/*
+ * L'écran couché, et le zoom à 200 %.
+ *
+ * Sous 560 px de haut, le tapis empilé sur la main n'avait plus la place de ses
+ * deux tas : la barre d'état puis le panneau passaient devant, et la pioche ne
+ * recevait plus aucun toucher.
+ */
+describe('un écran plus large que haut', () => {
+  /** Téléphones couchés, avec et sans barres, et portables zoomés. */
+  const SHORT: [number, number][] = [
+    [568, 320],
+    [640, 290],
+    [640, 400],
+    [667, 331],
+    [667, 375],
+    [740, 360],
+    [844, 340],
+    [844, 390],
+    [853, 533],
+    [932, 430],
+  ];
+
+  it('met la main à côté du tapis, et jamais dans un écran debout', () => {
+    for (const [w, h] of SHORT) expect(tableFrame(w, h).side, `${w}×${h}`).toBe(true);
+    for (const [w, h] of [[375, 553], [390, 664], [820, 1180], [1440, 900], [1280, 800], [1366, 650]]) {
+      expect(tableFrame(w, h).side, `${w}×${h}`).toBe(false);
+    }
+  });
+
+  it('ne rapetisse pas la main d’un téléphone debout, barres du navigateur comprises', () => {
+    for (const [w, h] of [[375, 553], [390, 664], [390, 844]]) expect(tableFrame(w, h).cardMax, `${w}×${h}`).toBe(82);
+  });
+
+  it('garde les deux tas entiers au-dessus de la barre d’état', () => {
+    for (const [w, h] of SHORT) {
+      const felt = w - tableFrame(w, h).panelW;
+      for (const opp of OPPONENTS) {
+        const layout = computeLayout(felt, h, opp);
+        const stock = stockRect(layout);
+        const where = `${w}×${h}, ${opp + 1} joueurs`;
+        expect(stock.bottom, where).toBeLessThanOrEqual(h - STATUS_H);
+        expect(stock.left, where).toBeGreaterThanOrEqual(0);
+        for (const n of [1, 3, 7]) {
+          const fan = discardFan(layout, n);
+          expect(fan.left, where).toBeGreaterThan(stock.right);
+          expect(fan.right, where).toBeLessThanOrEqual(felt);
+          expect(fan.bottom, where).toBeLessThanOrEqual(h - STATUS_H);
+        }
+      }
+    }
+  });
+});
+
+describe('la main en éventail', () => {
+  const HANDS = [1, 2, 3, 4, 5, 6, 7, 8];
+  const PANELS = [284, 300, 320, 350, 360, 375, 390, 414, 430, 480, 640, 820, 960];
+
+  it('ne dépasse jamais son panneau, coins inclinés compris', () => {
+    for (const w of PANELS) {
+      for (const n of HANDS) {
+        for (const max of [52, 66, 82]) {
+          expect(handLayout(w, max, n).span, `${n} cartes sur ${w} px`).toBeLessThanOrEqual(w - 8);
+        }
+      }
+    }
+  });
+
+  it('laisse la place d’un doigt entre deux cartes dès 350 px', () => {
+    for (const w of PANELS.filter((p) => p >= 350)) {
+      for (const n of HANDS.filter((h) => h <= 7)) {
+        expect(handLayout(w, 82, n).step, `${n} cartes sur ${w} px`).toBeGreaterThanOrEqual(TOUCH);
+      }
+    }
+  });
+
+  it('ne rapetisse que si la place manque', () => {
+    expect(handLayout(390, 82, 5)).toMatchObject({ cardW: 82, angle: 10 });
+    expect(handLayout(375, 82, 7).cardW).toBeGreaterThanOrEqual(70);
   });
 });
 

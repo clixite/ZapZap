@@ -16,7 +16,14 @@ import { RoundRecap } from '../components/RoundRecap';
 import { TableCentre } from '../components/TableCentre';
 import { TableMenu } from '../components/TableMenu';
 import { ZapCallout } from '../components/ZapCallout';
-import { STATUS_H, useFeltLayout, type FeltLayout } from '../components/tableLayout';
+import {
+  STATUS_H,
+  tableFrame,
+  useElementSize,
+  useFeltLayout,
+  type FeltLayout,
+  type TableFrame,
+} from '../components/tableLayout';
 import { vibrate } from '../haptics';
 import { useStagedView } from '../hooks/useStagedView';
 import { useTableSounds } from '../hooks/useTableSounds';
@@ -165,6 +172,8 @@ export function Table() {
     if (view?.phase === 'game-over') navigate(`/fin/${view.code}`, { replace: true });
   }, [view?.phase, view?.code, navigate]);
 
+  const [screenRef, screen] = useElementSize({ width: 360, height: 640 });
+  const frame = tableFrame(screen.width, screen.height);
   const [feltRef, layout] = useFeltLayout(Math.max(0, (view?.players.length ?? 1) - 1));
 
   if (!view || !user) {
@@ -223,13 +232,22 @@ export function Table() {
   };
 
   return (
-    <div className="flex h-full flex-col">
+    <div
+      ref={screenRef}
+      // Couché, l'encoche passe sur les côtés et la barre d'accueil sous le
+      // tapis : le panneau de la main ne les absorbe plus à lui seul.
+      className={`flex h-full ${
+        frame.side
+          ? 'flex-row pr-[env(safe-area-inset-right)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)]'
+          : 'flex-col'
+      }`}
+    >
       {/* Le tapis */}
       <div
         ref={feltRef}
         // Le feutre a sa propre matière, distincte du fond de l'application :
         // sans elle, la table n'était qu'une zone du dégradé général.
-        className="relative min-h-0 flex-1 bg-[radial-gradient(ellipse_75%_60%_at_50%_42%,var(--color-storm-800),transparent_72%)] shadow-[inset_0_0_70px_rgba(0,0,0,0.3)]"
+        className="relative min-h-0 min-w-0 flex-1 bg-[radial-gradient(ellipse_75%_60%_at_50%_42%,var(--color-storm-800),transparent_72%)] shadow-[inset_0_0_70px_rgba(0,0,0,0.3)]"
       >
         {/*
           Le menu : la porte de sortie, et tout ce qui n'est pas un coup de jeu.
@@ -352,9 +370,18 @@ export function Table() {
         )}
 
         {view.phase === 'dealing' && (
-          <div className="zz-scroll absolute inset-0 overflow-y-auto">
+          <div
+            className="zz-scroll absolute inset-0 overflow-y-auto"
+            // Écran couché, il n'y a pas de marge en bas : on s'arrête à la ligne d'état.
+            style={frame.side ? { bottom: STATUS_H } : undefined}
+          >
             {round?.dealChoices ? (
-              <DealPicker view={view} onDeal={(handSize) => void send('game:deal', { handSize })} busy={busy} />
+              <DealPicker
+                view={view}
+                onDeal={(handSize) => void send('game:deal', { handSize })}
+                busy={busy}
+                compact={frame.side}
+              />
             ) : (
               <DealWaiting dealerPseudo={pending?.pseudo ?? '…'} />
             )}
@@ -386,9 +413,15 @@ export function Table() {
           </div>
         )}
 
-        {/* Ligne d'état : réservée, rien ne descend dessus */}
+        {/*
+          Ligne d'état : réservée, rien ne descend dessus.
+
+          Elle est transparente et large comme le tapis : elle laisse donc passer
+          le doigt, et seuls ses boutons le retiennent. Sur un écran bas, c'est
+          elle qui interceptait la pioche.
+        */}
         <div
-          className="absolute inset-x-0 bottom-0 flex items-center gap-1 px-2"
+          className="pointer-events-none absolute inset-x-0 bottom-0 flex items-center gap-1 px-2 [&>button]:pointer-events-auto"
           style={{ height: STATUS_H }}
         >
           {round && view.phase === 'playing' && (
@@ -430,7 +463,7 @@ export function Table() {
         {/* La rangée d'émotes, au-dessus de la ligne d'état */}
         {showEmotes && (
           <div
-            className="zz-fade-up absolute inset-x-2 z-20 flex justify-center gap-1 rounded-2xl bg-storm-950/95 p-2"
+            className="zz-fade-up absolute inset-x-2 z-20 flex flex-wrap justify-center gap-1 rounded-2xl bg-storm-950/95 p-2"
             style={{ bottom: STATUS_H + 4 }}
             role="menu"
             aria-label={t.table.reactions}
@@ -467,10 +500,13 @@ export function Table() {
 
       {/* La main, toujours visible, coiffée du bandeau de tour */}
       <div
-        className={`shrink-0 rounded-t-2xl bg-storm-800/80 pb-[max(0.75rem,env(safe-area-inset-bottom))] ${
-          myTurn && !iAmAway ? 'zz-hand-live' : ''
-        }`}
-        style={myTurn && !iAmAway ? undefined : { boxShadow: 'var(--shadow-panel)' }}
+        data-side={frame.side}
+        className={`zz-hand shrink-0 bg-storm-800/80 ${
+          frame.side
+            ? 'flex flex-col overflow-y-auto rounded-l-2xl pb-3'
+            : 'rounded-t-2xl pb-[max(0.75rem,env(safe-area-inset-bottom))]'
+        } ${myTurn && !iAmAway ? 'zz-hand-live' : ''}`}
+        style={frame.side ? { width: frame.panelW } : undefined}
       >
         {/*
           Ma propre pause passe avant tout le reste : tant qu'elle dure, savoir
@@ -513,6 +549,7 @@ export function Table() {
           busy={busy}
           total={total}
           dealing={dealing}
+          frame={frame}
         />
       </div>
 
@@ -539,27 +576,6 @@ export function Table() {
   );
 }
 
-/**
- * Largeur utile pour l'éventail, suivie en continu.
- *
- * La mesurer une fois au montage laissait la main figée sur l'ancienne largeur
- * après une rotation de l'écran — sept cartes calibrées pour le portrait,
- * affichées en paysage.
- */
-function useViewportWidth(): number {
-  const [width, setWidth] = useState(() => (typeof window === 'undefined' ? 360 : window.innerWidth));
-  useEffect(() => {
-    const measure = () => setWidth(window.innerWidth);
-    window.addEventListener('resize', measure);
-    window.addEventListener('orientationchange', measure);
-    return () => {
-      window.removeEventListener('resize', measure);
-      window.removeEventListener('orientationchange', measure);
-    };
-  }, []);
-  return width;
-}
-
 function HandArea({
   view,
   selected,
@@ -571,6 +587,7 @@ function HandArea({
   busy,
   total,
   dealing,
+  frame,
 }: {
   view: GameView;
   selected: string[];
@@ -582,22 +599,24 @@ function HandArea({
   busy: boolean;
   total: number;
   dealing: boolean;
+  frame: TableFrame;
 }) {
   const t = useT();
-  const width = useViewportWidth();
   const round = view.round;
   const hand = round?.myHand ?? [];
   const canZap = round?.canZap ?? false;
 
   return (
-    <div className="flex flex-col gap-2">
+    <div className={`flex flex-col gap-2 ${frame.side ? 'my-auto' : ''}`}>
       <HandFan
         hand={hand}
         selected={selected}
         onToggle={onToggle}
         interactive={interactive}
         variants={view.variants}
-        width={width}
+        width={frame.panelW}
+        cardMax={frame.cardMax}
+        compact={frame.side}
         dealing={dealing}
       />
 
@@ -748,8 +767,9 @@ function TurnBanner({
       <span className="truncate">{text}</span>
       {hint && <span className="shrink-0 text-xs font-medium text-paper-300">· {hint}</span>}
       {myPose && (
-        <span className="flex shrink-0 items-center gap-1.5">
-          <span className="text-xs font-medium">{t.table.youPlayedShort}</span>
+        // Quand la place manque, c'est le rappel qui cède : la consigne d'abord.
+        <span className="flex min-w-0 shrink-[99] items-center gap-1.5">
+          <span className="truncate text-xs font-medium">{t.table.youPlayedShort}</span>
           <MiniCards cards={myPose.combo.cards} size={11} />
         </span>
       )}

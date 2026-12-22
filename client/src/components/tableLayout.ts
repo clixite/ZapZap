@@ -1,4 +1,4 @@
-import { useLayoutEffect, useMemo, useState } from 'react';
+import { useCallback, useLayoutEffect, useMemo, useState } from 'react';
 
 /**
  * Géométrie du tapis.
@@ -474,52 +474,182 @@ export function discardFan(layout: FeltLayout, count: number): DiscardFan {
   };
 }
 
-/** Mesure le tapis et recalcule la géométrie quand il change de taille. */
-export function useFeltLayout(
-  opponents: number,
-): [(node: HTMLDivElement | null) => void, FeltLayout] {
-  /*
-   * Une référence **rappelée**, pas une référence muette.
-   *
-   * L'effet ne dépendait de rien et lisait `ref.current` : au premier rendu, la
-   * table affiche « Connexion à la table… » et le feutre n'existe pas encore,
-   * donc l'effet trouvait `null` et abandonnait — pour ne plus jamais se
-   * relancer, faute de dépendance. La géométrie restait figée sur la taille par
-   * défaut de 360 × 420, quel que soit le téléphone.
-   *
-   * Sur un grand écran, le défaut est assez proche de la réalité pour que
-   * personne ne le remarque. Sur un iPhone SE, dont le feutre ne fait que
-   * 226 px de haut, les cartes étaient calculées pour 420 : le tas dépassait de
-   * quatre-vingt-huit pixels et le bandeau de tour le coupait en deux.
-   *
-   * Une référence rappelée redéclenche l'effet à l'apparition du nœud, ce
-   * qu'une `RefObject` ne peut pas faire.
-   */
-  const [node, setNode] = useState<HTMLDivElement | null>(null);
-  const [size, setSize] = useState({ width: 360, height: 420 });
+/* ------------------------------------------------------------------ */
+/* L'écran entier : où va le tapis, où va la main                       */
+/* ------------------------------------------------------------------ */
 
-  const [insetTop, setInsetTop] = useState(0);
+export interface TableFrame {
+  /**
+   * Tapis à gauche, main à droite.
+   *
+   * La main garde sa hauteur quoi qu'il arrive. Sur un écran couché, elle ne
+   * laissait donc que 48 px au tapis : les deux tas passaient sous la barre
+   * d'état, et piocher devenait impossible au doigt comme à la souris. Un
+   * téléphone tourné n'est pas le seul cas — un ordinateur portable zoomé à
+   * 200 % ne dispose que de 640 × 400.
+   */
+  side: boolean;
+  /** Largeur du panneau de la main. */
+  panelW: number;
+  /** Largeur de carte au-delà de laquelle la main mangerait le tapis. */
+  cardMax: number;
+}
+
+/** Sous cette hauteur, un tapis au-dessus d'une main ne tient plus les deux tas. */
+const SIDE_BELOW = 560;
+/** Tout ce que le panneau porte en plus de l'éventail, dans chaque disposition. */
+const PANEL_CHROME = 164;
+const PANEL_CHROME_SIDE = 156;
+const HAND_W_MIN = 52;
+const HAND_W_MAX = 82;
+/** Couché, la main a sa colonne pour elle : elle ne prend rien au tapis. */
+const HAND_W_MAX_SIDE = 96;
+/** Hauteur d'éventail par pixel de largeur de carte : ratio, creux et sélection. */
+const FAN_H_PER_W = CARD_RATIO * 1.36;
+
+export function tableFrame(width: number, height: number): TableFrame {
+  const side = height < SIDE_BELOW && width >= height * 1.15;
+  const fanH = side ? height - PANEL_CHROME_SIDE : height * 0.6 - PANEL_CHROME;
+  return {
+    side,
+    // Jamais plus de la moitié : à 640 px, le tapis doit garder ses deux tas.
+    panelW: side ? Math.round(Math.min(width / 2, Math.max(300, Math.min(440, width * 0.45)))) : width,
+    cardMax: Math.round(Math.max(HAND_W_MIN, Math.min(side ? HAND_W_MAX_SIDE : HAND_W_MAX, fanH / FAN_H_PER_W))),
+  };
+}
+
+export interface HandLayout {
+  cardW: number;
+  cardH: number;
+  /** Décalage d'une carte à la suivante. */
+  step: number;
+  /** Inclinaison des cartes de bord, en degrés. */
+  angle: number;
+  /** De la première à la dernière carte, inclinaison non comprise. */
+  width: number;
+  /** Encombrement réel, coins inclinés compris. */
+  span: number;
+}
+
+/** Air gardé entre l'éventail et chaque bord de son panneau. */
+const HAND_MARGIN = 6;
+
+/** Ce qu'une carte inclinée autour de son pied occupe, d'un côté de son axe. */
+function fanEdge(cardW: number, degrees: number): number {
+  const a = (degrees * Math.PI) / 180;
+  return cardW * CARD_RATIO * Math.sin(a) + (cardW / 2) * Math.cos(a);
+}
+
+/**
+ * L'éventail de la main, coins compris.
+ *
+ * Il se calculait sur des cartes droites. Or celles des bords sont inclinées, et
+ * leur coin haut sort de la boîte : à sept cartes, l'index de la première était
+ * rogné sur un iPhone SE et la page s'élargissait de vingt pixels. On cède
+ * l'inclinaison d'abord — jusqu'à la moitié —, puis la taille, et l'écart entre
+ * deux cartes en tout dernier : c'est lui que vise le doigt.
+ */
+export function handLayout(panelW: number, cardMax: number, count: number): HandLayout {
+  const n = Math.max(1, count);
+  const room = panelW - HAND_MARGIN * 2;
+  // 4° par carte, plafonné : au-delà de 26° l'éventail mange trop de hauteur
+  // sur un téléphone, et les cartes des extrémités se couchent.
+  const open = n > 1 ? Math.min(26, n * 4) / 2 : 0;
+  const share = n > 5 ? 0.44 : n > 3 ? 0.58 : 0.72;
+
+  let cardW = cardMax;
+  let step = 0;
+  let angle = open;
+  for (; ; cardW--) {
+    step = Math.max(TOUCH, Math.round(cardW * share));
+    angle = open;
+    const span = () => (n - 1) * step + 2 * fanEdge(cardW, angle);
+    while (span() > room && angle > open / 2) angle -= 0.5;
+    if (span() <= room) break;
+    if (cardW <= HAND_W_MIN) {
+      // Plus rien d'autre à céder : sept cartes sur un écran de 320 px.
+      step = Math.max(0, (room - 2 * fanEdge(cardW, angle)) / Math.max(1, n - 1));
+      break;
+    }
+  }
+
+  return {
+    cardW,
+    cardH: cardW * CARD_RATIO,
+    step,
+    angle,
+    width: (n - 1) * step + cardW,
+    span: (n - 1) * step + 2 * fanEdge(cardW, angle),
+  };
+}
+
+export interface Size {
+  width: number;
+  height: number;
+}
+
+/**
+ * La taille réelle d'un élément, suivie en continu.
+ *
+ * Une référence **rappelée**, pas une référence muette. L'effet ne dépendait de
+ * rien et lisait `ref.current` : au premier rendu, la table affiche « Connexion
+ * à la table… » et le feutre n'existe pas encore, donc l'effet trouvait `null`
+ * et abandonnait — pour ne plus jamais se relancer, faute de dépendance. La
+ * géométrie restait figée sur la taille par défaut de 360 × 420, quel que soit
+ * le téléphone.
+ *
+ * Sur un grand écran, le défaut est assez proche de la réalité pour que personne
+ * ne le remarque. Sur un iPhone SE, dont le feutre ne fait que 226 px de haut,
+ * les cartes étaient calculées pour 420 : le tas dépassait de quatre-vingt-huit
+ * pixels et le bandeau de tour le coupait en deux.
+ *
+ * Une référence rappelée redéclenche l'effet à l'apparition du nœud, ce qu'une
+ * `RefObject` ne peut pas faire.
+ */
+export function useElementSize(
+  initial: Size,
+  onMeasure?: () => void,
+): [(node: HTMLDivElement | null) => void, Size] {
+  const [node, setNode] = useState<HTMLDivElement | null>(null);
+  const [size, setSize] = useState(initial);
 
   useLayoutEffect(() => {
     if (!node) return;
     const measure = () => {
-      setSize({ width: node.clientWidth, height: node.clientHeight });
-      /*
-       * L'encoche se lit sur le document, pas sur le feutre.
-       *
-       * `env()` n'est utilisable qu'en CSS ; on la fait donc calculer par le
-       * navigateur dans une variable, qu'on relit ici en pixels. Mesurée à
-       * chaque redimensionnement parce qu'elle change à la rotation — le creux
-       * passe du haut au côté.
-       */
-      const raw = getComputedStyle(document.documentElement).getPropertyValue('--zz-inset-top');
-      setInsetTop(Number.parseFloat(raw) || 0);
+      // Marges de sécurité déduites : ce qui compte est la place utile.
+      const box = getComputedStyle(node);
+      const width = node.clientWidth - Number.parseFloat(box.paddingLeft) - Number.parseFloat(box.paddingRight);
+      const height = node.clientHeight - Number.parseFloat(box.paddingTop) - Number.parseFloat(box.paddingBottom);
+      setSize((s) => (s.width === width && s.height === height ? s : { width, height }));
+      onMeasure?.();
     };
     measure();
     const observer = new ResizeObserver(measure);
     observer.observe(node);
     return () => observer.disconnect();
-  }, [node]);
+  }, [node, onMeasure]);
+
+  return [setNode, size];
+}
+
+/** Mesure le tapis et recalcule la géométrie quand il change de taille. */
+export function useFeltLayout(
+  opponents: number,
+): [(node: HTMLDivElement | null) => void, FeltLayout] {
+  const [insetTop, setInsetTop] = useState(0);
+  /*
+   * L'encoche se lit sur le document, pas sur le feutre.
+   *
+   * `env()` n'est utilisable qu'en CSS ; on la fait donc calculer par le
+   * navigateur dans une variable, qu'on relit ici en pixels. Mesurée à
+   * chaque redimensionnement parce qu'elle change à la rotation — le creux
+   * passe du haut au côté.
+   */
+  const readInset = useCallback(() => {
+    const raw = getComputedStyle(document.documentElement).getPropertyValue('--zz-inset-top');
+    setInsetTop(Number.parseFloat(raw) || 0);
+  }, []);
+  const [setNode, size] = useElementSize({ width: 360, height: 420 }, readInset);
 
   // Mémoïsée : la géométrie ne dépend que de la taille et du nombre de joueurs,
   // alors que le composant se rend à chaque coup joué.

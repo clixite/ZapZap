@@ -567,11 +567,26 @@ a[role='button'] {
  * là où le regard passe entre deux coups ; l'information est la même, elle ne
  * coûte plus la hiérarchie de l'écran.
  */
+.zz-hand {
+  box-shadow: var(--shadow-panel);
+}
+
 .zz-hand-live {
   box-shadow:
     inset 0 2px 0 0 var(--color-volt-400),
     0 -14px 30px -12px rgb(63 217 245 / 0.5),
     var(--shadow-panel);
+}
+
+/* Écran couché : le tapis est à gauche, la lumière vient donc de ce côté. */
+.zz-hand[data-side='true'] {
+  box-shadow: -12px 0 32px -12px rgb(0 0 0 / 0.55);
+}
+
+.zz-hand-live[data-side='true'] {
+  box-shadow:
+    inset 2px 0 0 0 var(--color-volt-400),
+    -14px 0 30px -12px rgb(63 217 245 / 0.5);
 }
 
 /**
