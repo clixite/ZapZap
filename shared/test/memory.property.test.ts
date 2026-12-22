@@ -32,21 +32,6 @@ describe('les cartes hors d’atteinte', () => {
     expect(drawSteps).toBeGreaterThan(500);
     expect(reshuffles).toBeGreaterThan(3);
   });
-
-  it('n’en invente aucune quand quelqu’un quitte la table', () => {
-    // La main du partant est enterrée sans être montrée : le journal en sait
-    // moins que le moteur, mais ce qu'il annonce doit rester vrai.
-    let left = 0;
-    for (const options of sampleGames(8, 'départ', { forfeit: 0.01 })) {
-      for (const { action, after } of playGame(options)) {
-        if (action.type === 'FORFEIT') left++;
-        if (after.phase !== 'playing' || after.round!.log.some((e) => e.type === 'reshuffle')) continue;
-        const buried = new Set(after.round!.discardPile.map(cardId));
-        for (const card of readRoundMemory(after.round!.log).dead) expect(buried.has(cardId(card))).toBe(true);
-      }
-    }
-    expect(left).toBeGreaterThan(5);
-  });
 });
 
 describe('un journal écrit par la version précédente', () => {

@@ -119,6 +119,12 @@ export type RoundEvent =
   | { type: 'draw-stock'; playerId: string }
   | { type: 'draw-discard'; playerId: string; card: Card }
   | { type: 'reshuffle'; cards: number }
+  /**
+   * Départ définitif. Sa main est enterrée sans être montrée : l'événement ne dit
+   * rien de ses cartes. `endedTurn` quand c'était à lui de jouer — son tour se
+   * clôt sans pioche, et la défausse où il pouvait puiser est enterrée aussi.
+   */
+  | { type: 'forfeit'; playerId: string; endedTurn: boolean }
   | { type: 'zap'; playerId: string; handValue: number; success: boolean }
   | { type: 'stalemate'; turns: number };
 

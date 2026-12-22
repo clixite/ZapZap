@@ -25,6 +25,16 @@ app.use('/api', magicLinkRoutes(db, users, createMailer(config)));
 const http = createServer(app);
 
 /**
+ * Combien de connexions peuvent attendre d'être prises en charge.
+ *
+ * Après un redémarrage, tout le monde revient dans la même seconde. Node n'en
+ * laisse attendre que 511 : le système ignore les suivantes, sans refus, et le
+ * téléphone ne réessaie qu'au bout d'une seconde, puis trois, puis sept. Le
+ * système plafonne à son tour (`net.core.somaxconn`, 4 096 sur un Linux récent).
+ */
+const LISTEN_BACKLOG = 4_096;
+
+/**
  * Fin de partie : chaque humain repart avec sa ligne d'historique et ses
  * statistiques. Les robots ne comptent pas — personne ne consulte le palmarès
  * de Volt.
@@ -99,7 +109,7 @@ io.on('connection', (socket) => push.cancelReminder(socket.data.userId as string
 const guestPurge = new GuestPurge(db, (userId) => rooms?.findRoomOf(userId) !== undefined, config.guestRetentionDays);
 guestPurge.start();
 
-http.listen(config.port, () => {
+http.listen({ port: config.port, backlog: LISTEN_BACKLOG }, () => {
   console.log(`ZapZap écoute sur le port ${config.port} — ${config.publicUrl}`);
 });
 

@@ -30,8 +30,8 @@ import type { Card, RoundEvent } from './types';
  *
  *  - **`dead`** — les cartes qui dorment dans la défausse, hors d'atteinte.
  *    Elles ne reviendront pas dans une main de cette manche, sauf remélange.
- *    Ce sont celles que le moteur a enterrées, à chaque étape du tour — sauf la
- *    main d'un joueur qui quitte la table, enterrée sans que personne la voie ;
+ *    Ce sont celles que le moteur a enterrées, à chaque étape du tour — moins
+ *    celles qu'un joueur parti tenait sans que personne les ait vues ;
  *  - **`held`** — les cartes qu'on a vu quelqu'un *ramasser* et qu'il n'a pas
  *    reposées depuis. Celles-là, on sait qui les a. C'est le prix que paie un
  *    joueur qui préfère la défausse au talon, et c'est pour cette raison que
@@ -83,6 +83,12 @@ export function readRoundMemory(log: readonly RoundEvent[]): RoundMemory {
     pending = [];
   };
 
+  /** Le tour s'arrête sur un départ : rien de ce qui est posé n'est plus à prendre. */
+  const buryTable = () => {
+    endTurn();
+    endTurn();
+  };
+
   for (const event of log) {
     switch (event.type) {
       case 'deal':
@@ -92,12 +98,9 @@ export function readRoundMemory(log: readonly RoundEvent[]): RoundMemory {
         break;
 
       case 'discard':
-        // Une pose encore en attente veut dire que son auteur a quitté la table
-        // sans piocher : personne n'a pu la reprendre, elle est enterrée aussi.
-        if (pending.length > 0) {
-          endTurn();
-          endTurn();
-        }
+        // Une pose encore en attente : son auteur est parti sans piocher, dans un
+        // journal d'avant que les départs y soient notés.
+        if (pending.length > 0) buryTable();
         pending = [...event.combo.cards];
         // Poser une carte qu'on nous avait vu ramasser, c'est la rendre.
         seenElsewhere(event.combo.cards);
@@ -117,6 +120,14 @@ export function readRoundMemory(log: readonly RoundEvent[]): RoundMemory {
         endTurn();
         break;
       }
+
+      case 'forfeit':
+        // Sa main rejoint la défausse. De ses cartes, on ne sait que celles qu'on
+        // l'avait vu ramasser : les autres tombent sans que personne les voie.
+        dead = dead.concat(held[event.playerId] ?? []);
+        delete held[event.playerId];
+        if (event.endedTurn) buryTable();
+        break;
 
       case 'reshuffle':
         /*
