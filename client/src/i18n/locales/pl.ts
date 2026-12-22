@@ -508,9 +508,15 @@ export const pl: Messages = {
 
   parcours: {
     searching: 'Szukamy graczy…',
-    searchingDetail: 'Nikt nie czekał: twój stół jest otwarty dla wszystkich. Poczekaj na graczy albo zacznij z botami.',
+    searchingDetail: 'Twój stół jest otwarty dla wszystkich. Poczekaj na graczy albo zacznij z botami.',
     startWithBots: 'Zacznij z dwoma botami',
     orInvite: 'Albo zaproś kogoś tym kodem',
+    ruleZap: (n) => `Ogłasza się przy ${n} punktach`,
+    ruleRuns: (min, same) => `Sekwensy od ${min}, ${same ? 'ten sam kolor' : 'dowolne kolory'}`,
+    ruleJokers: 'Z jokerami',
+    ruleNoRebound: 'Bez odbicia',
+    editRules: 'Zmień',
+    closeRules: 'Zwiń',
   },
 };
 

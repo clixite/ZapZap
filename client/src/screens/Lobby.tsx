@@ -8,6 +8,7 @@ import { useT } from '../i18n';
 import { request } from '../socket';
 import { useGame, useGameChannel, useView } from '../store/game';
 import { useSession } from '../store/session';
+import { rulesSummary } from '../tableRules';
 
 /**
  * Le salon.
@@ -33,11 +34,7 @@ export function Lobby() {
   const connected = useSession((s) => s.connected);
   /** Le coup d'envoi avec robots prend trois demandes : le bouton ne change pas de sens entre-temps. */
   const [starting, setStarting] = useState(false);
-  /*
-   * Le pli de départ dépend de la façon d'arriver, jamais de l'état du salon :
-   * ouvrir la table à tous depuis les réglages les refermait sous le doigt.
-   */
-  const [showSettings, setShowSettings] = useState(!params.has('rapide'));
+  const [showSettings, setShowSettings] = useState(false);
 
   useGameChannel();
 
@@ -103,6 +100,8 @@ export function Lobby() {
     isHost && view.visibility === 'public' && view.players.filter((p) => !isBotId(p.id)).length === 1;
   abandonable.current = searching && params.has('rapide');
   const alone = searching && view.players.length === 1;
+
+  const rulesLine = rulesSummary(t, view).join(' · ');
 
   /*
    * Commencer sans attendre — mais seulement si le joueur le décide.
@@ -235,21 +234,35 @@ export function Lobby() {
             )}
           </section>
 
+          {/* L'invité ne règle rien, mais il a le droit de savoir à quoi il va jouer. */}
+          {!isHost && (
+            <section className="flex flex-col gap-2">
+              <h2 className="text-xs font-medium tracking-wide text-paper-300 uppercase">{t.lobby.settings}</h2>
+              <p className="rounded-xl bg-storm-800 px-4 py-2.5 text-sm text-paper-100">{rulesLine}</p>
+            </section>
+          )}
+
           {isHost && (
             <section className="flex flex-col gap-2">
-              <h2>
-                <button
-                  type="button"
-                  onClick={() => setShowSettings(!showSettings)}
-                  aria-expanded={showSettings}
-                  className="flex min-h-11 w-full items-center justify-between text-left text-xs font-medium tracking-wide text-paper-300 uppercase"
-                >
-                  {t.lobby.settings}
-                  <span className={`text-base transition-transform ${showSettings ? 'rotate-180' : ''}`} aria-hidden="true">
-                    ⌄
-                  </span>
-                </button>
-              </h2>
+              {/*
+                Les réglages repliés, mais pas muets.
+
+                Sept questions entre l'arrivée et le coup d'envoi, alors que la
+                plupart des tables gardent les règles de référence. La ligne dit
+                ce qu'on va jouer ; celui qui veut autre chose la touche.
+              */}
+              <h2 className="text-xs font-medium tracking-wide text-paper-300 uppercase">{t.lobby.settings}</h2>
+              <button
+                type="button"
+                onClick={() => setShowSettings(!showSettings)}
+                aria-expanded={showSettings}
+                className="flex min-h-11 w-full items-center justify-between gap-3 rounded-xl bg-storm-800 px-4 py-2.5 text-left"
+              >
+                <span className="min-w-0 flex-1 text-sm text-paper-100">{rulesLine}</span>
+                <span className="shrink-0 text-xs font-medium text-volt-300 underline underline-offset-2">
+                  {showSettings ? t.parcours.closeRules : t.parcours.editRules}
+                </span>
+              </button>
 
               {showSettings && (
                 <>

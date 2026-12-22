@@ -506,9 +506,15 @@ export const ro: Messages = {
 
   parcours: {
     searching: 'Căutăm jucători…',
-    searchingDetail: 'Nu aștepta nimeni: masa ta e deschisă tuturor. Așteaptă jucători sau începe cu roboți.',
+    searchingDetail: 'Masa ta e deschisă tuturor. Așteaptă jucători sau începe cu roboți.',
     startWithBots: 'Începe cu doi roboți',
     orInvite: 'Sau invită pe cineva cu acest cod',
+    ruleZap: (n) => `Se anunță la ${n} puncte`,
+    ruleRuns: (min, same) => `Scări de la ${min}, ${same ? 'aceeași culoare' : 'orice culoare'}`,
+    ruleJokers: 'Cu jokeri',
+    ruleNoRebound: 'Fără ricoșeu',
+    editRules: 'Modifică',
+    closeRules: 'Închide',
   },
 };
 

@@ -508,9 +508,15 @@ export const cs: Messages = {
 
   parcours: {
     searching: 'Hledáme hráče…',
-    searchingDetail: 'Nikdo nečekal: tvůj stůl je otevřený všem. Počkej na hráče, nebo začni s boty.',
+    searchingDetail: 'Tvůj stůl je otevřený všem. Počkej na hráče, nebo začni s boty.',
     startWithBots: 'Začít se dvěma boty',
     orInvite: 'Nebo někoho pozvi tímto kódem',
+    ruleZap: (n) => `Hlásí se při ${n} bodech`,
+    ruleRuns: (min, same) => `Postupky od ${min}, ${same ? 'stejná barva' : 'libovolné barvy'}`,
+    ruleJokers: 'Se žolíky',
+    ruleNoRebound: 'Bez odrazu',
+    editRules: 'Změnit',
+    closeRules: 'Sbalit',
   },
 };
 

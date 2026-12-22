@@ -510,9 +510,15 @@ export const it: Messages = {
 
   parcours: {
     searching: 'Cerchiamo giocatori…',
-    searchingDetail: 'Nessuno in attesa: il tuo tavolo è aperto a tutti. Aspetta altri giocatori, o comincia con dei bot.',
+    searchingDetail: 'Il tuo tavolo è aperto a tutti. Aspetta altri giocatori, o comincia con dei bot.',
     startWithBots: 'Comincia con due bot',
     orInvite: 'Oppure invita qualcuno con questo codice',
+    ruleZap: (n) => `Si dichiara a ${n} punti`,
+    ruleRuns: (min, same) => `Scale da ${min}, ${same ? 'stesso seme' : 'semi misti'}`,
+    ruleJokers: 'Con jolly',
+    ruleNoRebound: 'Senza rimbalzo',
+    editRules: 'Modifica',
+    closeRules: 'Chiudi',
   },
 };
 

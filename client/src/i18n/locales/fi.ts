@@ -508,9 +508,15 @@ export const fi: Messages = {
 
   parcours: {
     searching: 'Etsitään pelaajia…',
-    searchingDetail: 'Kukaan ei odottanut: pöytäsi on avoin kaikille. Odota pelaajia tai aloita bottien kanssa.',
+    searchingDetail: 'Pöytäsi on avoin kaikille. Odota pelaajia tai aloita bottien kanssa.',
     startWithBots: 'Aloita kahden botin kanssa',
     orInvite: 'Tai kutsu joku tällä koodilla',
+    ruleZap: (n) => `Huuto ${n} pisteessä`,
+    ruleRuns: (min, same) => `Suorat vähintään ${min}, ${same ? 'sama maa' : 'kaikki maat'}`,
+    ruleJokers: 'Jokerit mukana',
+    ruleNoRebound: 'Ei kimmotusta',
+    editRules: 'Muuta',
+    closeRules: 'Sulje',
   },
 };
 

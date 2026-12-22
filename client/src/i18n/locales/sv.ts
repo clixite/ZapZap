@@ -508,9 +508,15 @@ export const sv: Messages = {
 
   parcours: {
     searching: 'Vi letar efter spelare…',
-    searchingDetail: 'Ingen väntade: ditt bord är öppet för alla. Vänta på spelare, eller börja med bottar.',
+    searchingDetail: 'Ditt bord är öppet för alla. Vänta på spelare, eller börja med bottar.',
     startWithBots: 'Börja med två bottar',
     orInvite: 'Eller bjud in någon med den här koden',
+    ruleZap: (n) => `Man ropar vid ${n} poäng`,
+    ruleRuns: (min, same) => `Stegar från ${min}, ${same ? 'samma färg' : 'alla färger'}`,
+    ruleJokers: 'Med jokrar',
+    ruleNoRebound: 'Utan studs',
+    editRules: 'Ändra',
+    closeRules: 'Stäng',
   },
 };
 

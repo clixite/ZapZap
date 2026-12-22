@@ -510,9 +510,15 @@ export const pt: Messages = {
 
   parcours: {
     searching: 'À procura de jogadores…',
-    searchingDetail: 'Ninguém estava à espera: a sua mesa está aberta a todos. Espere por jogadores, ou comece com robôs.',
+    searchingDetail: 'A sua mesa está aberta a todos. Espere por jogadores, ou comece com robôs.',
     startWithBots: 'Começar com dois robôs',
     orInvite: 'Ou convide alguém com este código',
+    ruleZap: (n) => `Anuncia-se com ${n} pontos`,
+    ruleRuns: (min, same) => `Sequências desde ${min}, ${same ? 'mesmo naipe' : 'qualquer naipe'}`,
+    ruleJokers: 'Com jokers',
+    ruleNoRebound: 'Sem ressalto',
+    editRules: 'Alterar',
+    closeRules: 'Fechar',
   },
 };
 

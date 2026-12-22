@@ -510,9 +510,15 @@ export const nl: Messages = {
 
   parcours: {
     searching: 'We zoeken spelers…',
-    searchingDetail: 'Er wachtte niemand: je tafel staat open voor iedereen. Wacht op spelers, of begin met bots.',
+    searchingDetail: 'Je tafel staat open voor iedereen. Wacht op spelers, of begin met bots.',
     startWithBots: 'Beginnen met twee bots',
     orInvite: 'Of nodig iemand uit met deze code',
+    ruleZap: (n) => `Roepen bij ${n} punten`,
+    ruleRuns: (min, same) => `Reeksen vanaf ${min}, ${same ? 'zelfde kleur' : 'alle kleuren'}`,
+    ruleJokers: 'Met jokers',
+    ruleNoRebound: 'Zonder terugkaatsen',
+    editRules: 'Wijzigen',
+    closeRules: 'Inklappen',
   },
 };
 

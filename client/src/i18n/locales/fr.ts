@@ -570,9 +570,16 @@ export const fr = {
   parcours: {
     // Salon né de « Jouer maintenant » : personne n’attendait, on le dit et on propose de commencer.
     searching: 'On cherche des joueurs…',
-    searchingDetail: 'Personne n’attendait : votre table est ouverte à tous. Attendez du monde, ou commencez avec des robots.',
+    searchingDetail: 'Votre table est ouverte à tous. Attendez du monde, ou commencez avec des robots.',
     startWithBots: 'Commencer avec deux robots',
     orInvite: 'Ou invitez quelqu’un avec ce code',
+    // Les règles de la table en une ligne, au salon.
+    ruleZap: (n: number) => `Annonce à ${n} points`,
+    ruleRuns: (min: number, same: boolean) => `Suites dès ${min} cartes, ${same ? 'même couleur' : 'toutes couleurs'}`,
+    ruleJokers: 'Avec jokers',
+    ruleNoRebound: 'Sans rebond',
+    editRules: 'Modifier',
+    closeRules: 'Replier',
   },
 };
 

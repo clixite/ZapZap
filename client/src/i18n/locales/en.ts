@@ -510,9 +510,15 @@ export const en: Messages = {
 
   parcours: {
     searching: 'Looking for players…',
-    searchingDetail: 'Nobody was waiting, so your table is open to everyone. Wait for players, or start with bots.',
+    searchingDetail: 'Your table is open to everyone. Wait for players, or start with bots.',
     startWithBots: 'Start with two bots',
     orInvite: 'Or invite someone with this code',
+    ruleZap: (n) => `Call at ${n} points`,
+    ruleRuns: (min, same) => `Runs of ${min} or more, ${same ? 'same suit' : 'any suit'}`,
+    ruleJokers: 'With jokers',
+    ruleNoRebound: 'No bounce',
+    editRules: 'Change',
+    closeRules: 'Close',
   },
 };
 

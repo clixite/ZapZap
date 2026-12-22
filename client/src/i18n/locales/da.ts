@@ -508,9 +508,15 @@ export const da: Messages = {
 
   parcours: {
     searching: 'Vi leder efter spillere…',
-    searchingDetail: 'Ingen ventede: dit bord er åbent for alle. Vent på spillere, eller begynd med bots.',
+    searchingDetail: 'Dit bord er åbent for alle. Vent på spillere, eller begynd med bots.',
     startWithBots: 'Begynd med to bots',
     orInvite: 'Eller inviter nogen med denne kode',
+    ruleZap: (n) => `Der meldes ved ${n} point`,
+    ruleRuns: (min, same) => `Rækker fra ${min}, ${same ? 'samme farve' : 'alle farver'}`,
+    ruleJokers: 'Med jokere',
+    ruleNoRebound: 'Uden afbøjning',
+    editRules: 'Ændr',
+    closeRules: 'Luk',
   },
 };
 

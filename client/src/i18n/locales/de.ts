@@ -510,9 +510,15 @@ export const de: Messages = {
 
   parcours: {
     searching: 'Mitspieler gesucht…',
-    searchingDetail: 'Niemand hat gewartet: Dein Tisch steht allen offen. Warte auf Mitspieler oder fang mit Bots an.',
+    searchingDetail: 'Dein Tisch steht allen offen. Warte auf Mitspieler oder fang mit Bots an.',
     startWithBots: 'Mit zwei Bots anfangen',
     orInvite: 'Oder lade jemanden mit diesem Code ein',
+    ruleZap: (n) => `Ansage ab ${n} Punkten`,
+    ruleRuns: (min, same) => `Folgen ab ${min}, ${same ? 'gleiche Farbe' : 'alle Farben'}`,
+    ruleJokers: 'Mit Jokern',
+    ruleNoRebound: 'Ohne Rückprall',
+    editRules: 'Ändern',
+    closeRules: 'Einklappen',
   },
 };
 

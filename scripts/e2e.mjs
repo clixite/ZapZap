@@ -563,6 +563,12 @@ story('salon : code, invitation, réglages', async () => {
   await page.waitForTimeout(400);
   check(await page.getByRole('button', { name: 'Commencer' }).isEnabled(), 'à deux, la partie peut commencer');
 
+  // Les réglages sont repliés derrière une ligne qui dit ce qu'on va jouer.
+  const rules = page.getByRole('button', { name: /Annonce à 5 points/ });
+  check(await eventuallyVisible(rules), 'la ligne de résumé dit les règles de la table');
+  check(!(await page.getByRole('radiogroup').first().isVisible().catch(() => false)), 'les réglages attendent qu’on les demande');
+  await rules.click();
+
   // Chaque réglage doit se voir prendre effet : un réglage qui ne remonte pas
   // est pire que pas de réglage du tout.
   for (const [label, value] of [
@@ -581,6 +587,32 @@ story('salon : code, invitation, réglages', async () => {
     check(checked, `le réglage « ${label} » se règle sur « ${value} »`);
   }
   await capture(page, 'salon-reglages');
+  check(
+    await eventuallyVisible(page.getByRole('button', { name: /Annonce à 7 points.*Suites dès 2 cartes, toutes couleurs/ })),
+    'et le résumé suit les réglages',
+  );
+  await closePlayer(player);
+});
+
+story('commencer est toujours à l’écran', async () => {
+  // Le bouton qui lance la partie était au bout de la page, après sept
+  // réglages : à 1084 px du haut sur un écran qui en compte 667.
+  const player = await newPlayer('Patronne');
+  const { page } = player;
+  await page.setViewportSize({ width: 375, height: 667 });
+  await page.getByRole('button', { name: /Créer une table/ }).click();
+  await page.waitForURL(/\/salon\//, { timeout: SETUP_TIMEOUT });
+  const alone = page.getByRole('button', { name: /Il faut 2 joueurs/ });
+  await alone.waitFor({ timeout: SETUP_TIMEOUT });
+  const seen = [await fullyOnScreen(page, alone)];
+  const start = page.getByRole('button', { name: 'Commencer', exact: true });
+  for (let players = 2; players <= 6; players++) {
+    await page.getByRole('button', { name: '+ Ajouter un robot' }).click();
+    await page.getByText(`Joueurs ${players}/6`).waitFor({ timeout: SETUP_TIMEOUT });
+    seen.push(await fullyOnScreen(page, start));
+  }
+  check(seen.every(Boolean), `visible sans défiler, de un à six joueurs (${seen.map((v) => (v ? 'oui' : 'non')).join(', ')})`);
+  await capture(page, 'salon-six');
   await closePlayer(player);
 });
 
