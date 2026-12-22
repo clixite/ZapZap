@@ -149,6 +149,10 @@ export const ro: Messages = {
     isEliminated: ', afară',
   },
 
+  felt: {
+    onlyEnds: 'Dintr-o scară poți lua doar prima sau ultima carte.',
+  },
+
   hand: {
     bySuit: 'Culori',
     byRank: 'Valori',

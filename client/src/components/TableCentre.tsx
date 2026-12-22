@@ -1,8 +1,11 @@
+import { useState } from 'react';
 import { cardId, type Card, type DrawOption, type DiscardSlot } from '@zapzap/shared';
+import { vibrate } from '../haptics';
+import { useTimers } from '../hooks/useTimers';
 import { useT } from '../i18n';
 import { Avatar } from './Avatar';
 import { CardBack, CardFace, CardStack } from './CardFace';
-import { STACK_LIFT, type FeltLayout } from './tableLayout';
+import { STACK_LIFT, discardFan, type FeltLayout } from './tableLayout';
 
 /**
  * Le centre du tapis : la pioche et la défausse, côte à côte.
@@ -11,9 +14,10 @@ import { STACK_LIFT, type FeltLayout } from './tableLayout';
  * qu'on a vu passer. Les deux tas sont donc de même taille et à la même
  * hauteur : rien ne doit suggérer que l'un est le geste par défaut.
  *
- * Sur une suite défaussée, seules la tête et la queue sont prenables. Plutôt
- * que de refuser le clic du milieu, on éteint la carte : le joueur voit la
- * règle au lieu de la découvrir en se faisant rejeter.
+ * Sur une suite défaussée, seules la tête et la queue sont prenables. La règle
+ * se voit avant de se lire : les deux bouts se soulèvent et portent « à
+ * prendre », le milieu s'assombrit sans devenir transparent. Et qui touche quand
+ * même le milieu obtient la raison, pas un silence.
  */
 
 export interface TableCentreProps {
@@ -28,7 +32,7 @@ export interface TableCentreProps {
   discardPileCount: number;
   lastDiscard: DiscardSlot | null;
   /** Qui a posé ce qui est sur la défausse. `null` pour la carte de la donne. */
-  author: { avatar: string; pseudo: string; isMe: boolean } | null;
+  author: { avatar: string; photo?: string | null; pseudo: string; isMe: boolean } | null;
   /**
    * D'où la pose arrive, en coordonnées du tapis.
    *
@@ -62,38 +66,23 @@ export function TableCentre({
   const discardCards = lastDiscard?.combo.cards ?? [];
 
   /*
-   * Une pose de plusieurs cartes doit se lire comme plusieurs cartes.
-   *
-   * Un simple recouvrement horizontal, même léger, donnait une paire qui
-   * ressemblait à une grande carte unique. On décale donc aussi en hauteur et
-   * on incline légèrement chaque carte : c'est le geste de quelqu'un qui pose
-   * une combinaison sur la table, et l'œil compte les cartes sans effort.
+   * Une pose de plusieurs cartes doit se lire comme plusieurs cartes, sans
+   * jamais passer sur le talon ni sortir du feutre. Toute la géométrie est dans
+   * `discardFan` : elle se balaie dans un test, écran par écran.
    */
-  /*
-   * L'éventail de la défausse se resserre plutôt que de sortir du tapis.
-   *
-   * La géométrie réserve la place d'une pose de deux cartes — le cas courant,
-   * la paire. Mais on pose aussi des suites, et une suite de cinq cartes
-   * étalées fait presque trois largeurs de carte : à taille pleine elle sortait
-   * du feutre par la droite, ce qui élargissait la page et décalait tout le
-   * tapis, bouton de sortie compris.
-   *
-   * On ne peut pas figer ce pire cas dans la géométrie : la défausse ne porte
-   * qu'une ou deux cartes pendant l'essentiel de la partie, et rapetisser en
-   * permanence pour une suite de cinq qui arrive une fois par manche serait
-   * payer tout le temps le prix d'un cas rare. La pose s'ajuste donc à sa
-   * propre largeur, au moment où elle est posée.
-   *
-   * `room` est le plus large bloc centré sur le point de la défausse qui tienne
-   * encore dans le feutre : c'est de part et d'autre de ce point que l'éventail
-   * s'ouvre, donc c'est le plus petit des deux côtés qui commande.
-   */
-  const fanUnits = 0.68 * Math.max(1, discardCards.length) + 0.32;
-  const room = Math.min(layout.discard.x, layout.width - layout.discard.x) * 2 - 8;
-  const fanW = Math.max(26, Math.min(layout.cardW, Math.floor(room / fanUnits)));
+  const fan = discardFan(layout, discardCards.length);
+  // Une suite qu'on peut prendre par les bouts, et par les bouts seulement.
+  const endsOnly = canDraw && takeable.size > 0 && takeable.size < discardCards.length;
 
-  const spread = discardCards.length > 1 ? Math.round(fanW * 0.32) : 0;
-  const stagger = Math.round(fanW * 0.08);
+  const timers = useTimers();
+  const [asked, setAsked] = useState(false);
+  const [shaking, setShaking] = useState<string | null>(null);
+  const explain = (id: string) => {
+    vibrate('tap');
+    setShaking(id);
+    setAsked(true);
+    timers.set('why', WHY_MS, () => setAsked(false));
+  };
 
   return (
     <>
@@ -124,8 +113,9 @@ export function TableCentre({
       </Pile>
 
       <Pile
-        x={layout.discard.x}
+        x={fan.x}
         y={layout.discard.y}
+        labelW={fan.labelW}
         slotH={layout.cardH + STACK_LIFT}
         showLabel={layout.showPileLabels}
         /*
@@ -146,7 +136,7 @@ export function TableCentre({
                 ? t.table.youPlayed
                 : (
                     <>
-                      <Avatar emoji={author.avatar} size={18} />
+                      <Avatar emoji={author.avatar} photo={author.photo} size={18} />
                       <span className="truncate">{author.pseudo}</span>
                     </>
                   )
@@ -155,13 +145,13 @@ export function TableCentre({
           discardCards.length === 0
             ? '—'
             : takeable.size > 0 && canDraw
-              ? takeable.size < discardCards.length
+              ? endsOnly
                 ? t.table.headOrTail
                 : t.table.takeable
               : t.table.cardsLeft(discardCards.length)
         }
       >
-        <span className="relative flex items-end" style={{ marginRight: spread }}>
+        <span className="relative block" style={{ width: fan.right - fan.left, height: fan.bottom - fan.top }}>
           {/*
             Ce qui dort dessous, en tranches.
 
@@ -173,50 +163,67 @@ export function TableCentre({
             dessous.
           */}
           {discardPileCount > 0 && discardCards.length > 0 && (
-            <span className="pointer-events-none absolute bottom-0 left-0" aria-hidden="true">
-              <CardStack width={fanW} count={discardPileCount} tone="paper" />
+            <span
+              // Retourné : les tranches fuient vers la droite, donc à l'opposé
+              // du talon, et ne grignotent pas l'air qu'on lui garde.
+              className="pointer-events-none absolute bottom-0 -scale-x-100"
+              style={{ left: fan.cards[0].x - fan.left - fan.cardW / 2 }}
+              aria-hidden="true"
+            >
+              <CardStack width={fan.cardW} count={discardPileCount} tone="paper" />
             </span>
           )}
           {discardCards.length === 0 ? (
-            <EmptySlot width={fanW} />
+            <EmptySlot width={fan.cardW} />
           ) : (
-            discardCards.map((card, i) => (
-              <span
-                key={cardId(card)}
-                // `key` sur l'identifiant de carte : une pose remplace la
-                // précédente, donc React démonte et remonte — l'animation
-                // d'entrée se rejoue d'elle-même à chaque nouvelle défausse.
-                className="zz-card-fly"
-                style={
-                  {
-                    marginRight: -spread,
-                    animationDelay: `${i * 60}ms`,
-                    '--zz-dx': `${(origin?.x ?? layout.discard.x) - layout.discard.x}px`,
-                    '--zz-dy': `${(origin?.y ?? layout.discard.y - 28) - layout.discard.y}px`,
-                  } as React.CSSProperties
-                }
-              >
-                {/* L'inclinaison vit sur un enfant : l'animation de vol occupe
-                    déjà la transformation du parent. */}
+            discardCards.map((card, i) => {
+              const at = fan.cards[i];
+              const id = cardId(card);
+              const free = canDraw && takeable.has(id);
+              return (
                 <span
-                  className="block"
-                  style={{
-                    transform: `translateY(${i * stagger}px) rotate(${(i - (discardCards.length - 1) / 2) * 3}deg)`,
-                  }}
+                  key={id}
+                  // `key` sur l'identifiant de carte : une pose remplace la
+                  // précédente, donc React démonte et remonte — l'animation
+                  // d'entrée se rejoue d'elle-même à chaque nouvelle défausse.
+                  className="zz-card-fly absolute"
+                  style={
+                    {
+                      left: at.x - fan.left - fan.cardW / 2,
+                      top: at.y - fan.top - fan.cardH / 2,
+                      animationDelay: `${i * 60}ms`,
+                      '--zz-dx': `${(origin?.x ?? at.x) - at.x}px`,
+                      '--zz-dy': `${(origin?.y ?? at.y - 28) - at.y}px`,
+                    } as React.CSSProperties
+                  }
                 >
-                  <DiscardCard
-                    card={card}
-                    width={fanW}
-                    takeable={canDraw && takeable.has(cardId(card))}
-                    onTake={() => onDrawDiscard(cardId(card))}
-                    someTakeable={canDraw}
-                  />
+                  {/* L'inclinaison vit sur un enfant : l'animation de vol occupe
+                      déjà la transformation du parent. */}
+                  <span
+                    className="block transition-transform duration-200 ease-out"
+                    style={{
+                      transform: `translateY(${endsOnly && free ? -fan.lift : 0}px) rotate(${at.angle}deg)`,
+                    }}
+                  >
+                    <DiscardCard
+                      card={card}
+                      width={fan.cardW}
+                      takeable={free}
+                      blocked={canDraw && !free}
+                      shaking={shaking === id}
+                      onTouch={() => (free ? onDrawDiscard(id) : explain(id))}
+                      onShaken={() => setShaking(null)}
+                    />
+                  </span>
                 </span>
-              </span>
-            ))
+              );
+            })
           )}
+          {endsOnly && <TakeTags width={fan.right - fan.left} label={t.table.takeable} />}
         </span>
       </Pile>
+
+      {endsOnly && <Why layout={layout} x={fan.x} below={fan.bottom} text={asked ? t.felt.onlyEnds : null} />}
     </>
   );
 }
@@ -225,27 +232,90 @@ function DiscardCard({
   card,
   width,
   takeable,
-  onTake,
-  someTakeable,
+  blocked,
+  shaking,
+  onTouch,
+  onShaken,
 }: {
   card: Card;
   width: number;
   takeable: boolean;
-  onTake: () => void;
-  someTakeable: boolean;
+  /** Le milieu d'une suite : visible, touchable, pas prenable. */
+  blocked: boolean;
+  shaking: boolean;
+  onTouch: () => void;
+  onShaken: () => void;
 }) {
   return (
-    <span className={takeable ? 'zz-turn inline-block rounded-lg' : 'inline-block'}>
-      <CardFace
-        card={card}
-        width={width}
-        // Éteinte quand elle n'est pas prenable alors que d'autres le sont :
-        // c'est ainsi qu'on montre la règle « ni au milieu d'une suite ».
-        dimmed={someTakeable && !takeable}
-        onClick={takeable ? onTake : undefined}
-        disabled={!takeable}
-      />
+    <span
+      className={`block rounded-lg ${takeable ? 'zz-turn' : ''} ${shaking ? 'zz-shake' : ''}`}
+      onAnimationEnd={shaking ? onShaken : undefined}
+    >
+      <CardFace card={card} width={width} muted={blocked} onClick={takeable || blocked ? onTouch : undefined} />
     </span>
+  );
+}
+
+/** Le temps de lire une phrase, puis elle s'efface d'elle-même. */
+const WHY_MS = 4000;
+/** Place d'une phrase de deux lignes, et des boutons de part et d'autre. */
+const WHY_H = 44;
+const WHY_SIDE = 56;
+/** Largeur d'une étiquette, d'après son texte : « Para llevarte » n'est pas « À prendre ». */
+const tagWidth = (label: string) => label.length * 5.4 + 13;
+
+/**
+ * « À prendre », sous la tête et sous la queue.
+ *
+ * Les deux étiquettes occupent la place que les cartes viennent de quitter en se
+ * soulevant : elles ne cachent donc presque rien, et surtout aucun rang.
+ */
+function TakeTags({ width, label }: { width: number; label: string }) {
+  const room = Math.floor((width - 6) / 2);
+  return (
+    <span className="pointer-events-none absolute inset-x-0 bottom-0 flex items-end justify-between" aria-hidden="true">
+      {['head', 'tail'].map((end) => (
+        <span
+          key={end}
+          className="truncate rounded-full bg-volt-400 px-1.5 text-[10px] leading-4 font-bold text-storm-950"
+          style={{ maxWidth: room }}
+        >
+          {/* Un mot coupé dirait moins qu'une flèche. */}
+          {room >= tagWidth(label) ? label : '↑'}
+        </span>
+      ))}
+    </span>
+  );
+}
+
+/**
+ * La raison du refus, juste sous la suite.
+ *
+ * Sur un tapis court il n'y a rien sous la défausse : la phrase descend alors
+ * dans la ligne d'état, entre ses deux boutons, plutôt que de couvrir les cartes
+ * dont elle parle. La boîte est toujours là, même vide — un lecteur d'écran
+ * n'annonce que ce qui change dans une zone qu'il connaît déjà.
+ */
+function Why({ layout, x, below, text }: { layout: FeltLayout; x: number; below: number; text: string | null }) {
+  const width = Math.min(288, layout.width - WHY_SIDE * 2);
+  const half = width / 2;
+  return (
+    <div
+      role="status"
+      className="pointer-events-none absolute z-20 flex items-start justify-center"
+      style={{
+        width,
+        left: Math.max(WHY_SIDE, Math.min(x - half, layout.width - WHY_SIDE - width)),
+        top: Math.min(below + 24, layout.height - WHY_H - 2),
+        minHeight: WHY_H,
+      }}
+    >
+      {text && (
+        <p className="zz-fade-up rounded-xl bg-paper-50 px-3 py-1.5 text-center text-xs leading-4 font-medium text-ink shadow-lg">
+          {text}
+        </p>
+      )}
+    </div>
   );
 }
 
@@ -262,6 +332,7 @@ function EmptySlot({ width }: { width: number }) {
 function Pile({
   x,
   y,
+  labelW = 144,
   slotH,
   showLabel,
   label,
@@ -270,6 +341,8 @@ function Pile({
 }: {
   x: number;
   y: number;
+  /** Au-delà, l'étiquette passerait sur celle du tas voisin. */
+  labelW?: number;
   /** Voir `showPileLabels` : sur un feutre court, l'étiquette gêne plus qu'elle n'aide. */
   showLabel: boolean;
   /**
@@ -305,16 +378,17 @@ function Pile({
         large que lui.
       */}
       <span
-        className={`flex max-w-36 items-center gap-1.5 truncate text-[11px] font-medium tracking-wide text-paper-100 ${
+        className={`flex h-[13px] items-center gap-1.5 text-[11px] leading-[13px] font-medium tracking-wide whitespace-nowrap text-paper-100 ${
           showLabel ? '' : 'sr-only'
         }`}
+        style={{ maxWidth: Math.min(144, labelW) }}
       >
         {label}
       </span>
       <span className="flex items-end justify-center" style={{ height: slotH }}>
         {children}
       </span>
-      <span className="text-[11px] text-paper-300">{caption}</span>
+      <span className="text-[11px] leading-[13px] whitespace-nowrap text-paper-300">{caption}</span>
     </div>
   );
 }

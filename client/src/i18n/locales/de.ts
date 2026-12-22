@@ -150,6 +150,10 @@ export const de: Messages = {
     isEliminated: ', raus',
   },
 
+  felt: {
+    onlyEnds: 'Aus einer Folge nimmst du nur die erste oder die letzte Karte.',
+  },
+
   hand: {
     bySuit: 'Farben',
     byRank: 'Werte',

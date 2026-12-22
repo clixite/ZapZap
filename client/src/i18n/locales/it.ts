@@ -150,6 +150,10 @@ export const it: Messages = {
     isEliminated: ', fuori',
   },
 
+  felt: {
+    onlyEnds: 'Da una scala si prende solo la prima o l’ultima carta.',
+  },
+
   hand: {
     bySuit: 'Semi',
     byRank: 'Valori',
