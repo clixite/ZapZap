@@ -387,6 +387,48 @@ story('panne du serveur à l’ouverture', async () => {
 });
 
 /**
+ * Le lien magique ramène à un compte — entièrement.
+ *
+ * La connexion de jeu gardait l'identité qu'elle avait présentée en s'ouvrant :
+ * l'écran affichait le compte retrouvé, et l'on s'asseyait à table sous
+ * l'ancien nom. Le lien n'arrive que par e-mail : on répond à sa place.
+ */
+story('le lien magique ouvre l’autre compte', async () => {
+  const player = await newPlayer('Neuve');
+  const { context, page } = player;
+  const old = await page.evaluate(async () => {
+    const body = JSON.stringify({ pseudo: 'Ancienne', avatar: '🦊' });
+    return (await fetch('/api/guest', { method: 'POST', headers: { 'content-type': 'application/json' }, body })).json();
+  });
+  let reply = { status: 502, contentType: 'text/html', body: '<html><h1>502 Bad Gateway</h1></html>' };
+  await context.route('**/api/auth/verify*', async (route) => {
+    // Le temps que la connexion s'ouvre au nom de la première.
+    await new Promise((done) => setTimeout(done, 700));
+    await route.fulfill(reply);
+  });
+
+  await page.goto('/verify?t=un-lien');
+  check(
+    await eventuallyVisible(page.getByText('Le lien ne peut pas encore être vérifié')),
+    'serveur en panne : on attend, on ne déclare pas le lien expiré',
+  );
+  reply = { status: 200, contentType: 'application/json', body: JSON.stringify({ token: old.token, user: old.user }) };
+  check(
+    await eventuallyVisible(page.getByRole('link', { name: /Mon profil — Ancienne/ }), 15_000),
+    'serveur revenu : l’accueil s’ouvre sur le compte retrouvé',
+  );
+  await page.getByRole('button', { name: /Créer une table/ }).click();
+  await page.waitForURL(/\/salon\//, { timeout: SETUP_TIMEOUT });
+  check(await eventuallyVisible(page.getByText('Ancienne').first()), 'à table aussi, on est le compte retrouvé');
+  check(!(await page.getByText('Neuve').first().isVisible()), 'à table, plus trace de l’autre');
+
+  reply = { status: 400, contentType: 'application/json', body: '{"error":"INVALID_LINK"}' };
+  await page.goto('/verify?t=un-vieux-lien');
+  check(await eventuallyVisible(page.getByText('Lien invalide ou expiré')), 'lien refusé par le serveur : on le dit');
+  await closePlayer(player);
+});
+
+/**
  * Une erreur se lit dans la langue de celui qui la reçoit.
  *
  * Le serveur envoie un code et, pour les anciens clients, une phrase en

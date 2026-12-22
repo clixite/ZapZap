@@ -305,6 +305,14 @@ describe('changer de compte', () => {
     expect(browser.storage.get('zapzap.token')).toBe('jeton-de-bruno-signature-0002');
   });
 
+  it('rouvre la connexion au nom du nouveau compte', async () => {
+    browser.storage.set('zapzap.token', TOKEN);
+    const session = await openApp();
+    sockets[0].accept();
+    session.getState().adopt('jeton-de-bruno', user({ id: 'u_bruno', pseudo: 'Bruno' }));
+    expect(sockets[0].attempts.at(-1)).toBe('jeton-de-bruno');
+  });
+
   it('s’inscrire ne remplace pas un compte créé entre-temps dans un autre onglet', async () => {
     const session = await openApp();
     expect(showsSignUp(session.getState())).toBe(true);

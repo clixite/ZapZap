@@ -92,6 +92,10 @@ export const useSession = create<SessionState>((set, get) => ({
 
   adopt: (token, user) => {
     checking?.stop();
+    // L'identité se présente à la poignée de main et plus jamais ensuite :
+    // garder la connexion laisserait le serveur parler au joueur d'avant.
+    const before = get().user;
+    if (before && before.id !== user.id) closeSocket();
     storeToken(token);
     storeProfile(token, user);
     attach(token);
@@ -147,9 +151,9 @@ function recognise(token: string, user: PublicUser, renewed?: string): void {
 function forget(token: string): void {
   const latest = storedToken();
   // Refusé, mais un autre onglet en a rangé un autre depuis : c'est lui qui vaut.
+  closeSocket();
   if (latest !== null && latest !== token) return useSession.getState().restore();
   clearToken();
-  closeSocket();
   useSession.setState({ user: null, loading: false, unreachable: false, connected: false });
 }
 

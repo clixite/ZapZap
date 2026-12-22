@@ -271,6 +271,17 @@ export const useGame = create<GameStore>((set, get) => ({
     set({ serverView: null, pending: null, error: null, lastEvent: null, wantedCode: null, denied: null }),
 }));
 
+/*
+ * Une partie appartient à celui qui la regardait.
+ *
+ * Changer de compte sans rien effacer laissait à l'écran la vue de l'ancien —
+ * sa main, son siège — et l'écran, voyant la bonne table déjà affichée, ne
+ * demandait jamais à s'y asseoir sous le nouveau nom.
+ */
+useSession.subscribe((now, before) => {
+  if (before.user && now.user?.id !== before.user.id) useGame.getState().clear();
+});
+
 /**
  * Brancher l'écoute de la partie — et la rebrancher quand la connexion arrive.
  *

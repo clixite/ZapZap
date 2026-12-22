@@ -90,3 +90,16 @@ it('« déjà commencée » en réponse au coup d’envoi ne chasse personne', a
   expect(await start).toBe(false);
   expect(game.getState().serverView?.code).toBe('ABCD');
 });
+
+it('changer de compte efface la partie de l’ancien, même à la même table', async () => {
+  const { game } = await seated();
+  const { useSession } = await import('../src/store/session');
+  const user = { id: 'moi', pseudo: 'Ancien', avatar: '⚡' } as never;
+  useSession.setState({ user });
+  useSession.setState({ user: { ...(user as object), pseudo: 'Renommé' } as never });
+  expect(game.getState().serverView?.code).toBe('ABCD');
+  useSession.getState().adopt('autre-jeton', { id: 'autre', pseudo: 'Nouveau', avatar: '🔥' } as never);
+  expect(game.getState()).toMatchObject({ serverView: null, wantedCode: null });
+  expect(sockets).toHaveLength(1);
+  expect(sockets[0].attempts.at(-1)).toBe('autre-jeton');
+});
