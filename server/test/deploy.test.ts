@@ -15,8 +15,12 @@ const SHA = 'abcdef1234567890abcdef1234567890abcdef12';
 const STAMP_BEFORE = '0.8.0 · 01/01 10:00';
 let server: Server;
 let url: string;
+type Check = { name: string; status: string; conclusion: string | null };
 let world: {
-  runs: { name: string; status: string; conclusion: string | null }[];
+  /** Les contrôles lancés par la publication du commit. */
+  runs: Check[];
+  /** Les passages de la surveillance, que GitHub accroche au même commit. */
+  watch: Check[];
   restarts: number;
   /** Journal du déployeur, avant puis après qu'on l'a relancé. */
   log: [string[], string[]];
@@ -40,6 +44,7 @@ let world: {
 beforeEach(async () => {
   world = {
     runs: [{ name: 'Tests', status: 'completed', conclusion: 'success' }],
+    watch: [],
     restarts: 0,
     log: [['construction…'], ['construction…']],
     health: { ok: true, commit: SHA.slice(0, 7), uptimeS: 9_999, concerns: [] },
@@ -56,7 +61,20 @@ beforeEach(async () => {
   server = createServer((req, res) => {
     const path = decodeURIComponent(req.url ?? '');
     const json = (body: unknown) => res.setHeader('content-type', 'application/json').end(JSON.stringify(body));
-    if (path.includes('/check-runs')) return json({ check_runs: world.runs });
+    // Comme GitHub : les plus récents d'abord, cent par page au plus.
+    if (path.includes('/check-runs')) return json({ check_runs: [...world.watch, ...world.runs].slice(0, 100) });
+    if (path.endsWith('/jobs?per_page=100')) return json({ jobs: path.includes('/runs/1/') ? world.runs : world.watch });
+    if (path.includes('/actions/runs')) {
+      const query = new URL(path, url).searchParams;
+      if (query.get('head_sha') !== SHA) return json({ workflow_runs: [] });
+      const conclusion = world.runs.find((run) => run.conclusion !== 'success');
+      const pushed = { id: 1, name: 'CI', event: 'push', status: 'completed', conclusion: 'success', ...conclusion };
+      const all = [
+        ...world.watch.map((run, i) => ({ ...run, id: 2 + i, name: 'Surveillance', event: 'schedule' })),
+        ...(world.runs.length > 0 ? [{ ...pushed, name: 'CI' }] : []),
+      ];
+      return json({ workflow_runs: all.filter((run) => run.event === (query.get('event') ?? run.event)).slice(0, 100) });
+    }
     if (path.includes('/commits/')) {
       world.commits.push(path.split('/commits/')[1]);
       return json({ sha: SHA });
@@ -222,6 +240,35 @@ describe('npm run deploy', () => {
       const { code, output } = await run([], { DEPLOY_POLL_MS: '600' });
       expect(output).toContain('Le déployeur a échoué');
       expect(code).toBe(1);
+    });
+  });
+
+  describe('quand la surveillance crie', () => {
+    const DOWN: Check = { name: 'La production répond', status: 'completed', conclusion: 'failure' };
+
+    it('déploie quand même : c’est peut-être le correctif', async () => {
+      world.watch = [{ ...DOWN, status: 'in_progress', conclusion: null }, DOWN];
+      const { code, output } = await deploy();
+      expect(output).toContain('✓ En ligne');
+      expect(code).toBe(0);
+    });
+
+    it('voit toujours les tests rouges derrière cent passages de surveillance', async () => {
+      world.watch = Array.from({ length: 150 }, () => ({ ...DOWN, conclusion: 'success' }));
+      world.runs = [{ name: 'Tests', status: 'completed', conclusion: 'failure' }];
+      const { code, output } = await deploy();
+      expect(output).toContain('Tests : failure');
+      expect(code).toBe(1);
+      expect(world.restarts).toBe(0);
+    });
+
+    it('ne prend pas une production en bonne santé pour un commit vérifié', async () => {
+      world.watch = [{ ...DOWN, conclusion: 'success' }];
+      world.runs = [];
+      const { code, output } = await deploy();
+      expect(output).toContain('aucun contrôle');
+      expect(code).toBe(1);
+      expect(world.restarts).toBe(0);
     });
   });
 

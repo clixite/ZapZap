@@ -1,0 +1,36 @@
+name: Surveillance
+
+# Prévient quand la production ne répond plus : un échec, et GitHub envoie un
+# e-mail. À qui, et ce que ceci ne voit pas : deploy/DEPLOY.md, « Surveiller ».
+#
+# Jamais au passage d'un commit. Un contrôle rouge lié à la publication interdit de
+# déployer, et une panne interdirait alors de déployer son correctif.
+on:
+  schedule:
+    # Pas à l'heure pile : c'est là que GitHub prend du retard.
+    - cron: '8,23,38,53 * * * *'
+  workflow_dispatch:
+
+concurrency:
+  group: surveillance
+
+# Lire le script, rien d'autre.
+permissions:
+  contents: read
+
+jobs:
+  production:
+    name: La production répond
+    # Pas depuis une copie du dépôt.
+    if: github.repository == 'clixite/ZapZap'
+    runs-on: ubuntu-latest
+    # Le script s'arrête de lui-même en moins de quatre minutes.
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: scripts
+      # Le Node de la machine suffit : une installation de plus, c'est une fausse
+      # alerte de plus le jour où elle échoue.
+      - run: node scripts/watch-prod.mjs
