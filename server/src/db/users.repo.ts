@@ -1,7 +1,8 @@
 import { type GameHistoryEntry, type LeaderboardRow, type PublicUser, type UserStats } from '@zapzap/shared';
 import { newUserId } from '../auth/tokens';
 import type { Db } from './db';
-import { eraseFromGame, eraseFromStandings } from './erase';
+import { eraseFromGame, eraseFromStandings, lineOf, type Seat } from './erase';
+import { HIDDEN_NAME, ModerationRepo } from './moderation.repo';
 import { jpegFromDataUrl, photoAddress, photoHash } from './photos';
 
 export interface UserRow {
@@ -15,11 +16,15 @@ export interface UserRow {
 }
 
 export class UsersRepo {
+  /** Qui a masqué ou signalé qui. */
+  readonly moderation: ModerationRepo;
+
   /** Les deux requêtes de chaque connexion. Compilées une fois : cinq mille joueurs arrivent parfois ensemble. */
   private readonly selectById;
   private readonly updateSeen;
 
   constructor(private db: Db) {
+    this.moderation = new ModerationRepo(db);
     this.selectById = db.prepare('SELECT * FROM users WHERE id = ?');
     this.updateSeen = db.prepare('UPDATE users SET seen_at = ? WHERE id = ?');
   }
@@ -292,6 +297,7 @@ export class UsersRepo {
    * joueurs s'y sont déjà vus : elle compte comme une partie entre connaissances.
    */
   getLeaderboard(userId: string, limit = 20): LeaderboardRow[] {
+    const hidden = this.moderation.hiddenBy(userId);
     const rows = this.db
       .prepare(
         `SELECT other.user_id AS user_id,
@@ -330,6 +336,7 @@ export class UsersRepo {
       wins: row.wins,
       averageScore: Math.round(row.average),
       isMe: row.user_id === userId,
+      ...(hidden.has(row.user_id) && { ...HIDDEN_NAME, photo: null }),
     }));
   }
 
@@ -337,6 +344,7 @@ export class UsersRepo {
     const rows = this.db
       .prepare('SELECT * FROM game_history WHERE user_id = ? ORDER BY played_at DESC LIMIT ?')
       .all(userId, limit) as {
+      game_id: string;
       code: string;
       played_at: number;
       players_count: number;
@@ -352,7 +360,22 @@ export class UsersRepo {
       myScore: row.my_score,
       myRank: row.my_rank,
       won: row.won === 1,
-      standings: JSON.parse(row.standings) as GameHistoryEntry['standings'],
+      standings: this.hideNames(userId, row.game_id, JSON.parse(row.standings) as GameHistoryEntry['standings']),
     }));
+  }
+
+  /** Une partie passée, sans le nom de ceux que ce joueur a masqués. */
+  private hideNames(userId: string, gameId: string, standings: GameHistoryEntry['standings']): GameHistoryEntry['standings'] {
+    const seats = this.db
+      .prepare(
+        `SELECT my_line AS line, my_rank AS rank, my_score AS score, users.pseudo AS pseudo
+         FROM hidden_players
+         JOIN game_history ON game_id = ? AND game_history.user_id = hidden_id
+         JOIN users ON users.id = hidden_id
+         WHERE hidden_players.user_id = ?`,
+      )
+      .all(gameId, userId) as Seat[];
+    const hidden = new Set(seats.map((seat) => lineOf(standings, seat)));
+    return standings.map((entry, i) => (hidden.has(i) ? { ...HIDDEN_NAME, score: entry.score } : entry));
   }
 }

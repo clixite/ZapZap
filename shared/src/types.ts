@@ -236,11 +236,30 @@ export function amongStrangers(state: Pick<GameState, 'visibility' | 'strangers'
   return state.visibility === 'public' || state.strangers === true;
 }
 
+/**
+ * Un nom que le joueur a choisi de ne plus voir.
+ *
+ * Dans les listes, le serveur envoie un tiret à sa place, que montre tel quel
+ * une application d'avant ; celles d'aujourd'hui écrivent leur propre mot. Les
+ * vues de partie, communes à la table, ne le portent pas : voir `players:hidden`.
+ */
+export interface HiddenName {
+  hidden?: boolean;
+}
+
+/** L'avatar de ceux qu'on a masqués : absent de ceux que le profil propose. */
+export const HIDDEN_AVATAR = '🙈';
+
+/** Une ligne de « joueurs masqués », dans le profil : de quoi le reconnaître et revenir en arrière. */
+export type HiddenPlayer = Pick<Player, 'id' | 'pseudo' | 'avatar'>;
+
 /** Une table ouverte, telle qu'affichée dans la liste des parties publiques. */
 export interface OpenTable {
   code: string;
   hostPseudo: string;
   hostAvatar: string;
+  /** L'hôte est quelqu'un qu'on a masqué. Voir `HiddenName`. */
+  hostHidden?: boolean;
   playersCount: number;
   maxPlayers: number;
   variants: ZapVariants;
@@ -365,7 +384,7 @@ export interface GameHistoryEntry {
   myRank: number;
   won: boolean;
   /** `deleted` : ce joueur a supprimé son compte, son nom n'est plus conservé. */
-  standings: { pseudo: string; avatar: string; score: number; deleted?: boolean }[];
+  standings: ({ pseudo: string; avatar: string; score: number; deleted?: boolean } & HiddenName)[];
 }
 
 /**
@@ -377,7 +396,7 @@ export interface GameHistoryEntry {
  * soit — et il ne compte que les parties **jouées ensemble**, ce qui est la
  * seule comparaison qui ait un sens.
  */
-export interface LeaderboardRow {
+export interface LeaderboardRow extends HiddenName {
   userId: string;
   pseudo: string;
   avatar: string;
@@ -400,7 +419,7 @@ export interface UserStats {
 }
 
 /** Une exclusion à dire sur l'accueil : la partie n'y est plus « en cours ». */
-export interface ExpulsionNotice {
+export interface ExpulsionNotice extends HiddenName {
   code: string;
   /** Qui a été exclu, ce qui a mis fin à la partie. `null` : c'est vous. */
   pseudo: string | null;
@@ -415,6 +434,8 @@ export interface ActiveGame {
   playersCount: number;
   myTurn: boolean;
   waitingFor: string | null;
+  /** On attend quelqu'un qu'on a masqué. Voir `HiddenName`. */
+  waitingForHidden?: boolean;
   round: number;
   myScore: number;
   updatedAt: number;

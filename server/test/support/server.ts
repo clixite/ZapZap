@@ -69,9 +69,10 @@ export interface TestPlayer {
   nextView: (predicate: (view: GameView) => boolean) => Promise<GameView>;
 }
 
-export async function join(server: TestServer, pseudo: string): Promise<TestPlayer> {
+/** `known` : le même compte, sur un second appareil. */
+export async function join(server: TestServer, pseudo: string, { known = false } = {}): Promise<TestPlayer> {
   const id = `u_${pseudo}`;
-  server.users.create(id, pseudo, '⚡');
+  if (!known) server.users.create(id, pseudo, '⚡');
   const token = signToken(id);
   const socket = connect(server.url, { auth: { token, v: PROTOCOL_VERSION }, transports: ['websocket'] });
 

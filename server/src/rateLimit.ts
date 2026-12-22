@@ -86,6 +86,14 @@ export function addressKey(ip: string | undefined): string {
   return `${network.map((group) => parseInt(group, 16).toString(16)).join(':')}::/64`;
 }
 
+/**
+ * Signalements par compte : dix d'un coup, soit une tablée de deux fois cinq
+ * adversaires, puis un toutes les dix minutes. Chacun est une ligne en base et
+ * une lecture pour l'éditeur.
+ */
+export const REPORT_BURST = 10;
+export const REPORTS_PER_SECOND = 1 / 600;
+
 /** Deux cents joueurs derrière la même adresse, qui découvrent chacun une table de six. */
 export const PHOTO_BURST = 200 * 6;
 /** Ensuite, quarante images par seconde et par adresse. */

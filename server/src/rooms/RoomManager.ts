@@ -10,6 +10,7 @@ import { newUserId } from '../auth/tokens';
 import { config } from '../config';
 import type { Db } from '../db/db';
 import { eraseFromGame } from '../db/erase';
+import { HIDDEN_NAME } from '../db/moderation.repo';
 import { UsersRepo } from '../db/users.repo';
 import { metrics } from '../metrics';
 import type { Broadcaster, OpenTabs } from '../sockets/contract';
@@ -52,6 +53,9 @@ export const EXPULSION_KEPT_MS = 3 * 24 * 60 * 60_000;
  * qu'après une panne ; les suivants partent une minute plus tard.
  */
 export const WARNINGS_PER_SWEEP = 100;
+
+/** Personne de masqué : ce que valent les listes quand on ne les demande pour personne. */
+const NOBODY: ReadonlySet<string> = new Set();
 
 /** Ce qu'une coupure brutale peut coûter : tout changement est sur le disque dans ce délai. */
 const SAVE_WITHIN_MS = 2_000;
@@ -410,8 +414,8 @@ export class RoomManager {
     this.forget(room.code);
   }
 
-  /** Les tables où ce joueur est assis, et lesquelles l'attendent. */
-  gamesOf(userId: string): ActiveGame[] {
+  /** Les tables où ce joueur est assis, et lesquelles l'attendent. `hidden` : ceux qu'il a masqués. */
+  gamesOf(userId: string, hidden = NOBODY): ActiveGame[] {
     const games: ActiveGame[] = [];
     for (const room of this.index.roomsOf(userId)) {
       const state = room.state;
@@ -431,6 +435,7 @@ export class RoomManager {
         playersCount: state.players.length,
         myTurn: pending?.id === userId,
         waitingFor: pending && pending.id !== userId ? pending.pseudo : null,
+        ...(pending && hidden.has(pending.id) && { waitingFor: HIDDEN_NAME.pseudo, waitingForHidden: true }),
         round: state.roundIndex + 1,
         myScore: me.totalScore,
         updatedAt: room.updatedAt,
@@ -445,7 +450,7 @@ export class RoomManager {
    * ou celle qui l'a fait gagner. La partie n'est alors plus « en cours », et
    * disparaissait de l'accueil sans un mot.
    */
-  expulsionsOf(userId: string): ExpulsionNotice[] {
+  expulsionsOf(userId: string, hidden = NOBODY): ExpulsionNotice[] {
     const notices: ExpulsionNotice[] = [];
     for (const { state } of this.index.roomsOf(userId)) {
       const me = state.players.find((p) => p.id === userId);
@@ -454,7 +459,10 @@ export class RoomManager {
       // Classé deuxième, il ne restait plus qu'un joueur : c'est ce qui a fini la
       // partie. Exclu plus tôt, la suite s'est jouée normalement, et à table.
       const last = state.players.find((p) => p.expelled && p.finishRank === 2);
-      if (last) notices.push({ code: state.code, pseudo: last.pseudo, ...(last.deleted && { deleted: true }) });
+      if (!last) continue;
+      const { pseudo } = HIDDEN_NAME;
+      if (hidden.has(last.id)) notices.push({ code: state.code, pseudo, hidden: true });
+      else notices.push({ code: state.code, pseudo: last.pseudo, ...(last.deleted && { deleted: true }) });
     }
     return notices;
   }
@@ -515,7 +523,7 @@ export class RoomManager {
       .sort(({ state: a }, { state: b }) => b.players.length - a.players.length || a.createdAt - b.createdAt);
   }
 
-  openTables(): OpenTable[] {
+  openTables(hidden = NOBODY): OpenTable[] {
     return this.openRooms()
       .slice(0, OPEN_TABLES_SHOWN)
       .map(({ state }) => {
@@ -524,6 +532,7 @@ export class RoomManager {
           code: state.code,
           hostPseudo: host?.pseudo ?? '?',
           hostAvatar: host?.avatar ?? '⚡',
+          ...(hidden.has(state.hostId) && { hostPseudo: HIDDEN_NAME.pseudo, hostAvatar: HIDDEN_NAME.avatar, hostHidden: true }),
           playersCount: state.players.length,
           maxPlayers: state.maxPlayers,
           variants: state.variants,

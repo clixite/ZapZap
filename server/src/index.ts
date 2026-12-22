@@ -105,6 +105,7 @@ metrics.gauge('rooms', () => rooms?.size ?? 0);
 // Zéro est la seule bonne valeur : au-delà, le chien de garde a dû relancer une table.
 metrics.gauge('stalledTables', () => Room.stalledTables);
 metrics.gauge('connections', () => io.engine.clientsCount);
+metrics.gauge('openReports', () => users.moderation.openReports());
 // Ouvrir l'application, c'est voir la liste de ses parties : plus rien à rappeler.
 io.on('connection', (socket) => push.cancelReminder(socket.data.userId));
 
