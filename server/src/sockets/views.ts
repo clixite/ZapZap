@@ -105,7 +105,12 @@ function roundViewFor(state: GameState, playerId: string): RoundView {
   };
 }
 
-export function viewFor(state: GameState, playerId: string, turnDeadline: number | null = null): GameView {
+export function viewFor(
+  state: GameState,
+  playerId: string,
+  turnDeadline: number | null = null,
+  expelsAt: number | null = null,
+): GameView {
   return {
     code: state.code,
     hostId: state.hostId,
@@ -121,5 +126,6 @@ export function viewFor(state: GameState, playerId: string, turnDeadline: number
     you: playerId,
     round: state.round ? roundViewFor(state, playerId) : null,
     turnDeadline,
+    expelsAt,
   };
 }

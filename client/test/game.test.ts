@@ -54,7 +54,7 @@ async function seated(phase = 'playing') {
 }
 
 describe('au retour, la table n’existe plus', () => {
-  it.each(['ROOM_NOT_FOUND', 'GAME_ALREADY_STARTED'] as const)('%s : on la quitte en disant pourquoi', async (code) => {
+  it.each(['ROOM_NOT_FOUND', 'GAME_ALREADY_STARTED', 'EXPELLED'] as const)('%s : on la quitte en disant pourquoi', async (code) => {
     const { game, comeBack, errorText } = await seated();
     await comeBack(refusal(code));
     expect(game.getState()).toMatchObject({ serverView: null, wantedCode: null, denied: 'ABCD', error: errorText(code) });

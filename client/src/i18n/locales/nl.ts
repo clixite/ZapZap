@@ -307,6 +307,7 @@ export const nl: Messages = {
   feed: {
     joined: (pseudo) => `${pseudo} komt aan tafel`,
     leftTable: (pseudo) => `${pseudo} verlaat de tafel`,
+    expelled: (pseudo) => `${pseudo} is eruit gezet wegens afwezigheid`,
     youDeal: (n) => `Jij deelt ${n} kaarten`,
     deals: (pseudo, n) => `${pseudo} deelt ${n} kaarten`,
     plays: (pseudo, cards) => `${pseudo} legt ${cards}`,
@@ -514,6 +515,7 @@ export const nl: Messages = {
     ILLEGAL_VARIANT: 'Ongeldige instelling.',
     ROOM_NOT_FOUND: 'Dit spel bestaat niet, of is afgelopen.',
     GAME_ALREADY_STARTED: 'Het spel is al begonnen.',
+    EXPELLED: 'Je bent uit dit spel gezet: meer dan 24 uur niet gespeeld.',
     ALREADY_IN_ROOM: 'Je zit al aan een tafel.',
     NOT_IN_ROOM: 'Je zit aan geen enkele tafel.',
     NO_OPEN_TABLE: 'Op dit moment geen open tafel.',

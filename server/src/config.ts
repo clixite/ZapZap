@@ -100,6 +100,19 @@ export const config = {
   asyncRoomIdleMs: num('ASYNC_ROOM_IDLE_MS', 7 * 24 * 60 * 60_000),
 
   /**
+   * « Chacun son heure » : sans jouer pendant ce temps-là, on est exclu de la
+   * partie. L'écran le dit en heures là où l'hôte choisit ce rythme : changer
+   * cette durée demande de changer aussi ce texte (`lobby.asyncRule`).
+   */
+  asyncTurnLimitMs: num('ASYNC_TURN_LIMIT_MS', 24 * 60 * 60_000),
+
+  /**
+   * Après un redémarrage, personne n'est exclu avant ce délai : si le serveur
+   * est resté en panne, celui qu'on attendait n'a pas pu jouer.
+   */
+  asyncRestartGraceMs: num('ASYNC_RESTART_GRACE_MS', 60 * 60_000),
+
+  /**
    * Un compte invité qui n'a jamais joué est oublié après ce nombre de jours
    * sans visite. Zéro : on les garde tous. Voir db/guestPurge.ts.
    */

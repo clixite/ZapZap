@@ -50,6 +50,7 @@ const MESSAGES: Record<ErrorCode, string> = {
   ILLEGAL_VARIANT: 'Réglage invalide.',
   ROOM_NOT_FOUND: 'Cette partie n’existe pas ou est terminée.',
   GAME_ALREADY_STARTED: 'La partie a déjà commencé.',
+  EXPELLED: 'Vous avez été exclu de cette partie : plus de 24 heures sans jouer.',
   ALREADY_IN_ROOM: 'Vous êtes déjà à une table.',
   NOT_IN_ROOM: 'Vous n’êtes à aucune table.',
   NO_OPEN_TABLE: 'Aucune table ouverte pour le moment.',
@@ -253,6 +254,7 @@ export function registerHandlers({ io, rooms, users }: HandlerDeps): void {
         if (!room) return fail('ROOM_NOT_FOUND');
 
         if (!room.isMember(userId)) {
+          if (room.hasExpelled(userId)) return fail('EXPELLED');
           if (room.state.phase !== 'lobby') return fail('GAME_ALREADY_STARTED');
           const result = room.apply({ type: 'ADD_PLAYER', player: profile() });
           if (!result.ok) return fail(result.error);

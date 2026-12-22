@@ -67,7 +67,7 @@ function tookEffect(event: string, before: GameView, after: GameView | null): bo
 }
 
 /** Ce que le serveur répond à « me revoilà » quand la table n'existe plus pour nous. */
-const GONE: ReadonlySet<ErrorCode> = new Set(['ROOM_NOT_FOUND', 'GAME_ALREADY_STARTED']);
+const GONE: ReadonlySet<ErrorCode> = new Set(['ROOM_NOT_FOUND', 'GAME_ALREADY_STARTED', 'EXPELLED']);
 
 interface Failure {
   code: ErrorCode;

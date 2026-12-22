@@ -6,6 +6,8 @@ export type ErrorCode =
   | EngineErrorCode
   | 'ROOM_NOT_FOUND'
   | 'GAME_ALREADY_STARTED'
+  /** Exclu de cette partie pour ne pas avoir joué à temps. */
+  | 'EXPELLED'
   | 'ALREADY_IN_ROOM'
   | 'NOT_IN_ROOM'
   | 'NO_OPEN_TABLE'
@@ -31,8 +33,8 @@ export interface ProtocolError {
   message: string;
 }
 
-/** Pourquoi l'on n'est plus à cette table : retiré, ou table fermée pour tous. */
-export type RoomClosedCode = 'REMOVED' | 'CLOSED';
+/** Pourquoi l'on n'est plus à cette table : retiré, exclu pour absence, ou table fermée pour tous. */
+export type RoomClosedCode = 'REMOVED' | 'EXPELLED' | 'CLOSED';
 
 export type Ack<T = Record<string, never>> = ({ ok: true } & T) | { ok: false; error: ProtocolError };
 
@@ -40,6 +42,8 @@ export type Ack<T = Record<string, never>> = ({ ok: true } & T) | { ok: false; e
 export type TransientEvent =
   | { type: 'player-joined'; playerId: string; pseudo: string }
   | { type: 'player-left'; playerId: string; pseudo: string }
+  /** Exclu par la table, pour ne pas avoir joué à temps. */
+  | { type: 'player-expelled'; playerId: string; pseudo: string }
   | { type: 'dealt'; dealerId: string; handSize: number }
   | { type: 'discarded'; playerId: string; combo: Combo }
   | { type: 'drew-stock'; playerId: string }

@@ -307,6 +307,7 @@ export const en: Messages = {
   feed: {
     joined: (pseudo) => `${pseudo} joins the table`,
     leftTable: (pseudo) => `${pseudo} leaves the table`,
+    expelled: (pseudo) => `${pseudo} is removed for not playing`,
     youDeal: (n) => `You deal ${n} cards`,
     deals: (pseudo, n) => `${pseudo} deals ${n} cards`,
     plays: (pseudo, cards) => `${pseudo} lays down ${cards}`,
@@ -514,6 +515,7 @@ export const en: Messages = {
     ILLEGAL_VARIANT: 'Invalid setting.',
     ROOM_NOT_FOUND: 'This game does not exist, or is over.',
     GAME_ALREADY_STARTED: 'The game has already started.',
+    EXPELLED: 'You were removed from this game: more than 24 hours without playing.',
     ALREADY_IN_ROOM: 'You are already at a table.',
     NOT_IN_ROOM: 'You are not at any table.',
     NO_OPEN_TABLE: 'No open table at the moment.',

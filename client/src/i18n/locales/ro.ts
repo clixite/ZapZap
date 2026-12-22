@@ -303,6 +303,7 @@ export const ro: Messages = {
   feed: {
     joined: (pseudo) => `${pseudo} se așază la masă`,
     leftTable: (pseudo) => `${pseudo} părăsește masa`,
+    expelled: (pseudo) => `${pseudo} este exclus pentru absență`,
     youDeal: (n) => `Împarți ${n} cărți`,
     deals: (pseudo, n) => `${pseudo} împarte ${n} cărți`,
     plays: (pseudo, cards) => `${pseudo} lasă ${cards}`,
@@ -509,6 +510,7 @@ export const ro: Messages = {
     ILLEGAL_VARIANT: 'Setare nevalidă.',
     ROOM_NOT_FOUND: 'Această partidă nu există, sau s-a terminat.',
     GAME_ALREADY_STARTED: 'Partida a început deja.',
+    EXPELLED: 'Ai fost exclus din această partidă: peste 24 de ore fără să joci.',
     ALREADY_IN_ROOM: 'Ești deja la o masă.',
     NOT_IN_ROOM: 'Nu ești la nicio masă.',
     NO_OPEN_TABLE: 'Nicio masă deschisă momentan.',

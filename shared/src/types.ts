@@ -92,6 +92,11 @@ export interface Player {
    * scores, et elle évite de faire passer un départ pour une défaite.
    */
   forfeited?: boolean;
+  /**
+   * Toujours avec `forfeited` : il n'est pas parti, la table l'a exclu pour ne
+   * pas avoir joué à temps, dans une partie « chacun son heure ».
+   */
+  expelled?: boolean;
   /** Rang final (1 = vainqueur), renseigné à mesure que les joueurs sortent. */
   finishRank?: number;
 }
@@ -305,6 +310,14 @@ export interface GameView extends Omit<GameState, 'round' | 'seed'> {
    * attendu, ou quand c'est le tour d'un robot.
    */
   turnDeadline?: number | null;
+  /**
+   * Horodatage (ms) auquel le joueur attendu sera exclu s'il n'a pas joué, dans
+   * une partie « chacun son heure ». `null` quand personne n'est attendu.
+   *
+   * À part de `turnDeadline` : un client d'avant en ferait une jauge de
+   * plusieurs heures.
+   */
+  expelsAt?: number | null;
 }
 
 /* ------------------------------------------------------------------ */

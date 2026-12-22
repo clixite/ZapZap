@@ -305,6 +305,7 @@ export const cs: Messages = {
   feed: {
     joined: (pseudo) => `${pseudo} si sedá ke stolu`,
     leftTable: (pseudo) => `${pseudo} opouští stůl`,
+    expelled: (pseudo) => `${pseudo} je vyloučen pro nepřítomnost`,
     youDeal: (n) => `Rozdáváš ${n} karet`,
     deals: (pseudo, n) => `${pseudo} rozdává ${n} karet`,
     plays: (pseudo, cards) => `${pseudo} vykládá ${cards}`,
@@ -511,6 +512,7 @@ export const cs: Messages = {
     ILLEGAL_VARIANT: 'Neplatné nastavení.',
     ROOM_NOT_FOUND: 'Tahle partie neexistuje, nebo skončila.',
     GAME_ALREADY_STARTED: 'Partie už začala.',
+    EXPELLED: 'Byl jsi vyloučen z této partie: přes 24 hodin bez tahu.',
     ALREADY_IN_ROOM: 'Už sedíš u stolu.',
     NOT_IN_ROOM: 'Nesedíš u žádného stolu.',
     NO_OPEN_TABLE: 'Právě teď žádný otevřený stůl.',

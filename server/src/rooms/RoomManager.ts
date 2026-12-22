@@ -299,7 +299,8 @@ export class RoomManager {
     for (const room of this.index.roomsOf(userId)) {
       const state = room.state;
       const me = state.players.find((p) => p.id === userId);
-      if (state.phase === 'game-over' || !me) continue;
+      // Qui est parti pour de bon reste au tableau, mais n'est plus de la partie.
+      if (state.phase === 'game-over' || !me || me.forfeited) continue;
 
       const round = state.round;
       const pendingSeat =
@@ -385,11 +386,14 @@ export class RoomManager {
   sweep(now = Date.now()): void {
     for (const room of this.rooms.values()) {
       room.checkStalled(now);
+      room.checkOverdue(now);
       if (room.connectedCount() > 0) continue;
       // Une partie asynchrone est vide par nature : la fermer parce que
       // personne n'est en ligne serait exactement l'inverse du mode.
       const idleMs = room.state.pace === 'async' ? config.asyncRoomIdleMs : config.roomIdleMs;
-      const finished = room.state.phase === 'game-over';
+      // Une partie finie s'oublie aussitôt, sauf si elle l'est sur une exclusion :
+      // personne n'était devant, et chacun doit pouvoir apprendre comment.
+      const finished = room.state.phase === 'game-over' && !room.state.players.some((p) => p.expelled);
       if (finished || now - room.updatedAt > idleMs) {
         room.dispose();
         this.drop(room);

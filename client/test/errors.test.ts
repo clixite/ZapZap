@@ -97,6 +97,8 @@ describe('la fermeture d’une table', () => {
     expect(game.getState().error).toBe(nl.session.removed);
     sockets[0].receive('room:closed', { reason: 'La table a fermé.', code: 'CLOSED' });
     expect(game.getState().error).toBe(nl.session.closed);
+    sockets[0].receive('room:closed', { reason: 'Exclu.', code: 'EXPELLED' });
+    expect(game.getState().error).toBe(nl.errors.EXPELLED);
   });
 
   it('reste traduite face à un serveur qui n’envoie pas encore de code', async () => {

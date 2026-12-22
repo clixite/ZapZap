@@ -305,6 +305,7 @@ export const sv: Messages = {
   feed: {
     joined: (pseudo) => `${pseudo} sätter sig vid bordet`,
     leftTable: (pseudo) => `${pseudo} lämnar bordet`,
+    expelled: (pseudo) => `${pseudo} utesluts på grund av frånvaro`,
     youDeal: (n) => `Du ger ${n} kort`,
     deals: (pseudo, n) => `${pseudo} ger ${n} kort`,
     plays: (pseudo, cards) => `${pseudo} lägger ${cards}`,
@@ -512,6 +513,7 @@ export const sv: Messages = {
     ILLEGAL_VARIANT: 'Ogiltig inställning.',
     ROOM_NOT_FOUND: 'Det här partiet finns inte, eller är slut.',
     GAME_ALREADY_STARTED: 'Partiet har redan börjat.',
+    EXPELLED: 'Du har uteslutits från det här partiet: mer än 24 timmar utan att spela.',
     ALREADY_IN_ROOM: 'Du sitter redan vid ett bord.',
     NOT_IN_ROOM: 'Du sitter inte vid något bord.',
     NO_OPEN_TABLE: 'Inget öppet bord just nu.',

@@ -305,6 +305,7 @@ export const da: Messages = {
   feed: {
     joined: (pseudo) => `${pseudo} sætter sig ved bordet`,
     leftTable: (pseudo) => `${pseudo} forlader bordet`,
+    expelled: (pseudo) => `${pseudo} er udelukket på grund af fravær`,
     youDeal: (n) => `Du giver ${n} kort`,
     deals: (pseudo, n) => `${pseudo} giver ${n} kort`,
     plays: (pseudo, cards) => `${pseudo} lægger ${cards}`,
@@ -512,6 +513,7 @@ export const da: Messages = {
     ILLEGAL_VARIANT: 'Ugyldig indstilling.',
     ROOM_NOT_FOUND: 'Dette parti findes ikke, eller er slut.',
     GAME_ALREADY_STARTED: 'Partiet er allerede begyndt.',
+    EXPELLED: 'Du er udelukket fra dette spil: mere end 24 timer uden at spille.',
     ALREADY_IN_ROOM: 'Du sidder allerede ved et bord.',
     NOT_IN_ROOM: 'Du sidder ikke ved noget bord.',
     NO_OPEN_TABLE: 'Intet åbent bord lige nu.',

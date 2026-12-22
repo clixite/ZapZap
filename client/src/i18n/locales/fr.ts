@@ -340,6 +340,7 @@ export const fr = {
   feed: {
     joined: (pseudo: string) => `${pseudo} rejoint la table`,
     leftTable: (pseudo: string) => `${pseudo} quitte la table`,
+    expelled: (pseudo: string) => `${pseudo} est exclu pour absence`,
     youDeal: (n: number) => `Vous donnez ${n} cartes`,
     deals: (pseudo: string, n: number) => `${pseudo} donne ${n} cartes`,
     plays: (pseudo: string, cards: string) => `${pseudo} pose ${cards}`,
@@ -577,6 +578,7 @@ export const fr = {
     ILLEGAL_VARIANT: 'Réglage invalide.',
     ROOM_NOT_FOUND: 'Cette partie n’existe pas ou est terminée.',
     GAME_ALREADY_STARTED: 'La partie a déjà commencé.',
+    EXPELLED: 'Vous avez été exclu de cette partie : plus de 24 heures sans jouer.',
     ALREADY_IN_ROOM: 'Vous êtes déjà à une table.',
     NOT_IN_ROOM: 'Vous n’êtes à aucune table.',
     NO_OPEN_TABLE: 'Aucune table ouverte pour le moment.',

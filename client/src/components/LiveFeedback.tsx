@@ -46,6 +46,8 @@ export function eventText(event: TransientEvent, view: GameView): string | null 
       return f.joined(event.pseudo);
     case 'player-left':
       return f.leftTable(event.pseudo);
+    case 'player-expelled':
+      return f.expelled(event.pseudo);
     case 'dealt':
       return isMe(event.dealerId) ? f.youDeal(event.handSize) : f.deals(name(event.dealerId), event.handSize);
     case 'discarded': {

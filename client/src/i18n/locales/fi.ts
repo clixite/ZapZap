@@ -305,6 +305,7 @@ export const fi: Messages = {
   feed: {
     joined: (pseudo) => `${pseudo} istuutuu pöytään`,
     leftTable: (pseudo) => `${pseudo} poistuu pöydästä`,
+    expelled: (pseudo) => `${pseudo} poistettiin poissaolon vuoksi`,
     youDeal: (n) => `Jaat ${n} korttia`,
     deals: (pseudo, n) => `${pseudo} jakaa ${n} korttia`,
     plays: (pseudo, cards) => `${pseudo} laskee ${cards}`,
@@ -512,6 +513,7 @@ export const fi: Messages = {
     ILLEGAL_VARIANT: 'Virheellinen asetus.',
     ROOM_NOT_FOUND: 'Tätä peliä ei ole, tai se on päättynyt.',
     GAME_ALREADY_STARTED: 'Peli on jo alkanut.',
+    EXPELLED: 'Sinut poistettiin tästä pelistä: yli 24 tuntia pelaamatta.',
     ALREADY_IN_ROOM: 'Olet jo pöydässä.',
     NOT_IN_ROOM: 'Et ole missään pöydässä.',
     NO_OPEN_TABLE: 'Ei avoimia pöytiä juuri nyt.',
