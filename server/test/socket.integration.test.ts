@@ -104,7 +104,12 @@ async function join(pseudo: string): Promise<TestPlayer> {
       new Promise<GameView>((resolve, reject) => {
         if (latest && predicate(latest)) return resolve(latest);
         waiters.push({ predicate, resolve });
-        setTimeout(() => reject(new Error(`${pseudo} : vue attendue jamais reçue`)), 8000);
+        // Moins que les cinq secondes de vitest : au-delà, c'est lui qui coupe,
+        // et ce message — le seul qui dise où en était la table — ne sort jamais.
+        setTimeout(() => {
+          const seen = latest ? `${latest.phase}, manche ${latest.roundIndex + 1}` : 'aucune';
+          reject(new Error(`${pseudo} : vue attendue jamais reçue (dernière vue : ${seen})`));
+        }, 4_000);
       }),
   };
 }
@@ -473,6 +478,9 @@ describe('anti-triche', () => {
     const { code } = expectOk(await alice.emit<{ code: string }>('room:create'));
     const bob = await join('bob');
     expectOk(await bob.emit('room:join', { code }));
+    // En asynchrone : le minuteur de tour, réglé ici à 50 ms, jouerait à la
+    // place des deux joueurs dès que la machine de test prend du retard.
+    expectOk(await alice.emit('room:setPace', { pace: 'async' }));
     expectOk(await alice.emit('game:start'));
     return { alice, bob, code };
   }
@@ -551,8 +559,17 @@ describe('robots', () => {
     expectOk(await alice.emit('room:setPace', { pace: 'async' }));
     expectOk(await alice.emit('game:start'));
 
-    const dealing = await alice.nextView((v) => v.phase === 'dealing');
-    const dealerId = dealing.players.find((p) => p.seat === dealing.round!.dealerSeat)!.id;
+    /*
+     * On n'attend pas la phase de donne : elle peut être déjà passée.
+     *
+     * Deux fois sur trois le donneur est un robot, et il distribue une
+     * milliseconde après le coup d'envoi. Quand la vue `playing` arrivait avant
+     * qu'on ne se mette à attendre `dealing`, celle-ci ne revenait jamais et le
+     * test échouait au hasard. Seul compte ce qui dépend de nous : si c'est à
+     * Alice de donner, la table l'attend, sans limite de temps.
+     */
+    const started = await alice.nextView((v) => v.phase !== 'lobby');
+    const dealerId = started.players.find((p) => p.seat === started.round!.dealerSeat)!.id;
     if (dealerId === alice.id) expectOk(await alice.emit('game:deal', { handSize: 3 }));
 
     // Les robots enchaînent jusqu'à ce que la main revienne à Alice.
