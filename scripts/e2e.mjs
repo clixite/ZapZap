@@ -2098,7 +2098,7 @@ story('fin de partie et revanche', async () => {
 
     await guest.page.goto('/historique');
     check(
-      await eventuallyVisible(guest.page.getByText(/^(🏆 Victoire|\dᵉ sur 4)$/)),
+      await eventuallyVisible(guest.page.getByText(/^(Victoire|\dᵉ sur 4)$/)),
       'la partie finie entre dans l’historique, avec le rang',
     );
     check(
