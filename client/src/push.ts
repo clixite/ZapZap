@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { locale as currentLocale } from './i18n';
 import { storedToken } from './api';
 import { pushNeedsInstall } from './install';
+import { keepTrying, type Retrying } from './retry';
 
 /**
  * S'abonner aux notifications « c'est à vous ».
@@ -53,18 +54,83 @@ function urlBase64ToUint8Array(base64: string): Uint8Array<ArrayBuffer> {
   return bytes;
 }
 
-async function post(path: string, body: unknown): Promise<boolean> {
-  const token = storedToken();
-  if (!token) return false;
+/** Le statut de la réponse, ou `null` s'il n'y en a pas eu. */
+async function post(path: string, token: string, body: unknown): Promise<number | null> {
   try {
     const res = await fetch(path, {
       method: 'POST',
       headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` },
       body: JSON.stringify(body),
     });
-    return res.ok;
+    return res.status;
   } catch {
-    return false;
+    return null;
+  }
+}
+
+/** Sous quel compte l'appareil est abonné : la fin du jeton, comme pour le profil rangé. */
+const OWNER_KEY = 'zapzap.push-owner';
+let owner: string | null = null;
+
+function knownOwner(): string | null {
+  try {
+    return localStorage.getItem(OWNER_KEY) ?? owner;
+  } catch {
+    return owner;
+  }
+}
+
+function rememberOwner(token: string): void {
+  owner = token.slice(-16);
+  try {
+    localStorage.setItem(OWNER_KEY, owner);
+  } catch {
+    /* sans mémoire, on le redira à la prochaine ouverture : c'est sans effet */
+  }
+}
+
+/** Abonner cet appareil au nom du compte présent. */
+async function present(subscription: globalThis.PushSubscription): Promise<number | null> {
+  const token = storedToken();
+  if (!token) return 401;
+  const status = await post('/api/push/subscribe', token, {
+    subscription: subscription.toJSON(),
+    locale: currentLocale(),
+  });
+  if (status === 200) rememberOwner(token);
+  // Le compte a changé pendant l'aller-retour, et rien ne dit lequel des deux
+  // appels le serveur a traité en dernier : on le lui redit.
+  if (status === 200 && token !== storedToken()) void followAccount();
+  return status;
+}
+
+let following: Retrying | null = null;
+
+/**
+ * Les notifications suivent le compte.
+ *
+ * L'abonnement appartient au navigateur. Sans ceci, changer de compte laissait
+ * le serveur écrire ici au nom du précédent, et jamais pour le nouveau.
+ *
+ * Sans effet si l'appareil n'est pas abonné, ou l'est déjà pour ce compte. On
+ * insiste tant que le serveur ne répond pas : c'est l'ancien compte qui recevrait
+ * ses notifications ici entre-temps.
+ */
+export async function followAccount(): Promise<void> {
+  following?.stop();
+  const token = storedToken();
+  if (!token || pushState() !== 'granted' || knownOwner() === token.slice(-16)) return;
+  try {
+    const registration = await navigator.serviceWorker.ready;
+    const subscription = await registration.pushManager.getSubscription();
+    if (!subscription) return;
+    following?.stop();
+    following = keepTrying(
+      () => present(subscription),
+      (status) => status !== null && status < 500 && status !== 429,
+    );
+  } catch {
+    /* navigateur qui refuse : rien n'arrive ici, pour personne */
   }
 }
 
@@ -99,10 +165,7 @@ export async function enablePush(): Promise<boolean> {
         applicationServerKey: urlBase64ToUint8Array(key),
       }));
 
-    return await post('/api/push/subscribe', {
-      subscription: subscription.toJSON(),
-      locale: currentLocale(),
-    });
+    return (await present(subscription)) === 200;
   } catch {
     return false;
   }
@@ -115,7 +178,8 @@ export async function disablePush(): Promise<void> {
     const registration = await navigator.serviceWorker.ready;
     const subscription = await registration.pushManager.getSubscription();
     if (!subscription) return;
-    await post('/api/push/unsubscribe', { endpoint: subscription.endpoint });
+    const token = storedToken();
+    if (token) await post('/api/push/unsubscribe', token, { endpoint: subscription.endpoint });
     await subscription.unsubscribe();
   } catch {
     /* rien à couper, ou navigateur qui refuse : sans conséquence */

@@ -14,7 +14,7 @@ import { inviteRoutes, type InvitePort } from './invitePreview';
 import { countHttp } from './metrics';
 import { profileSchema } from './profile';
 import type { PushService } from './push/push';
-import { GuestQuota, RateLimiter } from './rateLimit';
+import { GuestQuota, PhotoQuota, RateLimiter } from './rateLimit';
 import { securityHeaders } from './security';
 import { serveClient } from './staticFiles';
 
@@ -74,6 +74,7 @@ export function createApp(
   const users = new UsersRepo(db);
   const guestQuota = new GuestQuota();
   const quotaJournal = new RateLimiter(1, 1 / 60);
+  const photoQuota = new PhotoQuota();
 
   app.use(securityHeaders());
 
@@ -287,7 +288,8 @@ export function createApp(
       res.status(401).json({ error: 'INVALID_TOKEN' });
       return;
     }
-    if (!profileLimiter.allow(userId)) {
+    // Le compte d'abord : ce qu'il a en trop ne prend rien à ses voisins.
+    if (!profileLimiter.allow(userId) || !photoQuota.mayUpload(req.ip)) {
       res.status(429).json({ error: 'RATE_LIMITED' });
       return;
     }
@@ -308,9 +310,14 @@ export function createApp(
    *
    * Immuable parce que l'adresse est l'empreinte du contenu, et `private` pour
    * qu'aucun cache partagé ne la garde : une photo retirée doit cesser d'être
-   * servie, et nous ne pourrions pas la lui faire oublier.
+   * servie, et nous ne pourrions pas la lui faire oublier. Un refus de débit,
+   * lui, ne se garde pas (voir `/api` plus haut) : l'image reviendra.
    */
   app.get('/api/photo/:name', (req, res) => {
+    if (!photoQuota.mayDownload(req.ip)) {
+      res.status(429).json({ error: 'RATE_LIMITED' });
+      return;
+    }
     const hash = hashFromName(req.params.name);
     const jpeg = hash && users.getPhoto(hash);
     if (!jpeg) {

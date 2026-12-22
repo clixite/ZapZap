@@ -55,7 +55,8 @@ export function RunSpread({
         {cards.map((card) => {
           const id = cardId(card);
           return (
-            <span key={id} className="pointer-events-auto block">
+            // `data-fly` : prise ici, c'est d'ici qu'elle part vers la main.
+            <span key={id} data-fly={id} className="pointer-events-auto block">
               <CardFace
                 card={card}
                 width={cardW}

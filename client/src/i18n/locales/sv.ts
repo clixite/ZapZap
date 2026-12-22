@@ -136,7 +136,6 @@ export const sv: Messages = {
     chooseCards: 'Välj ett kort, en samling eller en stege.',
     handWorth: (n) => `Din hand är värd ${n} poäng.`,
     zap: (n) => `ZapZap! (${n} p)`,
-    zapConfirm: (n) => `Bekräfta? (${n} p — miss = +30)`,
     seenCards: 'Se korten som redan passerat',
     react: 'Skicka en reaktion',
     reactions: 'Reaktioner',
@@ -169,6 +168,8 @@ export const sv: Messages = {
     onlyEnds: 'Ur en stege kan du bara ta det första eller det sista kortet.',
     anyCard: 'Ur en stege kan du ta vilket kort som helst.',
     pickOne: 'Vilket kort tar du?',
+    confirm: 'Bekräfta?',
+    atStake: (n) => `${n} p — miss = +30`,
   },
 
   hand: {
@@ -525,6 +526,8 @@ export const sv: Messages = {
     recovering: 'Vi hittar ditt konto igen',
     recoveringDetail:
       'Servern svarar inte just nu, eller så är du offline. Ditt konto finns kvar på den här enheten, och vi försöker själva igen.',
+    notKept:
+      'Den här webbläsaren sparar ingenting. Du kan spela, men ditt konto försvinner så fort du stänger eller laddar om sidan.',
     retry: 'Försök igen nu',
     linkWaiting: 'Länken kan inte kontrolleras ännu',
     linkWaitingDetail:

@@ -322,6 +322,13 @@ export interface GameView extends Omit<GameState, 'round' | 'seed'> {
    */
   turnDeadline?: number | null;
   /**
+   * L'heure du serveur au départ de cette vue, quand elle porte une échéance.
+   *
+   * Un téléphone n'est pas toujours à l'heure : sans elle, il ne sait pas
+   * combien de temps il reste. Facultative — les vues d'avant n'en ont pas.
+   */
+  serverTime?: number;
+  /**
    * Horodatage (ms) auquel le joueur attendu sera exclu s'il n'a pas joué, dans
    * une partie « chacun son heure ». `null` quand personne n'est attendu.
    *

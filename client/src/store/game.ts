@@ -6,6 +6,7 @@ import { vibrate } from '../haptics';
 import { markExpulsionSeen } from '../expulsions';
 import { errorText, roomClosedText } from '../i18n/errors';
 import { dropConnection, getSocket, request } from '../socket';
+import { onPhoneClock } from './clock';
 import { applyPending, type Pending } from './optimistic';
 import { useSession } from './session';
 
@@ -189,7 +190,7 @@ export const useGame = create<GameStore>((set, get) => ({
     const onView = (view: GameView) => {
       const wanted = get().wantedCode;
       if (wanted && view.code !== wanted) return;
-      set({ serverView: nameDeletedPlayers(view), pending: null });
+      set({ serverView: onPhoneClock(nameDeletedPlayers(view)), pending: null });
       // L'écran de fin dit qui a été exclu : l'accueil n'a plus à le faire.
       if (view.phase === 'game-over' && view.players.some((p) => p.expelled)) markExpulsionSeen(view.code);
     };

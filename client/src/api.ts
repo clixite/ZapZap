@@ -5,11 +5,19 @@ import type { ErrorKey } from './i18n/errors';
 const TOKEN_KEY = 'zapzap.token';
 const PROFILE_KEY = 'zapzap.profile';
 const HISTORY_CACHE_KEY = 'zapzap.history-cache';
+const PROBE_KEY = 'zapzap.probe';
 
 /** Copie de travail : elle sert seule quand l'appareil refuse le stockage. */
 let volatileToken: string | null = null;
+/**
+ * Cette copie n'a pas pu être rangée : elle passe devant le stockage.
+ *
+ * Plein, il se lit encore et rendrait la clé du compte d'avant.
+ */
+let onlyHere = false;
 
 export function storedToken(): string | null {
+  if (onlyHere) return volatileToken;
   try {
     return localStorage.getItem(TOKEN_KEY) ?? volatileToken;
   } catch {
@@ -23,8 +31,28 @@ export function storeToken(token: string): void {
   volatileToken = token;
   try {
     localStorage.setItem(TOKEN_KEY, token);
+    onlyHere = false;
   } catch {
-    /* sans mémoire, la session dure le temps de l'onglet */
+    // Sans mémoire, la session dure le temps de l'onglet — et l'écran le dit.
+    onlyHere = true;
+  }
+}
+
+/**
+ * Cet appareil retient-il le compte ?
+ *
+ * Sans compte encore, la réponse vaut pour celui qu'on s'apprête à créer : c'est
+ * avant de jouer deux heures qu'il faut le savoir, pas après.
+ */
+export function accountKept(): boolean {
+  if (onlyHere) return false;
+  try {
+    if (localStorage.getItem(TOKEN_KEY)) return true;
+    localStorage.setItem(PROBE_KEY, '1');
+    localStorage.removeItem(PROBE_KEY);
+    return true;
+  } catch {
+    return false;
   }
 }
 
@@ -36,6 +64,7 @@ export function storeToken(token: string): void {
  */
 export function clearToken(): void {
   volatileToken = null;
+  onlyHere = false;
   try {
     localStorage.removeItem(TOKEN_KEY);
     localStorage.removeItem(PROFILE_KEY);
@@ -185,11 +214,19 @@ export async function fetchHistory(userId: string): Promise<GameHistoryEntry[] |
   try {
     const res = await fetch('/api/me/history', { headers: authHeaders() });
     if (!res.ok) return null;
-    const body = (await res.json()) as { history: GameHistoryEntry[] };
-    localStorage.setItem(HISTORY_CACHE_KEY, JSON.stringify({ userId, games: body.history }));
-    return body.history;
+    const { history } = (await res.json()) as { history: GameHistoryEntry[] };
+    cacheHistory(userId, history);
+    return history;
   } catch {
     return null;
+  }
+}
+
+function cacheHistory(userId: string, games: GameHistoryEntry[]): void {
+  try {
+    localStorage.setItem(HISTORY_CACHE_KEY, JSON.stringify({ userId, games }));
+  } catch {
+    /* sans cache, la liste attendra le serveur la prochaine fois */
   }
 }
 
@@ -229,8 +266,8 @@ export async function uploadPhoto(photo: string | null): Promise<PublicUser | nu
     method: 'PUT',
     headers: { 'content-type': 'application/json', ...authHeaders() },
     body: JSON.stringify({ photo }),
-  });
-  if (!res.ok) return null;
+  }).catch(() => null);
+  if (!res?.ok) return null;
   return ((await res.json()) as { user: PublicUser }).user;
 }
 
@@ -287,8 +324,47 @@ export type LinkReply =
   | { kind: 'refused' }
   | { kind: 'unreachable' };
 
+const PROOF_KEY = 'zapzap.link-proof';
+let volatileProof: LinkProof | null = null;
+/** `link` n'est que la fin du lien : de quoi le reconnaître, pas de quoi l'ouvrir. */
+interface LinkProof {
+  link: string;
+  proof: string;
+}
+
+function storedProof(): LinkProof | null {
+  try {
+    return (JSON.parse(localStorage.getItem(PROOF_KEY) ?? 'null') as LinkProof | null) ?? volatileProof;
+  } catch {
+    return volatileProof;
+  }
+}
+
+/**
+ * Ce qui permet à cet appareil, et à lui seul, de rouvrir un lien déjà consommé.
+ *
+ * Un lien ne sert qu'une fois, et la réponse peut se perdre : sans preuve, le
+ * serveur ne saurait pas distinguer le joueur qui recommence de quelqu'un qui a
+ * trouvé le lien. Rangée avant l'envoi, pour survivre à un rechargement ; une
+ * par lien, pour ne pas devenir un matricule de l'appareil.
+ */
+function linkProof(link: string): string {
+  const tail = link.slice(-16);
+  const known = storedProof();
+  if (known?.link === tail && known.proof) return known.proof;
+  // `getRandomValues` et non `randomUUID` : lui manque à Safari 14.
+  const proof = Array.from(crypto.getRandomValues(new Uint8Array(32)), (n) => n.toString(16).padStart(2, '0')).join('');
+  volatileProof = { link: tail, proof };
+  try {
+    localStorage.setItem(PROOF_KEY, JSON.stringify(volatileProof));
+  } catch {
+    /* sans mémoire, on ne peut recommencer que depuis cette page */
+  }
+  return proof;
+}
+
 export async function verifyMagicLink(link: string): Promise<LinkReply> {
-  const reply = await ask(`/api/auth/verify?t=${encodeURIComponent(link)}`);
+  const reply = await ask(`/api/auth/verify?t=${encodeURIComponent(link)}`, { 'x-zapzap-device': linkProof(link) });
   const body = reply?.body as { token?: string; user?: PublicUser; error?: string } | null | undefined;
   if (reply?.status === 400 && body?.error) return { kind: 'refused' };
   if (reply?.status === 200 && body?.token && body.user?.id) {

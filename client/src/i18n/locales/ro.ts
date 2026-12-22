@@ -140,7 +140,6 @@ export const ro: Messages = {
     chooseCards: 'Alege o carte, un set sau o scară.',
     handWorth: (n) => `Mâna ta valorează ${count.point(n)}.`,
     zap: (n) => `ZapZap! (${n} p)`,
-    zapConfirm: (n) => `Confirmi? (${n} p — ratat = +30)`,
     seenCards: 'Vezi cărțile care au trecut deja',
     react: 'Trimite o reacție',
     reactions: 'Reacții',
@@ -173,6 +172,8 @@ export const ro: Messages = {
     onlyEnds: 'Dintr-o scară poți lua doar prima sau ultima carte.',
     anyCard: 'Dintr-o scară poți lua orice carte.',
     pickOne: 'Ce carte iei?',
+    confirm: 'Confirmi?',
+    atStake: (n) => `${n} p — ratat = +30`,
   },
 
   hand: {
@@ -525,6 +526,8 @@ export const ro: Messages = {
     recovering: 'Îți regăsim contul',
     recoveringDetail:
       'Serverul nu răspunde momentan sau nu ai conexiune. Contul tău e păstrat pe acest dispozitiv, iar noi încercăm singuri în continuare.',
+    notKept:
+      'Acest browser nu salvează nimic. Poți juca, dar îți pierzi contul imediat ce închizi sau reîncarci pagina.',
     retry: 'Încearcă acum',
     linkWaiting: 'Linkul nu poate fi verificat încă',
     linkWaitingDetail:

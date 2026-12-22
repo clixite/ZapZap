@@ -133,6 +133,22 @@ describe('abonnements', () => {
     expect(countOf('u_bob')).toBe(1);
   });
 
+  it('n’y écrit plus au compte d’avant, même pour un rappel déjà promis', async () => {
+    vi.useFakeTimers();
+    const compose = () => ({ title: 't', body: 'b', url: '/' });
+    push.subscribe('u_alice', sub(`${FCM}1`), 'fr');
+    await push.notify('u_alice', compose);
+    await push.notify('u_alice', compose, () => compose);
+    expect(push.pendingReminders()).toBe(1);
+
+    push.subscribe('u_bob', sub(`${FCM}1`), 'fr');
+    sent.length = 0;
+    await vi.advanceTimersByTimeAsync(PUSH_COOLDOWN_MS + 2 * REMINDER_TICK_MS);
+    expect(await push.notify('u_alice', compose)).toBe(0);
+    expect(sent).toEqual([]);
+    expect(await push.notify('u_bob', compose)).toBe(1);
+  });
+
   it('ne cède pas l’appareil à qui n’en a pas les clés', () => {
     push.subscribe('u_alice', sub(`${FCM}a`), 'fr');
     expect(push.subscribe('u_bob', sub(`${FCM}a`, { p256dh: 'autre', auth: 'autre' }), 'fr')).toBe(false);
