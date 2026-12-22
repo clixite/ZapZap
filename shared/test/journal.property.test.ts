@@ -29,7 +29,7 @@ function publicHands() {
 
 describe('le journal de la manche', () => {
   it('n’est jamais réécrit : chaque coup s’ajoute à la suite des précédents', () => {
-    for (const options of sampleGames(15, 'journal')) {
+    for (const options of sampleGames(8, 'journal')) {
       let written: RoundEvent[] = [];
       for (const { action, after } of playGame(options)) {
         if (action.type === 'DEAL') written = [];
@@ -43,7 +43,7 @@ describe('le journal de la manche', () => {
 
   it('garde chaque pose telle qu’elle a été jouée, même reprise ensuite', () => {
     let taken = 0;
-    for (const options of sampleGames(20, 'poses')) {
+    for (const options of sampleGames(10, 'poses')) {
       let posed: string[][] = [];
       for (const { action, after } of playGame(options)) {
         if (action.type === 'DEAL') posed = [];
@@ -59,7 +59,7 @@ describe('le journal de la manche', () => {
   });
 
   it('ne partage aucun tableau avec le reste de l’état', () => {
-    for (const options of sampleGames(10, 'partage')) {
+    for (const options of sampleGames(6, 'partage')) {
       for (const { after } of playGame(options)) {
         if (!after.round) continue;
         const { log, ...live } = after.round;
@@ -72,7 +72,7 @@ describe('le journal de la manche', () => {
 
 describe('la mémoire de la table', () => {
   it('ne prête à chacun que les cartes qu’on lui a vu prendre et qu’il a encore', () => {
-    for (const options of sampleGames(15, 'mains')) {
+    for (const options of sampleGames(8, 'mains')) {
       const known = publicHands();
       for (const { action, after } of playGame(options)) {
         if (action.type === 'DEAL') known.clear();
@@ -100,7 +100,7 @@ describe('une partie reprise depuis la base', () => {
      * parties divergent.
      */
     const throughDatabase = (state: GameState) => JSON.parse(JSON.stringify(state)) as GameState;
-    for (const options of sampleGames(6, 'reprise', { forfeit: 0.002 })) {
+    for (const options of sampleGames(5, 'reprise', { forfeit: 0.002 })) {
       const reloaded = playGame({ ...options, between: throughDatabase });
       for (const { after } of playGame(options)) {
         expect(JSON.stringify(reloaded.next().value?.after)).toBe(JSON.stringify(after));

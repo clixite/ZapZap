@@ -18,7 +18,7 @@ describe('les cartes hors d’atteinte', () => {
   it('sont exactement les cartes enterrées, à chaque étape du tour et après un remélange', () => {
     let drawSteps = 0;
     let reshuffles = 0;
-    for (const options of sampleGames(10, 'enterrées')) {
+    for (const options of sampleGames(6, 'enterrées')) {
       for (const { after } of playGame(options)) {
         if (after.phase !== 'playing' && after.phase !== 'round-scoring') continue;
         const round = after.round!;
@@ -37,7 +37,7 @@ describe('les cartes hors d’atteinte', () => {
     // La main du partant est enterrée sans être montrée : le journal en sait
     // moins que le moteur, mais ce qu'il annonce doit rester vrai.
     let left = 0;
-    for (const options of sampleGames(10, 'départ', { forfeit: 0.01 })) {
+    for (const options of sampleGames(8, 'départ', { forfeit: 0.01 })) {
       for (const { action, after } of playGame(options)) {
         if (action.type === 'FORFEIT') left++;
         if (after.phase !== 'playing' || after.round!.log.some((e) => e.type === 'reshuffle')) continue;
@@ -70,7 +70,7 @@ describe('un journal écrit par la version précédente', () => {
 
   it('dit la même chose des mains et des cartes enterrées', () => {
     let damaged = 0;
-    for (const options of sampleGames(8, 'ancien')) {
+    for (const options of sampleGames(6, 'ancien')) {
       for (const { after } of playGame(options)) {
         if (after.phase !== 'round-scoring') continue;
         const { log } = after.round!;

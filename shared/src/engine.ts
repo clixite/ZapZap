@@ -164,8 +164,7 @@ function openDealing(state: GameState, roundIndex: number, dealerSeat: number): 
 function dealRound(state: GameState, handSize: number): void {
   const round = state.round!;
   const players = activePlayers(state);
-  const rand = mulberry32(hashSeed(`${state.seed}:round:${round.roundIndex}`));
-  const deck = shuffle(fullDeck(state.variants.jokers), rand);
+  const deck = shuffle(fullDeck(state.variants.jokers), `${state.seed}:round:${round.roundIndex}`);
 
   const hands: RoundState['hands'] = {};
   players.forEach((p, i) => {
@@ -566,8 +565,10 @@ export function applyAction(prev: GameState, action: GameAction): EngineResult {
           // Pioche épuisée : on remélange les cartes enterrées. La défausse
           // ramassable reste sur la table, elle est encore en jeu.
           if (round.discardPile.length === 0) return err('ILLEGAL_DRAW');
-          const rand = mulberry32(hashSeed(`${state.seed}:reshuffle:${round.roundIndex}:${round.log.length}`));
-          round.stock = shuffle(round.discardPile, rand);
+          round.stock = shuffle(
+            round.discardPile,
+            `${state.seed}:reshuffle:${round.roundIndex}:${round.log.length}`,
+          );
           round.log.push({ type: 'reshuffle', cards: round.discardPile.length });
           round.discardPile = [];
         }
