@@ -13,7 +13,14 @@ export interface UserRow {
 }
 
 export class UsersRepo {
-  constructor(private db: Db) {}
+  /** Les deux requêtes de chaque connexion. Compilées une fois : cinq mille joueurs arrivent parfois ensemble. */
+  private readonly selectById;
+  private readonly updateSeen;
+
+  constructor(private db: Db) {
+    this.selectById = db.prepare('SELECT * FROM users WHERE id = ?');
+    this.updateSeen = db.prepare('UPDATE users SET seen_at = ? WHERE id = ?');
+  }
 
   private toPublic(row: UserRow): PublicUser {
     return {
@@ -27,7 +34,7 @@ export class UsersRepo {
   }
 
   get(id: string): PublicUser | null {
-    const row = this.db.prepare('SELECT * FROM users WHERE id = ?').get(id) as UserRow | undefined;
+    const row = this.selectById.get(id) as UserRow | undefined;
     return row ? this.toPublic(row) : null;
   }
 
@@ -50,7 +57,7 @@ export class UsersRepo {
   }
 
   touch(id: string): void {
-    this.db.prepare('UPDATE users SET seen_at = ? WHERE id = ?').run(Date.now(), id);
+    this.updateSeen.run(Date.now(), id);
   }
 
   /* ---------------------------------------------------------------- */
