@@ -48,7 +48,7 @@ export interface PublicUser {
   id: string;
   pseudo: string;
   avatar: string;
-  /** Photo de profil en JPEG data URL (96×96) ; `null` pour un avatar dessiné. */
+  /** Adresse de la photo de profil (JPEG 96×96) ; `null` pour un avatar dessiné. */
   photo: string | null;
   email: string | null;
   isGuest: boolean;

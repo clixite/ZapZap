@@ -2,6 +2,7 @@ import type { Server } from 'socket.io';
 import { isBotId, type ActiveGame, type GameState, type OpenTable, type Player } from '@zapzap/shared';
 import { config } from '../config';
 import type { Db } from '../db/db';
+import { UsersRepo } from '../db/users.repo';
 import { Room, type RoomOptions } from './Room';
 import { RoomIndex } from './RoomIndex';
 import { generateCode } from './roomCodes';
@@ -102,6 +103,7 @@ export class RoomManager {
 
   private restore(): void {
     if (!this.db) return;
+    const users = new UsersRepo(this.db);
     const rows = this.db.prepare('SELECT code, state, updated_at FROM live_rooms').all() as {
       code: string;
       state: string;
@@ -122,6 +124,12 @@ export class RoomManager {
       if (!host) {
         this.forget(row.code);
         continue;
+      }
+      // La photo se reprend du compte, pas de la sauvegarde : une version
+      // antérieure y écrivait l'image entière, et le joueur a pu en changer —
+      // ou supprimer son compte — pendant que le serveur était arrêté.
+      for (const player of state.players) {
+        if (!isBotId(player.id)) player.photo = users.get(player.id)?.photo ?? null;
       }
       const room = new Room(this.io, state.code, host, this.callbacks(), this.roomOptions, state);
       room.updatedAt = row.updated_at;
@@ -251,6 +259,20 @@ export class RoomManager {
     }
     // Celle qui attend après nous d'abord : c'est la seule qu'on cherche.
     return games.sort((a, b) => Number(b.myTurn) - Number(a.myTurn) || b.updatedAt - a.updatedAt);
+  }
+
+  /**
+   * Le profil a changé ailleurs qu'à table : toutes ses tables l'apprennent.
+   *
+   * Rien n'est rediffusé à celles qui affichent déjà la bonne identité.
+   */
+  profileChanged(user: HostInfo): void {
+    const { id: playerId, pseudo, avatar, photo = null } = user;
+    for (const room of this.index.roomsOf(playerId)) {
+      const me = room.state.players.find((p) => p.id === playerId);
+      if (!me || (me.pseudo === pseudo && me.avatar === avatar && (me.photo ?? null) === photo)) continue;
+      room.apply({ type: 'UPDATE_PROFILE', playerId, pseudo, avatar, photo });
+    }
   }
 
   /* ---------------------------------------------------------------- */
