@@ -1,4 +1,4 @@
-import type { GameHistoryEntry } from '@zapzap/shared';
+import { BOT_AVATARS, botProfile, type GameHistoryEntry } from '@zapzap/shared';
 
 /**
  * Ce qui reste d'un joueur dont le compte est supprimé : sa place, ses points.
@@ -60,6 +60,31 @@ export interface Seat {
 export function lineOf(standings: GameHistoryEntry['standings'], { line, rank, score, pseudo }: Seat): number {
   const seats = [rank - 1, ...standings.keys()].filter((i) => standings[i]?.score === score);
   return line ?? seats.find((i) => standings[i]!.pseudo === pseudo) ?? seats[0] ?? rank - 1;
+}
+
+const ROBOTS = BOT_AVATARS.map((_, i) => botProfile(i));
+const isRobot = ({ pseudo, avatar }: GameHistoryEntry['standings'][number]): boolean =>
+  ROBOTS.some((robot) => robot.pseudo === pseudo && robot.avatar === avatar);
+
+/**
+ * La ligne de chacun, quand on les cherche tous ; `undefined` si rien ne la dit.
+ *
+ * Ensemble, parce qu'une ligne n'a qu'un joueur : celles que la partie nomme
+ * d'abord, puis celles que leur pseudo reconnaît, et ce qui reste à ceux qui en
+ * ont changé. Ni un robot ni un compte parti ne prend alors leur nom.
+ */
+export function linesOf(standings: GameHistoryEntry['standings'], seats: readonly Seat[]): (number | undefined)[] {
+  const lines: (number | undefined)[] = seats.map(({ line }) => line ?? undefined);
+  const share = (suits: (entry: GameHistoryEntry['standings'][number], seat: Seat) => boolean): void =>
+    seats.forEach((seat, i) => {
+      lines[i] ??= [seat.rank - 1, ...standings.keys()].find((at) => {
+        const entry = standings[at];
+        return entry?.score === seat.score && !entry.deleted && !lines.includes(at) && suits(entry, seat);
+      });
+    });
+  share((entry, seat) => entry.pseudo === seat.pseudo);
+  share((entry) => !isRobot(entry));
+  return lines;
 }
 
 /** Un classement final, sans cette personne. */

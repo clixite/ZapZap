@@ -232,7 +232,7 @@ export const fi: Messages = {
 
   push: {
     title: 'Ilmoitukset',
-    detail: 'Viesti kun on sinun vuorosi tai peli päättyy, vain peleissä joissa kukin pelaa omaan tahtiinsa. Ei koskaan suorassa pelissä.',
+    detail: 'Viesti kun on sinun vuorosi, kun sinut ollaan poistamassa tai kun peli päättyy, vain peleissä joissa kukin pelaa omaan tahtiinsa. Ei koskaan suorassa pelissä.',
     on: 'Ota ilmoitukset käyttöön',
     off: 'Poista käytöstä',
     blocked: 'Selaimesi on estänyt ne tältä sivustolta. Salli ne uudelleen sen asetuksista.',
@@ -364,9 +364,6 @@ export const fi: Messages = {
     photo: 'Valitse kuva',
     save: 'Tallenna',
     saved: 'Tallennettu ✓',
-    keepAccount: 'Säilytä tilini',
-    keepDetail:
-      'Tilisi elää tässä laitteessa. Jätä sähköpostiosoite, niin löydät sen muualta tai uudelleenasennuksen jälkeen.',
     email: 'Sähköpostisi',
     sendLink: 'Lähetä minulle linkki',
     sending: 'Lähetetään…',
@@ -390,14 +387,14 @@ export const fi: Messages = {
     linkedTo: 'Tili on liitetty osoitteeseen',
     linkedDetail: 'Pelisi seuraavat sinua kaikilla laitteilla.',
     noEmail:
-      'Ilman sähköpostia tämä tili elää vain tässä selaimessa. Taikalinkki — ei salasanaa — tekee siitä palautettavan missä tahansa.',
+      'Ilman sähköpostia tämän tilin voi avata vain laitteelta, jolla se on jo auki. Taikalinkki — ei salasanaa — tekee siitä palautettavan missä tahansa.',
     emailPlaceholder: 'sina@esimerkki.fi',
     emailLabel: 'Sähköpostiosoitteesi',
     send: 'Lähetä',
     linkSent: 'Linkki lähetetty! Avaa postilaatikkosi tällä laitteella.',
     redZone: 'Punainen alue',
     deleteWarning:
-      'Poistamme kuvasi, sähköpostiosoitteesi, ilmoituksesi, tilastosi ja historiasi. Keskeneräiset pelisi luovutetaan, ja nimesi katoaa vastustajiltasi. Tätä ei voi perua.',
+      'Poistamme kuvasi, sähköpostiosoitteesi, ilmoituksesi, tilastosi ja historiasi. Keskeneräiset pelisi luovutetaan, ja nimesi katoaa vastustajiltasi. Tätä ei voi perua. Varmuuskopiomme voivat vielä sisältää nämä tiedot.',
     confirmDeleteFinal: 'Vahvista lopullinen poisto',
     keepMyAccount: 'Ei, pidän tilini',
   },
@@ -527,7 +524,7 @@ export const fi: Messages = {
   session: {
     recovering: 'Etsitään tiliäsi',
     recoveringDetail:
-      'Palvelin ei juuri nyt vastaa, tai olet offline-tilassa. Tilisi on tallessa tällä laitteella, ja yritämme itse uudelleen.',
+      'Palvelin ei juuri nyt vastaa, tai olet offline-tilassa. Tilisi ei ole kadonnut, ja yritämme itse uudelleen.',
     notKept:
       'Tämä selain ei tallenna mitään. Voit pelata, mutta menetät tilisi heti, kun suljet tämän sivun tai lataat sen uudelleen.',
     leftInSafari:
@@ -572,6 +569,8 @@ export const fi: Messages = {
     kept: (email) => `Tämän laitteen tili on liitetty osoitteeseen ${email}: siihen lähetetty linkki voi avata sen uudelleen.`,
     keep: (name) => `Pidä tili ${name}`,
     replace: (name) => `Vaihda tiliin ${name}`,
+    erase: (name) => `Poista myös tili ${name}`,
+    eraseAndOpen: (mine, theirs) => `Poista ${mine} ja avaa ${theirs}`,
   },
 
   devices: {
@@ -668,7 +667,7 @@ export const fi: Messages = {
     iosShare: 'Napauta ◻ “Jaa” Safarin palkissa tai valikossa “•••”.',
     iosAdd: 'Valitse “Lisää Koti-valikkoon” ja sitten “Lisää”.',
     iosOpen: 'Avaa ZapZap uudesta kuvakkeesta: sama painike profiilissasi ottaa ilmoitukset käyttöön.',
-    photoSeen: 'Kuvasi näkevät ne, jotka pelaavat kanssasi pöydässä, johon tullaan koodilla. Kaikille avoimessa pöydässä näkyy piirretty avatarisi.',
+    photoSeen: 'Kuvasi näkevät ne, jotka pelaavat kanssasi pöydässä, johon tullaan koodilla, ja sen jälkeen omassa sijoituslistassaan. Kaikille avoimessa pöydässä näkyy piirretty avatarisi.',
     hiddenPlayer: 'Piilotettu',
     aboutPlayer: (pseudo) => `Piilota tai ilmoita: ${pseudo}`,
     aboutPlayers: 'Piilota tai ilmoita',

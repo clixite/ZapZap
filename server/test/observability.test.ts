@@ -108,7 +108,7 @@ describe('chien de garde', () => {
     expect(describeState(room.state)).toBe(before);
 
     sweepIn(3 * MIN + 1);
-    expect(logged()).toMatch(new RegExp(`${room.code}.*figée`));
+    expect(logged()).toMatch(new RegExp(`table\\.stalled.*${room.code}`));
     expect(Room.stalledTables).toBe(count + 1);
     expect(describeState(room.state)).not.toBe(before);
     await alice.nextView((v) => v.phase === 'playing');

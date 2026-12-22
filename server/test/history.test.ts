@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import Database from 'better-sqlite3';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { createGame, type GameState } from '@zapzap/shared';
+import { botProfile, createGame, type GameState } from '@zapzap/shared';
 import { openDatabase, type Db } from '../src/db/db';
 import { UsersRepo } from '../src/db/users.repo';
 import { recordGameOver } from '../src/rooms/recordGameOver';
@@ -172,6 +172,67 @@ describe('une victoire partagée', () => {
       ['code', 'myRank', 'myScore', 'playedAt', 'playersCount', 'standings', 'won'].sort(),
     );
     expect(JSON.stringify(users.getHistory('u_a')[0]!.standings)).not.toMatch(/"(id|userId|line)"/);
+  });
+});
+
+describe('qui change de pseudo', () => {
+  let db: Db;
+  let users: UsersRepo;
+  beforeEach(() => {
+    db = openDatabase(path);
+    users = new UsersRepo(db);
+    accounts(db, 'u_a', 'u_b', 'u_c');
+  });
+  afterEach(() => db.close());
+  const namesIn = (id: string, game = 0) => users.getHistory(id)[game]!.standings.map(({ pseudo }) => pseudo);
+
+  it('laisse l’ancien derrière lui, dans son historique comme dans celui des autres', () => {
+    record(db, finished('ABCD', ['u_a', 'bot:1', 'u_b', 'u_c'], [12, 12, 12, 104]));
+    users.updateProfile('u_b', 'Nouveau', '🦊');
+    for (const id of ['u_a', 'u_b', 'u_c']) expect(namesIn(id)).toEqual(['u_a', 'bot:1', 'Nouveau', 'u_c']);
+    // L'avatar est celui de la partie, et les scores n'ont pas bougé.
+    expect(users.getHistory('u_c')[0]!.standings[2]).toEqual({ pseudo: 'Nouveau', avatar: '⚡', score: 12 });
+  });
+
+  it('ne coûte rien à écrire, si long que soit son historique', () => {
+    for (let game = 0; game < 50; game++) record(db, finished(`G${game}`, ['u_a', 'u_b']));
+    const written = () => db.prepare('SELECT total_changes()').pluck().get() as number;
+    const before = written();
+    users.updateProfile('u_b', 'Nouveau', '⚡');
+    expect(written() - before).toBe(1);
+    expect(users.getHistory('u_a').every(({ standings }) => standings[1]!.pseudo === 'Nouveau')).toBe(true);
+    expect(written() - before).toBe(1);
+  });
+
+  it('reste masqué pour qui l’a masqué, et effacé une fois parti', () => {
+    record(db, finished('ABCD', ['u_a', 'u_b', 'u_c']));
+    users.updateProfile('u_b', 'Nouveau', '⚡');
+    users.moderation.hide('u_a', 'u_b');
+    expect(namesIn('u_a')).toEqual(['u_a', '—', 'u_c']);
+    expect(namesIn('u_c')).toEqual(['u_a', 'Nouveau', 'u_c']);
+    users.deleteAccount('u_b');
+    expect(users.getHistory('u_c')[0]!.standings[1]).toEqual({ pseudo: '—', avatar: '👤', score: 70, deleted: true });
+  });
+
+  it('ne prend pas la ligne d’un autre dans une partie qui ne dit pas laquelle est la sienne', () => {
+    record(db, finished('ABCD', ['u_a', 'u_b', 'u_c'], [12, 104, 104]));
+    // Les toutes premières versions : ni ligne, ni rang propre à chacun.
+    db.prepare('UPDATE game_history SET my_line = NULL').run();
+    users.updateProfile('u_b', 'Nouveau', '⚡');
+    expect(namesIn('u_a')).toEqual(['u_a', 'Nouveau', 'u_c']);
+    users.updateProfile('u_b', 'u_b', '⚡');
+    users.updateProfile('u_c', 'Nouveau', '⚡');
+    expect(namesIn('u_a')).toEqual(['u_a', 'u_b', 'Nouveau']);
+  });
+
+  it('ni celle d’un compte parti, ni celle d’un robot', () => {
+    const state = finished('ABCD', ['bot:1', 'u_a', 'u_b'], [50, 50, 50]);
+    Object.assign(state.players[0]!, botProfile(0));
+    record(db, state);
+    users.deleteAccount('u_a');
+    db.prepare('UPDATE game_history SET my_line = NULL').run();
+    users.updateProfile('u_b', 'Nouveau', '⚡');
+    expect(namesIn('u_b')).toEqual(['Volt', '—', 'Nouveau']);
   });
 });
 

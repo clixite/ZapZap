@@ -1,3 +1,4 @@
+import { describeError, log } from '../log';
 import type { Compose } from './push';
 
 /** Ce qu'il faudrait écrire **maintenant**, ou `null` si plus rien n'attend. */
@@ -71,7 +72,7 @@ export class Reminders {
         if (compose) this.send(userId, compose);
       } catch (error) {
         // Un rappel qui échoue ne doit pas emporter ceux des autres.
-        console.error('[push] rappel impossible :', error);
+        log('error', 'push.failed', describeError(error));
       }
     }
     if (this.pending.size === 0) this.stopTimer();

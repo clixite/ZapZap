@@ -111,7 +111,7 @@ export const PHOTOS_PER_SECOND = 40;
  * **Les télécharger** se compte par adresse, et par elle seule : c'est un `<img>`
  * qui demande, il ne dit pas quel compte regarde. Compter par photo reviendrait à
  * laisser n'importe qui effacer un visage pour tous les autres. Le navigateur
- * garde chaque image un an : personne n'approche du plafond en jouant, même dans
+ * garde chaque image une semaine : personne n'approche du plafond en jouant, même dans
  * une école ou derrière l'adresse partagée d'un opérateur mobile.
  *
  * **En envoyer** se compte par compte (voir `profileLimiter` dans app.ts), puis

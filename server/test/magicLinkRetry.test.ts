@@ -11,6 +11,8 @@ import { readToken } from '../src/auth/tokens';
 import { openDatabase, type Db } from '../src/db/db';
 import { sweepStale } from '../src/db/housekeeping';
 import { UsersRepo } from '../src/db/users.repo';
+import { profileSchema } from '../src/profile';
+import { PUSH_LOCALES } from '../src/push/messages';
 
 /**
  * Le lien a servi, mais la réponse s'est perdue.
@@ -144,6 +146,36 @@ describe('un lien dont la réponse s’est perdue', () => {
     expect((await fetch(`${url}/api/auth/verify?t=${token}`)).status).toBe(500);
     failing.mockRestore();
     expect(await open(token)).toMatch(/^u_/);
+  });
+});
+
+describe('un compte né d’un lien', () => {
+  const nameFor = async (email: string, language?: string) => {
+    const token = await receiveLink(email);
+    const res = await fetch(`${url}/api/auth/verify?t=${token}`, {
+      headers: language === undefined ? {} : { 'accept-language': language },
+    });
+    return ((await res.json()) as { user: { pseudo: string } }).user.pseudo;
+  };
+
+  it('ne montre rien de l’adresse aux autres joueurs', async () => {
+    const pseudo = await nameFor('camille.dupont@exemple.be');
+    expect('camille.dupont@exemple.be').not.toContain(pseudo.toLowerCase());
+  });
+
+  it('porte un nom neutre, dans la langue du navigateur', async () => {
+    expect(await nameFor('a@exemple.be', 'nl-BE,nl;q=0.9,en;q=0.5')).toBe('Speler');
+    expect(await nameFor('b@exemple.be', 'ja,pl;q=0.8')).toBe('Gracz');
+    for (const [i, language] of ['fr-BE', '*', 'ja'].entries()) {
+      expect(await nameFor(`c${i}@exemple.be`, language)).toBe('Joueur');
+    }
+  });
+
+  it('… que le profil accepte tel quel', async () => {
+    for (const [i, language] of PUSH_LOCALES.entries()) {
+      const pseudo = await nameFor(`d${i}@exemple.be`, language);
+      expect(profileSchema.parse({ pseudo, avatar: '⚡' }).pseudo).toBe(pseudo);
+    }
   });
 });
 

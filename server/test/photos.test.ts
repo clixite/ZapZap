@@ -79,14 +79,14 @@ describe('la photo a une adresse', () => {
     expect(me.user.photo).toBe(photo);
   });
 
-  it('sert les octets reçus, typés et immuables', async () => {
+  it('sert les octets reçus, typés, et gardés une semaine', async () => {
     const photo = await putPhoto('u_a', dataUrl(jpeg(1)));
     // Sans jeton : c'est un `<img>` qui la demande, il n'en envoie pas.
     const res = await fetch(url + photo!);
     expect(res.status).toBe(200);
     expect(res.headers.get('content-type')).toBe('image/jpeg');
     expect(res.headers.get('x-content-type-options')).toBe('nosniff');
-    expect(res.headers.get('cache-control')).toBe('private, max-age=31536000, immutable');
+    expect(res.headers.get('cache-control')).toBe('private, max-age=604800, immutable');
     expect(Buffer.from(await res.arrayBuffer()).equals(jpeg(1))).toBe(true);
   });
 

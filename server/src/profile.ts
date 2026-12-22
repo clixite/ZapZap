@@ -1,3 +1,4 @@
+import type { Request } from 'express';
 import { z } from 'zod';
 import { gameAvatar } from '@zapzap/shared';
 
@@ -80,3 +81,25 @@ export const profileSchema = z.object({
     .transform(gameAvatar)
     .refine((avatar) => avatar !== null),
 });
+
+/** Le français d'abord : c'est lui qui répond à un navigateur dont on ne parle pas la langue. */
+const PLAYER = {
+  fr: 'Joueur',
+  cs: 'Hráč',
+  da: 'Spiller',
+  de: 'Spieler',
+  en: 'Player',
+  es: 'Jugador',
+  fi: 'Pelaaja',
+  it: 'Giocatore',
+  nl: 'Speler',
+  pl: 'Gracz',
+  pt: 'Jogador',
+  ro: 'Jucător',
+  sv: 'Spelare',
+};
+
+/** Le nom d'un compte dont on ne sait rien encore. Le joueur en change dans son profil. */
+export function neutralPseudo(req: Request): string {
+  return PLAYER[(req.acceptsLanguages(Object.keys(PLAYER)) || 'fr') as keyof typeof PLAYER];
+}

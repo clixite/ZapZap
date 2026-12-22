@@ -2267,7 +2267,7 @@ story('Safari a vidé le stockage', async () => {
   await context.route('**/api/auth/handoff/claim', (route) => route.abort('connectionrefused'));
   await page.reload();
   check(await eventuallyVisible(page.getByText(/Gardez cette page ouverte/), 15_000), 'serveur muet : on le dit');
-  check(!(await page.getByText(/bien gardé sur cet appareil/).isVisible()), 'sans prétendre qu’un compte est gardé ici');
+  check(!(await page.getByText(/Votre compte n’est pas perdu/).isVisible()), 'sans prétendre qu’il y a un compte');
   await checkNoHorizontalOverflow(page, 'Serveur muet, sans compte');
   await context.unroute('**/api/auth/handoff/claim');
   await page.getByRole('button', { name: 'Réessayer maintenant' }).click();
@@ -2400,6 +2400,8 @@ story('un code à recopier ouvre le compte ailleurs', async () => {
     await zoe.page.getByRole('button', { name: 'Garder Zoé' }).evaluate((node) => node === document.activeElement),
     'le choix sans danger a le focus',
   );
+  const eraseBox = zoe.page.getByLabel('Supprimer aussi le compte Zoé');
+  check(!(await eraseBox.isChecked()), 'le supprimer aussi se propose, sans être choisi d’avance');
   await checkNoHorizontalOverflow(zoe.page, 'Remplacer un compte');
   await checkTapTargets(zoe.page, 'Remplacer un compte');
   await capture(zoe.page, 'code-remplacer');
@@ -2408,8 +2410,15 @@ story('un code à recopier ouvre le compte ailleurs', async () => {
   await alice.page.waitForTimeout(6_000);
   check((await codeText.count()) === 1 && (await notice.count()) === 0, 'et n’a pas fait croire à Alice que son code avait servi');
   await enter();
-  await zoe.page.getByRole('button', { name: 'Remplacer par Alice' }).click();
+  const herKey = await zoe.page.evaluate(() => localStorage.getItem('zapzap.token'));
+  await eraseBox.check();
+  await checkNoHorizontalOverflow(zoe.page, 'Remplacer et supprimer un compte');
+  await checkTapTargets(zoe.page, 'Remplacer et supprimer un compte');
+  await capture(zoe.page, 'code-remplacer-supprimer');
+  await zoe.page.getByRole('button', { name: 'Supprimer Zoé et ouvrir Alice' }).click();
   check(await eventuallyVisible(zoe.page.getByRole('link', { name: /Mon profil — Alice/ }), 15_000), 'remplacer ouvre l’accueil de l’autre compte');
+  const herAccount = await fetch(`${BASE_URL}/api/me`, { headers: { authorization: `Bearer ${herKey}` } });
+  check(herAccount.status === 401, 'et celui qu’elle a choisi de supprimer n’existe plus');
   check((await idOf(zoe.page)) === account, 'c’est bien le sien');
   await zoe.page.reload();
   await zoe.page.getByRole('button', { name: /Jouer maintenant/ }).waitFor({ timeout: SETUP_TIMEOUT });

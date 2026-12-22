@@ -229,7 +229,7 @@ export const sv: Messages = {
 
   push: {
     title: 'Aviseringar',
-    detail: 'En knuff när det är din tur eller partiet är slut, bara i partier där var och en spelar när det passar. Aldrig i direktspel.',
+    detail: 'En knuff när det är din tur, när du är på väg att uteslutas eller när partiet är slut, bara i partier där var och en spelar när det passar. Aldrig i direktspel.',
     on: 'Slå på aviseringar',
     off: 'Slå av',
     blocked: 'Din webbläsare har blockerat dem för den här sidan. Slå på dem igen i inställningarna.',
@@ -360,9 +360,6 @@ export const sv: Messages = {
     photo: 'Välj ett foto',
     save: 'Spara',
     saved: 'Sparat ✓',
-    keepAccount: 'Behåll mitt konto',
-    keepDetail:
-      'Ditt konto lever på den här enheten. Lämna en e-postadress för att hitta det någon annanstans, eller efter en ominstallation.',
     email: 'Din e-post',
     sendLink: 'Skicka mig en länk',
     sending: 'Skickar…',
@@ -386,14 +383,14 @@ export const sv: Messages = {
     linkedTo: 'Kontot är kopplat till',
     linkedDetail: 'Dina partier följer med dig på alla enheter.',
     noEmail:
-      'Utan e-post lever det här kontot bara i den här webbläsaren. En magisk länk — inget lösenord — gör det åtkomligt överallt.',
+      'Utan e-post kan det här kontot bara öppnas från en enhet där det redan är öppet. En magisk länk — inget lösenord — gör det åtkomligt överallt.',
     emailPlaceholder: 'du@exempel.se',
     emailLabel: 'Din e-postadress',
     send: 'Skicka',
     linkSent: 'Länken är skickad! Öppna din inkorg på den här enheten.',
     redZone: 'Röd zon',
     deleteWarning:
-      'Vi raderar ditt foto, din e-post, dina aviseringar, din statistik och din historik. Dina pågående partier ges upp och ditt namn försvinner hos dina motståndare. Det går inte att ångra.',
+      'Vi raderar ditt foto, din e-post, dina aviseringar, din statistik och din historik. Dina pågående partier ges upp och ditt namn försvinner hos dina motståndare. Det går inte att ångra. Våra säkerhetskopior kan fortfarande innehålla uppgifterna.',
     confirmDeleteFinal: 'Bekräfta permanent radering',
     keepMyAccount: 'Nej, jag behåller mitt konto',
   },
@@ -523,7 +520,7 @@ export const sv: Messages = {
   session: {
     recovering: 'Vi hittar ditt konto igen',
     recoveringDetail:
-      'Servern svarar inte just nu, eller så är du offline. Ditt konto finns kvar på den här enheten, och vi försöker själva igen.',
+      'Servern svarar inte just nu, eller så är du offline. Ditt konto är inte förlorat, och vi försöker själva igen.',
     notKept:
       'Den här webbläsaren sparar ingenting. Du kan spela, men ditt konto försvinner så fort du stänger eller laddar om sidan.',
     leftInSafari:
@@ -570,6 +567,8 @@ export const sv: Messages = {
     kept: (email) => `Kontot på den här enheten är kopplat till ${email}: en länk till den adressen kan öppna det igen.`,
     keep: (name) => `Behåll ${name}`,
     replace: (name) => `Byt till ${name}`,
+    erase: (name) => `Radera även kontot ${name}`,
+    eraseAndOpen: (mine, theirs) => `Radera ${mine} och öppna ${theirs}`,
   },
 
   devices: {
@@ -666,7 +665,7 @@ export const sv: Messages = {
     iosShare: 'Tryck på ◻ “Dela”, i Safaris fält eller under “•••”.',
     iosAdd: 'Välj “Lägg till på hemskärmen” och sedan “Lägg till”.',
     iosOpen: 'Öppna ZapZap från den nya symbolen: samma knapp, i din profil, slår på aviseringarna.',
-    photoSeen: 'Ditt foto syns för dem du spelar med vid ett bord med kod. Vid ett bord som är öppet för alla visas din ritade avatar.',
+    photoSeen: 'Ditt foto syns för dem du spelar med vid ett bord med kod, och sedan i deras rangordning. Vid ett bord som är öppet för alla visas din ritade avatar.',
     hiddenPlayer: 'Dold',
     aboutPlayer: (pseudo) => `Dölj eller anmäl ${pseudo}`,
     aboutPlayers: 'Dölj eller anmäl',

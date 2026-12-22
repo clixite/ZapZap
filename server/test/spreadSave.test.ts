@@ -23,7 +23,7 @@ let refused: (code: string) => boolean;
 beforeEach(() => {
   vi.useFakeTimers({ now: 1_000_000 });
   vi.spyOn(console, 'error').mockImplementation(() => {});
-  vi.spyOn(console, 'log').mockImplementation(() => {});
+  vi.spyOn(console, 'info').mockImplementation(() => {});
   db = openDatabase(':memory:');
   writes = [];
   refused = () => false;

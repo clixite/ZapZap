@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import type { PublicUser } from '@zapzap/shared';
 import { checkCode, codeShown, useCodeWatch } from '../accountCode';
 import { ApiFailure, peekCode, showCode, type CodePeek } from '../api';
+import { useHeldUntil } from '../hooks/useHeldUntil';
 import { useT } from '../i18n';
 import { errorText, type ErrorKey } from '../i18n/errors';
 import { useSession } from '../store/session';
@@ -156,7 +157,11 @@ function Replace({
   const openCode = useSession((s) => s.openCode);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<ErrorKey | null>(null);
+  const [erase, setErase] = useState(false);
+  const held = useHeldUntil();
   const { opens, here, code } = found;
+  /** Un lien envoyé à son adresse peut encore l'ouvrir. */
+  const reopens = user.email !== null && mailed;
 
   return (
     <>
@@ -164,29 +169,45 @@ function Replace({
         <p>{t.accountCode.opens(opens.pseudo, opens.games)}</p>
         <p>{t.accountCode.here(user.pseudo, here.games)}</p>
         {here.playing && <p className="text-danger">{t.accountCode.playing}</p>}
-        {user.email && mailed ? (
-          <p className="text-paper-300">{t.accountCode.kept(user.email)}</p>
-        ) : (
-          <p className="text-danger">{t.accountCode.lost}</p>
-        )}
+        {reopens && <p className="text-paper-300">{t.accountCode.kept(user.email!)}</p>}
       </div>
       <button
         type="button"
         autoFocus
-        aria-describedby="code-replace"
+        aria-describedby="code-replace code-lost"
         onClick={onKeep}
         className="rounded-xl bg-volt-500 px-3 py-3 font-display font-bold wrap-anywhere text-storm-950"
       >
         {t.accountCode.keep(user.pseudo)}
       </button>
+      {/* Après ce geste, plus personne n'aura sa clé : pas même pour le supprimer. */}
+      {!reopens && held === null && (
+        <label className="flex min-h-11 items-center gap-3 text-sm wrap-anywhere">
+          <input
+            type="checkbox"
+            checked={erase}
+            disabled={busy}
+            onChange={(e) => setErase(e.target.checked)}
+            className="h-5 w-5 shrink-0 accent-volt-500"
+          />
+          {t.accountCode.erase(user.pseudo)}
+        </label>
+      )}
+      {/* Sous la case, pour qu'elle ne bouge pas sous le doigt quand la phrase change. */}
+      {!reopens && (
+        <p id="code-lost" className="text-sm text-danger">
+          {erase ? t.profile.deleteWarning : t.accountCode.lost}
+        </p>
+      )}
       <button
         type="button"
         disabled={busy}
+        aria-describedby={reopens ? undefined : 'code-lost'}
         onClick={async () => {
           setBusy(true);
           setError(null);
           try {
-            await openCode(code, { replace: true });
+            await openCode(code, { replace: true, erase });
             navigate('/');
           } catch (cause) {
             setError(failure(cause));
@@ -196,7 +217,7 @@ function Replace({
         }}
         className="rounded-xl bg-storm-800 px-3 py-3 font-display font-bold wrap-anywhere text-danger disabled:opacity-40"
       >
-        {t.accountCode.replace(opens.pseudo)}
+        {erase ? t.accountCode.eraseAndOpen(user.pseudo, opens.pseudo) : t.accountCode.replace(opens.pseudo)}
       </button>
       {error && (
         <p role="alert" className="text-center text-sm text-danger">

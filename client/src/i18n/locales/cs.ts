@@ -231,7 +231,7 @@ export const cs: Messages = {
 
   push: {
     title: 'Oznámení',
-    detail: 'Upozornění, když jsi na řadě nebo když partie skončí — jen v partiích „každý po svém“. Nikdy během živé partie.',
+    detail: 'Upozornění, když jsi na řadě, když ti hrozí vyloučení nebo když partie skončí — jen v partiích „každý po svém“. Nikdy během živé partie.',
     on: 'Zapnout oznámení',
     off: 'Vypnout',
     blocked: 'Prohlížeč je pro tento web zablokoval. Povol je znovu v jeho nastavení.',
@@ -362,9 +362,6 @@ export const cs: Messages = {
     photo: 'Vybrat fotku',
     save: 'Uložit',
     saved: 'Uloženo ✓',
-    keepAccount: 'Zachovat můj účet',
-    keepDetail:
-      'Tvůj účet žije na tomhle zařízení. Nech e-mail, ať ho najdeš i jinde nebo po přeinstalaci.',
     email: 'Tvůj e-mail',
     sendLink: 'Poslat mi odkaz',
     sending: 'Odesílání…',
@@ -388,14 +385,14 @@ export const cs: Messages = {
     linkedTo: 'Účet je propojen s',
     linkedDetail: 'Tvoje hry tě provázejí na všech zařízeních.',
     noEmail:
-      'Bez e-mailu žije tenhle účet jen v tomhle prohlížeči. Kouzelný odkaz — žádné heslo — ho udělá obnovitelným kdekoli.',
+      'Bez e-mailu tenhle účet otevřeš jen ze zařízení, kde už otevřený je. Kouzelný odkaz — žádné heslo — ho udělá obnovitelným kdekoli.',
     emailPlaceholder: 'ty@priklad.cz',
     emailLabel: 'Tvoje e-mailová adresa',
     send: 'Odeslat',
     linkSent: 'Odkaz odeslán! Otevři si schránku na tomhle zařízení.',
     redZone: 'Červená zóna',
     deleteWarning:
-      'Smažeme tvou fotku, e-mail, oznámení, statistiky i historii. Rozehrané partie tím vzdáváš a tvé jméno zmizí i u soupeřů. Bez možnosti návratu.',
+      'Smažeme tvou fotku, e-mail, oznámení, statistiky i historii. Rozehrané partie tím vzdáváš a tvé jméno zmizí i u soupeřů. Bez možnosti návratu. Naše záložní kopie mohou tyto údaje ještě obsahovat.',
     confirmDeleteFinal: 'Potvrdit trvalé smazání',
     keepMyAccount: 'Ne, účet si nechám',
   },
@@ -525,7 +522,7 @@ export const cs: Messages = {
   session: {
     recovering: 'Hledáme tvůj účet',
     recoveringDetail:
-      'Server zatím neodpovídá, nebo jsi offline. Tvůj účet je uložený v tomto zařízení a zkoušíme to dál sami.',
+      'Server zatím neodpovídá, nebo jsi offline. Tvůj účet není ztracený a zkoušíme to dál sami.',
     notKept:
       'Tenhle prohlížeč nic neukládá. Hrát můžeš, ale o účet přijdeš, jakmile tuhle stránku zavřeš nebo načteš znovu.',
     leftInSafari:
@@ -569,6 +566,8 @@ export const cs: Messages = {
     kept: (email) => `Účet na tomhle zařízení je propojený s ${email}: odkaz poslaný na tuhle adresu ho může znovu otevřít.`,
     keep: (name) => `Nechat účet ${name}`,
     replace: (name) => `Nahradit účtem ${name}`,
+    erase: (name) => `Smazat i účet ${name}`,
+    eraseAndOpen: (mine, theirs) => `Smazat účet ${mine} a otevřít ${theirs}`,
   },
 
   devices: {
@@ -665,7 +664,7 @@ export const cs: Messages = {
     iosShare: 'Klepni na ◻ „Sdílet“, v liště Safari nebo pod „•••“.',
     iosAdd: 'Zvol „Přidat na plochu“ a pak „Přidat“.',
     iosOpen: 'Otevři ZapZap novou ikonou: stejné tlačítko v tvém profilu oznámení zapne.',
-    photoSeen: 'Tvoji fotku vidí ti, kdo s tebou hrají u stolu s kódem. U stolu otevřeného všem se ukazuje tvůj kreslený avatar.',
+    photoSeen: 'Tvoji fotku vidí ti, kdo s tebou hrají u stolu s kódem, a potom i ve svém pořadí. U stolu otevřeného všem se ukazuje tvůj kreslený avatar.',
     hiddenPlayer: 'Skrytý',
     aboutPlayer: (pseudo) => `Skrýt nebo nahlásit hráče ${pseudo}`,
     aboutPlayers: 'Skrýt nebo nahlásit',
