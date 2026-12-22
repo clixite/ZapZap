@@ -14,6 +14,7 @@ import { newUserId, renewedToken, signToken } from './auth/tokens';
 import type { Db } from './db/db';
 import { hashFromName, jpegFromDataUrl } from './db/photos';
 import { UsersRepo } from './db/users.repo';
+import { deleteAccount } from './deleteAccount';
 import { healthRoutes } from './health';
 import { inviteRoutes, type InvitePort } from './invitePreview';
 import { accessGate } from './instance';
@@ -347,8 +348,7 @@ export function createApp(
   app.delete('/api/me', (req, res) => {
     const user = requireSettledUser(req, res, users);
     if (!user) return;
-    users.deleteAccount(user.id);
-    getRooms()?.forgetPlayer(user.id);
+    deleteAccount(users, getRooms(), user.id);
     clearHandoff(req, res);
     res.json({ ok: true });
   });

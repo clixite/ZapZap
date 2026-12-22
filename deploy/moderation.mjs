@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 /**
- * Traiter les signalements des joueurs. En root sur le VPS :
+ * Traiter les signalements des joueurs, et répondre à qui écrit au sujet de son
+ * compte. En root sur le VPS :
  *
  *   docker exec zapzap node deploy/moderation.mjs signalements
  *   docker exec zapzap node deploy/moderation.mjs photo  <joueur>
@@ -9,6 +10,8 @@
  *   docker exec zapzap node deploy/moderation.mjs ecarter <joueur> [jours]
  *   docker exec zapzap node deploy/moderation.mjs reintegrer <joueur>
  *   docker exec zapzap node deploy/moderation.mjs prevenir <compte>      (ou --personne)
+ *   docker exec zapzap node deploy/moderation.mjs compte <compte>
+ *   docker exec zapzap node deploy/moderation.mjs supprimer <compte>     (puis --confirmer <identifiant>)
  *
  * Ce script ne touche pas à la base : il passe la commande au serveur en marche,
  * qui prévient les tables ouvertes. L'autre bout est server/src/admin.ts.

@@ -3,6 +3,7 @@ import { newUserId, type TokenPayload } from '../auth/tokens';
 import { describeError, log } from '../log';
 import type { Db } from './db';
 import { listDeletion } from './deletions';
+import { dossierOf, type Dossier } from './dossier';
 import { eraseFromGame, eraseFromStandings, lineOf, linesOf, type Seat } from './erase';
 import { HIDDEN_NAME, ModerationRepo } from './moderation.repo';
 import { jpegFromDataUrl, photoAddress, photoHash } from './photos';
@@ -222,6 +223,12 @@ export class UsersRepo {
       log('error', 'photo.store_failed', describeError(error));
       return null;
     }
+  }
+
+  /** Tout ce qu'on garde de lui. Parcourt les parties en cours : à la demande, jamais en boucle. */
+  dossier(id: string): Dossier | null {
+    // Relire le compte range d'abord une photo d'avant : voir `addressOf`.
+    return this.get(id) && dossierOf(this.db, id, this.getStats(id));
   }
 
   /** Supprime le compte, et retient de le refaire si une sauvegarde le ramène : voir deletions.ts. */
