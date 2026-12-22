@@ -1820,6 +1820,27 @@ story('notifications et classement', async () => {
   await closePlayer(player);
 });
 
+story('notifications dans Safari sur iPhone', async () => {
+  // Un onglet Safari n'a ni `PushManager` ni `Notification` : on les retire au
+  // navigateur de test, qui se présente déjà comme un iPhone.
+  const player = await newPlayer('Pommier');
+  const { page } = player;
+  await page.addInitScript(() => {
+    delete window.PushManager;
+    delete window.Notification;
+  });
+  await page.goto('/profil');
+  const enable = page.locator('[data-push-toggle]');
+  check(await eventuallyVisible(enable, 15_000), 'le réglage ne disparaît pas : on peut demander à être prévenu');
+  const gesture = page.getByRole('listitem').filter({ hasText: /Sur l’écran d’accueil/ });
+  check(!(await gesture.isVisible()), 'rien ne s’explique avant qu’on le demande');
+  await enable.click();
+  check(await eventuallyVisible(gesture), 'le toucher montre comment ajouter ZapZap à l’écran d’accueil');
+  await checkNoHorizontalOverflow(page, 'Notifications sur iPhone');
+  await capture(page, 'notifications-iphone');
+  await closePlayer(player);
+});
+
 story('la clé de notification est servie', async () => {
   const context = await newContext();
   const res = await context.request.get('/api/push/key');

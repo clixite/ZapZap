@@ -103,7 +103,7 @@ export const da: Messages = {
     detail:
       'Spillet åbner så i fuld skærm, uden adresselinje — og er ét tryk væk næste gang.',
     iosBefore: 'Tryk på ',
-    iosAfter: ' nederst i Safari og derefter “Føj til hjemmeskærm”. Spillet åbner i fuld skærm.',
+    iosAfter: ' i Safari, eventuelt under “•••”, og derefter “Føj til hjemmeskærm”. Spillet åbner i fuld skærm.',
     action: 'Tilføj',
     dismiss: 'Skjul dette forslag',
   },
@@ -616,6 +616,10 @@ export const da: Messages = {
     inviteStarted: (code) => `Ved bord ${code} er spillet allerede i gang`,
     inviteStartedDetail: 'Man kan ikke sætte sig midt i et spil. Bed om koden til det næste, eller spil ved et andet bord.',
     retry: 'Prøv igen',
+    iosWhy: 'På iPhone giver Safari kun besked, hvis ZapZap ligger på hjemmeskærmen. Sådan gør du:',
+    iosShare: 'Tryk på ◻ “Del”, i Safaris værktøjslinje eller under “•••”.',
+    iosAdd: 'Vælg “Føj til hjemmeskærm” og derefter “Tilføj”.',
+    iosOpen: 'Åbn ZapZap fra det nye symbol: den samme knap, i din profil, slår notifikationerne til.',
   },
 };
 

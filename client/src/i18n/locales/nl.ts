@@ -106,7 +106,7 @@ export const nl: Messages = {
     detail:
       'Het spel opent dan schermvullend, zonder adresbalk — en staat de volgende keer één tik ver.',
     iosBefore: 'Tik op ',
-    iosAfter: ' onderaan in Safari en dan op “Zet op beginscherm”. Het spel opent schermvullend.',
+    iosAfter: ' in Safari, zo nodig onder “•••”, en dan op “Zet op beginscherm”. Het spel opent schermvullend.',
     action: 'Toevoegen',
     dismiss: 'Deze suggestie verbergen',
   },
@@ -620,6 +620,10 @@ export const nl: Messages = {
     inviteStarted: (code) => `Aan tafel ${code} is het spel al begonnen`,
     inviteStartedDetail: 'Tijdens een spel kun je niet aanschuiven. Vraag de code van het volgende, of speel aan een andere tafel.',
     retry: 'Opnieuw proberen',
+    iosWhy: 'Op een iPhone meldt Safari alleen iets als ZapZap op je beginscherm staat. Zo doe je dat:',
+    iosShare: 'Tik op ◻ “Deel”, in de balk van Safari of onder “•••”.',
+    iosAdd: 'Kies “Zet op beginscherm” en dan “Voeg toe”.',
+    iosOpen: 'Open ZapZap met het nieuwe symbool: dezelfde knop, in je profiel, zet de meldingen aan.',
   },
 };
 

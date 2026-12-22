@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { locale as currentLocale } from './i18n';
 import { storedToken } from './api';
+import { pushNeedsInstall } from './install';
 
 /**
  * S'abonner aux notifications « c'est à vous ».
@@ -18,13 +19,22 @@ import { storedToken } from './api';
  *     pour voir son tour arriver.
  */
 
-export type PushState = 'unsupported' | 'default' | 'granted' | 'denied';
+export type PushState =
+  | 'unsupported'
+  /** Safari sur iPhone : possible, mais seulement depuis l'écran d'accueil. */
+  | 'install'
+  | 'default'
+  | 'granted'
+  | 'denied';
+
+/** Ce navigateur sait-il s'abonner, ici et maintenant ? */
+function canSubscribe(): boolean {
+  return 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+}
 
 export function pushState(): PushState {
   if (typeof window === 'undefined') return 'unsupported';
-  if (!('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) {
-    return 'unsupported';
-  }
+  if (!canSubscribe()) return pushNeedsInstall() ? 'install' : 'unsupported';
   return Notification.permission as PushState;
 }
 
@@ -65,7 +75,7 @@ async function post(path: string, body: unknown): Promise<boolean> {
  * état franc — abonné ou pas — sans avoir à deviner.
  */
 export async function enablePush(): Promise<boolean> {
-  if (pushState() === 'unsupported') return false;
+  if (!canSubscribe()) return false;
 
   const permission = Notification.permission === 'granted' ? 'granted' : await Notification.requestPermission();
   if (permission !== 'granted') return false;
@@ -100,7 +110,7 @@ export async function enablePush(): Promise<boolean> {
 
 /** Coupe les notifications sur cet appareil, des deux côtés. */
 export async function disablePush(): Promise<void> {
-  if (pushState() === 'unsupported') return;
+  if (!canSubscribe()) return;
   try {
     const registration = await navigator.serviceWorker.ready;
     const subscription = await registration.pushManager.getSubscription();

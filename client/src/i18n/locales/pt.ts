@@ -106,7 +106,7 @@ export const pt: Messages = {
     detail:
       'O jogo abre então em ecrã inteiro, sem barra de endereço — e fica a um toque da próxima vez.',
     iosBefore: 'Toque em ',
-    iosAfter: ' em baixo no Safari e depois “Adicionar ao ecrã principal”. O jogo abrirá em ecrã inteiro.',
+    iosAfter: ' no Safari, se preciso em “•••”, e depois “Adicionar ao ecrã principal”. O jogo abrirá em ecrã inteiro.',
     action: 'Adicionar',
     dismiss: 'Ocultar esta sugestão',
   },
@@ -620,6 +620,10 @@ export const pt: Messages = {
     inviteStarted: (code) => `Na mesa ${code} o jogo já começou`,
     inviteStartedDetail: 'Ninguém se senta a meio do jogo. Peça o código do próximo, ou jogue noutra mesa.',
     retry: 'Tentar de novo',
+    iosWhy: 'No iPhone, o Safari só o avisa se o ZapZap estiver no ecrã principal. É assim:',
+    iosShare: 'Toque em ◻ “Partilhar”, na barra do Safari ou em “•••”.',
+    iosAdd: 'Escolha “Adicionar ao ecrã principal” e depois “Adicionar”.',
+    iosOpen: 'Abra o ZapZap pelo novo ícone: este mesmo botão, no seu perfil, ativa as notificações.',
   },
 };
 
