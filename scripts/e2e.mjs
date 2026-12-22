@@ -22,8 +22,11 @@
  * seulement pour prouver que quelque chose n'arrive *pas*.
  */
 
+import { spawn } from 'node:child_process';
 import { randomInt } from 'node:crypto';
-import { mkdirSync } from 'node:fs';
+import { existsSync, mkdirSync } from 'node:fs';
+import { createServer } from 'node:net';
+import { fileURLToPath } from 'node:url';
 import { devices } from 'playwright';
 import { launchBrowser } from './browser.mjs';
 
@@ -1191,6 +1194,163 @@ story('ajouter à l’écran d’accueil', async () => {
   await page.getByRole('button', { name: /Jouer maintenant/ }).waitFor({ timeout: 15_000 });
   check(!(await eventuallyVisible(suggestion, 4_000)), 'et ne revient pas au rechargement suivant');
   await closePlayer(player);
+});
+
+/* -- La fin de partie, sur un serveur pressé --------------------------- */
+
+const ROOT = fileURLToPath(new URL('..', import.meta.url));
+
+function freePort() {
+  return new Promise((resolve, reject) => {
+    const probe = createServer();
+    probe.once('error', reject);
+    probe.listen(0, () => {
+      const { port } = probe.address();
+      probe.close(() => resolve(port));
+    });
+  });
+}
+
+/**
+ * Un serveur à soi, aux robots pressés, sur les fichiers de ce dépôt.
+ *
+ * Une partie entière dure des minutes à la vitesse des joueurs, et ses derniers
+ * écrans n'étaient donc jamais vus par la suite normale. Rien ne change ici que
+ * le rythme : les règles sont celles de la production.
+ */
+async function startFastServer() {
+  if (!existsSync(`${ROOT}client/dist/index.html`)) {
+    throw new Error('le client n’est pas construit : npm run build -w client');
+  }
+  const port = Number(process.env.FAST_PORT) || (await freePort());
+  const server = spawn(process.execPath, ['--import', 'tsx', 'server/src/index.ts'], {
+    cwd: ROOT,
+    env: {
+      ...process.env,
+      NODE_ENV: 'test',
+      PORT: String(port),
+      DB_PATH: ':memory:',
+      JWT_SECRET: 'e2e',
+      BOT_DELAY_MS: '20',
+      // Le décompte attend qu'on tourne la page : il doit pouvoir être lu.
+      SCORING_AUTO_ADVANCE_MS: '60000',
+    },
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
+  const stop = () => server.kill();
+  process.once('exit', stop);
+
+  let output = '';
+  await new Promise((resolve, reject) => {
+    const listen = (chunk) => {
+      output += chunk;
+      if (output.includes('écoute sur le port')) resolve();
+    };
+    const fail = (why) => reject(new Error(`${why} : ${output.slice(-600)}`));
+    server.stdout.on('data', listen);
+    server.stderr.on('data', listen);
+    server.once('exit', (code) => fail(`le serveur de test s’est arrêté (${code})`));
+    setTimeout(() => fail('le serveur de test ne démarre pas'), SETUP_TIMEOUT).unref();
+  });
+  return { url: `http://localhost:${port}`, stop };
+}
+
+/**
+ * La seule histoire qui traverse le décompte, la fin de partie et la revanche :
+ * les écrans qu'on ne voit qu'après vingt minutes de jeu réel, et qui cassent
+ * donc sans qu'on le sache.
+ *
+ * Alice joue un tour à la main, puis les deux humains se mettent en pause : des
+ * robots amènent la partie à son terme, et Alice tourne les pages du décompte.
+ */
+story('fin de partie et revanche', async () => {
+  const server = await startFastServer();
+  try {
+    const host = await newPlayer('Alice', server.url);
+    const code = await createTable(host.page);
+    await addBots(host.page, 2);
+    const guest = await newPlayer('Bruno', server.url);
+    await guest.page.goto(`/j/${code}`);
+    await host.page.getByText('Bruno', { exact: true }).waitFor({ timeout: SETUP_TIMEOUT });
+    await host.page.getByRole('button', { name: 'Commencer' }).click();
+    for (const { page } of [host, guest]) {
+      await page.waitForURL(/\/table\//, { timeout: SETUP_TIMEOUT });
+      await dismissTutorial(page);
+    }
+    await pause(guest.page);
+    await playOneTurn(host.page);
+    await pause(host.page);
+
+    const next = host.page.getByRole('button', { name: /^(Manche suivante|Voir le résultat de la partie)$/ });
+    const isOver = () => host.page.url().includes('/fin/');
+    let lastRecap = null;
+    const deadline = Date.now() + 120_000;
+    while (!isOver() && Date.now() < deadline) {
+      if (!(await next.isVisible())) {
+        await host.page.waitForTimeout(50);
+        continue;
+      }
+      const hands = await host.page.locator('li', { hasText: /en main →/ }).count();
+      lastRecap = { hands, button: await next.innerText() };
+      await capture(host.page, 'decompte');
+      await next.click();
+      // Seule l'hôte tourne la page : elle a tourné quand le bouton s'en va, ou
+      // quand la manche suivante — vingt millisecondes par coup — a déjà fini.
+      await next.waitFor({ state: 'hidden', timeout: 2_000 }).catch(() => {});
+    }
+
+    check(lastRecap?.hands === 4, `le décompte abat les quatre mains (${lastRecap?.hands ?? 'jamais vu'})`);
+    check(
+      lastRecap?.button === 'Voir le résultat de la partie',
+      `la dernière manche mène au résultat, pas à une suivante (« ${lastRecap?.button} »)`,
+    );
+    check(isOver(), 'la partie va jusqu’à son terme');
+    check(await reaches(guest.page, /\/fin\//), 'et s’arrête pour tout le monde en même temps');
+
+    const rows = host.page.locator('ol > li');
+    await rows.first().waitFor({ timeout: 10_000 });
+    const scores = (await rows.allInnerTexts()).map((row) => Number(/(\d+) pt/.exec(row)?.[1]));
+    check(
+      scores.length === 4 && scores.every(Number.isFinite),
+      `le classement compte les quatre joueurs (${scores.join(', ')})`,
+    );
+    check(Math.max(...scores) >= 100, 'un joueur a bien atteint la limite');
+    check(
+      scores.every((score, i) => i === 0 || score >= scores[i - 1]),
+      'le plus bas score l’emporte, et les autres suivent dans l’ordre',
+    );
+    await checkNoHorizontalOverflow(host.page, 'Fin de partie');
+    await checkTapTargets(host.page, 'Fin de partie');
+    await capture(host.page, 'fin-de-partie');
+
+    await host.page.getByRole('button', { name: /Revanche/ }).click();
+    check(await reaches(host.page, /\/salon\//), 'la revanche ouvre un salon');
+    const rematch = codeOf(host.page);
+    check(rematch !== code, `c’est une table neuve (${code} puis ${rematch})`);
+    check(
+      await reaches(guest.page, new RegExp(`/salon/${rematch}`)),
+      'l’autre joueur y est emmené sans rien toucher',
+    );
+    check(await eventuallyVisible(host.page.getByText('Bruno', { exact: true })), 'et l’hôte l’y retrouve');
+    await host.page.getByRole('button', { name: 'Commencer' }).click();
+    for (const { page, pseudo } of [host, guest]) {
+      check(await reaches(page, new RegExp(`/table/${rematch}`)), `la revanche se joue vraiment (${pseudo})`);
+    }
+
+    await guest.page.goto('/historique');
+    check(
+      await eventuallyVisible(guest.page.getByText(/^(🏆 Victoire|\dᵉ sur 4)$/)),
+      'la partie finie entre dans l’historique, avec le rang',
+    );
+    check(
+      await eventuallyVisible(guest.page.getByText('Classement entre vous')),
+      'le classement apparaît dès qu’on a fini une partie ensemble',
+    );
+    await closePlayer(guest);
+    await closePlayer(host);
+  } finally {
+    server.stop();
+  }
 });
 
 /**
