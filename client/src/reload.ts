@@ -1,4 +1,5 @@
 import { lazy, type ComponentType } from 'react';
+import type { Phase } from '@zapzap/shared';
 
 const KEY = 'zapzap.reloaded';
 /** Deux rechargements rapprochés ne règlent plus rien : c'est une boucle. */
@@ -45,4 +46,30 @@ export function lazyScreen(load: () => Promise<{ default: ComponentType }>) {
       return new Promise<never>(() => {});
     }),
   );
+}
+
+/** Les premières secondes d'une page, tant que personne n'y a rien fait. */
+const LAUNCH_MS = 30_000;
+const startedAt = Date.now();
+let touched = false;
+if (typeof window !== 'undefined') {
+  for (const gesture of ['pointerdown', 'keydown']) {
+    window.addEventListener(gesture, () => (touched = true), { capture: true, once: true });
+  }
+}
+
+/** Une manche se joue : recharger ferait perdre la sélection, et du temps de jeu. */
+export function inRound(phase: Phase | undefined): boolean {
+  return phase === 'dealing' || phase === 'playing';
+}
+
+/**
+ * Peut-on recharger sans rien faire perdre au joueur ?
+ *
+ * Les premières secondes ne suffisaient pas à le dire : rouvrir l'application
+ * sur son tour, après une notification, c'est choisir une carte tout de suite —
+ * et la voir se déselectionner quand la nouvelle version arrivait.
+ */
+export function mayReload(phase: Phase | undefined): boolean {
+  return !inRound(phase) || (!touched && Date.now() - startedAt < LAUNCH_MS);
 }

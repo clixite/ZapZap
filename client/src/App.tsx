@@ -4,8 +4,8 @@ import { ErrorBoundary } from './components/ErrorBoundary';
 import { Reconnecting } from './components/Reconnecting';
 import { SignIn } from './components/SignIn';
 import { useT } from './i18n';
-import { isLaunching, usePwa } from './pwa';
-import { lazyScreen } from './reload';
+import { usePwa } from './pwa';
+import { inRound, lazyScreen, mayReload } from './reload';
 import { Home } from './screens/Home';
 import { Lobby } from './screens/Lobby';
 import { Table } from './screens/Table';
@@ -34,10 +34,7 @@ export function App() {
   const user = useSession((s) => s.user);
   const updateReady = usePwa((s) => s.updateReady);
   const applyUpdate = usePwa((s) => s.apply);
-  // La mise à jour attend la fin de la manche : recharger en plein tour ferait
-  // perdre la sélection de cartes et le tour de jeu.
-  const view = useView();
-  const inGame = view !== null && view.phase !== 'lobby' && view.phase !== 'game-over';
+  const phase = useView()?.phase;
 
   const disconnected = useLasting(user !== null && !connected, 1_000);
 
@@ -51,16 +48,12 @@ export function App() {
    * versions anciennes chez ceux qui répondent non, ou qui ne lisent pas le
    * bandeau.
    *
-   * **Au lancement, c'est sans condition** : c'est précisément le moment où l'on
-   * veut la certitude de tourner sur la dernière version, et il n'y a rien à
-   * perdre — pas de sélection de cartes en cours, pas de tour entamé. Passé les
-   * premières secondes, la prudence revient : une version qui arrive en pleine
-   * manche attend la fin de la partie, et cet effet se redéclenche quand
-   * `inGame` retombe.
+   * **Quand**, c'est `mayReload` qui le dit : tout de suite au lancement ou hors
+   * d'une manche ; sinon au décompte, qui rejoue cet effet en changeant la phase.
    */
   useEffect(() => {
-    if (updateReady && (isLaunching() || !inGame)) applyUpdate();
-  }, [updateReady, inGame, applyUpdate]);
+    if (updateReady && mayReload(phase)) applyUpdate();
+  }, [updateReady, phase, applyUpdate]);
 
   return (
     <Router>
@@ -81,10 +74,10 @@ export function App() {
         </div>
       )}
       {/*
-        En pleine partie, la version prête ne s'installe pas : on la signale, et
+        En pleine manche, la version prête ne s'installe pas : on la signale, et
         celui qui préfère ne pas attendre la fin peut la prendre tout de suite.
       */}
-      {updateReady && inGame && (
+      {updateReady && inRound(phase) && (
         <button
           type="button"
           onClick={applyUpdate}
