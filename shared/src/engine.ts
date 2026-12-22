@@ -434,6 +434,7 @@ export function applyAction(prev: GameState, action: GameAction): EngineResult {
           round.discardPile.push(...round.pendingDiscard.combo.cards);
           round.pendingDiscard = null;
         }
+        round.log.push({ type: 'forfeit', playerId: p.id, endedTurn: round.currentSeat === p.seat });
       }
 
       if (activePlayers(state).length <= 1) {
