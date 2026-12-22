@@ -37,6 +37,8 @@ export function Profile() {
     if (user.avatar !== avatar) setAvatar(user.avatar);
   }
   const [saved, setSaved] = useState(false);
+  /** Ce qui n'a pas abouti : le bouton concerné le dit, au lieu de ne rien faire. */
+  const [failed, setFailed] = useState<'save' | 'delete' | null>(null);
   const [email, setEmail] = useState('');
   const [mailState, setMailState] = useState<'idle' | 'sending' | 'sent' | string>('idle');
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -69,6 +71,7 @@ export function Profile() {
 
   const save = async () => {
     const updated = await updateProfile(pseudo.trim() || user.pseudo, avatar);
+    setFailed(updated ? null : 'save');
     if (updated) {
       setUser(updated);
       setSaved(true);
@@ -100,6 +103,7 @@ export function Profile() {
       return;
     }
     if (await deleteAccount()) location.assign('/');
+    else setFailed('delete');
   };
 
   return (
@@ -189,6 +193,7 @@ export function Profile() {
         >
           {saved ? t.profile.saved : t.profile.save}
         </button>
+        {failed === 'save' && <Failed />}
       </section>
 
       {(canMail !== false || user.email) && (
@@ -247,6 +252,7 @@ export function Profile() {
         >
           {confirmDelete ? t.profile.confirmDeleteFinal : t.profile.danger}
         </button>
+        {failed === 'delete' && <Failed />}
         {confirmDelete && (
           <button
             type="button"
@@ -258,5 +264,14 @@ export function Profile() {
         )}
       </section>
     </div>
+  );
+}
+
+function Failed() {
+  const t = useT();
+  return (
+    <p role="alert" className="text-center text-sm text-danger">
+      {t.session.unknownError}
+    </p>
   );
 }

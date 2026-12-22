@@ -1285,6 +1285,16 @@ story('règles, historique, profil', async () => {
   await checkNoHorizontalOverflow(page, 'Profil');
   await checkTapTargets(page, 'Profil');
   await capture(page, 'profil');
+
+  // Sans réseau, le bouton ne faisait rien et n'en disait rien.
+  const failure = page.getByRole('alert').filter({ hasText: 'Quelque chose n’a pas marché' });
+  await player.context.setOffline(true);
+  await page.getByRole('button', { name: /^Enregistrer/ }).click();
+  check(await eventuallyVisible(failure), 'hors ligne : l’enregistrement manqué se dit');
+  await player.context.setOffline(false);
+  await page.getByRole('button', { name: /^Enregistrer/ }).click();
+  await failure.waitFor({ state: 'hidden', timeout: 5_000 }).catch(() => {});
+  check(!(await failure.isVisible()), 'réseau revenu : l’enregistrement passe');
   await closePlayer(player);
 });
 

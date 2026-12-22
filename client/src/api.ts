@@ -218,8 +218,8 @@ export async function updateProfile(pseudo: string, avatar: string): Promise<Pub
     method: 'PATCH',
     headers: { 'content-type': 'application/json', ...authHeaders() },
     body: JSON.stringify({ pseudo, avatar }),
-  });
-  if (!res.ok) return null;
+  }).catch(() => null); // hors ligne : à l'écran de le dire
+  if (!res?.ok) return null;
   return ((await res.json()) as { user: PublicUser }).user;
 }
 
@@ -234,8 +234,8 @@ export async function uploadPhoto(photo: string | null): Promise<PublicUser | nu
 }
 
 export async function deleteAccount(): Promise<boolean> {
-  const res = await fetch('/api/me', { method: 'DELETE', headers: authHeaders() });
-  if (res.ok) {
+  const res = await fetch('/api/me', { method: 'DELETE', headers: authHeaders() }).catch(() => null);
+  if (res?.ok) {
     clearToken();
     try {
       localStorage.removeItem(HISTORY_CACHE_KEY);
@@ -243,7 +243,7 @@ export async function deleteAccount(): Promise<boolean> {
       /* rien à purger */
     }
   }
-  return res.ok;
+  return res?.ok ?? false;
 }
 
 /** L'envoi d'e-mails est-il configuré sur ce serveur ? */
