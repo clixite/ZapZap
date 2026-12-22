@@ -3,11 +3,13 @@ import {
   CARD_RATIO,
   CORNER_H,
   CORNER_W,
+  EDGE,
   FELT_MAX_W,
   STATUS_H,
   STACK_LIFT,
   TOUCH,
   computeLayout,
+  dealFits,
   discardFan,
   handLayout,
   spreadLayout,
@@ -118,6 +120,39 @@ describe('sièges', () => {
     });
   });
 
+  it('ne met jamais un visage sous la sortie ni sous mon score', () => {
+    // Tous deux à 12 px des bords : 44 px de large pour l'une, 68 pour « 88/100 ».
+    // Le dernier siège passait dessous, avec sa pastille de cartes.
+    expect(EDGE).toBeGreaterThanOrEqual(12);
+    for (const w of WIDTHS) {
+      for (const h of [226, 325, 398, 502, 700]) {
+        for (const opp of OPPONENTS) {
+          for (const inset of INSETS) {
+            const layout = computeLayout(w, h, opp, inset);
+            for (const seat of layout.seats) {
+              const top = seat.y - layout.seatH / 2;
+              const half = layout.avatar / 2 + 4;
+              const beside = seat.x - half >= 12 + 44 && seat.x + half <= w - 12 - 68;
+              expect(beside || top >= inset + 12 + 44, `${w}×${h}, ${opp + 1} joueurs, encoche ${inset}`).toBe(true);
+            }
+          }
+        }
+      }
+    }
+  });
+
+  it('laisse douze pixels d’air autour de la table', () => {
+    everyCase((w, h, opp, inset) => {
+      const layout = computeLayout(w, h, opp, inset);
+      for (const box of seatBoxes(layout)) {
+        expect(box.left).toBeGreaterThanOrEqual(11);
+        expect(box.right).toBeLessThanOrEqual(w - 11);
+        expect(box.top).toBeGreaterThanOrEqual(inset + 11);
+      }
+      expect(layout.fanRight).toBeLessThanOrEqual(w - 12);
+    });
+  });
+
   it('descend la rangée seulement quand elle ne peut pas contourner', () => {
     // Écran large, deux adversaires : la place ne manque pas, on contourne.
     expect(computeLayout(414, 840, 2).seatsBelowCorners).toBe(false);
@@ -140,11 +175,40 @@ describe('sièges', () => {
     });
   });
 
-  it('cache le pseudo plutôt que de le tronquer quand c’est serré', () => {
-    // À six joueurs sur un écran de 320 px, un pseudo tiendrait sur deux
-    // lettres : mieux vaut l'avatar seul, le nom reste lisible au tour du joueur.
-    expect(computeLayout(320, 640, 5).showName).toBe(false);
-    expect(computeLayout(414, 840, 2).showName).toBe(true);
+  it('nomme chaque adversaire, jusqu’à six sur le plus petit téléphone', () => {
+    // Il n'existe que douze avatars : sans nom, deux amis peuvent être la même
+    // pastille, et rien ne dit lequel tient deux cartes.
+    for (const w of WIDTHS) {
+      for (const h of [226, 230, 300, 325, 355, 398, 502, 700]) {
+        for (const opp of OPPONENTS) {
+          const layout = computeLayout(w, h, opp);
+          expect(layout.showName, `${w}×${h}, ${opp + 1} joueurs`).toBe(true);
+          // Sur un tapis minuscule, un nom coupé vaut mieux qu'un score caché.
+          expect(layout.seatW, `${w}×${h}, ${opp + 1} joueurs`).toBeGreaterThanOrEqual(h < 260 ? 48 : 54);
+        }
+      }
+    }
+  });
+
+  it('ne cache pas un score sous la défausse, à quatre sur le plus petit téléphone', () => {
+    // 320×568 : le dernier siège descendait sous le mien, et la paire sur son score.
+    for (const [w, h, opp] of [[320, 230, 3], [375, 226, 4], [390, 226, 4]]) {
+      const layout = computeLayout(w, h, opp);
+      const fan = discardFan(layout, 2);
+      const last = seatBoxes(layout).at(-1)!;
+      expect(fan.top, `${w}×${h}`).toBeGreaterThanOrEqual(last.bottom - 4);
+    }
+  });
+
+  it('ne fait pas payer ces noms à la défausse', () => {
+    // Avant, à six : 53, 63, 63, 67 et 118 px. Ni les noms ni les marges de
+    // l'écran ne valent une carte illisible.
+    const felt = (w: number, h: number) => computeLayout(w, h, 5).cardW;
+    expect(felt(320, 355)).toBeGreaterThanOrEqual(65);
+    expect(felt(375, 325)).toBeGreaterThanOrEqual(56);
+    expect(felt(390, 325)).toBeGreaterThanOrEqual(56);
+    expect(felt(360, 398)).toBeGreaterThanOrEqual(88);
+    expect(felt(390, 502)).toBeGreaterThanOrEqual(116);
   });
 
   it('garde des avatars de taille tactile', () => {
@@ -154,6 +218,15 @@ describe('sièges', () => {
       expect(layout.avatar).toBeLessThanOrEqual(52);
     });
   });
+});
+
+it('fait passer le choix du donneur avant les scores quand tout ne tient pas', () => {
+  const fits = (h: number, players: number, inset = 0) => dealFits(computeLayout(390, h, players - 1, inset), players);
+  expect(fits(620, 4)).toBe(true);
+  // À six à 320 × 693, le choix se trouvait sous la jauge du minuteur.
+  expect(fits(443, 6)).toBe(false);
+  expect(fits(540, 4)).toBe(true);
+  expect(fits(540, 4, 59)).toBe(false);
 });
 
 describe('centre : pioche et défausse', () => {
@@ -203,15 +276,18 @@ describe('centre : pioche et défausse', () => {
   it('ne remonte jamais sur les sièges, étiquettes comprises', () => {
     everyCase((w, h, opp, inset) => {
       const layout = computeLayout(w, h, opp, inset);
-      // En rectangles, pas en hauteur : autour d'une grande table, les sièges des
-      // bouts descendent à côté des tas sans jamais les toucher.
-      const piles = [layout.stock, layout.discard].map(({ x, y }) => ({
-        left: x - layout.cardW / 2,
-        right: x + layout.cardW / 2,
-        top: y - layout.pileH / 2,
-        bottom: y + layout.pileH / 2,
-      }));
-      for (const seat of seatBoxes(layout)) for (const pile of piles) expect(apart(seat, pile)).toBe(true);
+      // En rectangles, pas en hauteur : autour d'une table, les sièges des bouts
+      // descendent à côté des tas sans jamais les toucher. L'étiquette compte
+      // pour ce qu'elle peut occuper, pas pour la largeur de sa carte.
+      const top = layout.stock.y - layout.pileH / 2;
+      const { labelX, labelW } = discardFan(layout, 5);
+      const pile = (x: number, w: number) => ({ left: x - w / 2, right: x + w / 2, top, bottom: top + layout.pileH });
+      const boxes = [
+        pile(layout.stock.x, layout.cardW),
+        { ...pile(layout.discard.x, layout.cardW), top: top + (layout.showPileLabels ? 17 : 0) },
+        ...(layout.showPileLabels ? [{ ...pile(labelX, Math.min(144, labelW)), bottom: top + 17 }] : []),
+      ];
+      for (const seat of seatBoxes(layout)) for (const box of boxes) expect(apart(seat, box)).toBe(true);
     });
   });
 
@@ -366,11 +442,22 @@ describe('la défausse étalée', () => {
 
   it('ne s’étale jamais sur un joueur', () => {
     everyFan((fan, layout, where, usable) => {
-      // Sur un téléphone, les sièges sont tous au-dessus : c'est vérifié plus haut.
-      // Et un tapis large n'a jamais moins de 290 px de haut : voir `tableFrame`.
-      if (layout.width < 640 || usable < 290) return;
-      const label = { ...fan, top: layout.discard.y - layout.pileH / 2 };
-      expect(seatBoxes(layout).every((seat) => apart(seat, label)), where).toBe(true);
+      // Plus court, tout a déjà cédé : la carte est au plancher, sièges et tas
+      // partagent ce qui reste. Un tapis large, lui, a toujours plus de hauteur.
+      if (usable < (layout.width < 640 ? 298 : 350)) return;
+      const top = layout.discard.y - layout.pileH / 2;
+      const [left, right] = [fan.labelX - fan.labelW / 2, fan.labelX + fan.labelW / 2];
+      const label = { left, right, top, bottom: top + (layout.showPileLabels ? 17 : 0) };
+      for (const seat of seatBoxes(layout)) {
+        expect(apart(seat, fan), `${where}, cartes`).toBe(true);
+        expect(apart(seat, label), `${where}, étiquette`).toBe(true);
+      }
+    });
+  });
+
+  it('garde à l’étiquette la place d’un nom', () => {
+    everyFan((fan, layout, where, usable) => {
+      if (usable >= 290 && layout.showPileLabels) expect(fan.labelW, where).toBeGreaterThanOrEqual(80);
     });
   });
 

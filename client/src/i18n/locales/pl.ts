@@ -138,7 +138,6 @@ export const pl: Messages = {
     chooseCards: 'Wybierz kartę, komplet albo sekwens.',
     handWorth: (n) => `Twoja ręka jest warta ${n} pkt.`,
     zap: (n) => `ZapZap! (${n} pkt)`,
-    zapConfirm: (n) => `Potwierdzasz? (${n} pkt — pudło = +30)`,
     seenCards: 'Zobacz karty, które już przeszły',
     react: 'Wyślij reakcję',
     reactions: 'Reakcje',
@@ -171,6 +170,8 @@ export const pl: Messages = {
     onlyEnds: 'Z sekwensu bierzesz tylko pierwszą albo ostatnią kartę.',
     anyCard: 'Z sekwensu bierzesz dowolną kartę.',
     pickOne: 'Którą kartę bierzesz?',
+    confirm: 'Potwierdzasz?',
+    atStake: (n) => `${n} pkt — pudło = +30`,
   },
 
   hand: {
@@ -527,6 +528,8 @@ export const pl: Messages = {
     recovering: 'Odzyskujemy Twoje konto',
     recoveringDetail:
       'Serwer na razie nie odpowiada albo jesteś offline. Twoje konto jest zapisane na tym urządzeniu, a my sami próbujemy dalej.',
+    notKept:
+      'Ta przeglądarka niczego nie zapisuje. Możesz grać, ale stracisz konto, gdy tylko zamkniesz lub odświeżysz tę stronę.',
     retry: 'Spróbuj teraz',
     linkWaiting: 'Nie można jeszcze sprawdzić linku',
     linkWaitingDetail:

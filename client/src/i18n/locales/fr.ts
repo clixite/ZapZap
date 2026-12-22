@@ -165,7 +165,6 @@ export const fr = {
     chooseCards: 'Choisissez une carte, un ensemble ou une suite.',
     handWorth: (n: number) => `Votre main vaut ${count.point(n)}.`,
     zap: (n: number) => `ZapZap ! (${n} pt)`,
-    zapConfirm: (n: number) => `Confirmer ? (${n} pt — raté = +30)`,
     seenCards: 'Voir les cartes déjà passées',
     react: 'Envoyer une réaction',
     reactions: 'Réactions',
@@ -202,6 +201,10 @@ export const fr = {
     // La même règle quand l’hôte a ouvert toute la suite, puis la question posée devant une suite dépliée.
     anyCard: 'Dans une suite, on prend la carte qu’on veut.',
     pickOne: 'Quelle carte prenez-vous ?',
+    // ZapZap armé : ce qu'on demande, et ce qu'on risque. Deux lignes courtes,
+    // dans un bouton qui ne doit pas grandir sous le doigt.
+    confirm: 'Confirmer ?',
+    atStake: (n: number) => `${n} pt — raté = +30`,
   },
 
   /* La main et ses combinaisons ------------------------------------ */
@@ -600,6 +603,8 @@ export const fr = {
     recovering: 'On retrouve votre compte',
     recoveringDetail:
       'Le serveur ne répond pas pour l’instant, ou vous êtes hors connexion. Votre compte est bien gardé sur cet appareil, et on réessaie tout seul.',
+    notKept:
+      'Ce navigateur n’enregistre rien. Vous pouvez jouer, mais votre compte sera perdu dès que vous fermerez ou rechargerez cette page.',
     retry: 'Réessayer maintenant',
     linkWaiting: 'Le lien ne peut pas encore être vérifié',
     linkWaitingDetail:

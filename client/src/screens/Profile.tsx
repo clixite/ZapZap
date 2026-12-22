@@ -4,6 +4,7 @@ import { deleteAccount, mailEnabled, requestMagicLink, updateProfile, uploadPhot
 import { AvatarPicker } from '../components/AvatarPicker';
 import { CardBackPicker } from '../components/CardBackPicker';
 import { LocalePicker } from '../components/LocalePicker';
+import { NotKept } from '../components/NotKept';
 import { PushToggle } from '../components/PushToggle';
 import { useTitle } from '../hooks/useTitle';
 import { useT } from '../i18n';
@@ -45,7 +46,7 @@ export function Profile({ back }: { back?: React.ReactNode }) {
   }
   const [saved, setSaved] = useState(false);
   /** Ce qui n'a pas abouti : le bouton concerné le dit, au lieu de ne rien faire. */
-  const [failed, setFailed] = useState<'save' | 'delete' | null>(null);
+  const [failed, setFailed] = useState<'save' | 'photo' | 'delete' | null>(null);
   const [email, setEmail] = useState('');
   const [mailState, setMailState] = useState<'idle' | 'sending' | 'sent' | string>('idle');
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -88,14 +89,18 @@ export function Profile({ back }: { back?: React.ReactNode }) {
     }
   };
 
+  const sendPhoto = async (photo: string | null) => {
+    const updated = await uploadPhoto(photo);
+    setFailed(updated ? null : 'photo');
+    if (updated) setUser(updated);
+  };
+
   const pickPhoto = async (file: File | undefined) => {
     if (!file) return;
     try {
-      const photo = await toAvatarPhoto(file);
-      const updated = await uploadPhoto(photo);
-      if (updated) setUser(updated);
+      await sendPhoto(await toAvatarPhoto(file));
     } catch {
-      /* image illisible : on garde l'avatar */
+      setFailed('photo'); // image illisible : on garde l'avatar, et on le dit
     }
   };
 
@@ -129,6 +134,9 @@ export function Profile({ back }: { back?: React.ReactNode }) {
         )}
         <h1 className={`font-display text-3xl font-bold ${back ? '' : 'mt-3'}`}>{t.profile.title}</h1>
       </header>
+
+      {/* Une adresse e-mail suffit à retrouver le compte : rien n'est perdu. */}
+      {!user.email && <NotKept />}
 
       {/*
         La langue vit ici, en haut du profil : c'est l'écran où l'on va quand
@@ -176,12 +184,13 @@ export function Profile({ back }: { back?: React.ReactNode }) {
         {user.photo && (
           <button
             type="button"
-            onClick={() => void uploadPhoto(null).then((u) => u && setUser(u))}
+            onClick={() => void sendPhoto(null)}
             className="min-h-11 self-start text-xs text-paper-300 underline underline-offset-2"
           >
             {t.profile.removePhoto}
           </button>
         )}
+        {failed === 'photo' && <Failed />}
 
         <AvatarPicker
           avatar={avatar}

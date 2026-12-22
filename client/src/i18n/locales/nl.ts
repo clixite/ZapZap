@@ -139,7 +139,6 @@ export const nl: Messages = {
     chooseCards: 'Kies een kaart, een set of een reeks.',
     handWorth: (n) => `Je hand is ${count.point(n)} waard.`,
     zap: (n) => `ZapZap! (${n} ptn)`,
-    zapConfirm: (n) => `Bevestigen? (${n} ptn — mis = +30)`,
     seenCards: 'Bekijk de kaarten die al langskwamen',
     react: 'Een reactie sturen',
     reactions: 'Reacties',
@@ -172,6 +171,8 @@ export const nl: Messages = {
     onlyEnds: 'Uit een reeks neem je alleen de eerste of de laatste kaart.',
     anyCard: 'Uit een reeks neem je om het even welke kaart.',
     pickOne: 'Welke kaart neem je?',
+    confirm: 'Bevestigen?',
+    atStake: (n) => `${n} ptn — mis = +30`,
   },
 
   hand: {
@@ -529,6 +530,8 @@ export const nl: Messages = {
     recovering: 'We zoeken je account terug',
     recoveringDetail:
       'De server antwoordt even niet, of je bent offline. Je account staat veilig op dit toestel en we blijven het zelf proberen.',
+    notKept:
+      'Deze browser bewaart niets. Je kunt spelen, maar je account is weg zodra je deze pagina sluit of opnieuw laadt.',
     retry: 'Nu opnieuw proberen',
     linkWaiting: 'De link kan nog niet worden gecontroleerd',
     linkWaitingDetail:

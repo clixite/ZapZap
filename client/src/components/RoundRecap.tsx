@@ -54,7 +54,7 @@ export function RoundRecap({ view, onNext, canAdvance, busy }: RoundRecapProps) 
       className="zz-fade-up mx-auto flex min-h-full w-full max-w-lg flex-col gap-2 px-4"
       // Sous les deux repères des coins du tapis — le menu et mon score — quel
       // que soit l'encombrement de l'encoche.
-      style={{ paddingTop: 'calc(max(0.25rem, env(safe-area-inset-top)) + 2.75rem)' }}
+      style={{ paddingTop: 'calc(var(--zz-edge-top) + 2.75rem)' }}
     >
       <header className="text-center">
         {call === null ? (

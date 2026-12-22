@@ -138,7 +138,6 @@ export const cs: Messages = {
     chooseCards: 'Vyber kartu, skupinu nebo postupku.',
     handWorth: (n) => `Tvoje ruka má hodnotu ${plural({ one: '# bodu', other: '# bodů' })(n)}.`,
     zap: (n) => `ZapZap! (${n} b)`,
-    zapConfirm: (n) => `Potvrdit? (${n} b — vedle = +30)`,
     seenCards: 'Zobrazit karty, které už prošly',
     react: 'Poslat reakci',
     reactions: 'Reakce',
@@ -171,6 +170,8 @@ export const cs: Messages = {
     onlyEnds: 'Z postupky si můžeš vzít jen první nebo poslední kartu.',
     anyCard: 'Z postupky si můžeš vzít kteroukoli kartu.',
     pickOne: 'Kterou kartu si vezmeš?',
+    confirm: 'Potvrdit?',
+    atStake: (n) => `${n} b — vedle = +30`,
   },
 
   hand: {
@@ -527,6 +528,8 @@ export const cs: Messages = {
     recovering: 'Hledáme tvůj účet',
     recoveringDetail:
       'Server zatím neodpovídá, nebo jsi offline. Tvůj účet je uložený v tomto zařízení a zkoušíme to dál sami.',
+    notKept:
+      'Tenhle prohlížeč nic neukládá. Hrát můžeš, ale o účet přijdeš, jakmile tuhle stránku zavřeš nebo načteš znovu.',
     retry: 'Zkusit hned',
     linkWaiting: 'Odkaz zatím nejde ověřit',
     linkWaitingDetail:

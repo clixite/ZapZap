@@ -119,6 +119,13 @@ describe('la vue d’un joueur', () => {
     expect([...phases].sort()).toEqual(['dealing', 'game-over', 'lobby', 'playing', 'round-scoring']);
   });
 
+  it('donne l’heure du serveur avec une échéance, et seulement avec elle', () => {
+    const [state] = wholeGame('heure');
+    const timed = JSON.parse(JSON.stringify(viewFor(state, IDS[0], Date.now() + 45_000))) as GameView;
+    expect(Object.keys(timed).sort()).toEqual([...VIEW_KEYS, 'serverTime'].sort());
+    expect(Math.abs(timed.serverTime! - Date.now())).toBeLessThan(1_000);
+  });
+
   it('ne montre jamais une carte que le joueur n’a pas le droit de connaître', () => {
     for (const state of wholeGame('triche')) {
       const { round } = state;

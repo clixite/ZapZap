@@ -138,7 +138,6 @@ export const de: Messages = {
     chooseCards: 'Wähle eine Karte, einen Satz oder eine Folge.',
     handWorth: (n) => `Deine Hand ist ${count.point(n)} wert.`,
     zap: (n) => `ZapZap! (${n} Pkt)`,
-    zapConfirm: (n) => `Bestätigen? (${n} Pkt — daneben = +30)`,
     seenCards: 'Bereits gespielte Karten ansehen',
     react: 'Eine Reaktion senden',
     reactions: 'Reaktionen',
@@ -171,6 +170,8 @@ export const de: Messages = {
     onlyEnds: 'Aus einer Folge nimmst du nur die erste oder die letzte Karte.',
     anyCard: 'Aus einer Folge darfst du jede Karte nehmen.',
     pickOne: 'Welche Karte nimmst du?',
+    confirm: 'Bestätigen?',
+    atStake: (n) => `${n} Pkt — daneben = +30`,
   },
 
   hand: {
@@ -528,6 +529,8 @@ export const de: Messages = {
     recovering: 'Dein Konto wird wiedergefunden',
     recoveringDetail:
       'Der Server antwortet gerade nicht, oder du bist offline. Dein Konto ist auf diesem Gerät gespeichert, und wir versuchen es von selbst weiter.',
+    notKept:
+      'Dieser Browser speichert nichts. Du kannst spielen, aber dein Konto ist weg, sobald du diese Seite schließt oder neu lädst.',
     retry: 'Jetzt erneut versuchen',
     linkWaiting: 'Der Link lässt sich noch nicht prüfen',
     linkWaitingDetail:

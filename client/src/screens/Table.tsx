@@ -11,7 +11,7 @@ import { useT } from '../i18n';
 import { EventTicker, TurnCountdown, useEmoteBubbles } from '../components/LiveFeedback';
 import { IconBack, IconHistory, IconSmile } from '../components/icons';
 import { PassedCards } from '../components/PassedCards';
-import { PlayerSeats, orderedOpponents } from '../components/PlayerSeats';
+import { PlayerSeats } from '../components/PlayerSeats';
 import { Reactions } from '../components/Reactions';
 import { RoundRecap } from '../components/RoundRecap';
 import { TableCentre } from '../components/TableCentre';
@@ -21,13 +21,14 @@ import { ZapCallout } from '../components/ZapCallout';
 import {
   FELT_MAX_W,
   STATUS_H,
+  dealFits,
   tableFrame,
   useElementSize,
   useFeltLayout,
-  type FeltLayout,
   type TableFrame,
 } from '../components/tableLayout';
 import { vibrate } from '../haptics';
+import { useCardFlights } from '../hooks/useCardFlights';
 import { useFocusFollow, type Stage } from '../hooks/useFocusFollow';
 import { useNarration } from '../hooks/useNarration';
 import { useStagedView } from '../hooks/useStagedView';
@@ -57,13 +58,14 @@ export function Table() {
   const send = useGame((s) => s.send);
   const playMove = useGame((s) => s.play);
   const setError = useGame((s) => s.setError);
-    const join = useGame((s) => s.join);
+  const join = useGame((s) => s.join);
   const denied = useGame((s) => s.denied);
   const lastEvent = useGame((s) => s.lastEvent);
+  const inFlight = useGame((s) => s.pending);
   // Pendant une annonce, `view` retarde sur le serveur : voir `useStagedView`.
   const { view, caller } = useStagedView(
     useGame((s) => s.serverView),
-    useGame((s) => s.pending),
+    inFlight,
   );
   const user = useSession((s) => s.user);
   const connected = useSession((s) => s.connected);
@@ -192,6 +194,8 @@ export function Table() {
   const [screenRef, screen] = useElementSize({ width: 360, height: 640 });
   const frame = tableFrame(screen.width, screen.height);
   const [feltRef, layout] = useFeltLayout(Math.max(0, (view?.players.length ?? 1) - 1), frame.centreMax);
+  const drawing = inFlight?.kind === 'draw' ? inFlight : null;
+  const { skyRef, mark } = useCardFlights(view, lastEvent, drawing?.from === 'stock', layout);
 
   if (!view || !user) {
     return <Centered error={error}>{error ?? t.table.connecting}</Centered>;
@@ -201,6 +205,7 @@ export function Table() {
   const pendingSeat = view.phase === 'dealing' ? round?.dealerSeat : round?.currentSeat;
   const pending = view.players.find((p) => p.seat === pendingSeat) ?? null;
   const myTurn = pending?.id === view.you && caller === null;
+  const shortDeal = frame.side || !dealFits(layout, view.players.length);
   const canDiscard = view.phase === 'playing' && myTurn && round?.turnStep === 'discard';
 
   const hand = round?.myHand ?? [];
@@ -220,6 +225,7 @@ export function Table() {
     // le doigt qui doit être récompensé, pas le réseau.
     play('discard');
     vibrate('play');
+    mark();
     setSelected([]);
     await playMove('game:discard', { cardIds: selected }, { kind: 'discard', cardIds: selected });
   };
@@ -227,6 +233,7 @@ export function Table() {
   const draw = async (from: { source: 'stock' } | { source: 'discard'; cardId: string }) => {
     play('draw');
     vibrate('play');
+    mark();
     await playMove('game:draw', from, {
       kind: 'draw',
       from: from.source,
@@ -278,19 +285,24 @@ export function Table() {
         table garde sa taille et reste au milieu.
       */}
       <div className="relative min-h-0 min-w-0 flex-1 bg-[radial-gradient(ellipse_75%_60%_at_50%_42%,var(--color-storm-800),transparent_72%)] shadow-[inset_0_0_70px_rgba(0,0,0,0.3)]">
-        <div ref={feltRef} className="relative mx-auto h-full" style={{ maxWidth: FELT_MAX_W }}>
+        <div
+          ref={feltRef}
+          // Couché, la ligne d'état borde l'écran : elle s'en écarte, sauf si la
+          // barre d'accueil l'a déjà fait.
+          className={`relative mx-auto ${
+            frame.side ? 'h-[calc(100%-max(0px,0.625rem-env(safe-area-inset-bottom)))]' : 'h-full'
+          }`}
+          style={{ maxWidth: FELT_MAX_W }}
+        >
           {/*
             Le menu : la porte de sortie, et tout ce qui n'est pas un coup de jeu.
 
-            Décalé sous l'encoche. `viewport-fit=cover` fait monter la page
-            jusqu'au bord physique de l'écran ; le bas était protégé, le haut ne
-            l'était pas, et sur un iPhone à encoche ce bouton — la seule sortie de
-            la table — passait dessous. La marge basse existante lui répond.
+            Décalé sous l'encoche, et douze pixels plus loin. `viewport-fit=cover`
+            fait monter la page jusqu'au bord physique de l'écran : sur un iPhone,
+            ce bouton — la seule sortie de la table — passait dessous ; ailleurs,
+            à quatre pixels du bord, il semblait tomber de l'écran.
           */}
-          <div
-            className="absolute left-1 z-20"
-            style={{ top: 'max(0.25rem, env(safe-area-inset-top))' }}
-          >
+          <div className="absolute top-[var(--zz-edge-top)] left-3 z-20">
             <button
               type="button"
               onClick={() => setShowMenu(true)}
@@ -315,8 +327,7 @@ export function Table() {
           */}
           {me && !me.eliminated && view.phase !== 'lobby' && (
             <div
-              className="absolute right-1 z-20 flex flex-col items-end"
-              style={{ top: 'max(0.25rem, env(safe-area-inset-top))' }}
+              className="absolute top-[var(--zz-edge-top)] right-3 z-20 flex flex-col items-end"
             >
               {/*
                 Lisible, mais pas annoncé.
@@ -333,7 +344,7 @@ export function Table() {
                 // Un `span` nu n'a pas droit à un libellé : les lecteurs d'écran l'ignorent.
                 role="img"
                 aria-label={t.table.myScoreSpoken(me.totalScore, ELIMINATION_SCORE - me.totalScore)}
-                className={`flex h-11 items-center rounded-xl px-3 font-display text-sm font-bold tabular-nums ${
+                className={`flex h-11 items-center rounded-xl px-2.5 font-display text-sm font-bold tabular-nums ${
                   ELIMINATION_SCORE - me.totalScore <= 15
                     ? 'zz-alert bg-danger-solid text-white'
                     : ELIMINATION_SCORE - me.totalScore <= 30
@@ -385,7 +396,7 @@ export function Table() {
               discardPileCount={round.discardPileCount}
               lastDiscard={round.lastDiscard}
               author={authorOf(view, round.lastDiscard?.playerId)}
-              origin={originOf(view, layout, round.lastDiscard?.playerId)}
+              taken={drawing?.cardId}
               drawOptions={round.drawOptions}
               onDrawStock={() => void draw({ source: 'stock' })}
               onDrawDiscard={(id) => void draw({ source: 'discard', cardId: id })}
@@ -397,15 +408,15 @@ export function Table() {
           {view.phase === 'dealing' && (
             <div
               className="zz-scroll absolute inset-0 overflow-y-auto"
-              // Écran couché, il n'y a pas de marge en bas : on s'arrête à la ligne d'état.
-              style={frame.side ? { bottom: STATUS_H } : undefined}
+              // Ce qui défile s'arrête à la ligne d'état, au lieu de passer dessous.
+              style={shortDeal ? { bottom: STATUS_H } : undefined}
             >
               {round?.dealChoices ? (
                 <DealPicker
                   view={view}
                   onDeal={(handSize) => void send('game:deal', { handSize })}
                   busy={busy}
-                  compact={frame.side}
+                  compact={shortDeal}
                 />
               ) : (
                 <DealWaiting dealerPseudo={pending?.pseudo ?? '…'} />
@@ -435,7 +446,7 @@ export function Table() {
             elle qui interceptait la pioche. Au décompte, elle n'a rien à dire.
           */}
           <div
-            className={`pointer-events-none absolute inset-x-0 bottom-0 items-center gap-1 px-2 [&>button]:pointer-events-auto ${
+            className={`pointer-events-none absolute inset-x-0 bottom-0 items-center gap-1 px-3 [&>button]:pointer-events-auto ${
               view.phase === 'round-scoring' ? 'hidden' : 'flex'
             }`}
             style={{ height: STATUS_H }}
@@ -576,6 +587,9 @@ export function Table() {
         </div>
       )}
 
+      {/* Les cartes en l'air : au-dessus de la table, sous ses boutons et ses feuilles. */}
+      <div ref={skyRef} className="pointer-events-none fixed inset-0 z-[15] overflow-hidden" aria-hidden="true" />
+
       {/*
         Le refus d'un coup doit s'entendre autant que se voir.
 
@@ -666,7 +680,12 @@ function HandArea({
         dealing={dealing}
       />
 
-      <div className="mx-auto flex w-full max-w-[480px] gap-3 px-3">
+      {/*
+        Hauteur fixe : le tapis prend ce que ce panneau lui laisse. Armé, ZapZap
+        passait sur trois lignes et toute la table remontait entre les deux appuis
+        — le pari le plus cher du jeu se confirmait sur une cible mouvante.
+      */}
+      <div className={`mx-auto flex w-full max-w-[480px] gap-3 px-3 ${view.phase === 'playing' ? 'h-[52px]' : ''}`}>
         {/*
           L'annonce est à part, en ambre, et en deux temps : un raté coûte 30
           points, un pari pareil ne se déclenche pas d'un pouce qui glisse. Le
@@ -678,18 +697,17 @@ function HandArea({
             type="button"
             onClick={onZap}
             disabled={busy}
-            className={`zz-zap w-32 flex-none rounded-xl py-3 font-display text-base font-bold text-storm-950 transition-transform active:scale-[0.98] disabled:opacity-50 ${
-              zapArmed ? 'bg-danger-solid text-white' : 'bg-flash-400'
+            className={`zz-zap flex w-32 flex-none flex-col items-center justify-center rounded-xl font-display leading-tight font-bold transition-transform active:scale-[0.98] disabled:opacity-50 ${
+              zapArmed ? 'bg-danger-solid text-white' : 'bg-flash-400 text-storm-950'
             }`}
           >
             {zapArmed ? (
               <>
-                {t.table.zapConfirm(total)}
+                <span>{t.felt.confirm}</span>{' '}
+                <span className="text-[11px] whitespace-nowrap">{t.felt.atStake(total)}</span>
               </>
             ) : (
-              <>
-                {t.table.zap(total)}
-              </>
+              t.table.zap(total)
             )}
           </button>
         )}
@@ -705,7 +723,7 @@ function HandArea({
             onClick={onDiscard}
             disabled={!interactive || selected.length === 0 || busy}
             aria-describedby={selected.length > 0 ? HINT_ID : undefined}
-            className="flex-1 rounded-xl bg-volt-500 py-3 font-display text-lg font-bold text-storm-950 transition-transform active:scale-[0.98] disabled:opacity-40"
+            className="flex-1 rounded-xl bg-volt-500 font-display text-lg font-bold text-storm-950 transition-transform active:scale-[0.98] disabled:opacity-40"
           >
             {t.table.discardAction}
           </button>
@@ -721,21 +739,6 @@ function authorOf(view: GameView, playerId: string | undefined) {
   const player = view.players.find((p) => p.id === playerId);
   if (!player) return null;
   return { avatar: player.avatar, photo: player.photo, pseudo: player.pseudo, isMe: player.id === view.you };
-}
-
-/**
- * D'où part la carte qui arrive au centre.
- *
- * Le siège de son auteur si c'est un adversaire — chacun les voit dans l'ordre
- * du tour à partir de lui, donc la position dépend de qui regarde. Le bas de
- * l'écran si c'est nous : notre main n'est pas sur le tapis, mais c'est bien de
- * là que la carte est partie.
- */
-function originOf(view: GameView, layout: FeltLayout, playerId: string | undefined) {
-  if (!playerId) return null;
-  if (playerId === view.you) return { x: layout.width / 2, y: layout.height };
-  const index = orderedOpponents(view).findIndex((p) => p.id === playerId);
-  return layout.seats[index] ?? null;
 }
 
 /**

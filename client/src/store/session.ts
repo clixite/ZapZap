@@ -9,6 +9,7 @@ import {
   storedProfile,
   storedToken,
 } from '../api';
+import { followAccount } from '../push';
 import { backoffMs, keepTrying, type Retrying } from '../retry';
 import { closeSocket, connectSocket, type GameSocket } from '../socket';
 
@@ -99,6 +100,7 @@ export const useSession = create<SessionState>((set, get) => ({
     storeToken(token);
     storeProfile(token, user);
     attach(token);
+    void followAccount();
     set({ user, loading: false, unreachable: false });
   },
 
@@ -145,6 +147,8 @@ function recognise(token: string, user: PublicUser, renewed?: string): void {
   const same = !unreachable && JSON.stringify(shown) === JSON.stringify(user);
   attach(key, unreachable && !useSession.getState().connected);
   useSession.setState({ user: same ? shown : user, loading: false, unreachable: false });
+  // Un changement de compte que le serveur n'a pas appris à temps se rattrape ici.
+  void followAccount();
 }
 
 /** L'API a refusé ce jeton en toutes lettres : on repart de l'inscription. */

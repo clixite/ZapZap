@@ -29,7 +29,7 @@ export function Reactions({ onSend, onClose }: { onSend: (id: EmoteId) => void; 
 
   return (
     <div
-      className="zz-fade-up absolute inset-x-2 z-20 mx-auto flex max-w-lg flex-wrap justify-center gap-1 rounded-2xl bg-storm-950/95 p-2"
+      className="zz-fade-up absolute inset-x-3 z-20 mx-auto flex max-w-lg flex-wrap justify-center gap-1 rounded-2xl bg-storm-950/95 p-2"
       style={{ bottom: STATUS_H + 4 }}
       role="group"
       aria-label={t.table.reactions}

@@ -80,3 +80,20 @@ describe('le rouge du danger', () => {
     }
   });
 });
+
+describe('un siège adverse', () => {
+  it('se lit en entier, y compris quand ce n’est pas son tour', () => {
+    // Le texte, puis ce qui est derrière : le feutre au plus clair, ou sa pastille.
+    const pairs = [
+      ['paper-100', 'storm-800'],
+      ['paper-300', 'storm-800'],
+      ['flash-300', 'storm-800'],
+      ['storm-950', 'volt-500'],
+      ['storm-950', 'flash-400'],
+      ['paper-50', 'danger-solid'],
+    ];
+    for (const [ink, ground] of pairs) {
+      expect(contrast(token(ink), token(ground)), `${ink} sur ${ground}`).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+});
