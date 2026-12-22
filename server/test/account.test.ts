@@ -75,6 +75,7 @@ describe('photo', () => {
     ['une adresse distante', 'https://exemple.be/photo.jpg'],
     ['un SVG', 'data:image/svg+xml;base64,PHN2Zy8+'],
     ['une page', 'data:text/html;base64,PGI+'],
+    ['un JPEG étiqueté autrement', JPEG.replace('image/jpeg', 'image/webp')],
     ['une image trop lourde', JPEG.replace('=', '').padEnd(70_000, 'A')],
     ['autre chose qu’un texte', 42],
     ['rien du tout', undefined],
