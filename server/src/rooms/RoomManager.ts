@@ -170,13 +170,6 @@ export class RoomManager {
         }
         room = new Room(this.io, state.code, host, this.callbacks(), this.roomOptions, state);
         room.updatedAt = row.updated_at;
-        // Personne n'est connecté au redémarrage : l'état persisté peut affirmer
-        // le contraire, il faut le remettre d'équerre avant la première diffusion.
-        for (const player of state.players) {
-          if (!isBotId(player.id) && player.connected) {
-            room.apply({ type: 'SET_CONNECTED', playerId: player.id, connected: false });
-          }
-        }
         // Une table reprise s'est déjà annoncée par `onChanged` : elle est indexée.
         this.rooms.set(room.code, room);
       } catch (error) {

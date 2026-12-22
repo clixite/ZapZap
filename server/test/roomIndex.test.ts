@@ -79,7 +79,7 @@ function scanOpen(manager: RoomManager): string[] {
   for (const room of allRooms(manager).values()) {
     const { state } = room;
     if (state.visibility !== 'public' || state.phase !== 'lobby') continue;
-    if (state.players.length >= state.maxPlayers || room.humanCount() < 1) continue;
+    if (state.players.length >= state.maxPlayers || !state.players.some((p) => p.connected && !isBotId(p.id))) continue;
     tables.push({ code: state.code, playersCount: state.players.length, createdAt: state.createdAt });
   }
   return tables.sort((a, b) => b.playersCount - a.playersCount || a.createdAt - b.createdAt).map((t) => t.code);

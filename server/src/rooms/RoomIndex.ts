@@ -1,9 +1,21 @@
 import { isBotId } from '@zapzap/shared';
 import type { Room } from './Room';
 
-/** Une table qui accepte n'importe qui : publique, au salon, pas pleine. */
+/**
+ * Une table qui accepte n'importe qui : publique, au salon, pas pleine — et où
+ * quelqu'un est là, maintenant.
+ *
+ * Un siège gardé ne suffit pas. Un hôte coupé retrouve le sien, mais un inconnu
+ * assis en face de lui n'a personne avec qui jouer ni pour lancer la partie ;
+ * après un redémarrage, c'était le cas de toutes les tables à la fois.
+ */
 function isOpen({ state }: Room): boolean {
-  return state.visibility === 'public' && state.phase === 'lobby' && state.players.length < state.maxPlayers;
+  return (
+    state.visibility === 'public' &&
+    state.phase === 'lobby' &&
+    state.players.length < state.maxPlayers &&
+    state.players.some((p) => p.connected && !isBotId(p.id))
+  );
 }
 
 /**
@@ -62,15 +74,9 @@ export class RoomIndex {
     return this.oldestFirst(this.byPlayer.get(userId));
   }
 
-  /**
-   * Les tables ouvertes à tous, de la plus ancienne à la plus récente.
-   *
-   * La présence se demande ici et ne se retient pas : elle s'éteint d'elle-même
-   * à la fin du délai de grâce, sans que l'état du salon ait changé. Seules les
-   * tables déjà ouvertes sont interrogées, pas toutes.
-   */
+  /** Les tables ouvertes à tous, de la plus ancienne à la plus récente. */
   openRooms(): Room[] {
-    return this.oldestFirst(this.open).filter((room) => room.humanCount() >= 1);
+    return this.oldestFirst(this.open);
   }
 
   /** Salons et places suivis — pour les tests. */
