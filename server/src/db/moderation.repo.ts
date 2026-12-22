@@ -124,6 +124,16 @@ export class ModerationRepo {
       .all() as FiledReport[];
   }
 
+  /** Tous ceux qui le visent, traités ou non, sans leur auteur. Pour l'éditeur seulement. */
+  reportsAbout(reportedId: string): (Pick<FiledReport, 'reason' | 'pseudo' | 'code' | 'at'> & { settled: number })[] {
+    return this.db
+      .prepare(
+        `SELECT reason, pseudo, code, created_at AS at, handled_at IS NOT NULL AS settled
+         FROM reports WHERE reported_id = ? ORDER BY created_at DESC, rowid DESC`,
+      )
+      .all(reportedId) as ReturnType<ModerationRepo['reportsAbout']>;
+  }
+
   /** Marque ses signalements comme traités : tous, ou ceux d'un seul motif. Rend leur nombre. */
   close(reportedId: string, reason: ReportReason | null = null, now = Date.now()): number {
     return this.db

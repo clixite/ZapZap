@@ -46,7 +46,7 @@ const users = new UsersRepo(db);
 let rooms: RoomManager | null = null;
 const push = new PushService(db, (userId) => waitingTables(rooms, userId));
 const app = createApp(db, () => rooms, push);
-app.use('/api', magicLinkRoutes(db, users, createMailer(config)));
+app.use('/api', magicLinkRoutes(db, users, createMailer(config), (userId) => rooms?.gamesOf(userId) ?? []));
 app.use(requestFailed);
 const http = createServer(app);
 

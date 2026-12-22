@@ -584,6 +584,8 @@ export const cs: Messages = {
 
   verify: {
     checking: 'Ověřuji odkaz…',
+    another: 'Přepnout účet?',
+    opens: (name, games) => `Tenhle odkaz otevírá jiný účet: ${name}, ${count.game(games)}.`,
     invalid: 'Neplatný nebo vypršelý odkaz',
     invalidDetail: 'Kouzelný odkaz žije jen patnáct minut. Vyžádej si nový ve svém profilu.',
     home: 'Zpět na úvod',

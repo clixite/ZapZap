@@ -2,16 +2,19 @@ import { lstatSync, rmSync } from 'node:fs';
 import { connect, createServer, type Socket } from 'node:net';
 import { dirname, join } from 'node:path';
 import type { PublicUser, ReportReason } from '@zapzap/shared';
+import type { Dossier } from './db/dossier';
 import type { FiledReport } from './db/moderation.repo';
 import { photoAddress } from './db/photos';
 import type { UsersRepo } from './db/users.repo';
+import { deleteAccount } from './deleteAccount';
 import { describeError, log } from './log';
 import { profileSchema } from './profile';
 import type { PushService } from './push/push';
 import type { RoomManager } from './rooms/RoomManager';
 
 /**
- * Ce que l'éditeur fait des signalements, depuis le serveur et de nulle part ailleurs.
+ * Ce que l'éditeur fait des signalements, et comment il répond à qui lui écrit au
+ * sujet de son compte. Depuis le serveur, et de nulle part ailleurs.
  *
  * Changer la base sous le jeu ne suffirait pas : les tables vivent en mémoire,
  * et leurs écrans garderaient la photo retirée. C'est donc le processus en cours
@@ -23,7 +26,7 @@ import type { RoomManager } from './rooms/RoomManager';
 
 export interface AdminDeps {
   users: UsersRepo;
-  rooms: Pick<RoomManager, 'profileChanged' | 'leaveOpenLobbies'>;
+  rooms: Pick<RoomManager, 'profileChanged' | 'leaveOpenLobbies' | 'forgetPlayer'>;
   push: Pick<PushService, 'hasSubscription'>;
   publicUrl: string;
 }
@@ -41,6 +44,9 @@ const HELP = `Commandes :
   reintegrer <joueur>          met fin à cette mesure tout de suite
   prevenir <compte>            lui envoie une notification quand un signalement arrive
   prevenir --personne          ne prévient plus personne
+  compte <compte>              tout ce que la base garde de lui, pour lui répondre
+  supprimer <compte>           efface son compte, définitivement ; rien ne s'efface
+                               avant d'avoir retapé son identifiant après --confirmer
   aide                         ce rappel
 
 <joueur> est l'identifiant que donne « signalements », par exemple u_5d0e….
@@ -129,17 +135,92 @@ function listReports({ users, publicUrl }: AdminDeps): string {
   return lines.join('\n');
 }
 
-/** Le compte de l'éditeur : le jeu ne lui montre pas son identifiant, il donne ce qu'il connaît. */
-function findAccount(users: UsersRepo, asked: string): PublicUser {
+/** Le jeu ne montre à personne son identifiant : on cherche par ce qu'on connaît. `byName` : seul le pseudo l'a désigné. */
+function findAccount(users: UsersRepo, asked: string): PublicUser & { byName: boolean } {
   const exact = users.get(asked) ?? users.getByEmail(asked.toLowerCase());
-  if (exact) return exact;
+  if (exact) return { ...exact, byName: false };
   const namesakes = users.named(asked);
   if (namesakes.length === 0) throw new Refusal(`Aucun compte ${quoted(asked)}, ni identifiant, ni adresse, ni pseudo.`);
   if (namesakes.length > 1) {
     const listed = namesakes.slice(0, LISTED).map(({ id, seenAt }) => `  ${id}, vu le ${minute(seenAt)}`);
-    throw new Refusal(`${namesakes.length} comptes s’appellent ${quoted(asked)}. Désignez le vôtre par son identifiant :\n${listed.join('\n')}`);
+    throw new Refusal(`${namesakes.length} comptes s’appellent ${quoted(asked)}. Désignez-le par son identifiant :\n${listed.join('\n')}`);
   }
-  return users.get(namesakes[0]!.id)!;
+  return { ...users.get(namesakes[0]!.id)!, byName: true };
+}
+
+/** De quoi reconnaître le bon compte avant de répondre, ou de l'effacer. */
+function identity(users: UsersRepo, account: ReturnType<typeof findAccount>, { account: known, games, tables }: Dossier): string {
+  return [
+    `${quoted(account.pseudo)} ${account.avatar}  ${account.id}`,
+    ...(account.byName
+      ? ['  Trouvé par son pseudo seulement : tout le monde peut prendre le même, ce n’est pas une preuve.']
+      : []),
+    `  ${account.email ? `adresse ${quoted(account.email)}` : 'invité, sans adresse e-mail'}`,
+    `  créé le ${minute(+known.createdAt)}, vu le ${minute(+known.seenAt)}`,
+    `  ${plural(games.length, 'partie finie', 'parties finies')}, ${plural(tables.length, 'table en cours', 'tables en cours')}`,
+  ].join('\n');
+}
+
+/** Une ligne par chose gardée, sans rien d'un autre joueur ; les signalements reçus à part, pour l'éditeur seul. */
+function describeAccount({ users, publicUrl }: AdminDeps, account: ReturnType<typeof findAccount>): string {
+  const dossier = users.dossier(account.id)!;
+  const { statistics: stats, openTablesClosedUntil: closed } = dossier;
+  const on = (at: Date) => `le ${minute(+at)}`;
+  const used = ({ until, usedAt }: { until: Date; usedAt: Date | null }) =>
+    `bon jusqu’au ${minute(+until)}, ${usedAt ? `utilisé ${on(usedAt)}` : 'pas utilisé'}`;
+  const facts: [string, string[]][] = [
+    ['photo', account.photo ? [`${publicUrl}${account.photo}`] : []],
+    [
+      'statistiques',
+      [
+        `${plural(stats.gamesPlayed, 'partie')}, ${plural(stats.gamesWon, 'gagnée')}, ` +
+          `${plural(stats.zapsCalled, 'ZapZap annoncé', 'ZapZap annoncés')}, ${plural(stats.zapsWon, 'réussi')}, meilleur tour ${stats.bestRound}`,
+      ],
+    ],
+    ['table', dossier.tables.map(({ code, updatedAt, score }) => `${code}, ${on(updatedAt)}${score === null ? '' : `, ${plural(score, 'point')}`}`)],
+    ['illisible', dossier.tablesSetAside.map(({ code, updatedAt }) => `table ${code}, ${on(updatedAt)}`)],
+    [
+      'navigateur',
+      dossier.browsers.map(
+        ({ until, heldUntil }) =>
+          `rouvre son compte jusqu’au ${minute(+until)}${heldUntil ? `, entré par un code, en attente jusqu’au ${minute(+heldUntil)}` : ''}`,
+      ),
+    ],
+    ['déconnecté', dossier.signedOutBrowsers.map(({ until }) => `un navigateur, retenu jusqu’au ${minute(+until)}`)],
+    ['déconnexion', dossier.account.othersSignedOutAt ? [`de ses autres appareils, ${on(dossier.account.othersSignedOutAt)}`] : []],
+    ['code', dossier.codes.map(used)],
+    ['lien', dossier.signInLinks.map((link) => `vers ${quoted(link.email)}, ${used(link)}`)],
+    [
+      'notification',
+      dossier.notifications.map(
+        ({ service, language, since, lastSentAt }) =>
+          `${service}, en ${language}, depuis ${on(since)}, dernière sonnerie ${lastSentAt ? on(lastSentAt) : 'jamais'}`,
+      ),
+    ],
+    ['masqués', dossier.hiddenPlayers.length > 0 ? [plural(dossier.hiddenPlayers.length, 'joueur')] : []],
+    ['a signalé', dossier.reportsSent.map(({ reason, code, at }) => `${REASONS[reason]}, table ${code}, ${on(at)}`)],
+    ['écarté', closed && +closed > Date.now() ? [`jusqu’au ${minute(+closed)}`] : []],
+    ['prévenu', dossier.toldOfReports ? ['quand un signalement arrive'] : []],
+  ];
+  const about = users.moderation.reportsAbout(account.id);
+  const lines = (label: string, values: string[]) => values.map((value) => `  ${label.padEnd(13)} ${value}`);
+  return [
+    identity(users, account, dossier),
+    ...facts.flatMap(([label, values]) => lines(label, values)),
+    ...(dossier.games.length > 0 ? ['', 'Ses parties finies :'] : []),
+    ...dossier.games.map(
+      ({ code, playedAt, rank, players, score, openToAll }) =>
+        `  ${minute(+playedAt)}  ${code}  ${rank === 1 ? '1er' : `${rank}e`} sur ${players}, ${plural(score, 'point')}${openToAll ? ', table ouverte à tous' : ''}`,
+    ),
+    ...(about.length > 0 ? ['', 'Pour vous seul, à ne pas lui transmettre : une date et une table disent souvent de qui vient un signalement.'] : []),
+    ...lines(
+      'signalé',
+      about.map(
+        ({ reason, pseudo, code, at, settled }) =>
+          `${REASONS[reason]} ${quoted(pseudo)}, table ${code}, le ${minute(at)}, ${settled ? 'traité' : 'à traiter'}`,
+      ),
+    ),
+  ].join('\n');
 }
 
 /**
@@ -229,6 +310,45 @@ export function runAdminCommand([command, id, ...rest]: string[], deps: AdminDep
             ? []
             : [`Attention, ${NO_DEVICE}. Il les active dans le jeu, depuis son profil ; rien à refaire ici ensuite.`]),
           ...(waiting > 0 ? [`${plural(waiting, 'signalement attend', 'signalements attendent')} déjà : « signalements ».`] : []),
+        ].join('\n'),
+      );
+    }
+
+    case 'compte': {
+      const asked = [id, ...rest].join(' ').trim();
+      if (!asked) throw new Refusal('Il manque quelque chose : compte <compte>');
+      return done('compte', describeAccount(deps, findAccount(users, asked)));
+    }
+
+    case 'supprimer': {
+      const words = [id ?? '', ...rest];
+      const at = words.includes('--confirmer') ? words.lastIndexOf('--confirmer') : words.length;
+      const asked = words.slice(0, at).join(' ').trim();
+      const typed = words.slice(at + 1).join(' ');
+      if (!asked) throw new Refusal('Il manque quelque chose : supprimer <compte>');
+      const account = findAccount(users, asked);
+      if (!typed) {
+        throw new Refusal(
+          [
+            'Rien n’est supprimé. Il s’agirait de ce compte :',
+            '',
+            identity(users, account, users.dossier(account.id)!),
+            '',
+            'Est-ce bien lui qui le demande ? DEPLOY.md, « Répondre à un joueur », dit comment le savoir.',
+            'C’est définitif. Pour le faire, reprenez la commande en y retapant son identifiant :',
+            '  supprimer <compte> --confirmer <identifiant>',
+          ].join('\n'),
+        );
+      }
+      if (typed !== account.id) throw new Refusal(`Rien n’est supprimé : cet identifiant n’est pas celui de ${quoted(account.pseudo)}.`);
+      const wasEditor = users.moderation.editor() === account.id;
+      deleteAccount(users, rooms, account.id);
+      return done(
+        'supprimer',
+        [
+          `${quoted(account.pseudo)} (${account.id}) est supprimé. Il a quitté ses tables, et son nom celles des autres.`,
+          'Les sauvegardes déjà faites peuvent encore le contenir ; en remettre une en service l’effacerait de nouveau.',
+          ...(wasEditor ? [noticeState(deps)] : []),
         ].join('\n'),
       );
     }

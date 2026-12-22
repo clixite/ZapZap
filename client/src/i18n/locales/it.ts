@@ -588,6 +588,8 @@ export const it: Messages = {
 
   verify: {
     checking: 'Verifica del link…',
+    another: 'Cambiare account?',
+    opens: (name, games) => `Questo link apre un altro account: ${name}, ${count.game(games)}.`,
     invalid: 'Link non valido o scaduto',
     invalidDetail: 'Un link magico vive solo quindici minuti. Chiedine un altro dal tuo profilo.',
     home: 'Torna all’inizio',

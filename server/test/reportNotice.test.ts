@@ -20,7 +20,7 @@ let sent: { to: string; payload: { title: string; body: string; url: string; tab
 let answer: () => Promise<{ statusCode: number; body: string; headers: object }>;
 
 const run = (...args: string[]) =>
-  runAdminCommand(args, { users, rooms: { profileChanged: () => {}, leaveOpenLobbies: () => 0 }, push, publicUrl: 'https://jeu.test' });
+  runAdminCommand(args, { users, rooms: { profileChanged: () => {}, leaveOpenLobbies: () => 0, forgetPlayer: () => {} }, push, publicUrl: 'https://jeu.test' });
 const pass = (ms: number) => vi.advanceTimersByTimeAsync(ms);
 const subscribe = (id: string, locale = 'fr') =>
   push.subscribe(`u_${id}`, { endpoint: `${FCM}${id}`, keys: { p256dh: 'p', auth: 'a' } }, locale);

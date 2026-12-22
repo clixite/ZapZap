@@ -643,11 +643,16 @@ story('le lien magique ouvre l’autre compte', async () => {
     const body = JSON.stringify({ pseudo: 'Ancienne', avatar: '🦊' });
     return (await fetch('/api/guest', { method: 'POST', headers: { 'content-type': 'application/json' }, body })).json();
   });
-  let reply = { status: 502, contentType: 'text/html', body: '<html><h1>502 Bad Gateway</h1></html>' };
+  const json = (status, body) => ({ status, contentType: 'application/json', body: JSON.stringify(body) });
+  const { id } = await page.evaluate(() => JSON.parse(localStorage.getItem('zapzap.profile')).user);
+  let peek = { status: 502, contentType: 'text/html', body: '<html><h1>502 Bad Gateway</h1></html>' };
+  let opened = 0;
+  await context.route('**/api/auth/link/peek', (route) => route.fulfill(peek));
   await context.route('**/api/auth/verify*', async (route) => {
+    opened++;
     // Le temps que la connexion s'ouvre au nom de la première.
     await new Promise((done) => setTimeout(done, 700));
-    await route.fulfill(reply);
+    await route.fulfill(json(200, { token: old.token, user: old.user }));
   });
 
   await page.goto('/verify?t=un-lien');
@@ -655,17 +660,37 @@ story('le lien magique ouvre l’autre compte', async () => {
     await eventuallyVisible(page.getByText('Le lien ne peut pas encore être vérifié')),
     'serveur en panne : on attend, on ne déclare pas le lien expiré',
   );
-  reply = { status: 200, contentType: 'application/json', body: JSON.stringify({ token: old.token, user: old.user }) };
+  peek = json(200, { opens: { id: old.user.id, pseudo: 'Ancienne', games: 3 }, here: { id, games: 0, playing: false } });
+  const keep = page.getByRole('button', { name: 'Garder Neuve' });
+  check(await eventuallyVisible(keep, 15_000), 'serveur revenu : un autre compte est ici, on demande avant de le quitter');
+  check(await eventuallyVisible(page.getByText(/Ce lien ouvre un autre compte.*Ancienne, 3 parties/)), 'en disant lequel arrive');
+  check(await keep.evaluate((node) => node === document.activeElement), 'le choix sans danger a le focus');
+  const eraseBox = page.getByLabel('Supprimer aussi le compte Neuve');
+  check(!(await eraseBox.isChecked()), 'le supprimer aussi se propose, sans être choisi d’avance');
+  const top = async () => Math.round((await eraseBox.boundingBox()).y);
+  const before = await top();
+  await eraseBox.check();
+  check((await top()) === before, 'et la case ne bouge pas quand on la coche');
+  await checkNoHorizontalOverflow(page, 'Un lien qui remplace un compte');
+  await checkTapTargets(page, 'Un lien qui remplace un compte');
+  await capture(page, 'lien-remplacer');
+  await eraseBox.uncheck();
+  await keep.click();
+  await page.getByRole('link', { name: /Mon profil — Neuve/ }).waitFor({ timeout: SETUP_TIMEOUT });
+  check(opened === 0, 'le garder n’a pas ouvert le lien');
+
+  await page.goto('/verify?t=un-lien');
+  await page.getByRole('button', { name: 'Remplacer par Ancienne' }).click();
   check(
     await eventuallyVisible(page.getByRole('link', { name: /Mon profil — Ancienne/ }), 15_000),
-    'serveur revenu : l’accueil s’ouvre sur le compte retrouvé',
+    'le remplacer mène à l’accueil, sur le compte retrouvé',
   );
   await page.getByRole('button', { name: /Créer une table/ }).click();
   await page.waitForURL(/\/salon\//, { timeout: SETUP_TIMEOUT });
   check(await eventuallyVisible(page.getByRole('listitem').filter({ hasText: 'Ancienne' })), 'à table aussi, on est le compte retrouvé');
   check(!(await page.getByText('Neuve').first().isVisible()), 'à table, plus trace de l’autre');
 
-  reply = { status: 400, contentType: 'application/json', body: '{"error":"INVALID_LINK"}' };
+  peek = json(400, { error: 'LINK_EXPIRED' });
   await page.goto('/verify?t=un-vieux-lien');
   check(await eventuallyVisible(page.getByText('Lien invalide ou expiré')), 'lien refusé par le serveur : on le dit');
   await closePlayer(player);
