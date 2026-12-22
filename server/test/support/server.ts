@@ -2,7 +2,7 @@ import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { Server } from 'socket.io';
 import { io as connect, type Socket as ClientSocket } from 'socket.io-client';
-import type { Ack, GameState, GameView } from '@zapzap/shared';
+import { PROTOCOL_VERSION, type Ack, type GameState, type GameView } from '@zapzap/shared';
 import { createApp } from '../../src/app';
 import { signToken } from '../../src/auth/tokens';
 import { openDatabase, type Db } from '../../src/db/db';
@@ -73,7 +73,7 @@ export async function join(server: TestServer, pseudo: string): Promise<TestPlay
   const id = `u_${pseudo}`;
   server.users.create(id, pseudo, '⚡');
   const token = signToken(id);
-  const socket = connect(server.url, { auth: { token }, transports: ['websocket'] });
+  const socket = connect(server.url, { auth: { token, v: PROTOCOL_VERSION }, transports: ['websocket'] });
 
   let latest: GameView | null = null;
   const waiters = new Set<(view: GameView) => void>();
