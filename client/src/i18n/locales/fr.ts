@@ -719,6 +719,8 @@ export const fr = {
     iosShare: 'Touchez ◻ «\u00a0Partager\u00a0», dans la barre de Safari ou sous «\u00a0•••\u00a0».',
     iosAdd: 'Choisissez «\u00a0Sur l’écran d’accueil\u00a0», puis «\u00a0Ajouter\u00a0».',
     iosOpen: 'Ouvrez ZapZap par sa nouvelle icône : ce même bouton, dans votre profil, activera les notifications.',
+    // Sous le bouton photo du profil : qui la verra, avant de la choisir.
+    photoSeen: 'Votre photo se voit aux tables sur code, par ceux qui y jouent avec vous. À une table ouverte à tout le monde, c’est votre avatar dessiné qui s’affiche.',
   },
 };
 

@@ -187,6 +187,9 @@ const columnsOf = (db: Db, table: string): string[] =>
  * la donne plus depuis que l'égalité se partage, et le pseudo change : sans elle,
  * supprimer un compte pourrait effacer le nom du voisin. Vide pour les parties
  * d'avant, dont les rangs étaient uniques. Elle ne sort pas du serveur.
+ *
+ * `strangers` : jouée à une table ouverte à tous. Vide pour les parties d'avant,
+ * dont on ne le sait plus.
  */
 const historyTable = (name: string) => `
   CREATE TABLE IF NOT EXISTS ${name} (
@@ -199,14 +202,19 @@ const historyTable = (name: string) => `
     won          INTEGER NOT NULL,
     standings    TEXT NOT NULL,
     game_id      TEXT,
-    my_line      INTEGER
+    my_line      INTEGER,
+    strangers    INTEGER
   );`;
 
 function openHistory(db: Db): void {
   db.exec(historyTable('game_history'));
   const columns = columnsOf(db, 'game_history');
   if (!columns.includes('game_id')) rebuildHistory(db);
-  else if (!columns.includes('my_line')) db.exec('ALTER TABLE game_history ADD COLUMN my_line INTEGER');
+  else {
+    for (const added of ['my_line', 'strangers']) {
+      if (!columns.includes(added)) db.exec(`ALTER TABLE game_history ADD COLUMN ${added} INTEGER`);
+    }
+  }
 
   /*
    * Les parties d'avant, et celles qu'une version précédente a écrites depuis.

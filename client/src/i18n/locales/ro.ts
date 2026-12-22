@@ -626,6 +626,7 @@ export const ro: Messages = {
     iosShare: 'Atinge ◻ „Partajați”, în bara Safari sau sub „•••”.',
     iosAdd: 'Alege „Adăugați la ecranul principal”, apoi „Adăugați”.',
     iosOpen: 'Deschide ZapZap din noua pictogramă: același buton, în profilul tău, va activa notificările.',
+    photoSeen: 'Poza ta o văd cei care joacă cu tine la o masă cu cod. La o masă deschisă oricui apare avatarul tău desenat.',
   },
 };
 

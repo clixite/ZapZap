@@ -243,22 +243,25 @@ export class UsersRepo {
    * `gameId` désigne la partie, pas la table : le code resservira. Enregistrer
    * deux fois la même partie n'en fait pas deux. `line` est la sienne dans
    * `entry.standings` : elle sert à l'en retirer le jour où il s'en va.
+   * `strangers` : jouée à une table ouverte à tous, ce que lit le classement.
    */
   addHistoryEntry(
     userId: string,
     entry: GameHistoryEntry,
     gameId = `${entry.code}-${entry.playedAt}`,
     line: number | null = null,
+    strangers = false,
   ): void {
     this.db
       .prepare(
         `INSERT OR REPLACE INTO game_history
-           (game_id, my_line, code, user_id, played_at, players_count, my_score, my_rank, won, standings)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+           (game_id, my_line, strangers, code, user_id, played_at, players_count, my_score, my_rank, won, standings)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
       .run(
         gameId,
         line,
+        strangers ? 1 : 0,
         entry.code,
         userId,
         entry.playedAt,
@@ -283,6 +286,10 @@ export class UsersRepo {
    * gagne une fois sur une partie ne passe pas devant un habitué — et enfin le
    * score moyen, le plus bas gagnant : c'est un jeu où l'on cherche à ne pas
    * marquer.
+   *
+   * La photo ne se montre qu'à ceux avec qui l'on a joué sur invitation au moins
+   * une fois. Une partie d'avant ne dit pas ce qu'était sa table : elle ne
+   * prouve rien, et l'avatar reste jusqu'à la prochaine.
    */
   getLeaderboard(userId: string, limit = 20): LeaderboardRow[] {
     const rows = this.db
@@ -293,7 +300,8 @@ export class UsersRepo {
                 users.photo   AS photo,
                 COUNT(*)      AS games,
                 SUM(other.won) AS wins,
-                AVG(other.my_score) AS average
+                AVG(other.my_score) AS average,
+                MIN(COALESCE(mine.strangers, 1)) AS strangers
          FROM game_history mine
          JOIN game_history other ON other.game_id = mine.game_id
          JOIN users ON users.id = other.user_id
@@ -310,13 +318,14 @@ export class UsersRepo {
       games: number;
       wins: number;
       average: number;
+      strangers: number;
     }[];
 
     return rows.map((row) => ({
       userId: row.user_id,
       pseudo: row.pseudo,
       avatar: row.avatar,
-      photo: this.addressOf(row.user_id, row.photo),
+      photo: row.strangers === 0 || row.user_id === userId ? this.addressOf(row.user_id, row.photo) : null,
       games: row.games,
       wins: row.wins,
       averageScore: Math.round(row.average),

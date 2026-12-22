@@ -628,6 +628,7 @@ export const pl: Messages = {
     iosShare: 'Dotknij ◻ „Udostępnij”, na pasku Safari albo pod „•••”.',
     iosAdd: 'Wybierz „Do ekranu głównego”, a potem „Dodaj”.',
     iosOpen: 'Otwórz ZapZap nową ikoną: ten sam przycisk, w twoim profilu, włączy powiadomienia.',
+    photoSeen: 'Twoje zdjęcie widzą osoby, które grają z Tobą przy stole z kodem. Przy stole otwartym dla każdego widać Twój rysowany awatar.',
   },
 };
 

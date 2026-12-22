@@ -355,11 +355,16 @@ export class RoomManager {
   /* Cycle de vie                                                      */
   /* ---------------------------------------------------------------- */
 
-  /** Lève `ServerFullError` quand toutes les tables sont prises. */
-  create(host: HostInfo): Room {
+  /**
+   * Lève `ServerFullError` quand toutes les tables sont prises.
+   *
+   * `strangers` : ceux qu'on y attend ne se connaissent pas, voir `GameState.strangers`.
+   */
+  create(host: HostInfo, strangers = false): Room {
     if (this.rooms.size >= config.maxRooms) throw new ServerFullError();
     const code = generateCode((c) => this.rooms.has(c));
     const room = new Room(this.io, code, host, this.callbacks(), this.roomOptions);
+    if (strangers) room.state.strangers = true;
     this.rooms.set(code, room);
     this.index.update(room);
     this.persist(room);

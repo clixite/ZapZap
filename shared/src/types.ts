@@ -226,6 +226,16 @@ export function isVisibility(value: unknown): value is Visibility {
   return typeof value === 'string' && (VISIBILITIES as readonly string[]).includes(value);
 }
 
+/**
+ * Joue-t-on ici avec des inconnus ?
+ *
+ * Le réglage du moment ne suffit pas à répondre : l'hôte peut refermer la table
+ * une fois tout le monde assis.
+ */
+export function amongStrangers(state: Pick<GameState, 'visibility' | 'strangers'>): boolean {
+  return state.visibility === 'public' || state.strangers === true;
+}
+
 /** Une table ouverte, telle qu'affichée dans la liste des parties publiques. */
 export interface OpenTable {
   code: string;
@@ -247,6 +257,11 @@ export interface GameState {
   variants: ZapVariants;
   pace: GamePace;
   visibility: Visibility;
+  /**
+   * Quelqu'un s'est assis pendant que la table était ouverte à tous, ou c'est la
+   * revanche d'une telle table. Elle a beau être refermée, on y est entre inconnus.
+   */
+  strangers?: boolean;
   round: RoundState | null;
   /** Numéro de la manche en cours, 0 pour la première. */
   roundIndex: number;
@@ -311,7 +326,7 @@ export interface RoundView extends Omit<RoundState, 'hands' | 'stock' | 'discard
   revealedHands: Record<string, Card[]> | null;
 }
 
-export interface GameView extends Omit<GameState, 'round' | 'seed'> {
+export interface GameView extends Omit<GameState, 'round' | 'seed' | 'strangers'> {
   /** Mon playerId dans cette partie. */
   you: string;
   round: RoundView | null;

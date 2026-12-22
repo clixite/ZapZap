@@ -628,6 +628,7 @@ export const cs: Messages = {
     iosShare: 'Klepni na ◻ „Sdílet“, v liště Safari nebo pod „•••“.',
     iosAdd: 'Zvol „Přidat na plochu“ a pak „Přidat“.',
     iosOpen: 'Otevři ZapZap novou ikonou: stejné tlačítko v tvém profilu oznámení zapne.',
+    photoSeen: 'Tvoji fotku vidí ti, kdo s tebou hrají u stolu s kódem. U stolu otevřeného všem se ukazuje tvůj kreslený avatar.',
   },
 };
 

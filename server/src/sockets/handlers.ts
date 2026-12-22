@@ -3,6 +3,7 @@ import {
   DEAL_MAX,
   DEAL_MIN,
   PROTOCOL_VERSION,
+  amongStrangers,
   isBotId,
   isEmoteId,
   isGamePace,
@@ -464,7 +465,7 @@ export function registerHandlers({ io, rooms, users }: HandlerDeps): void {
           // `rematch` est diffusé à l'ancienne : chaque client encore connecté
           // rejoint la nouvelle de lui-même — c'est ce qui fait basculer toute
           // la tablée sans que personne n'ait à retaper un code.
-          const next = rooms.create(profile());
+          const next = rooms.create(profile(), amongStrangers(room.state));
           room.rematchCode = next.code;
           room.emitEvent({ type: 'rematch', code: next.code });
           focusOn(next).attach(userId, socket);

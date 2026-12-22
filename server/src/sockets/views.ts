@@ -1,6 +1,7 @@
 import {
   DEAL_CHOICES,
   activePlayers,
+  amongStrangers,
   cardId,
   comboOptions,
   dealFits,
@@ -12,6 +13,7 @@ import {
   type DrawOption,
   type GameState,
   type GameView,
+  type Player,
   type RoundView,
 } from '@zapzap/shared';
 
@@ -105,6 +107,17 @@ function roundViewFor(state: GameState, playerId: string): RoundView {
   };
 }
 
+/**
+ * Les joueurs, sans leur photo quand la table réunit des inconnus.
+ *
+ * Elle n'est pas envoyée, plutôt que cachée à l'écran : son adresse suffit à la
+ * voir. Et à personne, pas même à soi — chacun se voit comme les autres le voient.
+ */
+function seatsShown(state: GameState): Player[] {
+  if (!amongStrangers(state)) return state.players;
+  return state.players.map((player) => (player.photo ? { ...player, photo: null } : player));
+}
+
 export function viewFor(
   state: GameState,
   playerId: string,
@@ -115,7 +128,7 @@ export function viewFor(
     code: state.code,
     hostId: state.hostId,
     phase: state.phase,
-    players: state.players,
+    players: seatsShown(state),
     maxPlayers: state.maxPlayers,
     variants: state.variants,
     pace: state.pace,

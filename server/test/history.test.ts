@@ -225,6 +225,20 @@ describe('la base d’avant', () => {
     db.close();
   });
 
+  it('apprend quelles tables étaient ouvertes à tous, sans rien supposer des parties d’avant', () => {
+    let db = openDatabase(path);
+    accounts(db, 'u_a', 'u_b');
+    record(db, finished('ABCD', ['u_a', 'u_b']));
+    db.exec('ALTER TABLE game_history DROP COLUMN strangers');
+    const before = rowsOf(db);
+    db.close();
+
+    db = openDatabase(path);
+    expect(rowsOf(db)).toEqual(before);
+    expect(db.prepare('SELECT DISTINCT strangers FROM game_history').pluck().all()).toEqual([null]);
+    db.close();
+  });
+
   it('ne refait rien au démarrage suivant', () => {
     previousDatabase((db) => {
       accounts(db, 'u_a');

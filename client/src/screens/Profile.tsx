@@ -153,6 +153,7 @@ export function Profile({ back }: { back?: React.ReactNode }) {
             type="button"
             onClick={() => fileRef.current?.click()}
             aria-label={t.profile.photoLabel}
+            aria-describedby="photo-seen"
             className="relative h-16 w-16 shrink-0 overflow-hidden rounded-full bg-storm-700 text-3xl"
           >
             {user.photo ? (
@@ -180,6 +181,10 @@ export function Profile({ back }: { back?: React.ReactNode }) {
             className="min-w-0 flex-1 rounded-xl bg-storm-800 px-4 py-3 text-lg"
           />
         </div>
+
+        <p id="photo-seen" className="text-xs text-paper-300">
+          {t.parcours.photoSeen}
+        </p>
 
         {user.photo && (
           <button

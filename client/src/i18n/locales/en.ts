@@ -631,6 +631,7 @@ export const en: Messages = {
     iosShare: 'Tap ◻ “Share”, in the Safari bar or under “•••”.',
     iosAdd: 'Choose “Add to Home Screen”, then “Add”.',
     iosOpen: 'Open ZapZap from its new icon: this same button, in your profile, will turn notifications on.',
+    photoSeen: 'Your photo is seen by the people you play with at tables joined with a code. At a table open to anyone, your drawn avatar is shown instead.',
   },
 };
 

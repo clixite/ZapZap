@@ -631,6 +631,7 @@ export const fi: Messages = {
     iosShare: 'Napauta ◻ “Jaa” Safarin palkissa tai valikossa “•••”.',
     iosAdd: 'Valitse “Lisää Koti-valikkoon” ja sitten “Lisää”.',
     iosOpen: 'Avaa ZapZap uudesta kuvakkeesta: sama painike profiilissasi ottaa ilmoitukset käyttöön.',
+    photoSeen: 'Kuvasi näkevät ne, jotka pelaavat kanssasi pöydässä, johon tullaan koodilla. Kaikille avoimessa pöydässä näkyy piirretty avatarisi.',
   },
 };
 

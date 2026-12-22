@@ -631,6 +631,7 @@ export const pt: Messages = {
     iosShare: 'Toque em ◻ “Partilhar”, na barra do Safari ou em “•••”.',
     iosAdd: 'Escolha “Adicionar ao ecrã principal” e depois “Adicionar”.',
     iosOpen: 'Abra o ZapZap pelo novo ícone: este mesmo botão, no seu perfil, ativa as notificações.',
+    photoSeen: 'A sua foto é vista por quem joga consigo numa mesa com código. Numa mesa aberta a toda a gente, aparece o seu avatar desenhado.',
   },
 };
 

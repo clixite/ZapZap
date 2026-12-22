@@ -98,6 +98,12 @@ describe('l’identité', () => {
     expect(screen.alerts()).toEqual([]);
   });
 
+  it('dit qui verra la photo avant qu’on ne la choisisse', async () => {
+    const screen = await open();
+    expect(screen.text()).toContain('À une table ouverte à tout le monde, c’est votre avatar dessiné qui s’affiche.');
+    expect(screen.button('Changer la photo de profil')['aria-describedby']).toBe('photo-seen');
+  });
+
   it('ne propose de retirer une photo qu’à celui qui en a une', async () => {
     expect((await open()).buttons()).not.toContain('Retirer la photo, garder l’avatar dessiné');
     closeScreens();
