@@ -66,7 +66,7 @@ export function Leaderboard() {
             <span className="shrink-0 text-right">
               <span className="block font-display text-lg font-bold text-flash-300">{row.wins}</span>
               <span className="block text-[10px] tracking-wide text-paper-300 uppercase">
-                {t.leaderboard.wins}
+                {t.leaderboard.wins(row.wins)}
               </span>
             </span>
           </li>

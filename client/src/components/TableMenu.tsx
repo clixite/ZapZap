@@ -1,8 +1,8 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
 import type { GameView } from '@zapzap/shared';
 import { useModal } from '../hooks/useModal';
 import { useT } from '../i18n';
+import { PageSheet, usePageSheet, type SheetPage } from './PageSheet';
 
 /**
  * Le menu de la table : tout ce qui n'est pas un coup de jeu.
@@ -28,7 +28,8 @@ import { useT } from '../i18n';
  * Le menu porte aussi les règles et le profil : ce sont les deux écrans qu'on
  * veut atteindre depuis une table — vérifier un point de règle en cours de
  * manche, montrer son avatar — et une application en plein écran n'a pas de
- * barre de navigation pour y aller.
+ * barre de navigation pour y aller. Ils s'ouvrent **par-dessus** la partie, et
+ * leur retour ramène au tapis, pas au menu : on était venu vérifier une chose.
  */
 
 export interface TableMenuProps {
@@ -39,7 +40,20 @@ export interface TableMenuProps {
   onQuit: () => void | Promise<void>;
 }
 
-export function TableMenu({ view, onClose, onPause, onMenu, onQuit }: TableMenuProps) {
+export function TableMenu(props: TableMenuProps) {
+  const sheet = usePageSheet(props.onClose);
+  if (sheet.page) return <PageSheet page={sheet.page} view={props.view} />;
+  return <MenuPanel {...props} onOpen={sheet.open} />;
+}
+
+function MenuPanel({
+  view,
+  onClose,
+  onPause,
+  onMenu,
+  onQuit,
+  onOpen,
+}: TableMenuProps & { onOpen: (page: SheetPage) => void }) {
   const t = useT();
   const [confirmQuit, setConfirmQuit] = useState(false);
   const panel = useModal<HTMLDivElement>(onClose);
@@ -89,8 +103,8 @@ export function TableMenu({ view, onClose, onPause, onMenu, onQuit }: TableMenuP
           detail={inGame ? t.menu.mainMenuInGame : t.menu.mainMenuLobby}
         />
 
-        <MenuLink to="/regles" title={t.menu.rules} detail={t.menu.rulesDetail} />
-        <MenuLink to="/profil" title={t.menu.profile} detail={t.menu.profileDetail} />
+        <MenuRow onClick={() => onOpen('regles')} title={t.menu.rules} detail={t.menu.rulesDetail} />
+        <MenuRow onClick={() => onOpen('profil')} title={t.menu.profile} detail={t.menu.profileDetail} />
 
         {/*
           Le départ définitif est en dernier, en rouge, et en deux temps : il ne
@@ -142,17 +156,5 @@ function MenuRow({ onClick, title, detail }: { onClick: () => void; title: strin
       <span className="block text-sm font-bold">{title}</span>
       <span className="mt-0.5 block text-xs text-paper-300">{detail}</span>
     </button>
-  );
-}
-
-function MenuLink({ to, title, detail }: { to: string; title: string; detail: string }) {
-  return (
-    <Link
-      to={to}
-      className="mt-2 block rounded-xl bg-storm-800 px-4 py-3 transition-transform active:scale-[0.99]"
-    >
-      <span className="block text-sm font-bold">{title}</span>
-      <span className="mt-0.5 block text-xs text-paper-300">{detail}</span>
-    </Link>
   );
 }

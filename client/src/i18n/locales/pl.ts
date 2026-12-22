@@ -1,4 +1,14 @@
 import type { Messages } from '../types';
+import { plurals } from '../plural';
+
+const plural = plurals('pl');
+
+const count = {
+  point: plural({ one: '# punkt', few: '# punkty', other: '# punktów' }),
+  card: plural({ one: '# karta', few: '# karty', other: '# kart' }),
+  round: plural({ one: '# runda', few: '# rundy', other: '# rund' }),
+  game: plural({ one: '# partia', few: '# partie', other: '# partii' }),
+};
 
 export const pl: Messages = {
   language: 'Język',
@@ -7,7 +17,7 @@ export const pl: Messages = {
     tagline: 'Zrzucaj, ogłaszaj, wygrywa najniższa ręka.',
     myProfile: (pseudo) => `Mój profil — ${pseudo}`,
     ongoing: 'Moje trwające gry',
-    yourTurn: '⚡ Twoja kolej',
+    yourTurn: 'Twoja kolej',
     waitingFor: (pseudo) => `Czekamy na: ${pseudo}`,
     inLobby: 'W poczekalni',
     roundOver: 'Runda skończona',
@@ -16,7 +26,7 @@ export const pl: Messages = {
     endedByExpulsion: (code, pseudo) => `Stół ${code}: gra skończona, ${pseudo} wykluczony za nieobecność.`,
     gameLine: (round, players, score) => `Runda ${round} · graczy: ${players} · ${score}/100 pkt`,
     playNow: 'Graj teraz',
-    playNowDetail: 'Sadzamy Cię przy otwartym stole. Jeśli takiego nie ma, otwieramy nowy, a inni dołączą.',
+    playNowDetail: 'Sadzamy Cię przy otwartym stole. Jeśli takiego nie ma, otwieramy Twój: poczekaj na graczy albo zacznij z botami.',
     withFriends: 'Ze znajomymi',
     createTable: 'Załóż stół',
     createTableDetail: 'Dostajesz kod do wysłania przez WhatsApp lub SMS — i Ty ustalasz zasady.',
@@ -87,7 +97,7 @@ export const pl: Messages = {
     share: 'Udostępnij…',
     copy: 'Kopiuj link',
     copied: 'Skopiowano ✓',
-    text: (code, url) => `Dołącz do mojej partii ZapZap ⚡ Kod ${code} — ${url}`,
+    text: (code) => `Dołącz do mojej partii ZapZap ⚡ Kod ${code}`,
   },
   install: {
     title: 'Dodaj ZapZap do ekranu głównego',
@@ -108,7 +118,7 @@ export const pl: Messages = {
     discard: 'Stos zrzutów',
     turnedUp: 'Odkryta karta',
     youPlayed: 'Wyłożyłeś',
-    cardsLeft: (n) => `${n} kart`,
+    cardsLeft: count.card,
     headOrTail: 'Początek albo koniec',
     takeable: 'Do wzięcia',
     drawBlind: (n) => `Dobierz w ciemno, zostało kart: ${n}`,
@@ -146,11 +156,11 @@ export const pl: Messages = {
     pt: (n) => `${n} pkt`,
     seatSummary: (pseudo, cards, score) => `${pseudo}, kart na ręce: ${cards}, punktów: ${score}`,
     myScore: (n, max) => `${n}/${max}`,
-    myScoreSpoken: (n, left) => `Twój wynik: ${n} punktów, ${left} do odpadnięcia`,
-    nearOut: (n) => `, ${n} punktów od odpadnięcia`,
+    myScoreSpoken: (n, left) => `Twój wynik: ${count.point(n)}, ${left} do odpadnięcia`,
+    nearOut: (n) => `, ${count.point(n)} od odpadnięcia`,
     canZap: ' — może ogłosić',
-    itsTheirTurn: ', jego kolej',
-    isPaused: ', pauza, bot gra za niego',
+    itsTheirTurn: ', teraz gra',
+    isPaused: ', pauza, gra bot',
     hasLeft: ', opuścił grę',
     wasExpelled: ', wykluczony za nieobecność',
     isEliminated: ', odpadł',
@@ -205,11 +215,13 @@ export const pl: Messages = {
     goal: 'Cel: najsłabsza ręka',
     goalBody: 'Każda karta jest warta swoje punkty — as 1, figury 10. Nie chodzi o zbieranie kart, tylko o pozbywanie się ich.',
     turn: 'Twoja kolej: wyłóż, potem dobierz',
-    turnBody: 'Wyłóż jedną kartę, komplet tej samej figury albo sekwens co najmniej trzech kart w jednym kolorze. Jeden układ na kolejkę.',
+    turnBody: (min, same) =>
+      `Wyłóż jedną kartę, komplet tej samej figury albo sekwens co najmniej ${min} kart ${same ? 'w tym samym kolorze' : 'w dowolnych kolorach'}. Jeden układ na kolejkę.`,
     draw: 'Zawsze dobierasz jedną kartę',
     drawBody: 'W ciemno z talii albo ze stosu zrzutów z poprzedniej kolejki — początek lub koniec sekwensu. Nigdy własnego zrzutu.',
     call: 'ZapZap: zakład',
-    callBody: 'Ręka na 5 punktów lub mniej, na początku kolejki: ogłaszasz. Nikt niżej — masz 0. Ktoś równo lub niżej — bierzesz 30.',
+    callBody: (n) =>
+      `Ręka na ${n} punktów lub mniej, na początku kolejki: ogłaszasz. Nikt niżej — masz 0. Ktoś równo lub niżej — bierzesz 30.`,
   },
 
   push: {
@@ -224,8 +236,8 @@ export const pl: Messages = {
     title: 'Wasz ranking',
     detail: 'Osoby, z którymi kończyłeś partie. Najniższa średnia jest najlepsza.',
     you: 'Ty',
-    wins: 'wygrane',
-    line: (g, s) => `${g} partii · średnio ${s} pkt`,
+    wins: plural({ one: 'wygrana', few: 'wygrane', other: 'wygranych' }),
+    line: (g, s) => `${count.game(g)} · średnio ${s} pkt`,
   },
 
   menu: {
@@ -255,7 +267,6 @@ export const pl: Messages = {
     yourChoice: 'Ty rozdajesz',
     explain: 'Krótko to wyścig. Długo daje miejsce na budowanie.',
     waiting: (pseudo) => `${pseudo} wybiera, ile kart rozdać…`,
-    cardsUnit: 'kart',
   },
 
   recap: {
@@ -291,7 +302,7 @@ export const pl: Messages = {
     home: 'Powrót na start',
     share: 'Udostępnij wynik',
     shared: 'Udostępniono',
-    cardTitle: (rounds) => `Koniec partii — ${rounds} rund${rounds === 1 ? 'a' : rounds < 5 ? 'y' : ''}`,
+    cardTitle: (rounds) => `Koniec partii — ${count.round(rounds)}`,
     cardText: (url) => `Właśnie skończyliśmy partię ZapZap ⚡ ${url}`,
     roundsPlayed: (n) => `rozegrane rundy: ${n}`,
     you: 'ty',
@@ -315,21 +326,21 @@ export const pl: Messages = {
     known: 'Co wiemy o rękach',
     knownDetail:
       'Karty wzięte ze zrzutu, na oczach wszystkich, jeszcze nieodłożone.',
-    buried: (n) => `Pogrzebane — ${n} kart${n === 1 ? 'a' : n < 5 ? 'y' : ''}`,
+    buried: (n) => `Pogrzebane — ${count.card(n)}`,
   },
 
   feed: {
     joined: (pseudo) => `${pseudo} siada do stołu`,
     leftTable: (pseudo) => `${pseudo} opuszcza stół`,
     expelled: (pseudo) => `${pseudo} wykluczony za nieobecność`,
-    youDeal: (n) => `Rozdajesz ${n} kart`,
-    deals: (pseudo, n) => `${pseudo} rozdaje ${n} kart`,
+    youDeal: (n) => `Rozdajesz ${count.card(n)}`,
+    deals: (pseudo, n) => `${pseudo} rozdaje ${count.card(n)}`,
     plays: (pseudo, cards) => `${pseudo} wykłada ${cards}`,
     drawsBlind: (pseudo) => `${pseudo} dobiera w ciemno`,
     youTake: (card) => `Podnosisz ${card}`,
     takes: (pseudo, card) => `${pseudo} podnosi ${card}`,
-    zapWon: (pseudo) => `⚡ ${pseudo} ogłasza ZapZap — i przechodzi!`,
-    zapLost: (pseudo) => `⚡ ${pseudo} ogłasza ZapZap — i zostaje pobity!`,
+    zapWon: (pseudo) => `${pseudo} ogłasza ZapZap — i przechodzi!`,
+    zapLost: (pseudo) => `${pseudo} ogłasza ZapZap — i zostaje pobity!`,
     eliminated: (pseudo) => `${pseudo} odpada`,
     disconnected: (pseudo) => `${pseudo} stracił połączenie`,
     reconnected: (pseudo) => `${pseudo} wrócił`,
@@ -395,12 +406,12 @@ export const pl: Messages = {
     youRanked: (rank) => (rank === 1 ? 'Zwycięstwo' : `${rank}. miejsce`),
     backShort: '← Wstecz',
     yourGames: 'Twoje partie',
-    tileGames: 'partie',
-    tileWins: 'wygrane',
+    tileGames: plural({ one: 'partia', few: 'partie', other: 'partii' }),
+    tileWins: plural({ one: 'wygrana', few: 'wygrane', other: 'wygranych' }),
     tileZaps: (won, called) => `udane zapowiedzi (${won}/${called})`,
     loading: 'Wczytywanie…',
     none: 'Nie ma jeszcze zakończonej partii. Pierwsza wygrana czeka na ciebie.',
-    won: '🏆 Wygrana',
+    won: 'Wygrana',
     ranked: (rank, total) => `${rank}. z ${total}`,
     home: 'Powrót do ekranu głównego',
   },
@@ -416,7 +427,7 @@ export const pl: Messages = {
     back: '← Wstecz',
     title: 'Jak się gra',
     subtitle: 'Od 2 do 6 graczy, 20 do 40 minut.',
-    sections: [
+    sections: (v) => [
       {
         title: 'Cel gry',
         body: [
@@ -441,7 +452,7 @@ export const pl: Messages = {
       {
         title: 'Twoja kolej: dwie czynności',
         body: [
-          '**1. Zrzuć.** Pojedynczą kartę, zestaw (para, trójka, kareta) albo sekwens co najmniej 3 kart w tym samym kolorze. As jest niski: A-2-3 to sekwens, D-K-A nie. Jedna kombinacja na turę.',
+          `**1. Zrzuć.** Pojedynczą kartę, zestaw (para, trójka, kareta) albo sekwens co najmniej ${v.minRun} kart ${v.sameSuitRuns ? 'w tym samym kolorze' : 'w dowolnych kolorach'}. As jest niski: A-2-3 to sekwens, D-K-A nie. Jedna kombinacja na turę.`,
           '**2. Dobierz dokładnie jedną kartę.** Ze stosu, w ciemno, albo ze zrzutu z poprzedniej tury. Z sekwensu tylko kartę z początku lub z końca. Z zestawu dowolną.',
           '~Dobierasz zawsze, nawet jeśli właśnie opróżniłeś rękę. Nie da się więc skończyć tury bez kart — a ręka bez kombinacji nigdy się nie skraca.',
         ],
@@ -449,25 +460,29 @@ export const pl: Messages = {
       {
         title: 'Zapowiedź',
         body: [
-          'Na początku swojej tury, przed zrzutem, jeśli twoja ręka jest warta 5 punktów lub mniej: możesz zapowiedzieć. Wszyscy odkrywają karty.',
+          `Na początku swojej tury, przed zrzutem, jeśli twoja ręka jest warta ${v.zapThreshold} punktów lub mniej: możesz zapowiedzieć. Wszyscy odkrywają karty.`,
           '**Nikt niżej?** Ty zapisujesz 0, każdy inny sumę swojej ręki.',
           '**Ktoś tyle samo albo mniej?** Bierzesz 30 punktów. Ci, którzy cię pobili, zapisują 0, reszta swoją rękę.',
-          '!Remis zawsze sprzyja kontrującemu, nigdy zapowiadającemu. Zapowiedź przy równych 5 to prawdziwy hazard.',
+          `!Remis zawsze sprzyja kontrującemu, nigdy zapowiadającemu. Zapowiedź przy równych ${v.zapThreshold} to prawdziwy hazard.`,
         ],
       },
-      {
-        title: 'Odbicie',
-        body: [
-          'Jeśli twój wynik trafi **dokładnie** w 50, spada do 25. Jeśli trafi dokładnie w 100, spada do 50 i nie odpadasz.',
-          '~To ożywia partie, które grzęzną — i czasem ktoś naprawdę celuje w tę jedną ratującą liczbę punktów.',
-        ],
-      },
+      ...(v.rebound
+        ? [
+          {
+            title: 'Odbicie',
+            body: [
+              'Jeśli twój wynik trafi **dokładnie** w 50, spada do 25. Jeśli trafi dokładnie w 100, spada do 50 i nie odpadasz.',
+              '~To ożywia partie, które grzęzną — i czasem ktoś naprawdę celuje w tę jedną ratującą liczbę punktów.',
+            ],
+          },
+          ]
+        : []),
       {
         title: 'Kilka nawyków',
         body: [
           '-Najpierw pozbądź się figur. Trzy figury to 30 punktów, jeśli ktoś zapowie.',
           '-Domyślnie dobieraj w ciemno. Branie ze zrzutu mówi całemu stołowi, co budujesz.',
-          '-Licz karty innych. Kto wykłada trzy karty na turę i dobiera jedną, schodzi szybko: nie zapowiadaj przy 5 przeciwko niemu.',
+          `-Licz karty innych. Kto wykłada trzy karty na turę i dobiera jedną, schodzi szybko: nie zapowiadaj przy ${v.zapThreshold} przeciwko niemu.`,
           '-Nigdy nie chowaj kombinacji na później. Para Króli to 20 uśpionych punktów.',
           '-Gdy rozdajesz, rozdawaj krótko, jeśli prowadzisz.',
         ],
@@ -544,6 +559,36 @@ export const pl: Messages = {
     TOO_MANY_ACCOUNTS: 'Z Twojego łącza założono właśnie wiele kont. Spróbuj za minutę.',
     ACCOUNT_FAILED: 'Nie udało się utworzyć konta.',
     MAIL_FAILED: 'Wysyłka się nie powiodła. Spróbuj później.',
+  },
+
+  parcours: {
+    searching: 'Szukamy graczy…',
+    searchingDetail: 'Twój stół jest otwarty dla wszystkich. Poczekaj na graczy albo zacznij z botami.',
+    startWithBots: 'Zacznij z dwoma botami',
+    orInvite: 'Albo zaproś kogoś tym kodem',
+    ruleZap: (n) => `Ogłasza się przy ${n} punktach`,
+    ruleRuns: (min, same) => `Sekwensy od ${min}, ${same ? 'ten sam kolor' : 'dowolne kolory'}`,
+    ruleJokers: 'Z jokerami',
+    ruleNoRebound: 'Bez odbicia',
+    editRules: 'Zmień',
+    closeRules: 'Zwiń',
+    jokerRule: 'W talii są dwa jokery. Są warte 0, wykłada się je pojedynczo albo oba razem i nigdy nie zastępują innej karty.',
+    tableRules: 'Przy tym stole',
+    defaultRules: 'To zasady podstawowe. Gospodarz stołu może zmienić próg ogłaszania, sekwensy, odbicie i jokery.',
+    newHere: 'Pierwsza gra?',
+    gotIt: 'Rozumiem',
+    recapRound: 'Runda',
+    recapTotal: 'Razem',
+    recapLeft: (n) => `jeszcze ${n}`,
+    backToTable: '← Wróć do stołu',
+    backToLobby: '← Wróć do poczekalni',
+    inviteUnknown: (code) => `Stół ${code} już nie istnieje`,
+    inviteUnknownDetail: 'Gra się skończyła albo w kodzie jest błąd. Poproś o nowy albo zagraj od razu.',
+    inviteFull: (code) => `Stół ${code} jest pełny`,
+    inviteFullDetail: 'Miejsce może się jeszcze zwolnić. Spróbuj za chwilę albo zagraj przy innym stole.',
+    inviteStarted: (code) => `Przy stole ${code} gra już się zaczęła`,
+    inviteStartedDetail: 'W trakcie gry nie można się dosiąść. Poproś o kod następnej albo zagraj przy innym stole.',
+    retry: 'Spróbuj ponownie',
   },
 };
 
