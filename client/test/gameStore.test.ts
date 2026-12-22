@@ -149,8 +149,10 @@ describe('un coup', () => {
     // La carte ne revient pas en main le temps d'un aller-retour.
     expect(handOf()).toBe(1);
 
-    serverSends('game:view', view('AAAA', [{ suit: 'S', rank: 1 }, { suit: 'D', rank: 2 }, { suit: 'D', rank: 3 }]));
-    expect(handOf()).toBe(3);
+    // Tout ce que le serveur dit, et rien du coup en vol par-dessus.
+    const truth = view('AAAA', [{ suit: 'S', rank: 1 }, { suit: 'D', rank: 2 }, { suit: 'D', rank: 3 }]);
+    serverSends('game:view', truth);
+    expect(game().view()).toEqual(truth);
   });
 
   it('refusé, revient en main et le dit', async () => {
