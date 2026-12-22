@@ -23,9 +23,9 @@ import type { Db } from './db';
 /** Lignes retirées d'une traite, par table, avant de rendre la main. */
 export const PAGE = 200;
 export const ASIDE_RETENTION_MS = 30 * 24 * 60 * 60_000;
-export const REPORT_RETENTION_MS = 90 * 24 * 60 * 60_000;
 /** Le temps que l'appareil d'origine rouvre le jeu et apprenne que son code a servi. */
 export const CODE_NOTICE_MS = 30 * 24 * 60 * 60_000;
+export const REPORT_RETENTION_MS = 90 * 24 * 60 * 60_000;
 /** Le démarrage a mieux à faire. */
 const FIRST_RUN_MS = 60_000;
 const EVERY_MS = 60 * 60_000;
