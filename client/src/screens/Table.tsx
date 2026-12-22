@@ -15,20 +15,31 @@ import { PlayerSeats, orderedOpponents } from '../components/PlayerSeats';
 import { RoundRecap } from '../components/RoundRecap';
 import { TableCentre } from '../components/TableCentre';
 import { TableMenu } from '../components/TableMenu';
+import { WaitDeadline } from '../components/WaitDeadline';
 import { ZapCallout } from '../components/ZapCallout';
-import { STATUS_H, useFeltLayout, type FeltLayout } from '../components/tableLayout';
+import {
+  FELT_MAX_W,
+  STATUS_H,
+  tableFrame,
+  useElementSize,
+  useFeltLayout,
+  type FeltLayout,
+  type TableFrame,
+} from '../components/tableLayout';
 import { vibrate } from '../haptics';
+import { useStagedView } from '../hooks/useStagedView';
+import { useTableSounds } from '../hooks/useTableSounds';
 import { useWakeLock } from '../hooks/useWakeLock';
-import { useGame, useGameChannel, useView } from '../store/game';
+import { useGame, useGameChannel } from '../store/game';
 import { useSession } from '../store/session';
 
 /**
  * La table.
  *
  * L'écran est en deux parties fixes : le tapis en haut, la main en bas. La main
- * ne bouge jamais et n'est jamais masquée — pas même pendant la donne ou le
- * décompte — parce qu'un joueur qui doit se souvenir de ses cartes pour lire un
- * panneau joue mal.
+ * ne bouge jamais et n'est pas masquée tant que la manche dure — pas même
+ * pendant la donne — parce qu'un joueur qui doit se souvenir de ses cartes pour
+ * lire un panneau joue mal. Au décompte, elle est dans la feuille, avec les autres.
  */
 export function Table() {
   const t = useT();
@@ -44,7 +55,11 @@ export function Table() {
     const join = useGame((s) => s.join);
   const denied = useGame((s) => s.denied);
   const lastEvent = useGame((s) => s.lastEvent);
-  const view = useView();
+  // Pendant une annonce, `view` retarde sur le serveur : voir `useStagedView`.
+  const { view, caller } = useStagedView(
+    useGame((s) => s.serverView),
+    useGame((s) => s.pending),
+  );
   const user = useSession((s) => s.user);
   const connected = useSession((s) => s.connected);
   const [selected, setSelected] = useState<string[]>([]);
@@ -73,44 +88,7 @@ export function Table() {
   // c'est ne pas toucher son téléphone.
   useWakeLock(view !== null && view.phase !== 'game-over');
 
-  // La bande-son de la table : chaque événement s'entend, l'haptique suit.
-  useEffect(() => {
-    if (!lastEvent || !view) return;
-    switch (lastEvent.type) {
-      case 'dealt':
-        play('deal');
-        break;
-      case 'discarded':
-        if (lastEvent.playerId !== view.you) play('discard');
-        break;
-      case 'drew-stock':
-      case 'drew-discard':
-        if (lastEvent.playerId !== view.you) play('draw');
-        break;
-      case 'zap-called': {
-        // La voix d'abord — c'est l'annonce qu'on entend à une vraie table —
-        // puis le verdict, le temps qu'elle finisse de le dire.
-        play('zapCall');
-        const success = lastEvent.success;
-        const timer = setTimeout(() => {
-          play(success ? 'zapWin' : 'zapFail');
-          vibrate(success ? 'success' : 'failure');
-        }, 950);
-        return () => clearTimeout(timer);
-      }
-      case 'player-eliminated':
-        play('eliminated');
-        if (lastEvent.playerId === view.you) vibrate('failure');
-        break;
-      case 'player-joined':
-        play('join');
-        break;
-      default:
-        break;
-    }
-    // Réagir à l'événement seul : la vue change à chaque diffusion d'état.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [lastEvent]);
+  useTableSounds(lastEvent, view?.you ?? null);
 
   // On ne demande à s'asseoir qu'une fois la connexion établie : au chargement
   // direct de l'écran, la session est encore en train de se rétablir, et une
@@ -199,7 +177,9 @@ export function Table() {
     if (view?.phase === 'game-over') navigate(`/fin/${view.code}`, { replace: true });
   }, [view?.phase, view?.code, navigate]);
 
-  const [feltRef, layout] = useFeltLayout(Math.max(0, (view?.players.length ?? 1) - 1));
+  const [screenRef, screen] = useElementSize({ width: 360, height: 640 });
+  const frame = tableFrame(screen.width, screen.height);
+  const [feltRef, layout] = useFeltLayout(Math.max(0, (view?.players.length ?? 1) - 1), frame.centreMax);
 
   if (!view || !user) {
     return <Centered error={error}>{error ?? t.table.connecting}</Centered>;
@@ -208,7 +188,7 @@ export function Table() {
   const round = view.round;
   const pendingSeat = view.phase === 'dealing' ? round?.dealerSeat : round?.currentSeat;
   const pending = view.players.find((p) => p.seat === pendingSeat) ?? null;
-  const myTurn = pending?.id === view.you;
+  const myTurn = pending?.id === view.you && caller === null;
   const canDiscard = view.phase === 'playing' && myTurn && round?.turnStep === 'discard';
 
   const hand = round?.myHand ?? [];
@@ -257,76 +237,272 @@ export function Table() {
   };
 
   return (
-    <div className="flex h-full flex-col">
-      {/* Le tapis */}
-      <div
-        ref={feltRef}
-        // Le feutre a sa propre matière, distincte du fond de l'application :
-        // sans elle, la table n'était qu'une zone du dégradé général.
-        className="relative min-h-0 flex-1 bg-[radial-gradient(ellipse_75%_60%_at_50%_42%,var(--color-storm-800),transparent_72%)] shadow-[inset_0_0_70px_rgba(0,0,0,0.3)]"
-      >
-        {/*
-          Le menu : la porte de sortie, et tout ce qui n'est pas un coup de jeu.
+    <div
+      ref={screenRef}
+      // Couché, l'encoche passe sur les côtés et la barre d'accueil sous le
+      // tapis : le panneau de la main ne les absorbe plus à lui seul.
+      className={`flex h-full ${
+        frame.side
+          ? 'flex-row pr-[env(safe-area-inset-right)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)]'
+          : 'flex-col'
+      }`}
+    >
+      {/*
+        Le feutre remplit l'écran, la table tient dedans.
 
-          Décalé sous l'encoche. `viewport-fit=cover` fait monter la page
-          jusqu'au bord physique de l'écran ; le bas était protégé, le haut ne
-          l'était pas, et sur un iPhone à encoche ce bouton — la seule sortie de
-          la table — passait dessous. La marge basse existante lui répond.
-        */}
-        <div
-          className="absolute left-1 z-20"
-          style={{ top: 'max(0.25rem, env(safe-area-inset-top))' }}
-        >
-          <button
-            type="button"
-            onClick={() => setShowMenu(true)}
-            aria-label={t.table.menu}
-            className="flex h-11 w-11 items-center justify-center rounded-xl bg-storm-950/60 text-paper-300"
-          >
-            <IconBack />
-          </button>
-        </div>
+        Il a sa propre matière, distincte du fond de l'application : sans elle, la
+        table n'était qu'une zone du dégradé général. Et sur un ordinateur, c'est
+        lui qui s'étend jusqu'aux bords, pas les joueurs : au-delà de 960 px, la
+        table garde sa taille et reste au milieu.
+      */}
+      <div className="relative min-h-0 min-w-0 flex-1 bg-[radial-gradient(ellipse_75%_60%_at_50%_42%,var(--color-storm-800),transparent_72%)] shadow-[inset_0_0_70px_rgba(0,0,0,0.3)]">
+        <div ref={feltRef} className="relative mx-auto h-full" style={{ maxWidth: FELT_MAX_W }}>
+          {/*
+            Le menu : la porte de sortie, et tout ce qui n'est pas un coup de jeu.
 
-        {/*
-          Mon score, et ce qui me sépare de la sortie.
-
-          Il n'apparaissait nulle part pendant le jeu : on ne le voyait qu'à la
-          donne, et seulement quand c'était à soi de donner. Or c'est le chiffre
-          qui commande la décision centrale du jeu — annoncer à 5, c'est risquer
-          +30. À 60 points le pari est ordinaire ; à 85, il est mortel, et il
-          faut le savoir **au moment de le prendre**, pas au décompte.
-
-          En face du menu, dans l'autre coin : deux repères fixes qui encadrent
-          le tapis, et rien au milieu où se jouent les cartes.
-        */}
-        {me && !me.eliminated && view.phase !== 'lobby' && (
+            Décalé sous l'encoche. `viewport-fit=cover` fait monter la page
+            jusqu'au bord physique de l'écran ; le bas était protégé, le haut ne
+            l'était pas, et sur un iPhone à encoche ce bouton — la seule sortie de
+            la table — passait dessous. La marge basse existante lui répond.
+          */}
           <div
-            className="absolute right-1 z-20 flex flex-col items-end"
+            className="absolute left-1 z-20"
             style={{ top: 'max(0.25rem, env(safe-area-inset-top))' }}
           >
-            {/*
-              Lisible, mais pas annoncé.
-
-              Un `role="status"` en aurait fait une région vivante, relue à
-              chaque rendu — soit plusieurs fois par tour pour un chiffre qui ne
-              bouge qu'une fois par manche. C'est du bruit pour un lecteur
-              d'écran, et cela entrait en concurrence avec le bandeau de tour,
-              qui est la seule chose qui doive vraiment s'annoncer ici. Le
-              libellé porte donc la phrase complète, et on la lit quand on va
-              la chercher.
-            */}
-            <span
-              aria-label={t.table.myScoreSpoken(me.totalScore, ELIMINATION_SCORE - me.totalScore)}
-              className={`flex h-11 items-center rounded-xl px-3 font-display text-sm font-bold tabular-nums ${
-                ELIMINATION_SCORE - me.totalScore <= 15
-                  ? 'zz-alert bg-danger-solid text-white'
-                  : ELIMINATION_SCORE - me.totalScore <= 30
-                    ? 'bg-storm-950/60 text-flash-300'
-                    : 'bg-storm-950/60 text-paper-300'
-              }`}
+            <button
+              type="button"
+              onClick={() => setShowMenu(true)}
+              aria-label={t.table.menu}
+              className="flex h-11 w-11 items-center justify-center rounded-xl bg-storm-950/60 text-paper-300"
             >
-              {t.table.myScore(me.totalScore, ELIMINATION_SCORE)}
-            </span>
+              <IconBack />
+            </button>
+          </div>
+
+          {/*
+            Mon score, et ce qui me sépare de la sortie.
+
+            Il n'apparaissait nulle part pendant le jeu : on ne le voyait qu'à la
+            donne, et seulement quand c'était à soi de donner. Or c'est le chiffre
+            qui commande la décision centrale du jeu — annoncer à 5, c'est risquer
+            +30. À 60 points le pari est ordinaire ; à 85, il est mortel, et il
+            faut le savoir **au moment de le prendre**, pas au décompte.
+
+            En face du menu, dans l'autre coin : deux repères fixes qui encadrent
+            le tapis, et rien au milieu où se jouent les cartes.
+          */}
+          {me && !me.eliminated && view.phase !== 'lobby' && (
+            <div
+              className="absolute right-1 z-20 flex flex-col items-end"
+              style={{ top: 'max(0.25rem, env(safe-area-inset-top))' }}
+            >
+              {/*
+                Lisible, mais pas annoncé.
+
+                Un `role="status"` en aurait fait une région vivante, relue à
+                chaque rendu — soit plusieurs fois par tour pour un chiffre qui ne
+                bouge qu'une fois par manche. C'est du bruit pour un lecteur
+                d'écran, et cela entrait en concurrence avec le bandeau de tour,
+                qui est la seule chose qui doive vraiment s'annoncer ici. Le
+                libellé porte donc la phrase complète, et on la lit quand on va
+                la chercher.
+              */}
+              <span
+                aria-label={t.table.myScoreSpoken(me.totalScore, ELIMINATION_SCORE - me.totalScore)}
+                className={`flex h-11 items-center rounded-xl px-3 font-display text-sm font-bold tabular-nums ${
+                  ELIMINATION_SCORE - me.totalScore <= 15
+                    ? 'zz-alert bg-danger-solid text-white'
+                    : ELIMINATION_SCORE - me.totalScore <= 30
+                      ? 'bg-storm-950/60 text-flash-300'
+                      : 'bg-storm-950/60 text-paper-300'
+                }`}
+              >
+                {t.table.myScore(me.totalScore, ELIMINATION_SCORE)}
+              </span>
+            </div>
+          )}
+
+          {showTutorial && view.phase !== 'game-over' && (
+            <FirstTimeTutorial variants={view.variants} onClose={() => setShowTutorial(false)} />
+          )}
+
+          {showMenu && (
+            <TableMenu
+              view={view}
+              onClose={() => setShowMenu(false)}
+              onPause={async (away) => {
+                setShowMenu(false);
+                await send('game:away', { away });
+              }}
+              onMenu={async () => {
+                setShowMenu(false);
+                // On garde sa place, on la met en pause : la table continue de
+                // tourner à son rythme au lieu d'attendre trente secondes par tour.
+                if (view.phase !== 'game-over') await send('game:away', { away: true });
+                setError(null);
+                navigate('/');
+              }}
+              onQuit={async () => {
+                setShowMenu(false);
+                // Un départ définitif ne se suppose pas : sans l'accord du
+                // serveur, on reste à table et le bandeau dit pourquoi.
+                if (!(await send('room:forfeit'))) return;
+                setError(null);
+                navigate('/');
+              }}
+            />
+          )}
+
+          {round && view.phase !== 'dealing' && <PlayerSeats view={view} layout={layout} bubbles={bubbles} />}
+          {round && view.phase === 'playing' && (
+            <TableCentre
+              layout={layout}
+              stockCount={round.stockCount}
+              discardPileCount={round.discardPileCount}
+              lastDiscard={round.lastDiscard}
+              author={authorOf(view, round.lastDiscard?.playerId)}
+              origin={originOf(view, layout, round.lastDiscard?.playerId)}
+              drawOptions={round.drawOptions}
+              onDrawStock={() => void draw({ source: 'stock' })}
+              onDrawDiscard={(id) => void draw({ source: 'discard', cardId: id })}
+              busy={busy}
+            />
+          )}
+
+          {view.phase === 'dealing' && (
+            <div
+              className="zz-scroll absolute inset-0 overflow-y-auto"
+              // Écran couché, il n'y a pas de marge en bas : on s'arrête à la ligne d'état.
+              style={frame.side ? { bottom: STATUS_H } : undefined}
+            >
+              {round?.dealChoices ? (
+                <DealPicker
+                  view={view}
+                  onDeal={(handSize) => void send('game:deal', { handSize })}
+                  busy={busy}
+                  compact={frame.side}
+                />
+              ) : (
+                <DealWaiting dealerPseudo={pending?.pseudo ?? '…'} />
+              )}
+            </div>
+          )}
+
+          {showLog && round && <PassedCards view={view} onClose={() => setShowLog(false)} />}
+
+          {/*
+            La ligne d'annonce, juste au-dessus de la ligne d'état — sauf pendant
+            le décompte, où elle passait par-dessus la feuille des scores et
+            barrait le nom d'un joueur au moment précis où on lisait sa main. Et
+            sauf pendant le suspense : elle dirait le verdict avant le verdict.
+          */}
+          {view.phase !== 'round-scoring' && caller === null && (
+            <div className="absolute inset-x-0" style={{ bottom: STATUS_H }}>
+              <EventTicker view={view} lastEvent={lastEvent} />
+            </div>
+          )}
+
+          {/*
+            Ligne d'état : réservée, rien ne descend dessus.
+
+            Elle est transparente et large comme le tapis : elle laisse donc passer
+            le doigt, et seuls ses boutons le retiennent. Sur un écran bas, c'est
+            elle qui interceptait la pioche. Au décompte, elle n'a rien à dire.
+          */}
+          <div
+            className={`pointer-events-none absolute inset-x-0 bottom-0 items-center gap-1 px-2 [&>button]:pointer-events-auto ${
+              view.phase === 'round-scoring' ? 'hidden' : 'flex'
+            }`}
+            style={{ height: STATUS_H }}
+          >
+            {round && view.phase === 'playing' && (
+              <button
+                type="button"
+                onClick={() => setShowLog(true)}
+                aria-label={t.table.seenCards}
+                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-storm-800/80 text-paper-300"
+              >
+                <IconHistory />
+              </button>
+            )}
+
+            {/*
+              La ligne d'état a quitté cette barre pour le bandeau au-dessus de la
+              main : à mi-hauteur de l'écran, en petit, entre deux icônes, « au
+              tour de… » se lisait rarement. Ne reste ici que le décompte, qui est
+              une jauge et non un texte.
+            */}
+            <div className="flex min-w-0 flex-1 flex-col items-center justify-center">
+              {view.turnDeadline != null && view.phase !== 'round-scoring' && (
+                <TurnCountdown deadline={view.turnDeadline} mine={myTurn} />
+              )}
+              {view.expelsAt != null && pending && (
+                <WaitDeadline at={view.expelsAt} pseudo={myTurn ? null : pending.pseudo} />
+              )}
+            </div>
+
+            {round && view.phase !== 'round-scoring' && (
+              <button
+                type="button"
+                onClick={() => setShowEmotes((s) => !s)}
+                aria-label={t.table.react}
+                aria-expanded={showEmotes}
+                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-storm-800/80 text-paper-300"
+              >
+                <IconSmile />
+              </button>
+            )}
+          </div>
+
+          {/* La rangée d'émotes, au-dessus de la ligne d'état */}
+          {showEmotes && (
+            <div
+              className="zz-fade-up absolute inset-x-2 z-20 mx-auto flex max-w-lg flex-wrap justify-center gap-1 rounded-2xl bg-storm-950/95 p-2"
+              style={{ bottom: STATUS_H + 4 }}
+              role="menu"
+              aria-label={t.table.reactions}
+            >
+              {EMOTES.map((id) => (
+                <button
+                  key={id}
+                  type="button"
+                  role="menuitem"
+                  onClick={() => void emote(id)}
+                  aria-label={t.table.reactionNamed(EMOTE_GLYPHS[id])}
+                  className="flex h-11 w-11 items-center justify-center rounded-xl text-2xl transition-transform active:scale-90"
+                >
+                  {EMOTE_GLYPHS[id]}
+                </button>
+              ))}
+              {/* Le silence se décide d'un geste, sans quitter la table. */}
+              <button
+                type="button"
+                onClick={() => {
+                  const next = !muted;
+                  setMuted(next);
+                  setMutedState(next);
+                }}
+                aria-label={muted ? t.table.unmute : t.table.mute}
+                aria-pressed={muted}
+                className="flex h-11 w-11 items-center justify-center rounded-xl bg-storm-800 text-paper-300"
+              >
+                {muted ? <IconMuted /> : <IconSound />}
+              </button>
+            </div>
+          )}
+        </div>
+
+        {view.phase === 'round-scoring' && round && (
+          <div className="zz-scroll absolute inset-0 overflow-y-auto bg-storm-900">
+            {/* Sur un ordinateur, un nom et ses points se lisaient à 1 200 px l'un de l'autre. */}
+            <div className="mx-auto min-h-full max-w-md">
+              <RoundRecap
+                view={view}
+                onNext={() => void send('game:nextRound')}
+                canAdvance={view.pace === 'async' || view.hostId === view.you}
+                busy={busy}
+              />
+            </div>
           </div>
         )}
 
@@ -339,168 +515,6 @@ export function Table() {
           menu, qui eux couvrent tout parce qu'ils attendent un geste.
         */}
         <ZapCallout event={lastEvent} nameOf={pseudoOf} />
-
-        {showTutorial && view.phase !== 'game-over' && (
-          <FirstTimeTutorial variants={view.variants} onClose={() => setShowTutorial(false)} />
-        )}
-
-        {showMenu && (
-          <TableMenu
-            view={view}
-            onClose={() => setShowMenu(false)}
-            onPause={async (away) => {
-              setShowMenu(false);
-              await send('game:away', { away });
-            }}
-            onMenu={async () => {
-              setShowMenu(false);
-              // On garde sa place, on la met en pause : la table continue de
-              // tourner à son rythme au lieu d'attendre trente secondes par tour.
-              if (view.phase !== 'game-over') await send('game:away', { away: true });
-              setError(null);
-              navigate('/');
-            }}
-            onQuit={async () => {
-              setShowMenu(false);
-              // Un départ définitif ne se suppose pas : sans l'accord du
-              // serveur, on reste à table et le bandeau dit pourquoi.
-              if (!(await send('room:forfeit'))) return;
-              setError(null);
-              navigate('/');
-            }}
-          />
-        )}
-
-        {round && view.phase !== 'dealing' && <PlayerSeats view={view} layout={layout} bubbles={bubbles} />}
-        {round && view.phase === 'playing' && (
-          <TableCentre
-            layout={layout}
-            stockCount={round.stockCount}
-            discardPileCount={round.discardPileCount}
-            lastDiscard={round.lastDiscard}
-            author={authorOf(view, round.lastDiscard?.playerId)}
-            origin={originOf(view, layout, round.lastDiscard?.playerId)}
-            drawOptions={round.drawOptions}
-            onDrawStock={() => void draw({ source: 'stock' })}
-            onDrawDiscard={(id) => void draw({ source: 'discard', cardId: id })}
-            busy={busy}
-          />
-        )}
-
-        {view.phase === 'dealing' && (
-          <div className="zz-scroll absolute inset-0 overflow-y-auto">
-            {round?.dealChoices ? (
-              <DealPicker view={view} onDeal={(handSize) => void send('game:deal', { handSize })} busy={busy} />
-            ) : (
-              <DealWaiting dealerPseudo={pending?.pseudo ?? '…'} />
-            )}
-          </div>
-        )}
-
-        {view.phase === 'round-scoring' && round && (
-          <div className="zz-scroll absolute inset-0 overflow-y-auto bg-storm-900">
-            <RoundRecap
-              view={view}
-              onNext={() => void send('game:nextRound')}
-              canAdvance={view.pace === 'async' || view.hostId === view.you}
-              busy={busy}
-            />
-          </div>
-        )}
-
-        {showLog && round && <PassedCards view={view} onClose={() => setShowLog(false)} />}
-
-        {/*
-          La ligne d'annonce, juste au-dessus de la ligne d'état — sauf pendant
-          le décompte, où elle passait par-dessus la feuille des scores et
-          barrait le nom d'un joueur au moment précis où on lisait sa main.
-        */}
-        {view.phase !== 'round-scoring' && (
-          <div className="absolute inset-x-0" style={{ bottom: STATUS_H }}>
-            <EventTicker view={view} lastEvent={lastEvent} />
-          </div>
-        )}
-
-        {/*
-          Ligne d'état : réservée, rien ne descend dessus. Absente du décompte :
-          vide, elle recouvrait « Manche suivante » et avalait les touches.
-        */}
-        <div
-          className={`absolute inset-x-0 bottom-0 items-center gap-1 px-2 ${view.phase === 'round-scoring' ? 'hidden' : 'flex'}`}
-          style={{ height: STATUS_H }}
-        >
-          {round && view.phase === 'playing' && (
-            <button
-              type="button"
-              onClick={() => setShowLog(true)}
-              aria-label={t.table.seenCards}
-              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-storm-800/80 text-paper-300"
-            >
-              <IconHistory />
-            </button>
-          )}
-
-          {/*
-            La ligne d'état a quitté cette barre pour le bandeau au-dessus de la
-            main : à mi-hauteur de l'écran, en petit, entre deux icônes, « au
-            tour de… » se lisait rarement. Ne reste ici que le décompte, qui est
-            une jauge et non un texte.
-          */}
-          <div className="flex min-w-0 flex-1 flex-col items-center justify-center">
-            {view.turnDeadline != null && view.phase !== 'round-scoring' && (
-              <TurnCountdown deadline={view.turnDeadline} mine={myTurn} />
-            )}
-          </div>
-
-          {round && view.phase !== 'round-scoring' && (
-            <button
-              type="button"
-              onClick={() => setShowEmotes((s) => !s)}
-              aria-label={t.table.react}
-              aria-expanded={showEmotes}
-              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-storm-800/80 text-paper-300"
-            >
-              <IconSmile />
-            </button>
-          )}
-        </div>
-
-        {/* La rangée d'émotes, au-dessus de la ligne d'état */}
-        {showEmotes && (
-          <div
-            className="zz-fade-up absolute inset-x-2 z-20 flex justify-center gap-1 rounded-2xl bg-storm-950/95 p-2"
-            style={{ bottom: STATUS_H + 4 }}
-            role="menu"
-            aria-label={t.table.reactions}
-          >
-            {EMOTES.map((id) => (
-              <button
-                key={id}
-                type="button"
-                role="menuitem"
-                onClick={() => void emote(id)}
-                aria-label={t.table.reactionNamed(EMOTE_GLYPHS[id])}
-                className="flex h-11 w-11 items-center justify-center rounded-xl text-2xl transition-transform active:scale-90"
-              >
-                {EMOTE_GLYPHS[id]}
-              </button>
-            ))}
-            {/* Le silence se décide d'un geste, sans quitter la table. */}
-            <button
-              type="button"
-              onClick={() => {
-                const next = !muted;
-                setMuted(next);
-                setMutedState(next);
-              }}
-              aria-label={muted ? t.table.unmute : t.table.mute}
-              aria-pressed={muted}
-              className="flex h-11 w-11 items-center justify-center rounded-xl bg-storm-800 text-paper-300"
-            >
-              {muted ? <IconMuted /> : <IconSound />}
-            </button>
-          </div>
-        )}
       </div>
 
       {/*
@@ -511,57 +525,61 @@ export function Table() {
         l'arrête.
       */}
       {(view.phase !== 'round-scoring' || iAmAway) && (
-      <div
-        className={`shrink-0 rounded-t-2xl bg-storm-800/80 pb-[max(0.75rem,env(safe-area-inset-bottom))] ${
-          myTurn && !iAmAway ? 'zz-hand-live' : ''
-        }`}
-        style={myTurn && !iAmAway ? undefined : { boxShadow: 'var(--shadow-panel)' }}
-      >
-        {/*
-          Ma propre pause passe avant tout le reste : tant qu'elle dure, savoir
-          de qui c'est le tour n'a aucun intérêt — mes tours ne m'attendent pas.
-        */}
-        {iAmAway ? (
-          <button
-            type="button"
-            onClick={() => void send('game:away', { away: false })}
-            // Plein largeur et ambre vif : le bandeau est déjà maximalement
-            // visible, une pulsation par-dessus n'ajoutait qu'un signal de plus
-            // à un écran qui en comptait déjà cinq.
-            className="flex min-h-9 w-full items-center justify-center gap-2 rounded-t-2xl bg-flash-400 px-3 py-1.5 text-sm font-bold text-storm-950"
-          >
-            {t.table.pausedBanner} · <span className="underline">{t.table.resume}</span>
-          </button>
-        ) : (
-          /*
-            Le bandeau se tait quand l'écran le dit déjà.
+        <div
+          data-side={frame.side}
+          className={`zz-hand shrink-0 bg-storm-800/80 ${
+            frame.side
+              ? 'flex flex-col overflow-y-auto rounded-l-2xl pb-3'
+              : 'rounded-t-2xl pb-[max(0.75rem,env(safe-area-inset-bottom))]'
+          } ${myTurn && !iAmAway ? 'zz-hand-live' : ''}`}
+          style={frame.side ? { width: frame.panelW } : undefined}
+        >
+          {/*
+            Ma propre pause passe avant tout le reste : tant qu'elle dure, savoir
+            de qui c'est le tour n'a aucun intérêt — mes tours ne m'attendent pas.
+          */}
+          {iAmAway ? (
+            <button
+              type="button"
+              onClick={() => void send('game:away', { away: false })}
+              // Plein largeur et ambre vif : le bandeau est déjà maximalement
+              // visible, une pulsation par-dessus n'ajoutait qu'un signal de plus
+              // à un écran qui en comptait déjà cinq.
+              className="flex min-h-9 w-full items-center justify-center gap-2 rounded-t-2xl bg-flash-400 px-3 py-1.5 text-sm font-bold text-storm-950"
+            >
+              {t.table.pausedBanner} · <span className="underline">{t.table.resume}</span>
+            </button>
+          ) : (
+            /*
+              Le bandeau se tait quand l'écran le dit déjà.
 
-            Pendant ma propre donne, « À vous de donner » s'écrivait deux fois :
-            en titre du choix, au milieu du tapis, et de nouveau ici trois cents
-            pixels plus bas. Le bandeau existe pour nommer ce qu'on ne voit pas —
-            le tour d'un autre, l'étape en cours. Face à un écran qui ne parle
-            que de ça, il ne fait que répéter, et une interface qui se répète
-            apprend au joueur à ne plus la lire.
-          */
-          !(view.phase === 'dealing' && myTurn) && (
-            <TurnBanner view={view} myTurn={myTurn} pending={pending} />
-          )
-        )}
-        {view.phase !== 'round-scoring' && (
-          <HandArea
-            view={view}
-            selected={selected}
-            onToggle={toggle}
-            interactive={canDiscard && !busy}
-            onDiscard={discard}
-            onZap={zap}
-            zapArmed={zapArmed}
-            busy={busy}
-            total={total}
-            dealing={dealing}
-          />
-        )}
-      </div>
+              Pendant ma propre donne, « À vous de donner » s'écrivait deux fois :
+              en titre du choix, au milieu du tapis, et de nouveau ici trois cents
+              pixels plus bas. Le bandeau existe pour nommer ce qu'on ne voit pas —
+              le tour d'un autre, l'étape en cours. Face à un écran qui ne parle
+              que de ça, il ne fait que répéter, et une interface qui se répète
+              apprend au joueur à ne plus la lire.
+            */
+            !(view.phase === 'dealing' && myTurn) && (
+              <TurnBanner view={view} myTurn={myTurn} pending={pending} caller={caller} />
+            )
+          )}
+          {view.phase !== 'round-scoring' && (
+            <HandArea
+              view={view}
+              selected={selected}
+              onToggle={toggle}
+              interactive={canDiscard && !busy}
+              onDiscard={discard}
+              onZap={zap}
+              zapArmed={zapArmed}
+              busy={busy}
+              total={total}
+              dealing={dealing}
+              frame={frame}
+            />
+          )}
+        </div>
       )}
 
       {/*
@@ -578,34 +596,13 @@ export function Table() {
           type="button"
           onClick={() => setError(null)}
           role="alert"
-          className="zz-fade-up zz-shake fixed inset-x-4 bottom-24 z-50 rounded-xl bg-danger-solid px-4 py-3 text-sm font-medium text-white shadow-lg"
+          className="zz-fade-up zz-shake fixed inset-x-4 bottom-24 z-50 mx-auto max-w-md rounded-xl bg-danger-solid px-4 py-3 text-sm font-medium text-white shadow-lg"
         >
           {error}
         </button>
       )}
     </div>
   );
-}
-
-/**
- * Largeur utile pour l'éventail, suivie en continu.
- *
- * La mesurer une fois au montage laissait la main figée sur l'ancienne largeur
- * après une rotation de l'écran — sept cartes calibrées pour le portrait,
- * affichées en paysage.
- */
-function useViewportWidth(): number {
-  const [width, setWidth] = useState(() => (typeof window === 'undefined' ? 360 : window.innerWidth));
-  useEffect(() => {
-    const measure = () => setWidth(window.innerWidth);
-    window.addEventListener('resize', measure);
-    window.addEventListener('orientationchange', measure);
-    return () => {
-      window.removeEventListener('resize', measure);
-      window.removeEventListener('orientationchange', measure);
-    };
-  }, []);
-  return width;
 }
 
 function HandArea({
@@ -619,6 +616,7 @@ function HandArea({
   busy,
   total,
   dealing,
+  frame,
 }: {
   view: GameView;
   selected: string[];
@@ -630,26 +628,28 @@ function HandArea({
   busy: boolean;
   total: number;
   dealing: boolean;
+  frame: TableFrame;
 }) {
   const t = useT();
-  const width = useViewportWidth();
   const round = view.round;
   const hand = round?.myHand ?? [];
   const canZap = round?.canZap ?? false;
 
   return (
-    <div className="flex flex-col gap-2">
+    <div className={`mx-auto flex w-full flex-col gap-2 ${frame.side ? 'my-auto' : ''}`} style={{ maxWidth: frame.handW }}>
       <HandFan
         hand={hand}
         selected={selected}
         onToggle={onToggle}
         interactive={interactive}
         variants={view.variants}
-        width={width}
+        width={frame.handW}
+        cardMax={frame.cardMax}
+        compact={frame.side}
         dealing={dealing}
       />
 
-      <div className="flex gap-3 px-3">
+      <div className="mx-auto flex w-full max-w-[480px] gap-3 px-3">
         {/*
           L'annonce est à part, en ambre, et en deux temps : un raté coûte 30
           points, un pari pareil ne se déclenche pas d'un pouce qui glisse. Le
@@ -703,7 +703,7 @@ function authorOf(view: GameView, playerId: string | undefined) {
   if (!playerId) return null;
   const player = view.players.find((p) => p.id === playerId);
   if (!player) return null;
-  return { avatar: player.avatar, pseudo: player.pseudo, isMe: player.id === view.you };
+  return { avatar: player.avatar, photo: player.photo, pseudo: player.pseudo, isMe: player.id === view.you };
 }
 
 /**
@@ -735,13 +735,28 @@ function originOf(view: GameView, layout: FeltLayout, playerId: string | undefin
  * ont quitté ma main mais ne sont pas encore au centre, et sans ce rappel elles
  * n'existaient nulle part.
  */
-function TurnBanner({ view, myTurn, pending }: { view: GameView; myTurn: boolean; pending: Player | null }) {
+function TurnBanner({
+  view,
+  myTurn,
+  pending,
+  caller,
+}: {
+  view: GameView;
+  myTurn: boolean;
+  pending: Player | null;
+  /** Quelqu'un vient d'annoncer : plus personne ne joue, on attend le verdict. */
+  caller: string | null;
+}) {
   const t = useT();
   const round = view.round;
+  const announcer = view.players.find((p) => p.id === caller) ?? null;
+  if (announcer) pending = announcer;
   const myPose = round?.pendingDiscard?.playerId === view.you ? round.pendingDiscard : null;
 
   let text: string;
-  if (view.phase === 'dealing') {
+  if (announcer) {
+    text = `${announcer.pseudo} ${t.recap.announces}`;
+  } else if (view.phase === 'dealing') {
     text = myTurn ? t.table.yourDeal : t.table.theirDeal(pending?.pseudo ?? '…');
   } else if (view.phase === 'round-scoring') {
     text = t.table.roundOver;
@@ -752,7 +767,7 @@ function TurnBanner({ view, myTurn, pending }: { view: GameView; myTurn: boolean
   }
 
   const hint =
-    !myTurn && view.phase === 'playing'
+    !myTurn && !announcer && view.phase === 'playing'
       ? round?.turnStep === 'discard'
         ? t.table.heDiscards
         : t.table.heDraws
@@ -781,8 +796,9 @@ function TurnBanner({ view, myTurn, pending }: { view: GameView; myTurn: boolean
       <span className="truncate">{text}</span>
       {hint && <span className="shrink-0 text-xs font-medium text-paper-300">· {hint}</span>}
       {myPose && (
-        <span className="flex shrink-0 items-center gap-1.5">
-          <span className="text-xs font-medium">{t.table.youPlayedShort}</span>
+        // Quand la place manque, c'est le rappel qui cède : la consigne d'abord.
+        <span className="flex min-w-0 shrink-[99] items-center gap-1.5">
+          <span className="truncate text-xs font-medium">{t.table.youPlayedShort}</span>
           <MiniCards cards={myPose.combo.cards} size={11} />
         </span>
       )}

@@ -274,6 +274,7 @@ export function Lobby() {
             <section className="flex flex-col gap-2">
               <h2 className="text-xs font-medium tracking-wide text-paper-300 uppercase">{t.lobby.settings}</h2>
               <p className="rounded-xl bg-storm-800 px-4 py-2.5 text-sm text-paper-100">{rulesLine}</p>
+              {view.pace === 'async' && <p className="px-1 text-xs text-paper-300">{t.lobby.asyncRule}</p>}
             </section>
           )}
 
@@ -312,6 +313,7 @@ export function Lobby() {
                   />
                   <Choice
                     label={t.lobby.pace}
+                    note={view.pace === 'async' ? t.lobby.asyncRule : undefined}
                     value={view.pace}
                     options={[
                       ['live', t.lobby.live],

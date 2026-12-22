@@ -4,7 +4,7 @@ import { isBotId, mulberry32, type ActiveGame, type OpenTable } from '@zapzap/sh
 import { openDatabase, type Db } from '../src/db/db';
 import { Room } from '../src/rooms/Room';
 import type { RoomIndex } from '../src/rooms/RoomIndex';
-import { RoomManager } from '../src/rooms/RoomManager';
+import { OPEN_TABLES_SHOWN, RoomManager } from '../src/rooms/RoomManager';
 
 /**
  * L'index des salons ne ment jamais.
@@ -51,15 +51,16 @@ const inside = (manager: RoomManager) => manager as unknown as { rooms: Map<stri
 const allRooms = (manager: RoomManager) => inside(manager).rooms;
 
 function scanRoomOf(manager: RoomManager, userId: string): Room | undefined {
-  for (const room of allRooms(manager).values()) if (room.isMember(userId)) return room;
-  return undefined;
+  const mine = [...allRooms(manager).values()].filter((room) => room.isMember(userId));
+  return mine.find((room) => room.state.phase !== 'game-over') ?? mine[0];
 }
 
 function scanGames(manager: RoomManager, userId: string): string[] {
   const games: Pick<ActiveGame, 'code' | 'myTurn' | 'updatedAt'>[] = [];
   for (const room of allRooms(manager).values()) {
     const { state } = room;
-    if (state.phase === 'game-over' || !room.isMember(userId)) continue;
+    const me = state.players.find((p) => p.id === userId);
+    if (state.phase === 'game-over' || !me || me.forfeited) continue;
     const seat =
       state.phase === 'dealing'
         ? state.round?.dealerSeat
@@ -79,7 +80,7 @@ function scanOpen(manager: RoomManager): string[] {
   for (const room of allRooms(manager).values()) {
     const { state } = room;
     if (state.visibility !== 'public' || state.phase !== 'lobby') continue;
-    if (state.players.length >= state.maxPlayers || room.humanCount() < 1) continue;
+    if (state.players.length >= state.maxPlayers || !state.players.some((p) => p.connected && !isBotId(p.id))) continue;
     tables.push({ code: state.code, playersCount: state.players.length, createdAt: state.createdAt });
   }
   return tables.sort((a, b) => b.playersCount - a.playersCount || a.createdAt - b.createdAt).map((t) => t.code);
@@ -187,8 +188,10 @@ function playOut(seed: number, steps: number): Record<string, number> {
       return allRooms(manager).size < before;
     },
     redemarrer: () => {
-      // Une table sans personne n'a rien à reprendre : elle seule disparaît.
-      const expected = [...allRooms(manager).values()].filter((r) => r.state.players.length > 0).map((r) => r.code);
+      // Un salon sans personne n'a rien à reprendre : lui seul disparaît.
+      const expected = [...allRooms(manager).values()]
+        .filter(({ state }) => state.phase !== 'lobby' || state.players.some((p) => !isBotId(p.id)))
+        .map((r) => r.code);
       manager.stop();
       expect([...allRooms(manager)]).toEqual([]);
       expect(manager.findRoomOf(USERS[0])).toBeUndefined();
@@ -215,7 +218,7 @@ function playOut(seed: number, steps: number): Record<string, number> {
     };
     const truth = {
       players: USERS.map((user) => [scanRoomOf(manager, user)?.code, ...scanGames(manager, user)]),
-      open: scanOpen(manager),
+      open: scanOpen(manager).slice(0, OPEN_TABLES_SHOWN),
       // Et rien ne reste derrière : ni place d'un joueur parti, ni salon fermé.
       size: {
         rooms: allRooms(manager).size,

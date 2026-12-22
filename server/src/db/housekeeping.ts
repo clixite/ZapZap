@@ -1,0 +1,56 @@
+import type { Db } from './db';
+
+/**
+ * Le ménage de ce qui ne sert plus à personne.
+ *
+ * Deux tables ne faisaient que grossir, et toutes deux parlent de quelqu'un :
+ *
+ *  - les liens de connexion, qui portent une adresse e-mail. Passé leur quart
+ *    d'heure ils n'ouvrent plus rien, qu'ils aient servi ou non ;
+ *  - les parties mises de côté faute de savoir les relire, avec les pseudos de
+ *    toute la tablée. On les garde le temps de comprendre pourquoi, pas plus.
+ *
+ * Par petites pages, comme le ménage des comptes invités : la base est
+ * synchrone, et ce fil est celui qui sert les tables.
+ */
+
+/** Lignes retirées d'une traite, par table, avant de rendre la main. */
+export const PAGE = 200;
+export const ASIDE_RETENTION_MS = 30 * 24 * 60 * 60_000;
+/** Le démarrage a mieux à faire. */
+const FIRST_RUN_MS = 60_000;
+const EVERY_MS = 60 * 60_000;
+const PAUSE_MS = 100;
+
+/** Une page de chaque table ; vrai s'il en reste sans doute. */
+export function sweepStale(db: Db, now: number): boolean {
+  const remove = (table: string, column: string, before: number) =>
+    db
+      .prepare(`DELETE FROM ${table} WHERE rowid IN (SELECT rowid FROM ${table} WHERE ${column} < ? LIMIT ${PAGE})`)
+      .run(before).changes;
+
+  const links = remove('magic_links', 'expires_at', now);
+  const aside = remove('live_rooms_aside', 'aside_at', now - ASIDE_RETENTION_MS);
+  return links === PAGE || aside === PAGE;
+}
+
+/** Lance le ménage, toutes les heures. Rend de quoi l'arrêter avant de fermer la base. */
+export function startHousekeeping(db: Db): () => void {
+  let timer: ReturnType<typeof setTimeout>;
+  const plan = (delayMs: number): void => {
+    timer = setTimeout(() => {
+      let more = false;
+      try {
+        more = sweepStale(db, Date.now());
+      } catch (error) {
+        // Base occupée, disque plein : ce sera pour la prochaine heure.
+        console.error('[base] ménage interrompu :', error);
+      }
+      plan(more ? PAUSE_MS : EVERY_MS);
+    }, delayMs);
+    // Le ménage ne doit pas empêcher le processus de s'arrêter.
+    timer.unref?.();
+  };
+  plan(FIRST_RUN_MS);
+  return () => clearTimeout(timer);
+}

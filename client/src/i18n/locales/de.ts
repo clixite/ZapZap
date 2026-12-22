@@ -22,6 +22,8 @@ export const de: Messages = {
     inLobby: 'Im Vorraum',
     roundOver: 'Runde beendet',
     paused: 'Pausiert — ein Bot spielt',
+    expelled: (code) => `Tisch ${code}: Du wurdest ausgeschlossen, mehr als 24 Stunden nicht gespielt.`,
+    endedByExpulsion: (code, pseudo) => `Tisch ${code}: Partie beendet, ${pseudo} wurde wegen Abwesenheit ausgeschlossen.`,
     gameLine: (round, players, score) => `Runde ${round} · ${players} Spieler · ${score}/100 Pkt`,
     playNow: 'Jetzt spielen',
     playNowDetail: 'Wir setzen dich an einen offenen Tisch. Gibt es keinen, öffnen wir deinen: Warte auf Mitspieler oder fang mit Bots an.',
@@ -72,6 +74,7 @@ export const de: Messages = {
     pace: 'Tempo',
     live: 'Live',
     async: 'Jeder wann er will',
+    asyncRule: 'Jeder hat 24 Stunden zum Spielen. Danach wird er aus der Partie ausgeschlossen; in der Pause spielt ein Bot für ihn.',
     zapAt: 'Ansagen ab',
     points: (n) => `${n} Punkten`,
     runs: 'Folgen',
@@ -142,10 +145,14 @@ export const de: Messages = {
     mute: 'Ton aus',
     unmute: 'Ton an',
     secondsLeft: (n) => `${n} s bis der Zug von selbst gespielt wird`,
+    playBefore: (when) => `Spiel bis ${when}, sonst wirst du ausgeschlossen`,
+    hasUntil: (pseudo, when) => `${pseudo} hat bis ${when} Zeit`,
     dealer: 'Geber',
     paused: 'PAUSE',
     eliminated: 'raus',
     left: 'weg',
+    expelled: 'Ausschluss',
+    deletedPlayer: 'Gelöschtes Konto',
     pt: (n) => `${n} Pkt`,
     seatSummary: (pseudo, cards, score) => `${pseudo}, ${count.card(cards)} auf der Hand, ${count.point(score)}`,
     myScore: (n, max) => `${n}/${max}`,
@@ -155,7 +162,12 @@ export const de: Messages = {
     itsTheirTurn: ', ist am Zug',
     isPaused: ', pausiert, ein Bot spielt',
     hasLeft: ', hat die Partie verlassen',
+    wasExpelled: ', wegen Abwesenheit ausgeschlossen',
     isEliminated: ', raus',
+  },
+
+  felt: {
+    onlyEnds: 'Aus einer Folge nimmst du nur die erste oder die letzte Karte.',
   },
 
   hand: {
@@ -214,7 +226,7 @@ export const de: Messages = {
 
   push: {
     title: 'Benachrichtigungen',
-    detail: 'Ein Hinweis, wenn du dran bist — nur in Partien „jeder wann er will“. Nie während einer Live-Partie.',
+    detail: 'Ein Hinweis, wenn du dran bist oder die Partie zu Ende ist — nur in Partien „jeder wann er will“. Nie während einer Live-Partie.',
     on: 'Benachrichtigungen einschalten',
     off: 'Ausschalten',
     blocked: 'Dein Browser hat sie für diese Seite blockiert. Schalte sie in seinen Einstellungen wieder ein.',
@@ -282,6 +294,9 @@ export const de: Messages = {
     title: 'Partie beendet',
     winner: (pseudo) => `${pseudo} gewinnt`,
     youWin: 'Du gewinnst!',
+    sharedWin: 'Geteilter Sieg',
+    tiedWith: (names) => `Du gewinnst, gleichauf mit ${names}`,
+    tiedWinners: (names) => `${names} gewinnen`,
     rank: (n) => `${n}.`,
     first: '1.',
     rematch: 'Revanche',
@@ -294,6 +309,7 @@ export const de: Messages = {
     you: 'du',
     points: (n) => `${n} Pkt`,
     outSuffix: ' · ausgeschieden',
+    expelledSuffix: ' · wegen Abwesenheit ausgeschlossen',
   },
 
   passed: {
@@ -317,6 +333,7 @@ export const de: Messages = {
   feed: {
     joined: (pseudo) => `${pseudo} kommt an den Tisch`,
     leftTable: (pseudo) => `${pseudo} verlässt den Tisch`,
+    expelled: (pseudo) => `${pseudo} wird wegen Abwesenheit ausgeschlossen`,
     youDeal: (n) => `Du gibst ${n} Karten`,
     deals: (pseudo, n) => `${pseudo} gibt ${n} Karten`,
     plays: (pseudo, cards) => `${pseudo} legt ${cards}`,
@@ -375,7 +392,8 @@ export const de: Messages = {
     send: 'Senden',
     linkSent: 'Link gesendet! Öffne dein Postfach auf diesem Gerät.',
     redZone: 'Roter Bereich',
-    deleteWarning: 'Das Konto zu löschen löscht auch Verlauf und Statistiken. Das ist endgültig.',
+    deleteWarning:
+      'Wir löschen dein Foto, deine E-Mail-Adresse, deine Benachrichtigungen, deine Statistiken und deinen Verlauf. Deine laufenden Partien werden aufgegeben, und dein Name verschwindet bei deinen Gegnern. Das ist endgültig.',
     confirmDeleteFinal: 'Endgültige Löschung bestätigen',
     keepMyAccount: 'Nein, ich behalte mein Konto',
   },
@@ -415,7 +433,7 @@ export const de: Messages = {
         title: 'Das Ziel',
         body: [
           'Anders als bei Skat oder Whist geht es nicht darum, Stiche zu machen. Es geht darum, das schwächste Blatt zu halten, um vor allen anderen **ZapZap** ansagen zu können.',
-          'Die Partie endet, sobald ein Spieler über 100 Punkte geht — für alle gleichzeitig. Der niedrigste Punktestand gewinnt, und man startet eine neue.',
+          'Die Partie endet, sobald ein Spieler über 100 Punkte geht — für alle gleichzeitig. Der niedrigste Punktestand gewinnt, und man startet eine neue. Bei Gleichstand wird der Sieg geteilt.',
         ],
       },
       {
@@ -528,10 +546,12 @@ export const de: Messages = {
     ILLEGAL_VARIANT: 'Ungültige Einstellung.',
     ROOM_NOT_FOUND: 'Diese Partie gibt es nicht, oder sie ist vorbei.',
     GAME_ALREADY_STARTED: 'Die Partie hat schon begonnen.',
+    EXPELLED: 'Du wurdest aus dieser Partie ausgeschlossen: mehr als 24 Stunden nicht gespielt.',
     ALREADY_IN_ROOM: 'Du sitzt schon an einem Tisch.',
     NOT_IN_ROOM: 'Du sitzt an keinem Tisch.',
     NO_OPEN_TABLE: 'Im Moment kein offener Tisch.',
     TOO_MANY_ROOMS: 'Du hast schon mehrere Partien laufen. Beende zuerst eine.',
+    SERVER_FULL: 'Alle Tische sind belegt. Versuche es in ein paar Minuten noch einmal.',
     RATE_LIMITED: 'Langsam! Versuch es gleich nochmal.',
     INVALID_TOKEN: 'Sitzung abgelaufen, lade die Seite neu.',
     INVALID_PAYLOAD: 'Ungültige Anfrage.',

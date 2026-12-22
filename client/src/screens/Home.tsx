@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import type { ActiveGame, OpenTable } from '@zapzap/shared';
+import type { ActiveGame, ExpulsionNotice, OpenTable } from '@zapzap/shared';
 import { fetchActiveGames } from '../api';
+import { Expulsions } from '../components/Expulsions';
 import { IconBolt } from '../components/icons';
 import { InstallPrompt } from '../components/InstallPrompt';
 import { SignIn } from '../components/SignIn';
+import { unseenExpulsions } from '../expulsions';
 import { useT } from '../i18n';
 import { errorText } from '../i18n/errors';
 import { CODE_LENGTH, readCode } from '../invite';
@@ -61,6 +63,7 @@ export function Home() {
   }, [error, codeRefused]);
   const [tables, setTables] = useState<OpenTable[]>([]);
   const [myGames, setMyGames] = useState<ActiveGame[] | null>(null);
+  const [expulsions, setExpulsions] = useState<ExpulsionNotice[]>([]);
 
   useEffect(() => clear(), [clear]);
 
@@ -113,8 +116,10 @@ export function Home() {
     if (!user) return;
     let alive = true;
     const refresh = async () => {
-      const games = await fetchActiveGames();
-      if (alive && games !== null) setMyGames(games);
+      const mine = await fetchActiveGames();
+      if (!alive || mine === null) return;
+      setMyGames(mine.games);
+      setExpulsions(unseenExpulsions(mine.expulsions));
     };
     void refresh();
     const onVisible = () => {
@@ -267,6 +272,8 @@ export function Home() {
           {error}
         </p>
       )}
+
+      <Expulsions notices={expulsions} onSeen={(code) => setExpulsions((all) => all.filter((n) => n.code !== code))} />
 
       {myGames !== null && myGames.length > 0 && (
         <section className="flex flex-col gap-2">

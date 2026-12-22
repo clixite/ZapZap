@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import compression from 'compression';
 import express, { type Express, type Request } from 'express';
 import { z } from 'zod';
-import type { ActiveGame, PublicUser } from '@zapzap/shared';
+import type { ActiveGame, ExpulsionNotice, PublicUser } from '@zapzap/shared';
 import { newUserId, renewedToken, signToken, verifyToken } from './auth/tokens';
 import type { Db } from './db/db';
 import { hashFromName, jpegFromDataUrl } from './db/photos';
@@ -19,7 +19,9 @@ import { serveClient } from './staticFiles';
 /** Ce que l'API attend du gestionnaire de tables. */
 export interface RoomsPort extends InvitePort {
   gamesOf(userId: string): ActiveGame[];
+  expulsionsOf(userId: string): ExpulsionNotice[];
   profileChanged(user: Pick<PublicUser, 'id' | 'pseudo' | 'avatar' | 'photo'>): void;
+  forgetPlayer(userId: string): void;
 }
 
 function bearerToken(req: Request): string {
@@ -218,7 +220,8 @@ export function createApp(
       res.status(401).json({ error: 'INVALID_TOKEN' });
       return;
     }
-    res.json({ games: getRooms()?.gamesOf(userId) ?? [] });
+    const rooms = getRooms();
+    res.json({ games: rooms?.gamesOf(userId) ?? [], expulsions: rooms?.expulsionsOf(userId) ?? [] });
   });
 
   /** Mes parties passées, les plus récentes d'abord. */
@@ -321,7 +324,8 @@ export function createApp(
 
   /**
    * Suppression du compte — droit élémentaire, et exigence des magasins
-   * d'applications. Stats et historique partent avec (ON DELETE CASCADE).
+   * d'applications. Rien n'en reste, y compris chez les autres : leurs parties
+   * gardent son siège et ses points, sous un nom neutre.
    */
   app.delete('/api/me', (req, res) => {
     const userId = bearerUserId(req);
@@ -331,7 +335,7 @@ export function createApp(
       return;
     }
     users.deleteAccount(user.id);
-    getRooms()?.profileChanged({ ...user, photo: null });
+    getRooms()?.forgetPlayer(user.id);
     res.json({ ok: true });
   });
 

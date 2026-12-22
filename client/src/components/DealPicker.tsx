@@ -20,9 +20,11 @@ export interface DealPickerProps {
   view: GameView;
   onDeal: (handSize: number) => void;
   busy: boolean;
+  /** Écran couché : le choix passe avant le tableau, pour tenir sans défiler. */
+  compact?: boolean;
 }
 
-export function DealPicker({ view, onDeal, busy }: DealPickerProps) {
+export function DealPicker({ view, onDeal, busy, compact = false }: DealPickerProps) {
   const t = useT();
   const choices = view.round?.dealChoices ?? [];
   const standings = [...view.players].filter((p) => !p.eliminated).sort((a, b) => a.totalScore - b.totalScore);
@@ -39,9 +41,14 @@ export function DealPicker({ view, onDeal, busy }: DealPickerProps) {
    * respirent, et le choix arrive au milieu de l'écran, sous le pouce.
    */
   return (
-    <div className="zz-fade-up flex min-h-full flex-col items-center justify-center gap-7 px-5 py-8">
-      <div className="text-center">
-        <h2 className="font-display text-2xl font-bold">{t.deal.yourChoice}</h2>
+    <div
+      className={`zz-fade-up flex min-h-full flex-col items-center justify-center px-5 ${
+        // Sous les boutons de coin, qui restent en place pendant la donne.
+        compact ? 'gap-3 pt-14 pb-2' : 'gap-7 py-8'
+      }`}
+    >
+      <div className={`text-center ${compact ? 'order-first' : ''}`}>
+        <h2 className={`font-display font-bold ${compact ? 'text-xl' : 'text-2xl'}`}>{t.deal.yourChoice}</h2>
         <p className="mx-auto mt-1.5 max-w-xs text-sm text-paper-300">
           {t.deal.question}
         </p>
@@ -74,7 +81,11 @@ export function DealPicker({ view, onDeal, busy }: DealPickerProps) {
         grands aussi : c'est la cible qu'on vise, et il n'y avait aucune raison
         de la garder à 64 px quand l'écran en offrait le double.
       */}
-      <div className="flex w-full max-w-xs justify-between gap-2" role="group" aria-label={t.deal.question}>
+      <div
+        className={`flex w-full max-w-xs justify-between gap-2 ${compact ? 'order-first' : ''}`}
+        role="group"
+        aria-label={t.deal.question}
+      >
         {choices.map((size) => (
           <button
             key={size}

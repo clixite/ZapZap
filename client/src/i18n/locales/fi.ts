@@ -23,6 +23,8 @@ export const fi: Messages = {
     inLobby: 'Aulassa',
     roundOver: 'Kierros päättyi',
     paused: 'Tauolla — botti pelaa',
+    expelled: (code) => `Pöytä ${code}: sinut poistettiin, yli 24 tuntia pelaamatta.`,
+    endedByExpulsion: (code, pseudo) => `Pöytä ${code}: peli päättyi, ${pseudo} poistettiin poissaolon vuoksi.`,
     gameLine: (round, players, score) => `Kierros ${round} · ${count.player(players)} · ${score}/100 p`,
     playNow: 'Pelaa heti',
     playNowDetail: 'Istutamme sinut avoimeen pöytään. Jos sellaista ei ole, avaamme sinulle oman: odota pelaajia tai aloita bottien kanssa.',
@@ -73,6 +75,7 @@ export const fi: Messages = {
     pace: 'Tahti',
     live: 'Suorana',
     async: 'Kukin omaan tahtiin',
+    asyncRule: 'Jokaisella on 24 tuntia aikaa pelata. Sen jälkeen hänet poistetaan pelistä; tauon aikana botti pelaa hänen puolestaan.',
     zapAt: 'Huudetaan pisteissä',
     points: (n) => `${n} pistettä`,
     runs: 'Suorat',
@@ -143,10 +146,14 @@ export const fi: Messages = {
     mute: 'Mykistä',
     unmute: 'Poista mykistys',
     secondsLeft: (n) => `${n} s ennen kuin vuoro pelataan itsestään`,
+    playBefore: (when) => `Pelaa viimeistään ${when}, muuten sinut poistetaan`,
+    hasUntil: (pseudo, when) => `${pseudo}: aikaa pelata ${when} asti`,
     dealer: 'Jakaja',
     paused: 'TAUKO',
     eliminated: 'ulkona',
     left: 'lähti',
+    expelled: 'poistettu',
+    deletedPlayer: 'Poistettu tili',
     pt: (n) => `${n} p`,
     seatSummary: (pseudo, cards, score) => `${pseudo}, ${count.card(cards)} kädessä, ${count.point(score)}`,
     myScore: (n, max) => `${n}/${max}`,
@@ -156,7 +163,12 @@ export const fi: Messages = {
     itsTheirTurn: ', hänen vuoronsa',
     isPaused: ', tauolla, botti pelaa hänen puolestaan',
     hasLeft: ', poistui pelistä',
+    wasExpelled: ', poistettu poissaolon vuoksi',
     isEliminated: ', ulkona',
+  },
+
+  felt: {
+    onlyEnds: 'Suorasta voit ottaa vain ensimmäisen tai viimeisen kortin.',
   },
 
   hand: {
@@ -215,7 +227,7 @@ export const fi: Messages = {
 
   push: {
     title: 'Ilmoitukset',
-    detail: 'Viesti kun on sinun vuorosi, vain peleissä joissa kukin pelaa omaan tahtiinsa. Ei koskaan suorassa pelissä.',
+    detail: 'Viesti kun on sinun vuorosi tai peli päättyy, vain peleissä joissa kukin pelaa omaan tahtiinsa. Ei koskaan suorassa pelissä.',
     on: 'Ota ilmoitukset käyttöön',
     off: 'Poista käytöstä',
     blocked: 'Selaimesi on estänyt ne tältä sivustolta. Salli ne uudelleen sen asetuksista.',
@@ -283,6 +295,9 @@ export const fi: Messages = {
     title: 'Peli päättyi',
     winner: (pseudo) => `${pseudo} voittaa`,
     youWin: 'Sinä voitat!',
+    sharedWin: 'Jaettu voitto',
+    tiedWith: (names) => `Voitat samoilla pisteillä kuin ${names}`,
+    tiedWinners: (names) => `${names} voittavat`,
     rank: (n) => `${n}.`,
     first: '1.',
     rematch: 'Uusinta',
@@ -295,6 +310,7 @@ export const fi: Messages = {
     you: 'sinä',
     points: (n) => `${n} p`,
     outSuffix: ' · pudonnut',
+    expelledSuffix: ' · poistettu poissaolon vuoksi',
   },
 
   passed: {
@@ -318,6 +334,7 @@ export const fi: Messages = {
   feed: {
     joined: (pseudo) => `${pseudo} istuutuu pöytään`,
     leftTable: (pseudo) => `${pseudo} poistuu pöydästä`,
+    expelled: (pseudo) => `${pseudo} poistettiin poissaolon vuoksi`,
     youDeal: (n) => `Jaat ${n} korttia`,
     deals: (pseudo, n) => `${pseudo} jakaa ${n} korttia`,
     plays: (pseudo, cards) => `${pseudo} laskee ${cards}`,
@@ -376,7 +393,8 @@ export const fi: Messages = {
     send: 'Lähetä',
     linkSent: 'Linkki lähetetty! Avaa postilaatikkosi tällä laitteella.',
     redZone: 'Punainen alue',
-    deleteWarning: 'Tilin poistaminen pyyhkii myös historian ja tilastot. Tätä ei voi perua.',
+    deleteWarning:
+      'Poistamme kuvasi, sähköpostiosoitteesi, ilmoituksesi, tilastosi ja historiasi. Keskeneräiset pelisi luovutetaan, ja nimesi katoaa vastustajiltasi. Tätä ei voi perua.',
     confirmDeleteFinal: 'Vahvista lopullinen poisto',
     keepMyAccount: 'Ei, pidän tilini',
   },
@@ -416,7 +434,7 @@ export const fi: Messages = {
         title: 'Tavoite',
         body: [
           'Toisin kuin bridgessä tai whistissä, tikkejä ei kerätä. Tavoitteena on pitää heikointa kättä, jotta voit ilmoittaa **ZapZap** ennen muita.',
-          'Peli päättyy heti kun pelaaja ylittää 100 pistettä — kaikilta yhtä aikaa. Pienin pistemäärä voittaa, ja aloitetaan uusi.',
+          'Peli päättyy heti kun pelaaja ylittää 100 pistettä — kaikilta yhtä aikaa. Pienin pistemäärä voittaa, ja aloitetaan uusi. Tasapisteissä voitto jaetaan.',
         ],
       },
       {
@@ -529,10 +547,12 @@ export const fi: Messages = {
     ILLEGAL_VARIANT: 'Virheellinen asetus.',
     ROOM_NOT_FOUND: 'Tätä peliä ei ole, tai se on päättynyt.',
     GAME_ALREADY_STARTED: 'Peli on jo alkanut.',
+    EXPELLED: 'Sinut poistettiin tästä pelistä: yli 24 tuntia pelaamatta.',
     ALREADY_IN_ROOM: 'Olet jo pöydässä.',
     NOT_IN_ROOM: 'Et ole missään pöydässä.',
     NO_OPEN_TABLE: 'Ei avoimia pöytiä juuri nyt.',
     TOO_MANY_ROOMS: 'Sinulla on jo useita pelejä kesken. Päätä ensin yksi.',
+    SERVER_FULL: 'Kaikki pöydät ovat varattuja. Yritä uudelleen muutaman minuutin kuluttua.',
     RATE_LIMITED: 'Rauhassa! Yritä hetken päästä.',
     INVALID_TOKEN: 'Istunto vanhentui, lataa sivu uudelleen.',
     INVALID_PAYLOAD: 'Virheellinen pyyntö.',

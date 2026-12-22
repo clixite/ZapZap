@@ -5,6 +5,7 @@ import { openDatabase, type Db } from '../src/db/db';
 import { UsersRepo } from '../src/db/users.repo';
 import type { Room } from '../src/rooms/Room';
 import { RoomManager } from '../src/rooms/RoomManager';
+import { jpeg } from './helpers/jpeg';
 
 /**
  * Les parties enregistrées : relues quoi qu'il arrive, écrites quand on peut.
@@ -184,7 +185,7 @@ describe('quand le disque refuse', () => {
   it('un compte d’avant se lit quand même, sans perdre sa photo', () => {
     const users = new UsersRepo(db);
     users.create('u_a', 'Alice', '⚡');
-    const stored = `data:image/jpeg;base64,${Buffer.from([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3]).toString('base64')}`;
+    const stored = `data:image/jpeg;base64,${jpeg(1).toString('base64')}`;
     db.prepare('UPDATE users SET photo = ? WHERE id = ?').run(stored, 'u_a');
     db.exec(`CREATE TRIGGER refus BEFORE INSERT ON photos BEGIN SELECT RAISE(ABORT, 'disque plein'); END`);
     expect(users.get('u_a')).toMatchObject({ pseudo: 'Alice', photo: null });

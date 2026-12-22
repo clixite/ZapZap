@@ -23,6 +23,8 @@ export const ro: Messages = {
     inLobby: 'În sală',
     roundOver: 'Runda s-a încheiat',
     paused: 'În pauză — joacă un robot',
+    expelled: (code) => `Masa ${code}: ai fost exclus, peste 24 de ore fără să joci.`,
+    endedByExpulsion: (code, pseudo) => `Masa ${code}: partida s-a încheiat, ${pseudo} a fost exclus pentru absență.`,
     gameLine: (round, players, score) => `Runda ${round} · ${count.player(players)} · ${score}/100 p`,
     playNow: 'Joacă acum',
     playNowDetail: 'Te așezăm la o masă deschisă. Dacă nu există niciuna, o deschidem pe a ta: așteaptă jucători sau începe cu roboți.',
@@ -73,6 +75,7 @@ export const ro: Messages = {
     pace: 'Ritm',
     live: 'În direct',
     async: 'Fiecare când poate',
+    asyncRule: 'Fiecare are 24 de ore ca să joace. După aceea este exclus din partidă; în pauză, un robot joacă în locul lui.',
     zapAt: 'Se anunță la',
     points: (n) => `${n} puncte`,
     runs: 'Scări',
@@ -144,10 +147,14 @@ export const ro: Messages = {
     mute: 'Oprește sunetul',
     unmute: 'Pornește sunetul',
     secondsLeft: (n) => `${n} s până când rândul se joacă singur`,
+    playBefore: (when) => `Joacă până ${when}, altfel ești exclus`,
+    hasUntil: (pseudo, when) => `${pseudo} are timp până ${when}`,
     dealer: 'Cel care împarte',
     paused: 'PAUZĂ',
     eliminated: 'afară',
     left: 'a plecat',
+    expelled: 'exclus',
+    deletedPlayer: 'Cont șters',
     pt: (n) => `${n} p`,
     seatSummary: (pseudo, cards, score) => `${pseudo}, ${count.card(cards)} în mână, ${count.point(score)}`,
     myScore: (n, max) => `${n}/${max}`,
@@ -157,7 +164,12 @@ export const ro: Messages = {
     itsTheirTurn: ', e la rând',
     isPaused: ', în pauză, joacă un robot',
     hasLeft: ', a părăsit partida',
+    wasExpelled: ', exclus pentru absență',
     isEliminated: ', afară',
+  },
+
+  felt: {
+    onlyEnds: 'Dintr-o scară poți lua doar prima sau ultima carte.',
   },
 
   hand: {
@@ -212,7 +224,7 @@ export const ro: Messages = {
 
   push: {
     title: 'Notificări',
-    detail: 'Un semn când e rândul tău, doar în partidele „fiecare când poate”. Niciodată într-o partidă în direct.',
+    detail: 'Un semn când e rândul tău sau se termină partida, doar în partidele „fiecare când poate”. Niciodată într-o partidă în direct.',
     on: 'Activează notificările',
     off: 'Dezactivează',
     blocked: 'Browserul le-a blocat pentru acest site. Reactivează-le din setările lui.',
@@ -280,6 +292,9 @@ export const ro: Messages = {
     title: 'Partida s-a încheiat',
     winner: (pseudo) => `${pseudo} câștigă`,
     youWin: 'Câștigi!',
+    sharedWin: 'Victorie împărțită',
+    tiedWith: (names) => `Câștigi la egalitate cu ${names}`,
+    tiedWinners: (names) => `${names} câștigă`,
     rank: (n) => `locul ${n}`,
     first: 'locul 1',
     rematch: 'Revanșă',
@@ -292,6 +307,7 @@ export const ro: Messages = {
     you: 'tu',
     points: (n) => `${n} p`,
     outSuffix: ' · eliminat',
+    expelledSuffix: ' · exclus pentru absență',
   },
 
   passed: {
@@ -315,6 +331,7 @@ export const ro: Messages = {
   feed: {
     joined: (pseudo) => `${pseudo} se așază la masă`,
     leftTable: (pseudo) => `${pseudo} părăsește masa`,
+    expelled: (pseudo) => `${pseudo} este exclus pentru absență`,
     youDeal: (n) => `Împarți ${n} cărți`,
     deals: (pseudo, n) => `${pseudo} împarte ${n} cărți`,
     plays: (pseudo, cards) => `${pseudo} lasă ${cards}`,
@@ -373,7 +390,8 @@ export const ro: Messages = {
     send: 'Trimite',
     linkSent: 'Link trimis! Deschide-ți e-mailul pe dispozitivul acesta.',
     redZone: 'Zonă roșie',
-    deleteWarning: 'Ștergerea contului șterge și istoricul și statisticile. Fără cale de întoarcere.',
+    deleteWarning:
+      'Îți ștergem fotografia, e-mailul, notificările, statisticile și istoricul. Partidele în curs sunt abandonate, iar numele tău dispare la adversari. Fără cale de întoarcere.',
     confirmDeleteFinal: 'Confirmă ștergerea definitivă',
     keepMyAccount: 'Nu, îmi păstrez contul',
   },
@@ -413,7 +431,7 @@ export const ro: Messages = {
         title: 'Scopul',
         body: [
           'Spre deosebire de bridge sau whist, nu urmărești levate. Urmărești să ai mâna cea mai slabă, ca să poți anunța **ZapZap** înaintea celorlalți.',
-          'Partida se termină imediat ce un jucător trece de 100 de puncte — pentru toți deodată. Câștigă scorul cel mai mic și se începe alta.',
+          'Partida se termină imediat ce un jucător trece de 100 de puncte — pentru toți deodată. Câștigă scorul cel mai mic și se începe alta. La egalitate, victoria se împarte.',
         ],
       },
       {
@@ -525,10 +543,12 @@ export const ro: Messages = {
     ILLEGAL_VARIANT: 'Setare nevalidă.',
     ROOM_NOT_FOUND: 'Această partidă nu există, sau s-a terminat.',
     GAME_ALREADY_STARTED: 'Partida a început deja.',
+    EXPELLED: 'Ai fost exclus din această partidă: peste 24 de ore fără să joci.',
     ALREADY_IN_ROOM: 'Ești deja la o masă.',
     NOT_IN_ROOM: 'Nu ești la nicio masă.',
     NO_OPEN_TABLE: 'Nicio masă deschisă momentan.',
     TOO_MANY_ROOMS: 'Ai deja mai multe partide în curs. Termină una întâi.',
+    SERVER_FULL: 'Toate mesele sunt ocupate. Încearcă din nou peste câteva minute.',
     RATE_LIMITED: 'Încet! Încearcă peste o clipă.',
     INVALID_TOKEN: 'Sesiune expirată, reîncarcă pagina.',
     INVALID_PAYLOAD: 'Cerere nevalidă.',

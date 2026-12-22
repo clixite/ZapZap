@@ -47,6 +47,7 @@ export function Rules({
               <p className="font-medium text-volt-300">{t.parcours.tableRules}</p>
               <p className="mt-0.5 text-paper-100">{rulesSummary(t, table).join(' · ')}</p>
               {variants.jokers && <p className="mt-1.5 text-paper-300">{t.parcours.jokerRule}</p>}
+              {table.pace === 'async' && <p className="mt-1.5 text-paper-300">{t.lobby.asyncRule}</p>}
             </>
           ) : (
             <p className="text-paper-300">{t.parcours.defaultRules}</p>

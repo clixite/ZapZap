@@ -23,6 +23,8 @@ export const nl: Messages = {
     inLobby: 'In de lobby',
     roundOver: 'Ronde afgelopen',
     paused: 'Gepauzeerd — een bot speelt',
+    expelled: (code) => `Tafel ${code}: je bent eruit gezet, meer dan 24 uur niet gespeeld.`,
+    endedByExpulsion: (code, pseudo) => `Tafel ${code}: spel afgelopen, ${pseudo} is eruit gezet wegens afwezigheid.`,
     gameLine: (round, players, score) => `Ronde ${round} · ${count.player(players)} · ${score}/100 ptn`,
     playNow: 'Nu spelen',
     playNowDetail: 'We zetten je aan een open tafel. Is die er niet, dan openen we de jouwe: wacht op spelers of begin met bots.',
@@ -73,6 +75,7 @@ export const nl: Messages = {
     pace: 'Tempo',
     live: 'Live',
     async: 'Ieder op zijn moment',
+    asyncRule: 'Iedereen heeft 24 uur om te spelen. Daarna word je uit het spel gezet; op pauze speelt een bot voor je.',
     zapAt: 'Roepen bij',
     points: (n) => `${n} punten`,
     runs: 'Reeksen',
@@ -143,10 +146,14 @@ export const nl: Messages = {
     mute: 'Geluid uit',
     unmute: 'Geluid aan',
     secondsLeft: (n) => `Nog ${n} s voor de beurt zichzelf speelt`,
+    playBefore: (when) => `Speel vóór ${when}, anders word je eruit gezet`,
+    hasUntil: (pseudo, when) => `${pseudo} heeft tot ${when} om te spelen`,
     dealer: 'Deler',
     paused: 'PAUZE',
     eliminated: 'uit',
     left: 'weg',
+    expelled: 'verwijderd',
+    deletedPlayer: 'Verwijderd account',
     pt: (n) => `${n} ptn`,
     seatSummary: (pseudo, cards, score) => `${pseudo}, ${count.card(cards)} in de hand, ${count.point(score)}`,
     myScore: (n, max) => `${n}/${max}`,
@@ -156,7 +163,12 @@ export const nl: Messages = {
     itsTheirTurn: ', is aan zet',
     isPaused: ', gepauzeerd, er speelt een bot',
     hasLeft: ', heeft het spel verlaten',
+    wasExpelled: ', eruit gezet wegens afwezigheid',
     isEliminated: ', uit',
+  },
+
+  felt: {
+    onlyEnds: 'Uit een reeks neem je alleen de eerste of de laatste kaart.',
   },
 
   hand: {
@@ -215,7 +227,7 @@ export const nl: Messages = {
 
   push: {
     title: 'Meldingen',
-    detail: 'Een seintje als jij aan zet bent, alleen in spellen op eigen tempo. Nooit tijdens een live spel.',
+    detail: 'Een seintje als jij aan zet bent of het spel is afgelopen, alleen in spellen op eigen tempo. Nooit tijdens een live spel.',
     on: 'Meldingen aanzetten',
     off: 'Uitzetten',
     blocked: 'Je browser heeft ze voor deze site geblokkeerd. Zet ze weer aan in de instellingen.',
@@ -283,6 +295,9 @@ export const nl: Messages = {
     title: 'Spel afgelopen',
     winner: (pseudo) => `${pseudo} wint`,
     youWin: 'Jij wint!',
+    sharedWin: 'Gedeelde overwinning',
+    tiedWith: (names) => `Jij wint, met dezelfde score als ${names}`,
+    tiedWinners: (names) => `${names} winnen`,
     rank: (n) => `${n}e`,
     first: '1e',
     rematch: 'Revanche',
@@ -295,6 +310,7 @@ export const nl: Messages = {
     you: 'jij',
     points: (n) => `${n} pt`,
     outSuffix: ' · uitgeschakeld',
+    expelledSuffix: ' · eruit gezet wegens afwezigheid',
   },
 
   passed: {
@@ -318,6 +334,7 @@ export const nl: Messages = {
   feed: {
     joined: (pseudo) => `${pseudo} komt aan tafel`,
     leftTable: (pseudo) => `${pseudo} verlaat de tafel`,
+    expelled: (pseudo) => `${pseudo} is eruit gezet wegens afwezigheid`,
     youDeal: (n) => `Jij deelt ${n} kaarten`,
     deals: (pseudo, n) => `${pseudo} deelt ${n} kaarten`,
     plays: (pseudo, cards) => `${pseudo} legt ${cards}`,
@@ -376,7 +393,8 @@ export const nl: Messages = {
     send: 'Versturen',
     linkSent: 'Link verstuurd! Open je mailbox op dit toestel.',
     redZone: 'Rode zone',
-    deleteWarning: 'Je account verwijderen wist ook je geschiedenis en statistieken. Dit is definitief.',
+    deleteWarning:
+      'We wissen je foto, je e-mailadres, je meldingen, je statistieken en je geschiedenis. Je lopende spellen worden opgegeven en je naam verdwijnt bij je tegenstanders. Dit is definitief.',
     confirmDeleteFinal: 'Definitieve verwijdering bevestigen',
     keepMyAccount: 'Nee, ik hou mijn account',
   },
@@ -416,7 +434,7 @@ export const nl: Messages = {
         title: 'Het doel',
         body: [
           'Anders dan bij bridge of whist probeer je geen slagen te halen. Je probeert de zwakste hand te hebben, om als eerste **ZapZap** te kunnen roepen.',
-          'Het spel eindigt zodra een speler boven de 100 punten komt — voor iedereen tegelijk. De laagste score wint, en je begint opnieuw.',
+          'Het spel eindigt zodra een speler boven de 100 punten komt — voor iedereen tegelijk. De laagste score wint, en je begint opnieuw. Bij een gelijke stand wordt de overwinning gedeeld.',
         ],
       },
       {
@@ -529,10 +547,12 @@ export const nl: Messages = {
     ILLEGAL_VARIANT: 'Ongeldige instelling.',
     ROOM_NOT_FOUND: 'Dit spel bestaat niet, of is afgelopen.',
     GAME_ALREADY_STARTED: 'Het spel is al begonnen.',
+    EXPELLED: 'Je bent uit dit spel gezet: meer dan 24 uur niet gespeeld.',
     ALREADY_IN_ROOM: 'Je zit al aan een tafel.',
     NOT_IN_ROOM: 'Je zit aan geen enkele tafel.',
     NO_OPEN_TABLE: 'Op dit moment geen open tafel.',
     TOO_MANY_ROOMS: 'Je hebt al meerdere spellen lopen. Maak er eerst een af.',
+    SERVER_FULL: 'Alle tafels zijn bezet. Probeer het over een paar minuten opnieuw.',
     RATE_LIMITED: 'Rustig aan! Probeer het zo weer.',
     INVALID_TOKEN: 'Sessie verlopen, herlaad de pagina.',
     INVALID_PAYLOAD: 'Ongeldige aanvraag.',

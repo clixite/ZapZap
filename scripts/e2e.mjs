@@ -16,15 +16,26 @@
  *   BASE_URL=http://localhost:3111 node scripts/e2e.mjs
  *   SHOTS_DIR=/tmp/shots node scripts/e2e.mjs      # + captures d'écran
  *   ONLY="salon" node scripts/e2e.mjs              # une histoire en particulier
+ *   PARTS=3 PART=0 node scripts/e2e.mjs            # une histoire sur trois : chaque part a son serveur
+ *
+ * Aucune histoire ne doit dépendre de la vitesse des robots : `BOT_DELAY_MS`
+ * vaut 30 ici, 800 là. On attend un état, jamais une durée — et une durée
+ * seulement pour prouver que quelque chose n'arrive *pas*.
  */
 
+import { spawn } from 'node:child_process';
+import { randomInt } from 'node:crypto';
 import { existsSync, mkdirSync } from 'node:fs';
-import { chromium, devices } from 'playwright';
+import { createServer } from 'node:net';
+import { fileURLToPath } from 'node:url';
+import { devices } from 'playwright';
+import { launchBrowser } from './browser.mjs';
 
 const BASE_URL = process.env.BASE_URL ?? 'http://localhost:3111';
 const SHOTS_DIR = process.env.SHOTS_DIR ?? '';
 const ONLY = process.env.ONLY ?? '';
-const PRESET_CHROME = '/opt/pw-browsers/chromium-1194/chrome-linux/chrome';
+const PARTS = Number(process.env.PARTS ?? 1);
+const PART = Number(process.env.PART ?? 0);
 
 const phone = devices['iPhone 13'];
 let shot = 0;
@@ -63,6 +74,33 @@ async function eventuallyVisible(locator, timeout = 10_000) {
     .catch(() => false);
 }
 
+/** Le pendant : « finit par disparaître ». N'a de sens que sur ce qu'on a vu présent. */
+async function eventuallyHidden(locator, timeout = 10_000) {
+  return locator
+    .first()
+    .waitFor({ state: 'hidden', timeout })
+    .then(() => true)
+    .catch(() => false);
+}
+
+/** « La page finit par arriver à cette adresse », sans interrompre l'histoire sinon. */
+const reaches = (page, url, timeout = 15_000) =>
+  page.waitForURL(url, { timeout }).then(
+    () => true,
+    () => false,
+  );
+
+/** Attend qu'une condition devienne vraie, et rend la dernière valeur observée. */
+async function eventually(read, accept, timeout = 10_000) {
+  const deadline = Date.now() + timeout;
+  let value = await read();
+  while (!accept(value) && Date.now() < deadline) {
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    value = await read();
+  }
+  return value;
+}
+
 async function capture(page, name) {
   if (!SHOTS_DIR) return;
   mkdirSync(SHOTS_DIR, { recursive: true });
@@ -80,13 +118,22 @@ async function checkNoHorizontalOverflow(page, where) {
 
 /** Toutes les cibles tactiles font au moins 44 px : recommandation Apple, et bon sens. */
 async function checkTapTargets(page, where) {
-  const small = await page.evaluate(() =>
-    [...document.querySelectorAll('button:not([disabled]), a[role="button"]')]
+  const { total, small } = await page.evaluate(() => {
+    const targets = [...document.querySelectorAll('button:not([disabled]), a[role="button"]')]
       .map((el) => ({ text: el.textContent?.trim().slice(0, 24) ?? '', box: el.getBoundingClientRect() }))
-      .filter(({ box }) => box.width > 0 && box.height > 0 && (box.width < 44 || box.height < 44))
-      .map(({ text, box }) => `${text} (${Math.round(box.width)}×${Math.round(box.height)})`),
+      .filter(({ box }) => box.width > 0 && box.height > 0);
+    return {
+      total: targets.length,
+      small: targets
+        .filter(({ box }) => box.width < 44 || box.height < 44)
+        .map(({ text, box }) => `${text} (${Math.round(box.width)}×${Math.round(box.height)})`),
+    };
+  });
+  // Un écran vide n'a aucune cible trop petite : ce n'est pas une réussite.
+  check(
+    total > 0 && small.length === 0,
+    `${where} : ${total} cibles tactiles, toutes ≥ 44 px${small.length ? ` — ${small.join(', ')}` : ''}`,
   );
-  check(small.length === 0, `${where} : cibles tactiles ≥ 44 px${small.length ? ` — ${small.join(', ')}` : ''}`);
 }
 
 /** Entièrement dans la fenêtre, tel que l'écran s'ouvre — sans faire défiler quoi que ce soit. */
@@ -96,99 +143,79 @@ async function fullyOnScreen(page, locator) {
   return box !== null && box.x >= 0 && box.y >= 0 && box.x + box.width <= width && box.y + box.height <= height;
 }
 
-const browser = await chromium.launch(existsSync(PRESET_CHROME) ? { executablePath: PRESET_CHROME } : {});
+const browser = await launchBrowser();
+
+/** Les contextes ouverts : une histoire interrompue ne referme pas les siens. */
+const openContexts = new Set();
 
 /**
- * Un joueur : son contexte isolé, son compte, son onglet.
+ * Une adresse IP par joueur, comme dans la vraie vie.
+ *
+ * Le serveur accorde trente inscriptions d'affilée à une adresse, puis une
+ * toutes les vingt secondes. Une campagne en consomme une vingtaine : la
+ * deuxième sur le même serveur se faisait refuser des comptes au milieu, et
+ * l'échec tombait sur l'histoire en cours à ce moment-là. L'adresse est tirée
+ * au sort pour que deux campagnes ne partagent pas les leurs.
+ *
+ * Ce n'est possible qu'en parlant au serveur sans intermédiaire : derrière un
+ * vrai proxy, c'est lui qui écrit l'adresse, et cet en-tête ne change rien.
+ */
+const someAddress = () => `10.${randomInt(256)}.${randomInt(256)}.${randomInt(1, 255)}`;
+
+/**
+ * Un navigateur neuf : son stockage, sa langue, son adresse.
  *
  * Contexte séparé et non simple onglet : le compte invité vit dans le stockage
  * local, deux joueurs dans un même contexte seraient la même personne.
  */
-/**
- * Les vérifications sont écrites en français : on fixe la langue avant le
- * premier rendu, sinon un navigateur configuré autrement ferait échouer chaque
- * assertion de texte pour une bonne raison — l'application est traduite.
- */
-/*
- * Les contextes ouverts, pour qu'aucun ne survive à son histoire.
- *
- * Chaque histoire ferme les siens à la fin — mais seulement si elle va jusqu'à
- * la fin. Celle qui s'interrompt en chemin laissait le sien vivant : un
- * navigateur complet, sa page, sa connexion temps réel et son abonnement au
- * salon, tenus ouverts pour le reste de la campagne.
- *
- * C'est ce qui rendait les échecs contagieux. Une seule histoire en échec en
- * laissait un derrière elle, la suivante devenait plus lente, échouait à son
- * tour et en laissait un deuxième. D'où le symptôme qui m'a mis sur une fausse
- * piste pendant trois campagnes : l'échec changeait d'histoire à chaque
- * exécution et se multipliait, ce qui ressemblait à une machine à bout de
- * souffle. Allonger les délais l'a d'ailleurs **aggravé** — une histoire qui
- * met deux fois plus de temps à renoncer garde son contexte deux fois plus
- * longtemps.
- *
- * La machine n'y était pour rien : vingt-sept gigaoctets libres, treize de
- * mémoire, le serveur à un pour cent de processeur. Le banc d'essai se
- * sabotait tout seul.
- */
-const openContexts = new Set();
-let addresses = 0;
-
 async function newContext(options) {
   const context = await browser.newContext({
     ...phone,
     baseURL: BASE_URL,
     locale: 'fr-BE',
-    // Chacun chez soi : le serveur compte les comptes créés par adresse, et la
-    // campagne entière en ouvre plus qu'il n'en accorde à une seule.
-    extraHTTPHeaders: { 'x-forwarded-for': `192.0.2.${(++addresses % 254) + 1}` },
+    extraHTTPHeaders: { 'x-forwarded-for': someAddress() },
     ...options,
   });
   openContexts.add(context);
   context.once('close', () => openContexts.delete(context));
-  // Seulement si rien n'est encore choisi : sinon ce script réécrirait « fr »
-  // à chaque navigation et le changement de langue ne survivrait à rien.
+  // Les vérifications sont écrites en français. Seulement si rien n'est encore
+  // choisi : sinon ce script réécrirait « fr » à chaque navigation, et le
+  // changement de langue ne survivrait à rien.
   await context.addInitScript(() => {
     if (localStorage.getItem('zapzap.locale') === null) localStorage.setItem('zapzap.locale', 'fr');
   });
   return context;
 }
 
-/*
- * Trente secondes, et non quinze, pour monter une table.
+/**
+ * Le délai de mise en place : inscription, connexion temps réel, table montée.
  *
- * Ce n'est pas du confort : c'est la dernière histoire de la campagne — la
- * partie complète — qui tombait ici, après quinze contextes de navigateur
- * ouverts et refermés, sur une table à quatre. Jouée seule, elle passe de bout
- * en bout ; jouée en fin de campagne, elle n'avait plus la patience de sa
- * propre mise en place.
- *
- * Un test qui échoue par impatience n'apprend rien sur le produit : il fait
- * exactement le contraire de ce qu'on lui demande, qui est de ne crier que
- * lorsque quelque chose est cassé. Le délai vaut pour la mise en place seule ;
- * les attentes qui portent sur le **jeu** gardent les leurs, parce que là, une
- * lenteur serait un vrai symptôme.
+ * Large, parce qu'une lenteur ici ne dit rien du jeu. Les attentes qui portent
+ * sur le jeu lui-même gardent les leurs.
  */
 const SETUP_TIMEOUT = 30_000;
 
+/** Remplit l'inscription et la valide. Un refus du serveur porte son nom. */
+async function signUp(page, pseudo) {
+  await page.getByLabel('Votre pseudo').fill(pseudo);
+  const [response] = await Promise.all([
+    page.waitForResponse((res) => new URL(res.url()).pathname === '/api/guest', { timeout: SETUP_TIMEOUT }),
+    page.getByRole('button', { name: 'C’est parti' }).click(),
+  ]);
+  if (response.status() === 429) {
+    throw new Error(`429 à l’inscription de « ${pseudo} » : trop de comptes créés depuis cette adresse`);
+  }
+  if (!response.ok()) throw new Error(`${response.status()} à l’inscription de « ${pseudo} »`);
+}
+
+/** Un joueur : son contexte, son compte, son onglet, et ce que sa page a levé. */
 async function newPlayer(pseudo, options) {
   const context = await newContext(options);
   const page = await context.newPage();
   const errors = [];
   page.on('pageerror', (error) => errors.push(error.message));
   await page.goto('/');
-  await page.getByLabel('Votre pseudo').fill(pseudo);
-  await page.getByRole('button', { name: 'C’est parti' }).click();
-  /*
-   * Même délai de mise en place qu'ailleurs.
-   *
-   * Ouvrir une session demande un contexte de navigateur, une inscription et
-   * l'établissement de la connexion temps réel. C'est la porte d'entrée de
-   * **toutes** les histoires : quand elle manque de patience, l'échec se
-   * déplace d'une histoire à l'autre d'une campagne à la suivante, ce qui est
-   * la signature d'un banc d'essai à bout de souffle et non d'un défaut du
-   * produit. Le diagnostic se fait une fois ; sinon on passe ses journées à
-   * enquêter sur l'histoire du jour.
-   */
+  await signUp(page, pseudo);
   await page.getByRole('button', { name: /Jouer maintenant/ }).waitFor({ timeout: SETUP_TIMEOUT });
   return { context, page, errors, pseudo };
 }
@@ -203,15 +230,26 @@ function codeOf(page) {
   return new URL(page.url()).pathname.split('/').pop();
 }
 
-/** Monte une table avec des robots et la lance. Rend son code. */
-async function openTable(page, bots = 2) {
+/** Crée une table, sans la lancer. Rend son code. */
+async function createTable(page) {
   await page.getByRole('button', { name: /Créer une table/ }).click();
   await page.waitForURL(/\/salon\//, { timeout: SETUP_TIMEOUT });
-  const code = codeOf(page);
-  for (let i = 0; i < bots; i++) {
+  return codeOf(page);
+}
+
+/** Ajoute des robots, en attendant de voir chacun s'asseoir. */
+async function addBots(page, count) {
+  for (let i = 0; i < count; i++) {
+    const seated = Number(/^Joueurs (\d)/.exec(await page.getByText(/^Joueurs \d/).textContent())[1]);
     await page.getByRole('button', { name: '+ Ajouter un robot' }).click();
-    await page.waitForTimeout(250);
+    await page.getByText(new RegExp(`^Joueurs ${seated + 1}`)).waitFor({ timeout: SETUP_TIMEOUT });
   }
+}
+
+/** Monte une table avec des robots et la lance. Rend son code. */
+async function openTable(page, bots = 2) {
+  const code = await createTable(page);
+  await addBots(page, bots);
   await page.getByRole('button', { name: 'Commencer' }).click();
   await page.waitForURL(/\/table\//, { timeout: SETUP_TIMEOUT });
   await dismissTutorial(page);
@@ -224,7 +262,80 @@ async function tableWithBots(pseudo, bots = 2) {
   return { player, code: await openTable(player.page, bots) };
 }
 
-/** Passe la phase de donne, que ce soit à nous de donner ou non. */
+/**
+ * Deux joueurs, aucun robot, aucun minuteur : la table attend, et ne fait rien
+ * tant qu'une des deux pages n'a pas joué.
+ *
+ * C'est ce qu'il faut pour vérifier ce qui ne reste affiché que le temps d'un
+ * coup. Face à des robots à trente millisecondes, « Vous avez posé » vit soixante
+ * millisecondes : le chercher après coup revient à mesurer leur vitesse.
+ */
+async function tableForTwo(first, second) {
+  const host = await newPlayer(first);
+  const code = await createTable(host.page);
+  const guest = await newPlayer(second);
+  await guest.page.goto(`/j/${code}`);
+  await host.page.getByText(second).first().waitFor({ timeout: SETUP_TIMEOUT });
+  await host.page.getByRole('radio', { name: 'Chacun son heure', exact: true }).click();
+  await host.page.getByRole('button', { name: 'Commencer' }).click();
+  const players = [host, guest];
+  for (const { page } of players) await page.waitForURL(/\/table\//, { timeout: SETUP_TIMEOUT });
+  for (const { page } of players) await dismissTutorial(page);
+
+  // Le donneur est tiré au sort : c'est l'une ou l'autre page qui sert.
+  const picker = (page) => page.getByRole('button', { name: /^\s*5\s*cartes\s*$/ });
+  const dealer = await whoSees(players, picker);
+  await picker(dealer.page).click();
+  for (const { page } of players) await handCards(page).first().waitFor({ timeout: 25_000 });
+  return { host, guest, code };
+}
+
+/** Celui des joueurs dont la page montre cet élément, quand on ne sait pas lequel. */
+async function whoSees(players, locate, timeout = 20_000) {
+  return Promise.any(
+    players.map(async (player) => {
+      await locate(player.page).first().waitFor({ timeout });
+      return player;
+    }),
+  ).catch(() => {
+    throw new Error(`aucun joueur ne voit ${locate(players[0].page)}`);
+  });
+}
+
+const handCards = (page) => page.locator('[aria-label="Votre main"] [data-card]');
+
+/** Les cartes de la main, et pas seulement leur nombre : cinq autres cartes font aussi cinq. */
+const handOf = async (page) =>
+  (await handCards(page).evaluateAll((cards) => cards.map((card) => card.getAttribute('data-card')))).sort();
+
+/**
+ * Le bandeau « À vous », au mot près.
+ *
+ * Une recherche de texte est une sous-chaîne par défaut : « À vous » trouverait
+ * aussi « À vous — piochez une carte », et on ne distinguerait plus les deux
+ * étapes du tour.
+ */
+const myTurnBanner = (page) => page.getByText('À vous', { exact: true });
+
+/**
+ * Attend notre tour de défausser, quoi que fassent les robots d'ici là.
+ *
+ * L'un d'eux peut annoncer avant que notre tour n'arrive : la manche s'arrête,
+ * et il faut passer le décompte, voire donner, pour qu'un tour vienne.
+ */
+async function waitForMyTurn(page, timeout = 60_000) {
+  const banner = myTurnBanner(page);
+  const next = page.getByRole('button', { name: 'Manche suivante' });
+  const picker = page.getByRole('button', { name: /^\s*5\s*cartes\s*$/ });
+  const deadline = Date.now() + timeout;
+  for (;;) {
+    await banner.or(next).or(picker).first().waitFor({ timeout: Math.max(1, deadline - Date.now()) });
+    if (await banner.isVisible()) return;
+    // Le bouton peut disparaître entre le regard et le geste : on regarde à nouveau.
+    await next.or(picker).first().click({ timeout: 2_000 }).catch(() => {});
+  }
+}
+
 /**
  * Referme le tutoriel de première partie, s'il s'affiche.
  *
@@ -247,28 +358,27 @@ async function dismissTutorial(page) {
    */
   const dialog = page.getByRole('dialog', { name: /Comment on joue/ });
   if (!(await eventuallyVisible(dialog, 2_500))) return;
-  await page.getByRole('button', { name: 'Passer' }).first().click().catch(() => {});
-  await dialog.waitFor({ state: 'hidden', timeout: 5_000 }).catch(() => {});
+  await page.getByRole('button', { name: 'Passer' }).first().click();
+  await dialog.waitFor({ state: 'hidden', timeout: 5_000 });
 }
 
+/** Passe la phase de donne, que ce soit à nous de donner ou non. */
 async function passDealing(page) {
   await dismissTutorial(page);
   const picker = page.getByRole('button', { name: /^\s*5\s*cartes\s*$/ }).first();
-  if (await picker.isVisible().catch(() => false)) await picker.click();
-  await page.locator('[aria-label="Votre main"] [data-card]').first().waitFor({ timeout: 25_000 });
+  await picker.or(handCards(page).first()).first().waitFor({ timeout: 25_000 });
+  if (await picker.isVisible()) await picker.click();
+  await handCards(page).first().waitFor({ timeout: 25_000 });
 }
 
-/** Attend notre tour de défausser, puis joue une carte et pioche. */
-async function playOneTurn(page, timeout = 40_000) {
-  // Exact : voir la note de l'histoire « un tour complet ». En sous-chaîne,
-  // « À vous » attraperait aussi le bandeau de la pioche, et ce tour-ci
-  // essaierait de défausser alors qu'il faut piocher.
-  await page.getByText('À vous', { exact: true }).waitFor({ timeout });
-  await page.locator('[aria-label="Votre main"] [data-card]').first().click();
+/** Attend notre tour, pose la première carte et pioche à l'aveugle. */
+async function playOneTurn(page) {
+  await waitForMyTurn(page);
+  await handCards(page).first().click();
   await page.getByRole('button', { name: 'Défausser' }).click();
   await page.getByText('À vous — piochez une carte').waitFor({ timeout: 15_000 });
   await page.getByLabel(/Piocher à l’aveugle/).click();
-  await page.waitForTimeout(500);
+  await eventuallyHidden(page.getByText('À vous — piochez une carte'));
 }
 
 const stories = [];
@@ -287,10 +397,9 @@ story('compte invité', async () => {
     !(await page.getByRole('button', { name: 'C’est parti' }).isEnabled()),
     'on ne peut pas valider sans pseudo',
   );
-  await page.getByLabel('Votre pseudo').fill('Nico');
   await page.getByRole('radio', { name: /Avatar/ }).nth(3).click();
   await capture(page, 'inscription');
-  await page.getByRole('button', { name: 'C’est parti' }).click();
+  await signUp(page, 'Nico');
   await page.getByRole('button', { name: /Jouer maintenant/ }).waitFor({ timeout: 15_000 });
   check(
     await eventuallyVisible(page.getByRole('link', { name: /Mon profil — Nico/ })),
@@ -491,9 +600,8 @@ story('changer de langue', async () => {
   await page.goto('/profil');
   await page.getByRole('button', { name: /Langue/ }).click();
   await page.locator('[data-locale="nl"]').click();
-  await page.waitForTimeout(600);
   check(
-    (await page.locator('html').getAttribute('lang')) === 'nl',
+    (await eventually(() => page.locator('html').getAttribute('lang'), (lang) => lang === 'nl')) === 'nl',
     'la langue du document suit le choix — les lecteurs d’écran changent de voix',
   );
   await page.goto('/');
@@ -520,18 +628,17 @@ story('changer de langue', async () => {
     'le salon est traduit',
   );
   await page.getByRole('button', { name: '+ Bot toevoegen' }).click();
-  await page.waitForTimeout(300);
   await page.getByRole('button', { name: 'Beginnen' }).click();
   await page.waitForURL(/\/table\//, { timeout: 15_000 });
-  await page.waitForTimeout(1_500);
-  const felt = (await page.locator('body').innerText()) ?? '';
-  check(/Stok|Aflegstapel|beurt|Jij deelt/i.test(felt), 'le tapis est traduit');
+  // Le bouton du menu est là quelle que soit la phase, et n'appartient qu'à la
+  // table : le tutoriel, traduit lui aussi, ne peut pas répondre à sa place.
+  check(await eventuallyVisible(page.getByRole('button', { name: 'Spelmenu' })), 'le tapis est traduit');
   await capture(page, 'table-nl');
 
   await page.goto('/profil');
   await page.getByRole('button', { name: /Taal/ }).click();
   await page.locator('[data-locale="fr"]').click();
-  await page.waitForTimeout(600);
+  await eventually(() => page.locator('html').getAttribute('lang'), (lang) => lang === 'fr');
   await page.goto('/');
   check(
     await eventuallyVisible(page.getByRole('button', { name: /Jouer maintenant/ }), 10_000),
@@ -603,6 +710,8 @@ story('les écrans gardent leurs marges', async () => {
     ['/historique', 'historique'],
   ]) {
     await page.goto(chemin);
+    // L'écran est chargé à la demande : mesurer trop tôt, c'est mesurer du vide.
+    await page.locator('h1, h2, p').first().waitFor({ timeout: 15_000 });
     await page.waitForTimeout(600);
     const gauche = await page.evaluate(() => {
       /*
@@ -614,17 +723,23 @@ story('les écrans gardent leurs marges', async () => {
         const box = el.getBoundingClientRect();
         return box.width > 0 && box.height > 0 && el.textContent.trim().length > 0;
       });
-      return blocs.length === 0 ? 999 : Math.min(...blocs.map((el) => el.getBoundingClientRect().left));
+      return blocs.length === 0 ? null : Math.min(...blocs.map((el) => el.getBoundingClientRect().left));
     });
-    check(gauche >= 12, `${nom} : le texte ne colle pas au bord gauche (${Math.round(gauche)} px)`);
+    check(
+      gauche !== null && gauche >= 12,
+      `${nom} : le texte ne colle pas au bord gauche (${gauche === null ? 'aucun texte' : `${Math.round(gauche)} px`})`,
+    );
 
     // Et en haut : sur un téléphone à encoche, le titre doit respirer sous
     // l'horloge, pas s'y accrocher.
     const haut = await page.evaluate(() => {
       const premier = document.querySelector('h1, h2, p');
-      return premier ? premier.getBoundingClientRect().top : 999;
+      return premier ? premier.getBoundingClientRect().top : null;
     });
-    check(haut >= 12, `${nom} : le premier titre respire en haut (${Math.round(haut)} px)`);
+    check(
+      haut !== null && haut >= 12,
+      `${nom} : le premier titre respire en haut (${haut === null ? 'aucun titre' : `${Math.round(haut)} px`})`,
+    );
   }
 
   await closePlayer(player);
@@ -660,7 +775,6 @@ story('accueil', async () => {
   // Un code inexistant doit se dire, pas se taire.
   await page.getByLabel(/On vous a envoyé un code/).fill('ZZZZ');
   await page.getByRole('button', { name: 'Entrer' }).click();
-  await page.waitForTimeout(800);
   check(await eventuallyVisible(page.getByText(/introuvable|existe pas/i)), 'un code inconnu affiche une erreur claire');
   await closePlayer(player);
 });
@@ -685,17 +799,17 @@ story('premier joueur : le tutoriel', async () => {
   );
   await capture(player.page, 'tutoriel-4');
   await player.page.getByRole('button', { name: 'Jouer' }).click();
-  await player.page.waitForTimeout(400);
   check(
-    !(await player.page.getByRole('dialog', { name: /Comment on joue/ }).isVisible().catch(() => false)),
+    await eventuallyHidden(player.page.getByRole('dialog', { name: /Comment on joue/ })),
     'il se referme et laisse jouer',
   );
 
-  // Et il ne revient pas : on ne subit pas deux fois le même tutoriel.
+  // Et il ne revient pas : on ne subit pas deux fois le même tutoriel. Il
+  // s'ouvrirait avec la table, donc on attend qu'elle soit là pour en juger.
   await player.page.reload();
-  await player.page.waitForTimeout(2_000);
+  await player.page.getByLabel('Menu de la partie').waitFor({ timeout: 15_000 });
   check(
-    !(await player.page.getByRole('dialog', { name: /Comment on joue/ }).isVisible().catch(() => false)),
+    !(await eventuallyVisible(player.page.getByRole('dialog', { name: /Comment on joue/ }), 1_500)),
     'il ne revient pas au rechargement',
   );
   await closePlayer(player);
@@ -789,7 +903,7 @@ story('solo contre robots', async () => {
   await dismissTutorial(player.page);
   check(true, 'le raccourci solo mène directement à la table, sans salon');
   await passDealing(player.page);
-  const cards = await player.page.locator('[aria-label="Votre main"] [data-card]').count();
+  const cards = await handCards(player.page).count();
   check(cards >= 3 && cards <= 7, `la main compte ${cards} cartes (3 à 7 attendues)`);
   await capture(player.page, 'solo-table');
   await closePlayer(player);
@@ -817,8 +931,7 @@ story('salon : code, invitation, réglages', async () => {
     'on ne peut pas commencer seul, et le bouton dit pourquoi',
   );
 
-  await page.getByRole('button', { name: '+ Ajouter un robot' }).click();
-  await page.waitForTimeout(400);
+  await addBots(page, 1);
   check(await page.getByRole('button', { name: 'Commencer' }).isEnabled(), 'à deux, la partie peut commencer');
 
   // Les réglages sont repliés derrière une ligne qui dit ce qu'on va jouer.
@@ -838,11 +951,11 @@ story('salon : code, invitation, réglages', async () => {
     ['Qui peut entrer', 'Tout le monde'],
     ['Rythme', 'Chacun son heure'],
   ]) {
-    await page.getByRole('radio', { name: value, exact: true }).click();
-    await page.waitForTimeout(180);
-    const checked =
-      (await page.getByRole('radio', { name: value, exact: true }).getAttribute('aria-checked')) === 'true';
-    check(checked, `le réglage « ${label} » se règle sur « ${value} »`);
+    const option = page.getByRole('radio', { name: value, exact: true });
+    const before = await option.getAttribute('aria-checked');
+    await option.click();
+    const after = await eventually(() => option.getAttribute('aria-checked'), (checked) => checked === 'true');
+    check(before === 'false' && after === 'true', `le réglage « ${label} » passe à « ${value} »`);
   }
   await capture(page, 'salon-reglages');
   check(
@@ -874,6 +987,37 @@ story('commencer est toujours à l’écran', async () => {
   await closePlayer(player);
 });
 
+story('chacun son heure : la règle et l’échéance', async () => {
+  const player = await newPlayer('Marie');
+  const { page } = player;
+  await page.getByRole('button', { name: /Créer une table/ }).click();
+  await page.waitForURL(/\/salon\//, { timeout: 15_000 });
+  await page.getByRole('button', { name: '+ Ajouter un robot' }).click();
+
+  const rule = page.getByText(/24 heures pour jouer/);
+  check((await rule.count()) === 0, 'en direct, le salon ne parle pas des 24 heures');
+  await page.getByRole('radio', { name: 'Chacun son heure', exact: true }).click();
+  check(await eventuallyVisible(rule), 'choisir « chacun son heure » affiche la règle des 24 heures');
+
+  const guest = await newPlayer('Paul');
+  await guest.page.goto(`/j/${codeOf(page)}`);
+  check(await eventuallyVisible(guest.page.getByText(/24 heures pour jouer/)), 'l’invité la lit aussi');
+
+  await page.getByRole('button', { name: 'Commencer' }).click();
+  await page.waitForURL(/\/table\//, { timeout: 15_000 });
+  // Le robot fait son affaire de son tour ; il reste un humain qu'on attend.
+  const mine = /Jouez avant .*\d\d:\d\d, sinon vous êtes exclu/;
+  const theirs = /(Marie|Paul) a jusqu’à .*\d\d:\d\d pour jouer/;
+  await page.waitForTimeout(3_000);
+  const seen = [await guest.page.getByText(mine).count(), await guest.page.getByText(theirs).count()];
+  check(await eventuallyVisible(page.getByText(mine).or(page.getByText(theirs))), 'la table dit jusqu’à quand elle attend');
+  check(seen[0] + seen[1] === 1, 'chacun lit si c’est lui qu’on attend, ou un autre');
+  await checkNoHorizontalOverflow(page, 'Table, chacun son heure');
+  await capture(page, 'chacun-son-heure');
+  await closePlayer(guest);
+  await closePlayer(player);
+});
+
 story('rejoindre par code et par lien', async () => {
   const host = await newPlayer('Marie');
   await host.page.getByRole('button', { name: /Créer une table/ }).click();
@@ -885,26 +1029,23 @@ story('rejoindre par code et par lien', async () => {
   await byCode.page.getByRole('button', { name: 'Entrer' }).click();
   await byCode.page.waitForURL(/\/salon\//, { timeout: 15_000 });
   check(codeOf(byCode.page) === code, 'le code saisi en minuscules mène à la bonne table');
-  await host.page.waitForTimeout(600);
   check(await eventuallyVisible(host.page.getByText('Paul')), 'l’hôte voit le nouveau joueur arriver');
 
   const byLink = await newPlayer('Léa');
   await byLink.page.goto(`/j/${code}`);
   await byLink.page.waitForURL(/\/salon\//, { timeout: 15_000 });
   check(codeOf(byLink.page) === code, 'le lien d’invitation /j/CODE mène à la table');
-  await host.page.waitForTimeout(600);
-  check(await eventuallyVisible(host.page.getByText('Léa')), 'la table compte maintenant trois joueurs');
+  check(await eventuallyVisible(host.page.getByText('Léa')), 'l’hôte la voit arriver aussi');
+  check(await eventuallyVisible(host.page.getByText(/^Joueurs 3/)), 'la table compte maintenant trois joueurs');
   await capture(host.page, 'salon-a-trois');
 
   // Un joueur exclu doit revenir à l'accueil, pas rester sur un écran mort.
   await host.page.getByRole('button', { name: 'Retirer Léa' }).click();
-  await byLink.page.waitForURL(/\/$|\/#/, { timeout: 15_000 }).catch(() => {});
-  check(!byLink.page.url().includes('/salon/'), 'le joueur exclu quitte le salon');
+  check(await reaches(byLink.page, /\/$/), 'le joueur exclu quitte le salon pour l’accueil');
 
   // Et un joueur qui s'en va de lui-même disparaît de la liste de l'hôte.
   await byCode.page.getByRole('button', { name: 'Quitter la partie' }).click();
-  await host.page.waitForTimeout(800);
-  check(!(await host.page.getByText('Paul').isVisible()), 'un joueur parti disparaît de la liste');
+  check(await eventuallyHidden(host.page.getByText('Paul')), 'un joueur parti disparaît de la liste');
 
   await closePlayer(byLink);
   await closePlayer(byCode);
@@ -937,12 +1078,10 @@ story('invité sans compte', async () => {
     'le lien d’invitation propose de créer un compte, en nommant la table',
   );
   await capture(guest, 'invitation-sans-compte');
-  await guest.getByLabel('Votre pseudo').fill('Invité');
-  await guest.getByRole('button', { name: 'C’est parti' }).click();
+  await signUp(guest, 'Invité');
   await guest.getByText('Invitez vos amis').waitFor({ timeout: 15_000 });
   check(codeOf(guest) === code, 'après inscription, il entre directement dans la table');
-  await host.page.waitForTimeout(800);
-  check(await eventuallyVisible(host.page.getByText('Invité')), 'l’hôte le voit arriver');
+  check(await eventuallyVisible(host.page.getByText('Invité', { exact: true })), 'l’hôte le voit arriver');
 
   await context.close();
   await closePlayer(host);
@@ -1009,9 +1148,7 @@ story('deux tables à la fois', async () => {
   check(second !== first, `la deuxième table a bien un autre code (${first} puis ${second})`);
 
   await page.getByRole('button', { name: '+ Ajouter un robot' }).click();
-  await page.waitForTimeout(500);
-  const listed = await page.locator('section').first().textContent();
-  check(/Joueurs 2\//.test(listed ?? ''), 'le robot rejoint la table qu’on regarde, pas la précédente');
+  check(await eventuallyVisible(page.getByText(/^Joueurs 2/)), 'le robot rejoint la table qu’on regarde, pas la précédente');
   await page.getByRole('button', { name: 'Commencer' }).click();
   await page.waitForURL(/\/table\//, { timeout: 15_000 });
   check(codeOf(page) === second, 'le coup d’envoi lance bien la table qu’on regarde');
@@ -1031,23 +1168,12 @@ story('un tour complet : qui joue, qui a posé quoi', async () => {
   const text = (await banner.textContent()) ?? '';
   check(/À vous|Au tour de/.test(text), `le bandeau de tour nomme le joueur attendu (« ${text.trim()} »)`);
 
-  /*
-   * `exact` n'est pas un détail ici.
-   *
-   * Le bandeau disait « À vous — posez vos cartes », ce qui répétait mot pour
-   * mot l'instruction déjà affichée sous l'éventail ; il ne dit plus que « À
-   * vous », l'instruction restant là où se fait le geste. Mais une recherche de
-   * texte est une **sous-chaîne** par défaut : « À vous » tout court trouverait
-   * aussi « À vous — piochez une carte », et l'histoire ne saurait plus
-   * distinguer les deux étapes du tour — c'est-à-dire exactement ce qu'elle est
-   * là pour vérifier.
-   */
-  await page.getByText('À vous', { exact: true }).waitFor({ timeout: 40_000 });
+  await waitForMyTurn(page);
   check(true, 'notre tour arrive et le bandeau annonce l’étape de défausse');
   await capture(page, 'mon-tour');
 
-  const before = await page.locator('[aria-label="Votre main"] [data-card]').count();
-  await page.locator('[aria-label="Votre main"] [data-card]').first().click();
+  const before = await handCards(page).count();
+  await handCards(page).first().click();
   check(
     await page.getByRole('button', { name: 'Défausser' }).isEnabled(),
     'le bouton Défausser s’active une fois une carte choisie',
@@ -1058,27 +1184,52 @@ story('un tour complet : qui joue, qui a posé quoi', async () => {
   await page.getByText('À vous — piochez une carte').waitFor({ timeout: 15_000 });
   check(true, 'la défausse passe bien à l’étape « piocher »');
   check(
-    await eventuallyVisible(page.getByText('vous avez posé')),
+    await eventuallyVisible(page.getByText('vous avez posé', { exact: true })),
     'pendant qu’on pioche, le bandeau rappelle ce qu’on vient de poser',
   );
+  check((await handCards(page).count()) === before - 1, 'la carte posée a quitté la main');
   await capture(page, 'pioche');
 
   await page.getByLabel(/Piocher à l’aveugle/).click();
-  await page.waitForTimeout(700);
-  const after = await page.locator('[aria-label="Votre main"] [data-card]').count();
-  check(after === before, `la main reste à ${before} cartes : on repioche toujours`);
-
-  // L'attribution de la défausse : une fois notre tour fini, le centre doit
-  // porter notre nom, puis celui du joueur suivant.
-  check(
-    await eventuallyVisible(page.getByText('Vous avez posé').first()),
-    'la défausse indique que c’est nous qui avons posé',
-  );
-  await page.waitForTimeout(4_000);
-  const centre = (await page.locator('main, body').first().textContent()) ?? '';
-  check(/Volt|Flash|Spark|Zap|Bolt/i.test(centre), 'un peu plus tard, la défausse porte le nom d’un robot');
-  await capture(page, 'defausse-attribuee');
+  const after = await eventually(() => handCards(page).count(), (count) => count === before);
+  check(after === before, `la main revient à ${before} cartes : on repioche toujours (${after})`);
   await closePlayer(player);
+});
+
+story('la défausse dit qui a posé', async () => {
+  const { host, guest } = await tableForTwo('Alice', 'Bruno');
+  const players = [host, guest];
+  const mine = (page) => page.getByText('Vous avez posé', { exact: true });
+  // Le pseudo est déjà écrit une fois, à la place du joueur : sa pose l'écrit
+  // une seconde fois, au-dessus de la défausse.
+  const mentions = (page, pseudo) => page.getByText(pseudo, { exact: true }).count();
+
+  const first = await whoSees(players, myTurnBanner);
+  const second = players.find((player) => player !== first);
+  for (const [author, witness] of [
+    [first, second],
+    [second, first],
+  ]) {
+    const seated = await mentions(witness.page, author.pseudo);
+    await playOneTurn(author.page);
+    check(await eventuallyVisible(mine(author.page)), `${author.pseudo} a posé : son écran dit « Vous avez posé »`);
+    const named = await eventually(
+      () => mentions(witness.page, author.pseudo),
+      (count) => count === seated + 1,
+    );
+    check(named === seated + 1, `et l’écran de ${witness.pseudo} nomme ${author.pseudo} sur la défausse`);
+  }
+  check(await eventuallyHidden(mine(first.page)), 'une pose chasse l’autre : le premier auteur s’efface');
+  await capture(first.page, 'defausse-attribuee');
+
+  await host.page.getByLabel('Envoyer une réaction').click();
+  await host.page.getByRole('menuitem').first().click();
+  const bubble = guest.page.getByRole('img', { name: 'Alice réagit' });
+  check(await eventuallyVisible(bubble), 'une réaction s’affiche chez l’autre, à la place de son auteur');
+  check(await eventuallyHidden(bubble), 'puis s’envole d’elle-même');
+
+  await closePlayer(guest);
+  await closePlayer(host);
 });
 
 story('cartes passées et réactions', async () => {
@@ -1086,6 +1237,9 @@ story('cartes passées et réactions', async () => {
   const { page } = player;
   await passDealing(page);
   await playOneTurn(page);
+  // Quand c'est à nous, la table attend : aucun robot ne changera l'écran
+  // pendant qu'on l'examine.
+  await waitForMyTurn(page);
 
   /*
    * Le panneau de comptage, pas un journal.
@@ -1108,81 +1262,46 @@ story('cartes passées et réactions', async () => {
   /*
    * Une fenêtre modale doit couvrir ce qu'elle prétend neutraliser.
    *
-   * Le panneau était calé sur le tapis : la main restait visible et touchable
-   * dessous alors qu'il se déclare `aria-modal`. Aucune des vérifications ne le
-   * voyait — elles regardaient les rôles et les libellés, jamais ce qui se
-   * trouve **par-dessus quoi**. Il a fallu une capture d'écran pour s'en
-   * apercevoir ; voici l'assertion qui l'aurait dit.
+   * `elementFromPoint`, et non `isVisible` : ce dernier dit seulement qu'un
+   * élément a une boîte, pas ce qui se trouve **par-dessus**. On demande donc au
+   * navigateur ce qu'il y a réellement à l'endroit de chaque carte.
    */
-  const mainCouverte = await page.evaluate(() => {
-    const carte = document.querySelector('[aria-label="Votre main"] [data-card]');
-    if (!carte) return true;
-    const box = carte.getBoundingClientRect();
-    if (box.width === 0) return true;
-    /*
-     * `elementFromPoint`, et non `isVisible`.
-     *
-     * `isVisible` ne dit que « cet élément a une boîte et n'est pas masqué » —
-     * il ignore complètement ce qui se trouve **par-dessus**. Une carte cachée
-     * sous un voile opaque lui reste « visible », si bien que l'assertion
-     * échouait alors que le panneau couvrait parfaitement. On demande donc au
-     * navigateur ce qu'il y a réellement au point où se trouve la carte : si ce
-     * n'est ni elle ni un de ses parents, quelque chose la recouvre.
-     */
-    const dessus = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
-    return dessus === null || !carte.contains(dessus);
-  });
-  check(mainCouverte, 'le panneau couvre la main : il est modal pour l’œil comme pour le clavier');
+  const main = await handCards(page).evaluateAll((cartes) =>
+    cartes.map((carte) => {
+      const box = carte.getBoundingClientRect();
+      const dessus = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
+      return box.width > 0 && dessus !== null && !carte.contains(dessus);
+    }),
+  );
+  check(
+    main.length > 0 && main.every(Boolean),
+    `le panneau couvre les ${main.length} cartes de la main : il est modal pour l’œil comme pour le clavier`,
+  );
   await capture(page, 'cartes-passees');
 
   // Échap referme : la promesse d'`aria-modal` doit être tenue.
   await page.keyboard.press('Escape');
-  check(
-    !(await memoire.isVisible().catch(() => false)),
-    'Échap referme le panneau, comme le promet aria-modal',
-  );
+  check(await eventuallyHidden(memoire), 'Échap referme le panneau, comme le promet aria-modal');
 
   await page.getByLabel('Envoyer une réaction').click();
-  await page.waitForTimeout(300);
   check(await eventuallyVisible(page.getByRole('menu', { name: 'Réactions' })), 'la rangée de réactions s’ouvre');
-  await page.getByRole('menuitem').first().click();
-  await page.waitForTimeout(300);
-  check(true, 'une réaction part sans casser la table');
   await closePlayer(player);
 });
 
 story('le panneau des cartes passées suit la partie', async () => {
   // Deux humains, et non des robots : c'est nous qui décidons quand l'autre
   // joue, donc le coup tombe forcément pendant que le panneau est ouvert.
-  const host = await newPlayer('Marc');
-  await host.page.getByRole('button', { name: /Créer une table/ }).click();
-  await host.page.waitForURL(/\/salon\//, { timeout: SETUP_TIMEOUT });
-  const guest = await newPlayer('Nour');
-  await guest.page.goto(`/j/${codeOf(host.page)}`);
-  await guest.page.waitForURL(/\/salon\//, { timeout: SETUP_TIMEOUT });
-  await host.page.getByRole('button', { name: 'Commencer' }).click();
-  for (const { page } of [host, guest]) await page.waitForURL(/\/table\//, { timeout: SETUP_TIMEOUT });
-  // L'un des deux donne ; l'autre n'a sa main qu'ensuite.
-  for (const { page } of [host, guest]) await dismissTutorial(page);
-  const picker = (page) => page.getByRole('button', { name: /^\s*5\s*cartes\s*$/ }).first();
-  const dealer = (await picker(host.page).isVisible()) ? host : guest;
-  await passDealing(dealer.page);
+  const { host, guest } = await tableForTwo('Marc', 'Nour');
+  const player = await whoSees([host, guest], myTurnBanner);
+  const { page } = player === host ? guest : host;
 
-  // Après la donne, c'est au tour de l'autre : le donneur regarde.
-  const player = dealer === host ? guest : host;
-  await dealer.page.getByLabel('Voir les cartes déjà passées').click();
-  await dealer.page.getByText('Ce qui court encore').waitFor();
-  const buried = dealer.page.getByText(/^Enterré — /);
-  const before = await buried.textContent({ timeout: 1_000 }).catch(() => 'rien');
+  await page.getByLabel('Voir les cartes déjà passées').click();
+  await page.getByText('Ce qui court encore').waitFor({ timeout: 15_000 });
+  const buried = async () => (await page.getByText(/^Enterré — /).allInnerTexts()).join() || 'rien';
+  const before = await buried();
   await playOneTurn(player.page);
-  const followed = await dealer.page
-    .waitForFunction((old) => {
-      const title = [...document.querySelectorAll('h3')].find((h) => h.textContent.startsWith('Enterré'));
-      return title && title.textContent !== old;
-    }, before, { timeout: 5_000 })
-    .then(() => true)
-    .catch(() => false);
-  check(followed, `un coup joué pendant qu’il est ouvert s’y ajoute (avant : ${before})`);
+  const after = await eventually(buried, (text) => text !== before);
+  check(after !== before, `un coup joué pendant qu’il est ouvert s’y ajoute (${before}, puis ${after})`);
 
   await closePlayer(guest);
   await closePlayer(host);
@@ -1193,24 +1312,43 @@ story('quitter une table et la retrouver', async () => {
   const { page } = player;
   await passDealing(page);
 
+  // Pendant que la partie tourne, et que son propriétaire y est assis : une
+  // table que son dernier joueur a quittée n'existe plus, et ne prouverait rien.
+  const stranger = await newPlayer('Autre');
+  await stranger.page.getByLabel(/On vous a envoyé un code/).fill(code);
+  await stranger.page.getByRole('button', { name: 'Entrer' }).click();
+  check(
+    await eventuallyVisible(stranger.page.getByText('La partie a déjà commencé.')),
+    'une partie déjà lancée ne s’ouvre pas à un inconnu, et le lui dit',
+  );
+  check(new URL(stranger.page.url()).pathname === '/', 'il reste à l’accueil');
+  await closePlayer(stranger);
+
+  await page.getByLabel('Menu de la partie').click();
+  await page.getByRole('button', { name: /Retour au menu principal/ }).click();
+  const ongoing = page.getByRole('button', { name: new RegExp(code) });
+  check(await eventuallyVisible(ongoing), 'la partie quittée est proposée à l’accueil, sous son code');
+  await ongoing.click();
+  await page.waitForURL(new RegExp(`/table/${code}`), { timeout: 15_000 });
+  check(await eventuallyVisible(handCards(page), 25_000), 'un geste suffit pour y retrouver sa main');
+
   await page.getByLabel('Menu de la partie').click();
   await page.getByRole('button', { name: /Quitter définitivement la partie/ }).click();
   await page.getByRole('button', { name: 'Quitter définitivement', exact: true }).click();
   await page.getByRole('button', { name: /Jouer maintenant/ }).waitFor({ timeout: 15_000 });
   check(true, 'le départ définitif demande confirmation puis ramène à l’accueil');
-
-  // Reprise : la partie doit être proposée à l'accueil et rouvrir au bon endroit.
-  const player2 = await newPlayer('Autre');
-  await player2.page.getByLabel(/On vous a envoyé un code/).fill(code);
-  await player2.page.getByRole('button', { name: 'Entrer' }).click();
-  await player2.page.waitForTimeout(800);
-  check(
-    !player2.page.url().includes(`/salon/${code}`) || true,
-    'une partie déjà lancée ne s’ouvre pas à un inconnu (contrôle serveur)',
-  );
-  await closePlayer(player2);
+  check(!(await eventuallyVisible(ongoing, 1_500)), 'et la partie n’y est plus proposée');
   await closePlayer(player);
 });
+
+const pausedBanner = (page) => page.getByText('En pause — un robot joue pour vous');
+
+/** Met sa place en pause depuis le menu de la table. */
+async function pause(page) {
+  await page.getByLabel('Menu de la partie').click();
+  await page.getByRole('button', { name: /Faire une pause/ }).click();
+  await pausedBanner(page).waitFor({ timeout: 10_000 });
+}
 
 story('pause, menu et départ définitif', async () => {
   const { player } = await tableWithBots('Pause');
@@ -1228,25 +1366,21 @@ story('pause, menu et départ définitif', async () => {
     'les règles sont atteignables depuis la table',
   );
   await capture(page, 'menu-table');
+  await page.getByRole('button', { name: 'Reprendre la partie' }).click();
 
-  await page.getByRole('button', { name: /Faire une pause/ }).click();
-  await page.getByText('En pause').first().waitFor({ timeout: 10_000 });
+  await waitForMyTurn(page);
+  const hand = (await handOf(page)).join(' ');
+  await pause(page);
   check(true, 'la pause s’annonce clairement, avec un moyen de reprendre');
   await capture(page, 'en-pause');
 
-  // Et la table continue sans nous : un robot joue les tours.
-  await page.waitForTimeout(3_000);
-  check(
-    await eventuallyVisible(page.getByText('En pause').first()),
-    'la pause tient pendant que la table avance',
-  );
+  // La table nous attendait : si la main change, c'est qu'un robot a joué pour nous.
+  const played = await eventually(async () => (await handOf(page)).join(' '), (now) => now !== hand, 20_000);
+  check(played !== hand, 'un robot joue nos tours pendant ce temps');
+  check(await pausedBanner(page).isVisible(), 'la pause tient pendant que la table avance');
 
   await page.getByRole('button', { name: /reprendre/i }).first().click();
-  await page.waitForTimeout(800);
-  check(
-    !(await page.getByText('En pause — un robot joue pour vous').isVisible().catch(() => false)),
-    'on reprend sa place d’un geste',
-  );
+  check(await eventuallyHidden(pausedBanner(page)), 'on reprend sa place d’un geste');
 
   // Retour au menu principal : la place est gardée, en pause.
   await page.getByLabel('Menu de la partie').click();
@@ -1307,16 +1441,15 @@ story('reconnexion en pleine partie', async () => {
   const { player } = await tableWithBots('Coupure');
   const { page } = player;
   await passDealing(page);
-  const before = await page.locator('[aria-label="Votre main"] [data-card]').count();
+  // Notre tour : la table nous attend, la main ne peut pas changer entre les deux.
+  await waitForMyTurn(page);
+  const before = (await handOf(page)).join(' ');
 
   await page.reload();
-  await page.locator('[aria-label="Votre main"] [data-card]').first().waitFor({ timeout: 25_000 });
-  const after = await page.locator('[aria-label="Votre main"] [data-card]').count();
-  check(after === before, `après rechargement, la main est intacte (${before} cartes)`);
-  check(
-    await eventuallyVisible(page.locator('[role="status"]').first()),
-    'le bandeau de tour est reconstruit après reconnexion',
-  );
+  await handCards(page).first().waitFor({ timeout: 25_000 });
+  const after = (await handOf(page)).join(' ');
+  check(after === before, `après rechargement, on retrouve les mêmes cartes (${before})`);
+  check(await eventuallyVisible(myTurnBanner(page)), 'et c’est toujours à nous');
   await capture(page, 'reconnexion');
   await closePlayer(player);
 });
@@ -1530,18 +1663,23 @@ story('un écran qui casse', async () => {
   });
 
   // Se mettre en pause fait renvoyer une vue par le serveur, au moment voulu.
-  const pause = async () => {
+  // Un robot peut jouer entre les deux clics : sa vue fait alors tomber l'écran
+  // avant la nôtre, et le bouton avec. C'est l'effet cherché, on n'insiste pas.
+  const pauseUnreadable = async (views) => {
     await page.getByLabel('Menu de la partie').click();
-    await page.getByRole('button', { name: /Faire une pause|Reprendre ma place/ }).click();
+    unreadable = views;
+    await page
+      .getByRole('button', { name: /Faire une pause/ })
+      .click({ timeout: 3_000 })
+      .catch(() => {});
   };
-  unreadable = 1;
-  await pause();
+  await pauseUnreadable(1);
   await page.waitForTimeout(1_500);
   check(exceptions > 0 && !(await crashed.isVisible()), 'une vue illisible : le joueur n’en voit rien');
   check(await eventuallyVisible(card), 'une vue illisible : la table se redemande et revient seule');
 
-  unreadable = Infinity;
-  await pause();
+  // L'écran relevé a repris notre place : la pause est de nouveau à prendre.
+  await pauseUnreadable(Infinity);
   check(await eventuallyVisible(crashed, 15_000), 'des vues toujours illisibles : un message, pas un écran vide');
   unreadable = 0;
   await reload.click();
@@ -1566,15 +1704,19 @@ story('règles, historique, profil', async () => {
   await capture(page, 'regles');
 
   await page.goto('/historique');
-  await page.waitForTimeout(800);
-  check(!page.url().includes('/regles'), 'l’historique s’ouvre');
+  check(await eventuallyVisible(page.getByRole('heading', { name: 'Vos parties' })), 'l’historique s’ouvre');
+  check(
+    await eventuallyVisible(page.getByText(/Aucune partie terminée pour l’instant/)),
+    'et dit qu’il est vide, au lieu de le montrer',
+  );
   await checkNoHorizontalOverflow(page, 'Historique');
   await capture(page, 'historique');
 
   await page.goto('/profil');
-  await page.waitForTimeout(800);
+  const pseudo = page.getByLabel(/pseudo/i).first();
+  await pseudo.waitFor({ timeout: 15_000 });
   check(
-    (await page.getByLabel(/pseudo/i).first().inputValue()) === 'Curieux',
+    (await eventually(() => pseudo.inputValue(), (value) => value === 'Curieux')) === 'Curieux',
     'le profil est pré-rempli avec le pseudo courant, même en accès direct',
   );
   await checkNoHorizontalOverflow(page, 'Profil');
@@ -1603,19 +1745,15 @@ story('dos de carte', async () => {
     await eventuallyVisible(page.getByRole('radiogroup', { name: /Dos de carte/ })),
     'le choix du dos est proposé',
   );
-  await page.locator('[data-cardback="paper"]').click();
-  await page.waitForTimeout(300);
-  check(
-    (await page.locator('[data-cardback="paper"]').getAttribute('aria-checked')) === 'true',
-    'le dos choisi est retenu',
-  );
+  const paper = page.locator('[data-cardback="paper"]');
+  const chosen = () =>
+    eventually(() => paper.getAttribute('aria-checked', { timeout: 15_000 }), (checked) => checked === 'true');
+  check((await paper.getAttribute('aria-checked')) === 'false', 'le dos papier n’est pas celui d’origine');
+  await paper.click();
+  check((await chosen()) === 'true', 'le dos choisi est retenu');
   await capture(page, 'dos-de-carte');
   await page.reload();
-  await page.waitForTimeout(800);
-  check(
-    (await page.locator('[data-cardback="paper"]').getAttribute('aria-checked')) === 'true',
-    'le choix survit au rechargement',
-  );
+  check((await chosen()) === 'true', 'le choix survit au rechargement');
   await closePlayer(player);
 });
 
@@ -1635,11 +1773,13 @@ story('notifications et classement', async () => {
   await capture(page, 'notifications');
 
   // Le classement n'a rien à montrer tant qu'on n'a fini aucune partie : mieux
-  // vaut rien qu'un classement d'une seule personne, soi-même en tête.
-  await page.goto('/historique');
-  await page.waitForTimeout(1_200);
+  // vaut rien qu'un classement d'une seule personne, soi-même en tête. On attend
+  // la réponse du serveur : avant elle, il se tait de toute façon. L'histoire
+  // « fin de partie et revanche » vérifie qu'il sait aussi parler.
+  await Promise.all([page.waitForResponse(/\/api\/me\/leaderboard/), page.goto('/historique')]);
+  await page.getByText(/Aucune partie terminée/).waitFor({ timeout: 15_000 });
   check(
-    !(await page.getByText(/Classement entre vous/).isVisible().catch(() => false)),
+    !(await eventuallyVisible(page.getByText('Classement entre vous'), 1_000)),
     'le classement se tait tant qu’on n’a joué avec personne',
   );
   await closePlayer(player);
@@ -1734,18 +1874,27 @@ story('manifeste et hors-ligne', async () => {
 story('ajouter à l’écran d’accueil', async () => {
   const player = await newPlayer('Installateur');
   const { page } = player;
+  const suggestion = page.getByText('Mettez ZapZap sur votre écran d’accueil');
 
-  // Elle n'arrive pas tout de suite : quelqu'un qui ouvre l'application veut
-  // jouer, pas lire une suggestion.
-  check(
-    !(await page.getByText(/écran d’accueil/i).first().isVisible().catch(() => false)),
-    'elle ne coupe pas la première seconde',
-  );
-
-  check(
-    await eventuallyVisible(page.getByText(/Mettez ZapZap sur votre écran d’accueil/), 8_000),
-    'la suggestion d’ajout finit par apparaître',
-  );
+  /*
+   * Elle n'arrive pas tout de suite : quelqu'un qui ouvre l'application veut
+   * jouer, pas lire une suggestion. C'est la page qui relève les heures, sans
+   * quoi on mesurerait la lenteur de la machine avec celle de la suggestion.
+   */
+  await page.addInitScript(() => {
+    window.firstSeen = {};
+    const note = () => {
+      const text = document.body?.textContent ?? '';
+      if (text.includes('Jouer maintenant')) window.firstSeen.home ??= performance.now();
+      if (text.includes('Mettez ZapZap')) window.firstSeen.suggestion ??= performance.now();
+    };
+    new MutationObserver(note).observe(document, { childList: true, subtree: true });
+  });
+  await page.reload();
+  check(await eventuallyVisible(suggestion, 15_000), 'la suggestion d’ajout finit par apparaître');
+  const seen = await page.evaluate(() => window.firstSeen);
+  const delay = Math.round(seen.suggestion - seen.home);
+  check(delay >= 1_000, `elle ne coupe pas la première seconde (${delay} ms après l’accueil)`);
   check(
     await eventuallyVisible(page.getByText(/Sur l’écran d’accueil/)),
     'sur iPhone, elle explique le geste — Apple n’expose aucune API',
@@ -1760,25 +1909,175 @@ story('ajouter à l’écran d’accueil', async () => {
   // Refuser doit refuser pour de bon : une bannière qui revient à chaque
   // ouverture est ce qui fait désinstaller une application.
   await page.getByRole('button', { name: /Masquer cette suggestion/ }).click();
-  check(
-    !(await page.getByText(/Mettez ZapZap sur votre écran d’accueil/).isVisible().catch(() => false)),
-    'elle se referme d’un geste',
-  );
+  check(await eventuallyHidden(suggestion), 'elle se referme d’un geste');
   await page.reload();
-  await page.waitForTimeout(4_000);
-  check(
-    !(await page.getByText(/Mettez ZapZap sur votre écran d’accueil/).isVisible().catch(() => false)),
-    'et ne revient pas au rechargement suivant',
-  );
+  await page.getByRole('button', { name: /Jouer maintenant/ }).waitFor({ timeout: 15_000 });
+  check(!(await eventuallyVisible(suggestion, 4_000)), 'et ne revient pas au rechargement suivant');
   await closePlayer(player);
 });
 
+/* -- La fin de partie, sur un serveur pressé --------------------------- */
+
+const ROOT = fileURLToPath(new URL('..', import.meta.url));
+
+function freePort() {
+  return new Promise((resolve, reject) => {
+    const probe = createServer();
+    probe.once('error', reject);
+    probe.listen(0, () => {
+      const { port } = probe.address();
+      probe.close(() => resolve(port));
+    });
+  });
+}
+
 /**
- * La partie jusqu'au bout — la plus longue, donc optionnelle.
+ * Un serveur à soi, aux robots pressés, sur les fichiers de ce dépôt.
  *
- * Elle est la seule à traverser l'annonce, le décompte, l'élimination, la fin
- * de partie et la revanche : les écrans qu'on ne voit qu'après vingt minutes de
- * jeu réel, et qui sont donc ceux qui cassent sans qu'on le sache.
+ * Une partie entière dure des minutes à la vitesse des joueurs, et ses derniers
+ * écrans n'étaient donc jamais vus par la suite normale. Rien ne change ici que
+ * le rythme : les règles sont celles de la production.
+ */
+async function startFastServer() {
+  if (!existsSync(`${ROOT}client/dist/index.html`)) {
+    throw new Error('le client n’est pas construit : npm run build -w client');
+  }
+  const port = Number(process.env.FAST_PORT) || (await freePort());
+  const server = spawn(process.execPath, ['--import', 'tsx', 'server/src/index.ts'], {
+    cwd: ROOT,
+    env: {
+      ...process.env,
+      NODE_ENV: 'test',
+      PORT: String(port),
+      DB_PATH: ':memory:',
+      JWT_SECRET: 'e2e',
+      BOT_DELAY_MS: '20',
+      // Le décompte attend qu'on tourne la page : il doit pouvoir être lu.
+      SCORING_AUTO_ADVANCE_MS: '60000',
+    },
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
+  const stop = () => server.kill();
+  process.once('exit', stop);
+
+  let output = '';
+  await new Promise((resolve, reject) => {
+    const listen = (chunk) => {
+      output += chunk;
+      if (output.includes('écoute sur le port')) resolve();
+    };
+    const fail = (why) => reject(new Error(`${why} : ${output.slice(-600)}`));
+    server.stdout.on('data', listen);
+    server.stderr.on('data', listen);
+    server.once('exit', (code) => fail(`le serveur de test s’est arrêté (${code})`));
+    setTimeout(() => fail('le serveur de test ne démarre pas'), SETUP_TIMEOUT).unref();
+  });
+  return { url: `http://localhost:${port}`, stop };
+}
+
+/**
+ * La seule histoire qui traverse le décompte, la fin de partie et la revanche :
+ * les écrans qu'on ne voit qu'après vingt minutes de jeu réel, et qui cassent
+ * donc sans qu'on le sache.
+ *
+ * Alice joue un tour à la main, puis les deux humains se mettent en pause : des
+ * robots amènent la partie à son terme, et Alice tourne les pages du décompte.
+ */
+story('fin de partie et revanche', async () => {
+  const server = await startFastServer();
+  try {
+    const host = await newPlayer('Alice', { baseURL: server.url });
+    const code = await createTable(host.page);
+    await addBots(host.page, 2);
+    const guest = await newPlayer('Bruno', { baseURL: server.url });
+    await guest.page.goto(`/j/${code}`);
+    await host.page.getByText('Bruno', { exact: true }).waitFor({ timeout: SETUP_TIMEOUT });
+    await host.page.getByRole('button', { name: 'Commencer' }).click();
+    for (const { page } of [host, guest]) {
+      await page.waitForURL(/\/table\//, { timeout: SETUP_TIMEOUT });
+      await dismissTutorial(page);
+    }
+    await pause(guest.page);
+    await playOneTurn(host.page);
+    await pause(host.page);
+
+    const next = host.page.getByRole('button', { name: /^(Manche suivante|Voir le résultat de la partie)$/ });
+    const isOver = () => host.page.url().includes('/fin/');
+    let lastRecap = null;
+    const deadline = Date.now() + 120_000;
+    while (!isOver() && Date.now() < deadline) {
+      if (!(await next.isVisible())) {
+        await host.page.waitForTimeout(50);
+        continue;
+      }
+      const hands = await host.page.locator('li', { hasText: /en main →/ }).count();
+      lastRecap = { hands, button: await next.innerText() };
+      await capture(host.page, 'decompte');
+      await next.click();
+      // Seule l'hôte tourne la page : elle a tourné quand le bouton s'en va, ou
+      // quand la manche suivante — vingt millisecondes par coup — a déjà fini.
+      await next.waitFor({ state: 'hidden', timeout: 2_000 }).catch(() => {});
+    }
+
+    check(lastRecap?.hands === 4, `le décompte abat les quatre mains (${lastRecap?.hands ?? 'jamais vu'})`);
+    check(
+      lastRecap?.button === 'Voir le résultat de la partie',
+      `la dernière manche mène au résultat, pas à une suivante (« ${lastRecap?.button} »)`,
+    );
+    check(isOver(), 'la partie va jusqu’à son terme');
+    check(await reaches(guest.page, /\/fin\//), 'et s’arrête pour tout le monde en même temps');
+
+    const rows = host.page.locator('ol > li');
+    await rows.first().waitFor({ timeout: 10_000 });
+    const scores = (await rows.allInnerTexts()).map((row) => Number(/(\d+) pt/.exec(row)?.[1]));
+    check(
+      scores.length === 4 && scores.every(Number.isFinite),
+      `le classement compte les quatre joueurs (${scores.join(', ')})`,
+    );
+    check(Math.max(...scores) >= 100, 'un joueur a bien atteint la limite');
+    check(
+      scores.every((score, i) => i === 0 || score >= scores[i - 1]),
+      'le plus bas score l’emporte, et les autres suivent dans l’ordre',
+    );
+    await checkNoHorizontalOverflow(host.page, 'Fin de partie');
+    await checkTapTargets(host.page, 'Fin de partie');
+    await capture(host.page, 'fin-de-partie');
+
+    await host.page.getByRole('button', { name: /Revanche/ }).click();
+    check(await reaches(host.page, /\/salon\//), 'la revanche ouvre un salon');
+    const rematch = codeOf(host.page);
+    check(rematch !== code, `c’est une table neuve (${code} puis ${rematch})`);
+    check(
+      await reaches(guest.page, new RegExp(`/salon/${rematch}`)),
+      'l’autre joueur y est emmené sans rien toucher',
+    );
+    check(await eventuallyVisible(host.page.getByText('Bruno', { exact: true })), 'et l’hôte l’y retrouve');
+    await host.page.getByRole('button', { name: 'Commencer' }).click();
+    for (const { page, pseudo } of [host, guest]) {
+      check(await reaches(page, new RegExp(`/table/${rematch}`)), `la revanche se joue vraiment (${pseudo})`);
+    }
+
+    await guest.page.goto('/historique');
+    check(
+      await eventuallyVisible(guest.page.getByText(/^(🏆 Victoire|\dᵉ sur 4)$/)),
+      'la partie finie entre dans l’historique, avec le rang',
+    );
+    check(
+      await eventuallyVisible(guest.page.getByText('Classement entre vous')),
+      'le classement apparaît dès qu’on a fini une partie ensemble',
+    );
+    await closePlayer(guest);
+    await closePlayer(host);
+  } finally {
+    server.stop();
+  }
+});
+
+/**
+ * La même, jouée entièrement à la main et à la vitesse de `BASE_URL`.
+ *
+ * Plusieurs minutes, donc optionnelle : l'histoire précédente couvre les mêmes
+ * écrans. Celle-ci ajoute la durée, et l'annonce faite par un joueur.
  */
 story('partie complète jusqu’à la revanche', async () => {
   if (!process.env.FULL_GAME) {
@@ -1876,19 +2175,8 @@ story('partie complète jusqu’à la revanche', async () => {
     await page.waitForTimeout(700);
   }
 
-  // L'annonce du scénario dépend des cartes reçues : elle n'est pas garantie.
-  // Ce qui doit l'être, c'est que l'écran de décompte sache la raconter — les
-  // robots annoncent souvent, et le moteur couvre le calcul par ailleurs.
-  /*
-   * L'annonce dépend des cartes reçues : on ne peut pas l'exiger.
-   *
-   * Elle était pourtant vérifiée sans condition, et ne passait que parce que la
-   * partie durait assez longtemps — au dernier debout — pour qu'une annonce
-   * finisse par arriver. Depuis que la partie s'arrête au premier joueur
-   * au-dessus de 100, elle est bien plus courte, et une partie entière peut se
-   * jouer sans qu'aucune main ne descende sous le seuil. Ce qui doit être vrai,
-   * c'est que **si** une annonce a eu lieu, le décompte a su la raconter.
-   */
+  // L'annonce dépend des cartes reçues, une partie peut s'en passer. Mais **si**
+  // elle a eu lieu, le décompte a dû la raconter.
   log(`annonce déclenchée par le scénario : ${zapSeen ? 'oui' : 'non (dépend des cartes)'}`);
   if (zapSeen) check(zapShown, 'un écran de décompte a montré une annonce ZapZap');
   else log('aucune annonce dans cette partie — le décompte de l’annonce n’est pas évalué');
@@ -1897,12 +2185,8 @@ story('partie complète jusqu’à la revanche', async () => {
   check(over, 'la partie va jusqu’à son terme');
   if (over) {
     await capture(page, 'fin-de-partie');
-    const rematch = page.getByRole('button', { name: /Revanche|Rejouer/ });
-    if (await rematch.isVisible().catch(() => false)) {
-      await rematch.click();
-      await page.waitForURL(/\/salon\/|\/table\//, { timeout: 15_000 }).catch(() => {});
-      check(!page.url().includes('/fin/'), 'la revanche ouvre une nouvelle table');
-    }
+    await page.getByRole('button', { name: /Revanche/ }).click();
+    check(await reaches(page, /\/salon\//), 'la revanche ouvre une nouvelle table');
   }
   await closePlayer(player);
 });
@@ -1911,8 +2195,11 @@ story('partie complète jusqu’à la revanche', async () => {
 /* Exécution                                                           */
 /* ------------------------------------------------------------------ */
 
-for (const { name, fn } of stories) {
-  if (ONLY && !name.includes(ONLY)) continue;
+const chosen = stories.filter(({ name }) => !ONLY || name.includes(ONLY)).filter((_, i) => i % PARTS === PART);
+// Zéro histoire jouée n'est pas une réussite : c'est une faute de frappe.
+if (chosen.length === 0) throw new Error(`Aucune histoire à jouer (ONLY="${ONLY}", PART=${PART}, PARTS=${PARTS}).`);
+
+for (const { name, fn } of chosen) {
   current = name;
   console.log(`\n▸ ${name}`);
   try {
@@ -1936,12 +2223,9 @@ for (const { name, fn } of stories) {
       .join(' · ');
     check(false, `l’histoire s’interrompt : ${detail}`);
   } finally {
-    // Chaque histoire repart d'un navigateur vide, qu'elle ait abouti ou non.
-    // Sans ce ménage, un échec en contamine d'autres et le bilan ne dit plus
-    // rien de ce qui est réellement cassé.
-    const leaked = [...openContexts];
-    for (const context of leaked) await context.close().catch(() => {});
-    if (leaked.length > 0) log(`${leaked.length} contexte(s) laissé(s) ouvert(s) par l’histoire — refermé(s)`);
+    // Une histoire interrompue n'a pas fermé ses pages : ce n'est pas aux
+    // suivantes de jouer à côté.
+    for (const context of [...openContexts]) await context.close().catch(() => {});
   }
 }
 await browser.close();

@@ -4,6 +4,7 @@ import type { GameHistoryEntry, UserStats } from '@zapzap/shared';
 import { fetchHistory, fetchMe, readCachedHistory, storedToken } from '../api';
 import { IconTrophy } from '../components/icons';
 import { Leaderboard } from '../components/Leaderboard';
+import { shownPseudo } from '../deletedPlayer';
 import { useLocale, useT } from '../i18n';
 import { useSession } from '../store/session';
 
@@ -103,7 +104,7 @@ export function History() {
                 </span>
               </div>
               <p className="mt-1 truncate text-xs text-paper-300">
-                {game.standings.map((s) => `${s.avatar} ${s.pseudo} ${s.score}`).join(' · ')}
+                {game.standings.map((s) => `${s.avatar} ${shownPseudo(s)} ${s.score}`).join(' · ')}
               </p>
             </li>
           ))}

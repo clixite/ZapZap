@@ -7,9 +7,10 @@ import { Avatar } from '../components/Avatar';
 import { Confetti } from '../components/Confetti';
 import { IconShare } from '../components/icons';
 import { shareResult } from '../shareCard';
+import { sharedWinLine } from '../sharedWin';
 import { useGame, useGameChannel, useView } from '../store/game';
 
-/** Le classement final. Le vainqueur est celui qui reste, pas celui qui marque. */
+/** Le classement final : gagne qui a le moins de points, à plusieurs si le total est le même. */
 export function GameOver() {
   const t = useT();
   const clear = useGame((s) => s.clear);
@@ -56,6 +57,8 @@ export function GameOver() {
     (a, b) => (a.finishRank ?? 99) - (b.finishRank ?? 99) || a.totalScore - b.totalScore,
   );
 
+  const sharedWin = sharedWinLine(view.players, view.you);
+
   const share = async () => {
     const outcome = await shareResult(view);
     if (outcome !== 'cancelled') {
@@ -69,8 +72,10 @@ export function GameOver() {
       {iWon && <Confetti />}
       <header className="text-center">
         <h1 className="zz-zap font-display text-3xl font-bold">
-          {iWon ? t.gameOver.youWin : t.gameOver.title}
+          {!iWon ? t.gameOver.title : sharedWin ? t.gameOver.sharedWin : t.gameOver.youWin}
         </h1>
+        {/* Une phrase à part, et non le titre : à quatre noms longs, elle passe à la ligne sans l'écraser. */}
+        {sharedWin && <p className="mt-2 font-medium text-balance wrap-anywhere">{sharedWin}</p>}
         <p className="mt-1 text-sm text-paper-300">
           {t.gameOver.roundsPlayed(view.roundIndex + 1)}
         </p>
@@ -94,7 +99,7 @@ export function GameOver() {
             </span>
             <span className="shrink-0 text-sm tabular-nums text-paper-300">
               {t.gameOver.points(player.totalScore)}
-              {player.eliminated ? t.gameOver.outSuffix : ''}
+              {player.expelled ? t.gameOver.expelledSuffix : player.eliminated ? t.gameOver.outSuffix : ''}
             </span>
           </li>
         ))}

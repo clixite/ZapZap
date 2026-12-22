@@ -23,6 +23,8 @@ export const es: Messages = {
     inLobby: 'En la sala',
     roundOver: 'Ronda terminada',
     paused: 'En pausa — juega un bot',
+    expelled: (code) => `Mesa ${code}: te han expulsado, más de 24 horas sin jugar.`,
+    endedByExpulsion: (code, pseudo) => `Mesa ${code}: partida terminada, ${pseudo} ha sido expulsado por ausencia.`,
     gameLine: (round, players, score) => `Ronda ${round} · ${count.player(players)} · ${score}/100 pts`,
     playNow: 'Jugar ahora',
     playNowDetail: 'Te sentamos en una mesa abierta. Si no hay ninguna, abrimos la tuya: espera a que llegue gente o empieza con bots.',
@@ -73,6 +75,7 @@ export const es: Messages = {
     pace: 'Ritmo',
     live: 'En directo',
     async: 'Cada uno a su ritmo',
+    asyncRule: 'Cada uno tiene 24 horas para jugar. Pasado ese plazo, queda expulsado de la partida; en pausa, un bot juega por él.',
     zapAt: 'Se canta con',
     points: (n) => `${n} puntos`,
     runs: 'Escaleras',
@@ -143,10 +146,14 @@ export const es: Messages = {
     mute: 'Silenciar',
     unmute: 'Activar el sonido',
     secondsLeft: (n) => `${n} s antes de que el turno se juegue solo`,
+    playBefore: (when) => `Juega antes del ${when} o quedarás expulsado`,
+    hasUntil: (pseudo, when) => `${pseudo} tiene hasta el ${when} para jugar`,
     dealer: 'Repartidor',
     paused: 'PAUSA',
     eliminated: 'fuera',
     left: 'se fue',
+    expelled: 'expulsado',
+    deletedPlayer: 'Cuenta borrada',
     pt: (n) => `${n} pts`,
     seatSummary: (pseudo, cards, score) => `${pseudo}, ${count.card(cards)} en la mano, ${count.point(score)}`,
     myScore: (n, max) => `${n}/${max}`,
@@ -156,7 +163,12 @@ export const es: Messages = {
     itsTheirTurn: ', es su turno',
     isPaused: ', en pausa, juega un bot',
     hasLeft: ', ha dejado la partida',
+    wasExpelled: ', expulsado por ausencia',
     isEliminated: ', fuera',
+  },
+
+  felt: {
+    onlyEnds: 'De una escalera solo puedes llevarte la primera o la última carta.',
   },
 
   hand: {
@@ -215,7 +227,7 @@ export const es: Messages = {
 
   push: {
     title: 'Notificaciones',
-    detail: 'Un aviso cuando te toca, solo en partidas «cada uno a su ritmo». Nunca durante una partida en directo.',
+    detail: 'Un aviso cuando te toca o termina la partida, solo en partidas «cada uno a su ritmo». Nunca durante una partida en directo.',
     on: 'Activar las notificaciones',
     off: 'Desactivar',
     blocked: 'Tu navegador las ha bloqueado para este sitio. Vuelve a activarlas en sus ajustes.',
@@ -283,6 +295,9 @@ export const es: Messages = {
     title: 'Partida terminada',
     winner: (pseudo) => `Gana ${pseudo}`,
     youWin: '¡Ganas tú!',
+    sharedWin: 'Victoria compartida',
+    tiedWith: (names) => `Ganas con los mismos puntos que ${names}`,
+    tiedWinners: (names) => `Ganan ${names}`,
     rank: (n) => `${n}.º`,
     first: '1.º',
     rematch: 'Revancha',
@@ -295,6 +310,7 @@ export const es: Messages = {
     you: 'tú',
     points: (n) => `${n} pt`,
     outSuffix: ' · eliminado',
+    expelledSuffix: ' · expulsado por ausencia',
   },
 
   passed: {
@@ -318,6 +334,7 @@ export const es: Messages = {
   feed: {
     joined: (pseudo) => `${pseudo} se sienta a la mesa`,
     leftTable: (pseudo) => `${pseudo} deja la mesa`,
+    expelled: (pseudo) => `${pseudo} queda expulsado por ausencia`,
     youDeal: (n) => `Repartes ${n} cartas`,
     deals: (pseudo, n) => `${pseudo} reparte ${n} cartas`,
     plays: (pseudo, cards) => `${pseudo} baja ${cards}`,
@@ -376,7 +393,8 @@ export const es: Messages = {
     send: 'Enviar',
     linkSent: '¡Enlace enviado! Abre tu correo en este dispositivo.',
     redZone: 'Zona roja',
-    deleteWarning: 'Borrar la cuenta también borra el historial y las estadísticas. No tiene vuelta atrás.',
+    deleteWarning:
+      'Borramos tu foto, tu correo, tus notificaciones, tus estadísticas y tu historial. Abandonas tus partidas en curso y tu nombre desaparece para tus rivales. No tiene vuelta atrás.',
     confirmDeleteFinal: 'Confirmar el borrado definitivo',
     keepMyAccount: 'No, me quedo con mi cuenta',
   },
@@ -416,7 +434,7 @@ export const es: Messages = {
         title: 'El objetivo',
         body: [
           'A diferencia del tute o del whist, aquí no se buscan bazas. Se busca tener la mano más floja, para poder cantar **ZapZap** antes que los demás.',
-          'La partida acaba en cuanto un jugador pasa de 100 puntos — para todos a la vez. Gana la puntuación más baja, y se empieza otra.',
+          'La partida acaba en cuanto un jugador pasa de 100 puntos — para todos a la vez. Gana la puntuación más baja, y se empieza otra. En caso de empate, la victoria se comparte.',
         ],
       },
       {
@@ -529,10 +547,12 @@ export const es: Messages = {
     ILLEGAL_VARIANT: 'Ajuste no válido.',
     ROOM_NOT_FOUND: 'Esta partida no existe, o ya terminó.',
     GAME_ALREADY_STARTED: 'La partida ya ha empezado.',
+    EXPELLED: 'Te han expulsado de esta partida: más de 24 horas sin jugar.',
     ALREADY_IN_ROOM: 'Ya estás en una mesa.',
     NOT_IN_ROOM: 'No estás en ninguna mesa.',
     NO_OPEN_TABLE: 'Ninguna mesa abierta por ahora.',
     TOO_MANY_ROOMS: 'Ya tienes varias partidas en curso. Termina una primero.',
+    SERVER_FULL: 'Todas las mesas están ocupadas. Inténtalo de nuevo en unos minutos.',
     RATE_LIMITED: '¡Con calma! Inténtalo dentro de un momento.',
     INVALID_TOKEN: 'Sesión caducada, recarga la página.',
     INVALID_PAYLOAD: 'Petición no válida.',

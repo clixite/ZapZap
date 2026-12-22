@@ -1,15 +1,19 @@
 import type { EngineErrorCode } from './engine';
 import type { ZapVariants } from './rules';
-import type { Card, CardId, Combo, GamePace, GameView, OpenTable, RoundEvent, Visibility } from './types';
+import type { Card, CardId, Combo, GamePace, GameView, OpenTable, RoundEvent, RoundView, Visibility } from './types';
 
 export type ErrorCode =
   | EngineErrorCode
   | 'ROOM_NOT_FOUND'
   | 'GAME_ALREADY_STARTED'
+  /** Exclu de cette partie pour ne pas avoir joué à temps. */
+  | 'EXPELLED'
   | 'ALREADY_IN_ROOM'
   | 'NOT_IN_ROOM'
   | 'NO_OPEN_TABLE'
   | 'TOO_MANY_ROOMS'
+  /** Le plafond du serveur, pas celui du joueur : plus aucune table à ouvrir. */
+  | 'SERVER_FULL'
   | 'RATE_LIMITED'
   | 'INVALID_TOKEN'
   | 'INVALID_PAYLOAD'
@@ -31,8 +35,8 @@ export interface ProtocolError {
   message: string;
 }
 
-/** Pourquoi l'on n'est plus à cette table : retiré, ou table fermée pour tous. */
-export type RoomClosedCode = 'REMOVED' | 'CLOSED';
+/** Pourquoi l'on n'est plus à cette table : retiré, exclu pour absence, ou table fermée pour tous. */
+export type RoomClosedCode = 'REMOVED' | 'EXPELLED' | 'CLOSED';
 
 export type Ack<T = Record<string, never>> = ({ ok: true } & T) | { ok: false; error: ProtocolError };
 
@@ -40,6 +44,8 @@ export type Ack<T = Record<string, never>> = ({ ok: true } & T) | { ok: false; e
 export type TransientEvent =
   | { type: 'player-joined'; playerId: string; pseudo: string }
   | { type: 'player-left'; playerId: string; pseudo: string }
+  /** Exclu par la table, pour ne pas avoir joué à temps. */
+  | { type: 'player-expelled'; playerId: string; pseudo: string }
   | { type: 'dealt'; dealerId: string; handSize: number }
   | { type: 'discarded'; playerId: string; combo: Combo }
   | { type: 'drew-stock'; playerId: string }
@@ -67,6 +73,34 @@ export type EmoteId = (typeof EMOTES)[number];
 
 export function isEmoteId(value: unknown): value is EmoteId {
   return typeof value === 'string' && (EMOTES as readonly string[]).includes(value);
+}
+
+/** Un moment précis d'une partie : la manche, le tour, et ce qu'on y attend. */
+export interface TurnRef {
+  round: number;
+  turnsPlayed: number;
+  step: 'deal' | 'discard' | 'draw';
+}
+
+/**
+ * À quoi un coup s'adresse : la table, et le moment où il a été joué.
+ *
+ * Un paquet peut arriver bien après que l'écran l'a annoncé perdu. Sans ces deux
+ * champs, le serveur le jouait au tour suivant, ou à la table ouverte entre-temps.
+ * Facultatifs, parce que les clients d'avant ne les envoient pas.
+ */
+export interface MoveTarget {
+  code?: string;
+  turn?: TurnRef;
+}
+
+/** Le moment où en est une partie, vu du serveur ou d'un écran ; `null` si elle n'attend aucun coup. */
+export function turnOf(game: Pick<GameView, 'phase' | 'roundIndex'> & {
+  round: Pick<RoundView, 'turnsPlayed' | 'turnStep'> | null;
+}): TurnRef | null {
+  const { phase, roundIndex, round } = game;
+  if (!round || (phase !== 'dealing' && phase !== 'playing')) return null;
+  return { round: roundIndex, turnsPlayed: round.turnsPlayed, step: phase === 'dealing' ? 'deal' : round.turnStep };
 }
 
 export interface ClientToServerEvents {
@@ -105,13 +139,14 @@ export interface ClientToServerEvents {
   'room:rematch': (ack: (res: Ack<{ code: string }>) => void) => void;
   'game:start': (ack: (res: Ack) => void) => void;
   /** Le donneur fixe la taille des mains, la même pour toute la table. */
-  'game:deal': (payload: { handSize: number }, ack: (res: Ack) => void) => void;
-  'game:discard': (payload: { cardIds: CardId[] }, ack: (res: Ack) => void) => void;
+  'game:deal': (payload: { handSize: number } & MoveTarget, ack: (res: Ack) => void) => void;
+  'game:discard': (payload: { cardIds: CardId[] } & MoveTarget, ack: (res: Ack) => void) => void;
   'game:draw': (
-    payload: { source: 'stock' } | { source: 'discard'; cardId: CardId },
+    payload: ({ source: 'stock' } | { source: 'discard'; cardId: CardId }) & MoveTarget,
     ack: (res: Ack) => void,
   ) => void;
-  'game:zap': (ack: (res: Ack) => void) => void;
+  /** Comme `room:leave` : chez les clients d'avant, l'accusé vient en premier. */
+  'game:zap': (payload: MoveTarget, ack: (res: Ack) => void) => void;
   'game:nextRound': (ack: (res: Ack) => void) => void;
   /**
    * Le journal public de la manche en cours, à la demande.

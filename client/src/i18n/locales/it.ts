@@ -23,6 +23,8 @@ export const it: Messages = {
     inLobby: 'In sala',
     roundOver: 'Mano finita',
     paused: 'In pausa — gioca un bot',
+    expelled: (code) => `Tavolo ${code}: sei stato escluso, più di 24 ore senza giocare.`,
+    endedByExpulsion: (code, pseudo) => `Tavolo ${code}: partita finita, ${pseudo} è stato escluso per assenza.`,
     gameLine: (round, players, score) => `Mano ${round} · ${count.player(players)} · ${score}/100 pt`,
     playNow: 'Gioca subito',
     playNowDetail: 'Ti sediamo a un tavolo aperto. Se non ce n’è, apriamo il tuo: aspetta qualcuno o comincia con i bot.',
@@ -73,6 +75,7 @@ export const it: Messages = {
     pace: 'Ritmo',
     live: 'Dal vivo',
     async: 'Ognuno quando vuole',
+    asyncRule: 'Ognuno ha 24 ore per giocare. Passato questo tempo viene escluso dalla partita; in pausa, un bot gioca al suo posto.',
     zapAt: 'Si dichiara a',
     points: (n) => `${n} punti`,
     runs: 'Scale',
@@ -143,10 +146,14 @@ export const it: Messages = {
     mute: 'Togli l’audio',
     unmute: 'Riattiva l’audio',
     secondsLeft: (n) => `${n} s prima che il turno si giochi da solo`,
+    playBefore: (when) => `Gioca entro ${when}, o sarai escluso`,
+    hasUntil: (pseudo, when) => `${pseudo} ha tempo fino a ${when}`,
     dealer: 'Mazziere',
     paused: 'PAUSA',
     eliminated: 'fuori',
     left: 'uscito',
+    expelled: 'escluso',
+    deletedPlayer: 'Account eliminato',
     pt: (n) => `${n} pt`,
     seatSummary: (pseudo, cards, score) => `${pseudo}, ${count.card(cards)} in mano, ${count.point(score)}`,
     myScore: (n, max) => `${n}/${max}`,
@@ -156,7 +163,12 @@ export const it: Messages = {
     itsTheirTurn: ', è il suo turno',
     isPaused: ', in pausa, gioca un bot',
     hasLeft: ', ha lasciato la partita',
+    wasExpelled: ', escluso per assenza',
     isEliminated: ', fuori',
+  },
+
+  felt: {
+    onlyEnds: 'Da una scala si prende solo la prima o l’ultima carta.',
   },
 
   hand: {
@@ -215,7 +227,7 @@ export const it: Messages = {
 
   push: {
     title: 'Notifiche',
-    detail: 'Un avviso quando tocca a te, solo nelle partite «ognuno quando vuole». Mai durante una partita dal vivo.',
+    detail: 'Un avviso quando tocca a te o la partita finisce, solo nelle partite «ognuno quando vuole». Mai durante una partita dal vivo.',
     on: 'Attivare le notifiche',
     off: 'Disattivare',
     blocked: 'Il tuo browser le ha bloccate per questo sito. Riattivale nelle sue impostazioni.',
@@ -283,6 +295,9 @@ export const it: Messages = {
     title: 'Partita finita',
     winner: (pseudo) => `Vince ${pseudo}`,
     youWin: 'Hai vinto!',
+    sharedWin: 'Vittoria condivisa',
+    tiedWith: (names) => `Hai vinto a pari merito con ${names}`,
+    tiedWinners: (names) => `Vincono ${names}`,
     rank: (n) => `${n}º`,
     first: '1º',
     rematch: 'Rivincita',
@@ -295,6 +310,7 @@ export const it: Messages = {
     you: 'tu',
     points: (n) => `${n} pt`,
     outSuffix: ' · eliminato',
+    expelledSuffix: ' · escluso per assenza',
   },
 
   passed: {
@@ -318,6 +334,7 @@ export const it: Messages = {
   feed: {
     joined: (pseudo) => `${pseudo} si siede al tavolo`,
     leftTable: (pseudo) => `${pseudo} lascia il tavolo`,
+    expelled: (pseudo) => `${pseudo} è escluso per assenza`,
     youDeal: (n) => `Distribuisci ${n} carte`,
     deals: (pseudo, n) => `${pseudo} distribuisce ${n} carte`,
     plays: (pseudo, cards) => `${pseudo} cala ${cards}`,
@@ -376,7 +393,8 @@ export const it: Messages = {
     send: 'Invia',
     linkSent: 'Link inviato! Apri la posta su questo dispositivo.',
     redZone: 'Zona rossa',
-    deleteWarning: 'Eliminare l’account cancella anche cronologia e statistiche. È definitivo.',
+    deleteWarning:
+      'Cancelliamo la tua foto, la tua e-mail, le tue notifiche, le tue statistiche e la tua cronologia. Le partite in corso vengono abbandonate e il tuo nome scompare per i tuoi avversari. È definitivo.',
     confirmDeleteFinal: 'Conferma l’eliminazione definitiva',
     keepMyAccount: 'No, tengo il mio account',
   },
@@ -416,7 +434,7 @@ export const it: Messages = {
         title: 'Lo scopo',
         body: [
           'A differenza della briscola o del whist, non si cercano prese. Si cerca di avere la mano più debole, per poter annunciare **ZapZap** prima degli altri.',
-          'La partita finisce appena un giocatore supera i 100 punti — per tutti insieme. Vince il punteggio più basso, e se ne rilancia un’altra.',
+          'La partita finisce appena un giocatore supera i 100 punti — per tutti insieme. Vince il punteggio più basso, e se ne rilancia un’altra. A parità di punti, la vittoria è condivisa.',
         ],
       },
       {
@@ -529,10 +547,12 @@ export const it: Messages = {
     ILLEGAL_VARIANT: 'Impostazione non valida.',
     ROOM_NOT_FOUND: 'Questa partita non esiste, o è finita.',
     GAME_ALREADY_STARTED: 'La partita è già cominciata.',
+    EXPELLED: 'Sei stato escluso da questa partita: più di 24 ore senza giocare.',
     ALREADY_IN_ROOM: 'Sei già a un tavolo.',
     NOT_IN_ROOM: 'Non sei a nessun tavolo.',
     NO_OPEN_TABLE: 'Nessun tavolo aperto al momento.',
     TOO_MANY_ROOMS: 'Hai già diverse partite in corso. Finiscine una prima.',
+    SERVER_FULL: 'Tutti i tavoli sono occupati. Riprova tra qualche minuto.',
     RATE_LIMITED: 'Piano! Riprova tra un istante.',
     INVALID_TOKEN: 'Sessione scaduta, ricarica la pagina.',
     INVALID_PAYLOAD: 'Richiesta non valida.',

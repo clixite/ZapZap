@@ -40,6 +40,8 @@ export const fr = {
     inLobby: 'Au salon',
     roundOver: 'Manche terminée',
     paused: 'En pause — un robot joue',
+    expelled: (code: string) => `Table ${code} : vous avez été exclu, plus de 24 heures sans jouer.`,
+    endedByExpulsion: (code: string, pseudo: string) => `Table ${code} : partie terminée, ${pseudo} a été exclu pour absence.`,
     gameLine: (round: number, players: number, score: number) =>
       `Manche ${round} · ${count.player(players)} · ${score}/100 pt`,
     playNow: 'Jouer maintenant',
@@ -93,6 +95,7 @@ export const fr = {
     pace: 'Rythme',
     live: 'En direct',
     async: 'Chacun son heure',
+    asyncRule: 'Chacun a 24 heures pour jouer. Passé ce délai, il est exclu de la partie ; en pause, un robot joue à sa place.',
     zapAt: 'On annonce à',
     points: (n: number) => `${n} points`,
     runs: 'Suites',
@@ -169,10 +172,14 @@ export const fr = {
     mute: 'Couper le son',
     unmute: 'Réactiver le son',
     secondsLeft: (n: number) => `${n} s avant que le tour ne se joue tout seul`,
+    playBefore: (when: string) => `Jouez avant ${when}, sinon vous êtes exclu`,
+    hasUntil: (pseudo: string, when: string) => `${pseudo} a jusqu’à ${when} pour jouer`,
     dealer: 'Donneur',
     paused: 'PAUSE',
     eliminated: 'éliminé',
     left: 'parti',
+    expelled: 'exclu',
+    deletedPlayer: 'Compte supprimé',
     pt: (n: number) => `${n} pt`,
     seatSummary: (pseudo: string, cards: number, score: number) =>
       `${pseudo}, ${count.card(cards)} en main, ${count.point(score)}`,
@@ -183,7 +190,14 @@ export const fr = {
     itsTheirTurn: ', c’est son tour',
     isPaused: ', en pause, un robot joue à sa place',
     hasLeft: ', a quitté la partie',
+    wasExpelled: ', exclu pour absence',
     isEliminated: ', éliminé',
+  },
+
+  /* Le tapis --------------------------------------------------------- */
+  felt: {
+    // Pourquoi la carte du milieu ne se prend pas : dit au moment où on la touche.
+    onlyEnds: 'Dans une suite, on ne prend que la première ou la dernière carte.',
   },
 
   /* La main et ses combinaisons ------------------------------------ */
@@ -244,7 +258,7 @@ export const fr = {
 
   push: {
     title: 'Notifications',
-    detail: 'Un mot quand c’est à vous, uniquement dans les parties « chacun son heure ». Jamais pendant une partie en direct.',
+    detail: 'Un mot quand c’est à vous ou que la partie se termine, uniquement dans les parties « chacun son heure ». Jamais pendant une partie en direct.',
     on: 'Activer les notifications',
     off: 'Désactiver',
     blocked: 'Votre navigateur les a bloquées pour ce site. Réactivez-les dans ses réglages.',
@@ -316,6 +330,10 @@ export const fr = {
     title: 'Partie terminée',
     winner: (pseudo: string) => `${pseudo} l’emporte`,
     youWin: 'Vous gagnez !',
+    // À égalité. `names` est déjà une liste dans la langue : « Bob, Chloé et Volt ».
+    sharedWin: 'Victoire partagée',
+    tiedWith: (names: string) => `Vous gagnez à égalité avec ${names}`,
+    tiedWinners: (names: string) => `${names} l’emportent`,
     rank: (n: number) => `${n}e`,
     first: '1er',
     rematch: 'Revanche — même table',
@@ -330,6 +348,7 @@ export const fr = {
     you: 'vous',
     points: (n: number) => `${n} pt`,
     outSuffix: ' · éliminé',
+    expelledSuffix: ' · exclu pour absence',
   },
 
   /* Cartes passées -------------------------------------------------- */
@@ -355,6 +374,7 @@ export const fr = {
   feed: {
     joined: (pseudo: string) => `${pseudo} rejoint la table`,
     leftTable: (pseudo: string) => `${pseudo} quitte la table`,
+    expelled: (pseudo: string) => `${pseudo} est exclu pour absence`,
     youDeal: (n: number) => `Vous donnez ${n} cartes`,
     deals: (pseudo: string, n: number) => `${pseudo} donne ${n} cartes`,
     plays: (pseudo: string, cards: string) => `${pseudo} pose ${cards}`,
@@ -414,7 +434,8 @@ export const fr = {
     send: 'Envoyer',
     linkSent: 'Lien envoyé ! Ouvrez votre boîte mail sur cet appareil.',
     redZone: 'Zone rouge',
-    deleteWarning: 'Supprimer le compte efface aussi l’historique et les statistiques. C’est définitif.',
+    deleteWarning:
+      'Nous effaçons votre photo, votre e-mail, vos notifications, vos statistiques et votre historique. Vos parties en cours sont abandonnées, et votre nom disparaît chez vos adversaires. C’est définitif.',
     confirmDeleteFinal: 'Confirmer la suppression définitive',
     keepMyAccount: 'Non, je garde mon compte',
   },
@@ -454,7 +475,7 @@ export const fr = {
         title: 'Le but',
         body: [
           'Contrairement à la belote ou au whist, on ne cherche pas à faire des levées. On cherche à avoir la main la plus faible, pour pouvoir annoncer **ZapZap** avant les autres.',
-          'La partie s’arrête dès qu’un joueur dépasse 100 points — pour tout le monde en même temps. Le plus bas score l’emporte, et on en relance une.',
+          'La partie s’arrête dès qu’un joueur dépasse 100 points — pour tout le monde en même temps. Le plus bas score l’emporte, et on en relance une. À égalité, la victoire est partagée.',
         ],
       },
       {
@@ -596,10 +617,12 @@ export const fr = {
     ILLEGAL_VARIANT: 'Réglage invalide.',
     ROOM_NOT_FOUND: 'Cette partie n’existe pas ou est terminée.',
     GAME_ALREADY_STARTED: 'La partie a déjà commencé.',
+    EXPELLED: 'Vous avez été exclu de cette partie : plus de 24 heures sans jouer.',
     ALREADY_IN_ROOM: 'Vous êtes déjà à une table.',
     NOT_IN_ROOM: 'Vous n’êtes à aucune table.',
     NO_OPEN_TABLE: 'Aucune table ouverte pour le moment.',
     TOO_MANY_ROOMS: 'Vous avez déjà plusieurs parties en cours. Finissez-en une d’abord.',
+    SERVER_FULL: 'Toutes les tables sont prises. Réessayez dans quelques minutes.',
     RATE_LIMITED: 'Doucement ! Réessayez dans un instant.',
     INVALID_TOKEN: 'Session expirée, rechargez la page.',
     INVALID_PAYLOAD: 'Requête invalide.',

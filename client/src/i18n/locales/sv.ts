@@ -20,6 +20,8 @@ export const sv: Messages = {
     inLobby: 'I lobbyn',
     roundOver: 'Omgången slut',
     paused: 'Pausad — en bot spelar',
+    expelled: (code) => `Bord ${code}: du har uteslutits, mer än 24 timmar utan att spela.`,
+    endedByExpulsion: (code, pseudo) => `Bord ${code}: partiet är slut, ${pseudo} uteslöts på grund av frånvaro.`,
     gameLine: (round, players, score) => `Omgång ${round} · ${players} spelare · ${score}/100 p`,
     playNow: 'Spela nu',
     playNowDetail: 'Vi sätter dig vid ett öppet bord. Finns inget öppnar vi ditt: vänta på spelare eller börja med bottar.',
@@ -70,6 +72,7 @@ export const sv: Messages = {
     pace: 'Tempo',
     live: 'Direkt',
     async: 'Var och en när det passar',
+    asyncRule: 'Var och en har 24 timmar på sig att spela. Därefter utesluts man ur partiet; vid paus spelar en bot i ens ställe.',
     zapAt: 'Man ropar vid',
     points: (n) => `${n} poäng`,
     runs: 'Stegar',
@@ -140,10 +143,14 @@ export const sv: Messages = {
     mute: 'Stäng av ljudet',
     unmute: 'Slå på ljudet',
     secondsLeft: (n) => `${n} s innan turen spelas av sig själv`,
+    playBefore: (when) => `Spela före ${when}, annars utesluts du`,
+    hasUntil: (pseudo, when) => `${pseudo} har till ${when} på sig`,
     dealer: 'Given',
     paused: 'PAUS',
     eliminated: 'ute',
     left: 'gick',
+    expelled: 'utesluten',
+    deletedPlayer: 'Raderat konto',
     pt: (n) => `${n} p`,
     seatSummary: (pseudo, cards, score) => `${pseudo}, ${cards} kort på hand, ${score} poäng`,
     myScore: (n, max) => `${n}/${max}`,
@@ -153,7 +160,12 @@ export const sv: Messages = {
     itsTheirTurn: ', det är hens tur',
     isPaused: ', pausad, en bot spelar åt hen',
     hasLeft: ', har lämnat partiet',
+    wasExpelled: ', utesluten på grund av frånvaro',
     isEliminated: ', ute',
+  },
+
+  felt: {
+    onlyEnds: 'Ur en stege kan du bara ta det första eller det sista kortet.',
   },
 
   hand: {
@@ -212,7 +224,7 @@ export const sv: Messages = {
 
   push: {
     title: 'Aviseringar',
-    detail: 'En knuff när det är din tur, bara i partier där var och en spelar när det passar. Aldrig i direktspel.',
+    detail: 'En knuff när det är din tur eller partiet är slut, bara i partier där var och en spelar när det passar. Aldrig i direktspel.',
     on: 'Slå på aviseringar',
     off: 'Slå av',
     blocked: 'Din webbläsare har blockerat dem för den här sidan. Slå på dem igen i inställningarna.',
@@ -279,6 +291,9 @@ export const sv: Messages = {
     title: 'Partiet slut',
     winner: (pseudo) => `${pseudo} vinner`,
     youWin: 'Du vinner!',
+    sharedWin: 'Delad seger',
+    tiedWith: (names) => `Du vinner med samma poäng som ${names}`,
+    tiedWinners: (names) => `${names} vinner`,
     rank: (n) => `${n}:a`,
     first: '1:a',
     rematch: 'Revansch',
@@ -291,6 +306,7 @@ export const sv: Messages = {
     you: 'du',
     points: (n) => `${n} p`,
     outSuffix: ' · utslagen',
+    expelledSuffix: ' · utesluten på grund av frånvaro',
   },
 
   passed: {
@@ -314,6 +330,7 @@ export const sv: Messages = {
   feed: {
     joined: (pseudo) => `${pseudo} sätter sig vid bordet`,
     leftTable: (pseudo) => `${pseudo} lämnar bordet`,
+    expelled: (pseudo) => `${pseudo} utesluts på grund av frånvaro`,
     youDeal: (n) => `Du ger ${n} kort`,
     deals: (pseudo, n) => `${pseudo} ger ${n} kort`,
     plays: (pseudo, cards) => `${pseudo} lägger ${cards}`,
@@ -372,7 +389,8 @@ export const sv: Messages = {
     send: 'Skicka',
     linkSent: 'Länken är skickad! Öppna din inkorg på den här enheten.',
     redZone: 'Röd zon',
-    deleteWarning: 'Att radera kontot raderar även historik och statistik. Det går inte att ångra.',
+    deleteWarning:
+      'Vi raderar ditt foto, din e-post, dina aviseringar, din statistik och din historik. Dina pågående partier ges upp och ditt namn försvinner hos dina motståndare. Det går inte att ångra.',
     confirmDeleteFinal: 'Bekräfta permanent radering',
     keepMyAccount: 'Nej, jag behåller mitt konto',
   },
@@ -412,7 +430,7 @@ export const sv: Messages = {
         title: 'Målet',
         body: [
           'Till skillnad från bridge eller whist handlar det inte om att ta stick. Det handlar om att ha den svagaste handen, så att du kan ropa **ZapZap** före alla andra.',
-          'Partiet tar slut så snart en spelare går över 100 poäng — för alla samtidigt. Lägst poäng vinner, och man drar igång ett nytt.',
+          'Partiet tar slut så snart en spelare går över 100 poäng — för alla samtidigt. Lägst poäng vinner, och man drar igång ett nytt. Vid lika poäng delas segern.',
         ],
       },
       {
@@ -525,10 +543,12 @@ export const sv: Messages = {
     ILLEGAL_VARIANT: 'Ogiltig inställning.',
     ROOM_NOT_FOUND: 'Det här partiet finns inte, eller är slut.',
     GAME_ALREADY_STARTED: 'Partiet har redan börjat.',
+    EXPELLED: 'Du har uteslutits från det här partiet: mer än 24 timmar utan att spela.',
     ALREADY_IN_ROOM: 'Du sitter redan vid ett bord.',
     NOT_IN_ROOM: 'Du sitter inte vid något bord.',
     NO_OPEN_TABLE: 'Inget öppet bord just nu.',
     TOO_MANY_ROOMS: 'Du har redan flera partier igång. Avsluta ett först.',
+    SERVER_FULL: 'Alla bord är upptagna. Försök igen om några minuter.',
     RATE_LIMITED: 'Lugn! Försök om en stund.',
     INVALID_TOKEN: 'Sessionen har gått ut, ladda om sidan.',
     INVALID_PAYLOAD: 'Ogiltig förfrågan.',
