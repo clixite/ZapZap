@@ -761,6 +761,11 @@ a[role='button'] {
   outline-offset: 2px;
 }
 
+/* Une feuille plein écran reçoit le focus à l'ouverture : le cerner n'aide personne. */
+[role='dialog']:focus-visible {
+  outline: none;
+}
+
 .sr-only {
   position: absolute;
   width: 1px;
