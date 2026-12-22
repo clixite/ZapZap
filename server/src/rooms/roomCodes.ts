@@ -8,8 +8,9 @@
  *  - `Q` — se lit « cul » en épelant vite, et se confond avec O ;
  *  - `U` et `V`, `M` et `N` — indistinguables au téléphone dans un salon bruyant.
  *
- * Restent 20 lettres, soit 160 000 codes : largement de quoi ne jamais tomber
- * deux fois sur le même parmi les parties simultanées.
+ * Restent 19 lettres, soit 130 321 codes : largement de quoi ne jamais tomber
+ * deux fois sur le même parmi les parties simultanées. Au fil des mois, si : un
+ * code désigne une table ouverte, jamais une partie passée (voir `gameIdOf`).
  */
 const ALPHABET = 'ABCDEFGHJKLPRSTWXYZ';
 
@@ -30,7 +31,7 @@ export function normalizeCode(input: string): string {
 }
 
 export function generateCode(isTaken: (code: string) => boolean): string {
-  // 160 000 combinaisons : la collision est improbable, mais un tirage borné
+  // 130 321 combinaisons : la collision est improbable, mais un tirage borné
   // vaut mieux qu'une boucle qui pourrait ne jamais sortir.
   for (let attempt = 0; attempt < 200; attempt++) {
     let code = '';

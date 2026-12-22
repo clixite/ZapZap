@@ -169,14 +169,21 @@ export class UsersRepo {
       .run(id, won ? 1 : 0, zapsCalled, zapsWon, bestRound);
   }
 
-  addHistoryEntry(userId: string, entry: GameHistoryEntry): void {
+  /**
+   * Une partie de plus au palmarès du joueur.
+   *
+   * `gameId` désigne la partie, pas la table : le code resservira. Enregistrer
+   * deux fois la même partie n'en fait pas deux.
+   */
+  addHistoryEntry(userId: string, entry: GameHistoryEntry, gameId = `${entry.code}-${entry.playedAt}`): void {
     this.db
       .prepare(
         `INSERT OR REPLACE INTO game_history
-           (code, user_id, played_at, players_count, my_score, my_rank, won, standings)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+           (game_id, code, user_id, played_at, players_count, my_score, my_rank, won, standings)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
       .run(
+        gameId,
         entry.code,
         userId,
         entry.playedAt,
@@ -192,9 +199,10 @@ export class UsersRepo {
    * Le classement des gens avec qui l'on joue.
    *
    * Aucune table de plus : `game_history` porte déjà une ligne par humain et
-   * par partie, donc deux lignes de même code sont deux joueurs de la même
+   * par partie, donc deux lignes de même partie sont deux joueurs de la même
    * table. Une auto-jointure suffit à répondre à « qui ai-je affronté, et
-   * comment nous en sommes-nous sortis ».
+   * comment nous en sommes-nous sortis ». Par identifiant de partie et non par
+   * code : un code resservi amènerait des inconnus.
    *
    * Le tri met les victoires d'abord, puis le nombre de parties — quelqu'un qui
    * gagne une fois sur une partie ne passe pas devant un habitué — et enfin le
@@ -212,7 +220,7 @@ export class UsersRepo {
                 SUM(other.won) AS wins,
                 AVG(other.my_score) AS average
          FROM game_history mine
-         JOIN game_history other ON other.code = mine.code
+         JOIN game_history other ON other.game_id = mine.game_id
          JOIN users ON users.id = other.user_id
          WHERE mine.user_id = ?
          GROUP BY other.user_id

@@ -1,6 +1,5 @@
 import { createServer } from 'node:http';
 import { Server } from 'socket.io';
-import { isBotId } from '@zapzap/shared';
 import { magicLinkRoutes } from './auth/magicLink';
 import { createApp } from './app';
 import { config } from './config';
@@ -13,6 +12,7 @@ import { turnMessage } from './push/messages';
 import { PushService } from './push/push';
 import type { Room } from './rooms/Room';
 import { RoomManager } from './rooms/RoomManager';
+import { recordGameOver } from './rooms/recordGameOver';
 import { registerHandlers } from './sockets/handlers';
 
 const db = openDatabase();
@@ -24,35 +24,6 @@ const app = createApp(db, () => rooms, push);
 app.use('/api', magicLinkRoutes(db, users, createMailer(config)));
 const http = createServer(app);
 
-/**
- * Fin de partie : chaque humain repart avec sa ligne d'historique et ses
- * statistiques. Les robots ne comptent pas — personne ne consulte le palmarès
- * de Volt.
- */
-function recordGameOver(room: Room): void {
-  const state = room.state;
-  const playedAt = Date.now();
-  const ranked = [...state.players].sort(
-    (a, b) => (a.finishRank ?? 99) - (b.finishRank ?? 99) || a.totalScore - b.totalScore,
-  );
-  const standings = ranked.map((p) => ({ pseudo: p.pseudo, avatar: p.avatar, score: p.totalScore }));
-
-  for (const player of state.players) {
-    if (isBotId(player.id) || !users.get(player.id)) continue;
-    const rank = player.finishRank ?? ranked.findIndex((p) => p.id === player.id) + 1;
-    const zaps = room.zapStats[player.id] ?? { called: 0, won: 0 };
-    users.recordGameResult(player.id, rank === 1, zaps.called, zaps.won, room.bestRounds[player.id] ?? 0);
-    users.addHistoryEntry(player.id, {
-      code: state.code,
-      playedAt,
-      playersCount: state.players.length,
-      myScore: player.totalScore,
-      myRank: rank,
-      won: rank === 1,
-      standings,
-    });
-  }
-}
 const io = new Server(http, {
   // Le client est servi par le même processus : aucune origine tierce à
   // autoriser. En développement, Vite fait proxy, donc même origine également.
@@ -91,7 +62,7 @@ function notifyAwaited(room: Room, playerId: string): void {
     .catch((error) => console.error('[push] notification impossible :', error));
 }
 
-rooms = new RoomManager(io, db, {}, recordGameOver, notifyAwaited);
+rooms = new RoomManager(io, db, {}, (room) => recordGameOver(users, room), notifyAwaited);
 registerHandlers({ io, rooms, users });
 // Ouvrir l'application, c'est voir la liste de ses parties : plus rien à rappeler.
 io.on('connection', (socket) => push.cancelReminder(socket.data.userId as string));

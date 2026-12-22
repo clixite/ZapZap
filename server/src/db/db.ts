@@ -56,20 +56,6 @@ export function openDatabase(path = config.dbPath): Database.Database {
       best_round   INTEGER NOT NULL DEFAULT 0
     );
 
-    CREATE TABLE IF NOT EXISTS game_history (
-      code         TEXT NOT NULL,
-      user_id      TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-      played_at    INTEGER NOT NULL,
-      players_count INTEGER NOT NULL,
-      my_score     INTEGER NOT NULL,
-      my_rank      INTEGER NOT NULL,
-      won          INTEGER NOT NULL,
-      standings    TEXT NOT NULL,
-      PRIMARY KEY (code, user_id)
-    );
-
-    CREATE INDEX IF NOT EXISTS idx_game_history_user ON game_history(user_id, played_at DESC);
-
     /*
      * Liens magiques : connexion sans mot de passe, par e-mail.
      *
@@ -152,8 +138,77 @@ export function openDatabase(path = config.dbPath): Database.Database {
       value TEXT NOT NULL
     );
   `);
+  openHistory(db);
 
   return db;
+}
+
+/**
+ * L'historique : une ligne par joueur et par partie.
+ *
+ * Il était rangé par code de table. Or les codes se réutilisent — 130 321, et
+ * chaque partie finie rend le sien : la seconde partie jouée sous un même code
+ * effaçait la première, et le classement asseyait ensemble deux tablées qui ne
+ * s'étaient jamais vues. Chaque partie a donc son identifiant ; le code reste,
+ * pour l'affichage.
+ *
+ * `game_id` admet l'absence de valeur : la version précédente, si l'on doit y
+ * revenir, écrit sans le connaître.
+ */
+const historyTable = (name: string) => `
+  CREATE TABLE IF NOT EXISTS ${name} (
+    code         TEXT NOT NULL,
+    user_id      TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    played_at    INTEGER NOT NULL,
+    players_count INTEGER NOT NULL,
+    my_score     INTEGER NOT NULL,
+    my_rank      INTEGER NOT NULL,
+    won          INTEGER NOT NULL,
+    standings    TEXT NOT NULL,
+    game_id      TEXT
+  );`;
+
+function openHistory(db: Db): void {
+  db.exec(historyTable('game_history'));
+  const columns = db.pragma('table_info(game_history)') as { name: string }[];
+  if (!columns.some((column) => column.name === 'game_id')) rebuildHistory(db);
+
+  /*
+   * Les parties d'avant, et celles qu'une version précédente a écrites depuis.
+   * Leurs lignes ont toutes la même heure de fin, à la milliseconde : avec le
+   * code, elle désigne la partie. Rejouable : seules les lignes sans
+   * identifiant sont touchées, et une ligne déjà là n'empêche pas de démarrer.
+   */
+  db.exec(`
+    CREATE UNIQUE INDEX IF NOT EXISTS idx_game_history_game ON game_history(game_id, user_id);
+    UPDATE OR IGNORE game_history SET game_id = code || '-' || played_at WHERE game_id IS NULL;
+    CREATE INDEX IF NOT EXISTS idx_game_history_user ON game_history(user_id, played_at DESC);
+    /*
+     * Pour la version précédente seulement : son classement cherche par code, et
+     * sans index il relit tout l'historique à chaque partie du joueur — un
+     * retour arrière figerait le serveur. À retirer à la version suivante.
+     */
+    CREATE INDEX IF NOT EXISTS idx_game_history_code ON game_history(code);
+  `);
+}
+
+/** SQLite ne sait pas retirer une clé primaire : on recopie, tout ou rien. */
+function rebuildHistory(db: Db): void {
+  // Sans vérification des comptes pendant la copie : une ligne orpheline est
+  // un défaut d'hier, pas une raison de refuser de démarrer.
+  db.pragma('foreign_keys = OFF');
+  try {
+    db.transaction(() => {
+      const kept = 'code, user_id, played_at, players_count, my_score, my_rank, won, standings';
+      const before = db.prepare('SELECT COUNT(*) FROM game_history').pluck().get();
+      db.exec(historyTable('game_history_next'));
+      const { changes } = db.prepare(`INSERT INTO game_history_next (${kept}) SELECT ${kept} FROM game_history`).run();
+      if (changes !== before) throw new Error(`historique : ${changes} lignes recopiées sur ${String(before)}`);
+      db.exec('DROP TABLE game_history; ALTER TABLE game_history_next RENAME TO game_history;');
+    })();
+  } finally {
+    db.pragma('foreign_keys = ON');
+  }
 }
 
 export type Db = Database.Database;
