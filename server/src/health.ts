@@ -3,17 +3,22 @@ import { Router, type Request } from 'express';
 import { config } from './config';
 import type { Db } from './db/db';
 import { describeError, log } from './log';
-import { metrics } from './metrics';
+import { CAPACITY_LIMITS, metrics } from './metrics';
 import { buildId, commit } from './version';
 
 /** Une sonde publique ne doit pas devenir un moyen de faire travailler le disque. */
 const PROBE_EVERY_MS = 10_000;
 /** Après un échec on regarde plus souvent : le retour à la normale doit se voir vite. */
 const RETRY_EVERY_MS = 2_000;
-const LOOP_LAG_ALERT_MS = 200;
 
 /** Ce qui mérite un regard sans empêcher de jouer. Voir deploy/INCIDENT.md. */
-export type Concern = 'new-database' | 'secret-changed' | 'backup-late' | 'event-loop-lag';
+export type Concern =
+  | 'new-database'
+  | 'secret-changed'
+  | 'backup-late'
+  | 'event-loop-busy'
+  | 'event-loop-lag'
+  | 'many-connections';
 
 const concerns = new Map<Concern, () => boolean>();
 
@@ -21,7 +26,9 @@ export function raiseConcern(name: Concern, active: () => boolean = () => true):
   concerns.set(name, active);
 }
 
-raiseConcern('event-loop-lag', () => metrics.loopLag().p99 > LOOP_LAG_ALERT_MS);
+raiseConcern('event-loop-busy', () => metrics.exceeds('loopBusyPercent'));
+raiseConcern('event-loop-lag', () => metrics.exceeds('loopLagP99Ms'));
+raiseConcern('many-connections', () => metrics.exceeds('connections'));
 
 /**
  * La base répond-elle vraiment ?
@@ -102,7 +109,7 @@ export function healthRoutes(db: Db): Router {
       databaseMs: database.ms,
       rooms: metrics.read('rooms'),
       connections: metrics.read('connections'),
-      loopLagMs: metrics.loopLag().p99,
+      loopLagMs: metrics.loop().p99,
       concerns: [...concerns].filter(([, active]) => active()).map(([name]) => name),
     });
   });
@@ -121,7 +128,15 @@ export function healthRoutes(db: Db): Router {
   router.get('/metrics', (req, res, next) => {
     // Comme si la route n'existait pas : inutile de signaler ce qu'on garde.
     if (!mayReadMetrics(req)) return next();
-    res.json({ version: buildId, ...metrics.snapshot() });
+    // Chaque seuil à côté de sa mesure : on lit la réponse un soir d'incident.
+    const measured = metrics.capacity();
+    const capacity = Object.fromEntries(
+      Object.entries(CAPACITY_LIMITS).map(([name, alertAbove]) => [
+        name,
+        { value: measured[name as keyof typeof measured], alertAbove },
+      ]),
+    );
+    res.json({ version: buildId, ...metrics.snapshot(), capacity });
   });
 
   return router;

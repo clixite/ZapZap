@@ -1,3 +1,4 @@
+import { spawnSync } from 'node:child_process';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { createServer, type Server as HttpServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
@@ -13,7 +14,7 @@ import { signToken } from '../src/auth/tokens';
 import { openDatabase, type Db } from '../src/db/db';
 import { UsersRepo } from '../src/db/users.repo';
 import { describeError } from '../src/log';
-import { metrics, observeSockets } from '../src/metrics';
+import { Metrics, metrics, observeSockets } from '../src/metrics';
 import { RoomManager } from '../src/rooms/RoomManager';
 import { registerHandlers } from '../src/sockets/handlers';
 import { killServers, startServer } from './serverProcess';
@@ -153,6 +154,67 @@ describe('les compteurs', () => {
     http = createServer().listen(0);
     db.close();
   });
+});
+
+describe('les seuils de capacité', () => {
+  const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+  /** Occupe le fil par à-coups, comme le ferait une diffusion trop lourde. */
+  async function work(durationMs: number): Promise<void> {
+    const end = performance.now() + durationMs;
+    while (performance.now() < end) {
+      const until = performance.now() + 100;
+      while (performance.now() < until);
+      await pause(1);
+    }
+  }
+
+  beforeEach(() => {
+    http = createServer().listen(0);
+  });
+
+  it('sonnent quand le fil est occupé et en retard, puis se taisent', async () => {
+    const measured = new Metrics(600);
+    await work(700);
+    expect(measured.capacity().loopBusyPercent).toBeGreaterThan(60);
+    expect([measured.exceeds('loopBusyPercent'), measured.exceeds('loopLagP99Ms')]).toEqual([true, true]);
+    await pause(700);
+    measured.loop();
+    expect(measured.exceeds('loopBusyPercent')).toBe(false);
+  });
+
+  it('laissent passer l’effort du démarrage', async () => {
+    const measured = new Metrics(60_000);
+    await work(300);
+    expect(measured.capacity().loopBusyPercent).toBeGreaterThan(60);
+    expect(measured.exceeds('loopBusyPercent')).toBe(false);
+  });
+
+  it('comptent les connexions, limite comprise', async () => {
+    const measured = new Metrics(20);
+    await pause(30);
+    let connections = 10_000;
+    measured.gauge('connections', () => connections);
+    expect(measured.exceeds('connections')).toBe(false);
+    connections += 1;
+    expect(measured.exceeds('connections')).toBe(true);
+  });
+});
+
+describe('un port déjà pris', () => {
+  afterEach(killServers);
+
+  it('arrête le second serveur avec un message clair, sans toucher au premier', async () => {
+    http = createServer().listen(0);
+    const first = await startServer({ DB_PATH: ':memory:' });
+    const second = spawnSync(process.execPath, ['--import', 'tsx', 'server/src/index.ts'], {
+      env: { ...process.env, PORT: new URL(first.url).port, JWT_SECRET: 'x', MAIL_PROVIDER: 'none', DB_PATH: ':memory:' },
+      encoding: 'utf8',
+      timeout: 30_000,
+    });
+    expect(second.status).toBe(1);
+    expect(second.stdout + second.stderr).toMatch(/server\.listen_failed.*EADDRINUSE/);
+    expect((await fetch(`${first.url}/api/health`)).ok).toBe(true);
+  }, 60_000);
 });
 
 describe('le journal', () => {

@@ -36,6 +36,24 @@ const SAMPLES = 1024;
 const LOOP_RESOLUTION_MS = 20;
 const LOOP_WINDOW_MS = 60_000;
 
+/**
+ * Au-delà de l'un de ces seuils, un seul processus touche à sa limite.
+ *
+ * Tant qu'aucun n'est franchi, ajouter une instance n'apporterait que de la
+ * complexité : toutes les tables vivent dans la mémoire de celle-ci. Quand l'un
+ * l'est durablement, c'est qu'il est temps d'étudier leur partage. La conduite à
+ * tenir est dans deploy/INCIDENT.md.
+ */
+export const CAPACITY_LIMITS = { loopBusyPercent: 60, loopLagP99Ms: 50, connections: 10_000 } as const;
+export type Capacity = keyof typeof CAPACITY_LIMITS;
+
+interface LoopReading {
+  p99: number;
+  max: number;
+  /** Part du temps où le fil JavaScript travaille : à 100, plus rien ne passe. */
+  busyPercent: number;
+}
+
 const round = (value: number) => Math.round(value * 10) / 10;
 
 export class Metrics {
@@ -44,12 +62,13 @@ export class Metrics {
   private durations = new Float64Array(SAMPLES);
   private recorded = 0;
 
-  private loop = monitorEventLoopDelay({ resolution: LOOP_RESOLUTION_MS });
+  private delay = monitorEventLoopDelay({ resolution: LOOP_RESOLUTION_MS });
   private loopSince = performance.now();
-  private previousLoop: { p99: number; max: number } | null = null;
+  private busySince = performance.eventLoopUtilization();
+  private previousLoop: LoopReading | null = null;
 
-  constructor() {
-    this.loop.enable();
+  constructor(private windowMs = LOOP_WINDOW_MS) {
+    this.delay.enable();
   }
 
   count(name: Counter, by = 1): void {
@@ -85,34 +104,56 @@ export class Metrics {
   }
 
   /**
-   * De combien la boucle d'événements a pris du retard.
+   * L'état de la boucle d'événements : son retard, et le temps qu'elle travaille.
    *
    * C'est la mesure qui résume tout sur un serveur à un seul fil : quand elle
    * monte, toutes les tables ralentissent ensemble. La fenêtre est d'une minute
    * au moins, sinon un à-coup au démarrage pèserait sur la mesure pour toujours.
    */
-  loopLag(): { p99: number; max: number } {
-    const read = () => ({
-      p99: round(Math.max(0, this.loop.percentile(99) / 1e6 - LOOP_RESOLUTION_MS)),
-      max: round(Math.max(0, this.loop.max / 1e6 - LOOP_RESOLUTION_MS)),
-    });
-    if (performance.now() - this.loopSince >= LOOP_WINDOW_MS) {
-      this.previousLoop = read();
-      this.loop.reset();
+  loop(): LoopReading {
+    const age = performance.now() - this.loopSince;
+    if (age >= this.windowMs) {
+      this.previousLoop = this.readLoop();
+      this.delay.reset();
+      this.busySince = performance.eventLoopUtilization();
       this.loopSince = performance.now();
+      return this.previousLoop;
     }
-    // Un histogramme tout juste vidé ne dit rien : on garde la fenêtre close.
-    return this.previousLoop && performance.now() - this.loopSince < 5_000 ? this.previousLoop : read();
+    // Une fenêtre à peine ouverte ne dit rien : on garde la dernière complète.
+    return this.previousLoop && age < this.windowMs / 2 ? this.previousLoop : this.readLoop();
+  }
+
+  private readLoop(): LoopReading {
+    return {
+      p99: round(Math.max(0, this.delay.percentile(99) / 1e6 - LOOP_RESOLUTION_MS)),
+      max: round(Math.max(0, this.delay.max / 1e6 - LOOP_RESOLUTION_MS)),
+      busyPercent: round(performance.eventLoopUtilization(this.busySince).utilization * 100),
+    };
+  }
+
+  /** Les trois mesures à comparer aux seuils de `CAPACITY_LIMITS`. */
+  capacity(): Record<Capacity, number> {
+    const { p99, busyPercent } = this.loop();
+    return { loopBusyPercent: busyPercent, loopLagP99Ms: p99, connections: this.read('connections') };
+  }
+
+  exceeds(name: Capacity): boolean {
+    // Démarrer occupe le fil à plein temps, sans que personne n'attende : pas
+    // d'alerte avant une première demi-fenêtre, sinon chaque déploiement sonne.
+    if (!this.previousLoop && performance.now() - this.loopSince < this.windowMs / 2) return false;
+    return this.capacity()[name] > CAPACITY_LIMITS[name];
   }
 
   snapshot() {
     const memory = process.memoryUsage();
+    const { p99, max, busyPercent } = this.loop();
     return {
       uptimeS: Math.round(process.uptime()),
       ...this.counters,
       ...Object.fromEntries([...this.gauges].map(([name, read]) => [name, read()])),
       moveMs: this.moveDurations(),
-      loopLagMs: this.loopLag(),
+      loopLagMs: { p99, max },
+      loopBusyPercent: busyPercent,
       rssMb: Math.round(memory.rss / 1048576),
       heapMb: Math.round(memory.heapUsed / 1048576),
     };
