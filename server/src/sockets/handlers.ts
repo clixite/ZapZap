@@ -1,7 +1,6 @@
 import type { Server, Socket } from 'socket.io';
 import { z } from 'zod';
 import {
-  cardId,
   DEAL_MAX,
   DEAL_MIN,
   isBotId,
@@ -455,9 +454,7 @@ export function registerHandlers({ io, rooms, users }: HandlerDeps): void {
         const handSize = (payload as { handSize?: unknown } | undefined)?.handSize;
         if (typeof handSize !== 'number') return fail('INVALID_PAYLOAD');
         const result = room.apply({ type: 'DEAL', playerId: userId, handSize });
-        if (!result.ok) return fail(result.error);
-        room.emitEvent({ type: 'dealt', dealerId: userId, handSize });
-        return { ok: true };
+        return result.ok ? { ok: true } : fail(result.error);
       }),
     );
 
@@ -468,9 +465,7 @@ export function registerHandlers({ io, rooms, users }: HandlerDeps): void {
         const parsed = discardSchema.safeParse(payload);
         if (!parsed.success) return fail('INVALID_PAYLOAD');
         const result = room.apply({ type: 'DISCARD', playerId: userId, cardIds: parsed.data.cardIds });
-        if (!result.ok) return fail(result.error);
-        room.emitEvent({ type: 'discarded', playerId: userId, combo: room.state.round!.pendingDiscard!.combo });
-        return { ok: true };
+        return result.ok ? { ok: true } : fail(result.error);
       }),
     );
 
@@ -480,20 +475,8 @@ export function registerHandlers({ io, rooms, users }: HandlerDeps): void {
         if (!room) return fail('NOT_IN_ROOM');
         const parsed = drawSchema.safeParse(payload);
         if (!parsed.success) return fail('INVALID_PAYLOAD');
-        const from = parsed.data;
-
-        // La carte doit être lue avant le coup : après, elle a quitté la défausse.
-        const taken =
-          from.source === 'discard'
-            ? room.state.round?.lastDiscard?.combo.cards.find((c) => cardId(c) === from.cardId)
-            : undefined;
-
-        const result = room.apply({ type: 'DRAW', playerId: userId, from });
-        if (!result.ok) return fail(result.error);
-        room.emitEvent(
-          taken ? { type: 'drew-discard', playerId: userId, card: taken } : { type: 'drew-stock', playerId: userId },
-        );
-        return { ok: true };
+        const result = room.apply({ type: 'DRAW', playerId: userId, from: parsed.data });
+        return result.ok ? { ok: true } : fail(result.error);
       }),
     );
 
@@ -503,15 +486,9 @@ export function registerHandlers({ io, rooms, users }: HandlerDeps): void {
         const room = focusedRoom();
         if (!room) return fail('NOT_IN_ROOM');
         const result = room.apply({ type: 'CALL_ZAP', playerId: userId });
-        if (!result.ok) return fail(result.error);
-        const call = room.state.round!.zapCall!;
-        room.emitEvent({ type: 'zap-called', playerId: userId, success: call.success });
-        // Les éliminations sont diffusées par `Room.apply`, qui seul voit celles
-        // qui viennent d'arriver. La boucle qui était ici rediffusait *tous* les
-        // sortis de la partie à chaque annonce : le joueur éliminé à la manche 2
-        // se faisait re-annoncer, son et animation compris, à chaque manche
-        // suivante jusqu'à la fin.
-        return { ok: true };
+        // L'annonce et les éliminations sont diffusées par `Room.apply`, qui seul
+        // voit celles qui viennent d'arriver.
+        return result.ok ? { ok: true } : fail(result.error);
       }),
     );
 

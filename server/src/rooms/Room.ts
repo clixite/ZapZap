@@ -86,6 +86,29 @@ interface Autoplay {
   play: () => void;
 }
 
+/** Ce que la table annonce d'un coup, ou rien si l'action n'en est pas un. */
+function moveEvent(before: GameState, action: GameAction, after: GameState): TransientEvent | null {
+  switch (action.type) {
+    case 'DEAL':
+      return { type: 'dealt', dealerId: action.playerId, handSize: action.handSize };
+    case 'DISCARD': {
+      const combo = after.round?.pendingDiscard?.combo;
+      return combo ? { type: 'discarded', playerId: action.playerId, combo } : null;
+    }
+    case 'DRAW': {
+      const { from, playerId } = action;
+      if (from.source === 'stock') return { type: 'drew-stock', playerId };
+      // La carte se lit dans l'état d'avant : ramassée, elle a quitté la défausse.
+      const card = before.round?.lastDiscard?.combo.cards.find((c) => cardId(c) === from.cardId);
+      return card ? { type: 'drew-discard', playerId, card } : { type: 'drew-stock', playerId };
+    }
+    case 'CALL_ZAP':
+      return { type: 'zap-called', playerId: action.playerId, success: after.round?.zapCall?.success ?? false };
+    default:
+      return null;
+  }
+}
+
 /**
  * Une table.
  *
@@ -195,13 +218,13 @@ export class Room {
 
   apply(action: GameAction): EngineResult {
     const eliminatedBefore = new Set(this.state.players.filter((p) => p.eliminated).map((p) => p.id));
-    const phaseBefore = this.state.phase;
+    const before = this.state;
     const result = applyAction(this.state, action);
     if (!result.ok) return result;
     this.state = result.state;
     this.updatedAt = Date.now();
     this.autoplayFailures = 0;
-    if (phaseBefore !== 'round-scoring' && this.state.phase === 'round-scoring') {
+    if (before.phase !== 'round-scoring' && this.state.phase === 'round-scoring') {
       this.accumulateRoundStats();
     }
     this.afterChange();
@@ -209,6 +232,12 @@ export class Room {
     // annonce comme d'une manche bloquée qui se clôt sur une simple pioche.
     // Le point de passage unique est le seul endroit qui les voit toutes.
     this.emitNewEliminations(eliminatedBefore);
+    // De même pour le coup lui-même : écrit une fois pour les humains et une
+    // fois pour les robots, il manquait au minuteur et au coup de secours, et la
+    // table voyait une carte changer de place sans savoir de qui elle venait.
+    // Toujours après la vue : le client raconte ce qu'il vient de montrer.
+    const move = moveEvent(before, action, this.state);
+    if (move) this.emitEvent(move);
     return result;
   }
 
@@ -725,41 +754,20 @@ export class Room {
     const move = botMove(this.state, pending.id, { announce: isBotId(pending.id) });
     if (!move) return;
 
+    const playerId = pending.id;
     switch (move.kind) {
       case 'deal':
-        this.apply({ type: 'DEAL', playerId: pending.id, handSize: move.handSize });
-        this.emitEvent({ type: 'dealt', dealerId: pending.id, handSize: move.handSize });
+        this.apply({ type: 'DEAL', playerId, handSize: move.handSize });
         break;
-      case 'zap': {
-        const result = this.apply({ type: 'CALL_ZAP', playerId: pending.id });
-        if (result.ok) {
-          this.emitEvent({
-            type: 'zap-called',
-            playerId: pending.id,
-            success: this.state.round!.zapCall?.success ?? false,
-          });
-        }
+      case 'zap':
+        this.apply({ type: 'CALL_ZAP', playerId });
         break;
-      }
-      case 'discard': {
-        const result = this.apply({ type: 'DISCARD', playerId: pending.id, cardIds: move.cardIds });
-        if (result.ok) {
-          this.emitEvent({ type: 'discarded', playerId: pending.id, combo: this.state.round!.pendingDiscard!.combo });
-        }
+      case 'discard':
+        this.apply({ type: 'DISCARD', playerId, cardIds: move.cardIds });
         break;
-      }
-      case 'draw': {
-        const from = move.from;
-        // La carte doit être lue avant le coup : après, elle a quitté la défausse.
-        const taken =
-          from.source === 'discard'
-            ? this.state.round!.lastDiscard?.combo.cards.find((c) => cardId(c) === from.cardId)
-            : undefined;
-        const result = this.apply({ type: 'DRAW', playerId: pending.id, from });
-        if (result.ok && taken) this.emitEvent({ type: 'drew-discard', playerId: pending.id, card: taken });
-        else if (result.ok) this.emitEvent({ type: 'drew-stock', playerId: pending.id });
+      case 'draw':
+        this.apply({ type: 'DRAW', playerId, from: move.from });
         break;
-      }
     }
   }
 
