@@ -203,7 +203,7 @@ export const fi: Messages = {
 
   push: {
     title: 'Ilmoitukset',
-    detail: 'Viesti kun on sinun vuorosi, vain peleissä joissa kukin pelaa omaan tahtiinsa. Ei koskaan suorassa pelissä.',
+    detail: 'Viesti kun on sinun vuorosi tai peli päättyy, vain peleissä joissa kukin pelaa omaan tahtiinsa. Ei koskaan suorassa pelissä.',
     on: 'Ota ilmoitukset käyttöön',
     off: 'Poista käytöstä',
     blocked: 'Selaimesi on estänyt ne tältä sivustolta. Salli ne uudelleen sen asetuksista.',

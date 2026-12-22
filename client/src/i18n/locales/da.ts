@@ -203,7 +203,7 @@ export const da: Messages = {
 
   push: {
     title: 'Notifikationer',
-    detail: 'Et vink når det er din tur, kun i spil hvor hver spiller når det passer. Aldrig under et direkte spil.',
+    detail: 'Et vink når det er din tur, eller når spillet slutter — kun i spil hvor hver spiller når det passer. Aldrig under et direkte spil.',
     on: 'Slå notifikationer til',
     off: 'Slå fra',
     blocked: 'Din browser har blokeret dem for dette websted. Slå dem til igen i indstillingerne.',

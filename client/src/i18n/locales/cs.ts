@@ -203,7 +203,7 @@ export const cs: Messages = {
 
   push: {
     title: 'Oznámení',
-    detail: 'Upozornění, když jsi na řadě — jen v partiích „každý po svém“. Nikdy během živé partie.',
+    detail: 'Upozornění, když jsi na řadě nebo když partie skončí — jen v partiích „každý po svém“. Nikdy během živé partie.',
     on: 'Zapnout oznámení',
     off: 'Vypnout',
     blocked: 'Prohlížeč je pro tento web zablokoval. Povol je znovu v jeho nastavení.',

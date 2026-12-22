@@ -229,7 +229,7 @@ export const fr = {
 
   push: {
     title: 'Notifications',
-    detail: 'Un mot quand c’est à vous, uniquement dans les parties « chacun son heure ». Jamais pendant une partie en direct.',
+    detail: 'Un mot quand c’est à vous ou que la partie se termine, uniquement dans les parties « chacun son heure ». Jamais pendant une partie en direct.',
     on: 'Activer les notifications',
     off: 'Désactiver',
     blocked: 'Votre navigateur les a bloquées pour ce site. Réactivez-les dans ses réglages.',

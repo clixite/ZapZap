@@ -203,7 +203,7 @@ export const pl: Messages = {
 
   push: {
     title: 'Powiadomienia',
-    detail: 'Sygnał, gdy Twoja kolej — tylko w grach „każdy w swoim czasie”. Nigdy podczas gry na żywo.',
+    detail: 'Sygnał, gdy Twoja kolej lub gdy partia się skończy — tylko w grach „każdy w swoim czasie”. Nigdy podczas gry na żywo.',
     on: 'Włącz powiadomienia',
     off: 'Wyłącz',
     blocked: 'Przeglądarka zablokowała je dla tej strony. Włącz je ponownie w jej ustawieniach.',

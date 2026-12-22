@@ -204,7 +204,7 @@ export const nl: Messages = {
 
   push: {
     title: 'Meldingen',
-    detail: 'Een seintje als jij aan zet bent, alleen in spellen op eigen tempo. Nooit tijdens een live spel.',
+    detail: 'Een seintje als jij aan zet bent of het spel is afgelopen, alleen in spellen op eigen tempo. Nooit tijdens een live spel.',
     on: 'Meldingen aanzetten',
     off: 'Uitzetten',
     blocked: 'Je browser heeft ze voor deze site geblokkeerd. Zet ze weer aan in de instellingen.',

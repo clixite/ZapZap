@@ -204,7 +204,7 @@ export const es: Messages = {
 
   push: {
     title: 'Notificaciones',
-    detail: 'Un aviso cuando te toca, solo en partidas «cada uno a su ritmo». Nunca durante una partida en directo.',
+    detail: 'Un aviso cuando te toca o termina la partida, solo en partidas «cada uno a su ritmo». Nunca durante una partida en directo.',
     on: 'Activar las notificaciones',
     off: 'Desactivar',
     blocked: 'Tu navegador las ha bloqueado para este sitio. Vuelve a activarlas en sus ajustes.',

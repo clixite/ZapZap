@@ -204,7 +204,7 @@ export const en: Messages = {
 
   push: {
     title: 'Notifications',
-    detail: 'A nudge when it is your turn, only in “everyone in their own time” games. Never during a live game.',
+    detail: 'A nudge when it is your turn or the game ends, only in “everyone in their own time” games. Never during a live game.',
     on: 'Turn notifications on',
     off: 'Turn off',
     blocked: 'Your browser has blocked them for this site. Re-enable them in its settings.',

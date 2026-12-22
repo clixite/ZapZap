@@ -204,7 +204,7 @@ export const pt: Messages = {
 
   push: {
     title: 'Notificações',
-    detail: 'Um aviso quando é a sua vez, só nos jogos «cada um a seu tempo». Nunca durante um jogo ao vivo.',
+    detail: 'Um aviso quando é a sua vez ou o jogo acaba, só nos jogos «cada um a seu tempo». Nunca durante um jogo ao vivo.',
     on: 'Ativar as notificações',
     off: 'Desativar',
     blocked: 'O seu navegador bloqueou-as para este site. Reative-as nas definições.',

@@ -11,6 +11,7 @@ import { createMailer } from './mail/mailer';
 import { stillAwaited } from './push/awaited';
 import { turnMessage } from './push/messages';
 import { PushService } from './push/push';
+import { notifyGameOver } from './rooms/gameOverNotice';
 import type { Room } from './rooms/Room';
 import { RoomManager } from './rooms/RoomManager';
 import { recordGameOver } from './rooms/recordGameOver';
@@ -63,7 +64,13 @@ function notifyAwaited(room: Room, playerId: string): void {
     .catch((error) => console.error('[push] notification impossible :', error));
 }
 
-rooms = new RoomManager(io, db, {}, (room) => recordGameOver(users, room), notifyAwaited);
+/** Dans cet ordre : l'avis de fin mène à l'historique, la partie doit y être. */
+function onGameOver(room: Room): void {
+  recordGameOver(users, room);
+  notifyGameOver(push, room, (playerId) => stillAwaited(rooms, playerId));
+}
+
+rooms = new RoomManager(io, db, {}, onGameOver, notifyAwaited);
 registerHandlers({ io, rooms, users });
 // Ouvrir l'application, c'est voir la liste de ses parties : plus rien à rappeler.
 io.on('connection', (socket) => push.cancelReminder(socket.data.userId as string));

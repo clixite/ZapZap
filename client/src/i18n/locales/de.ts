@@ -204,7 +204,7 @@ export const de: Messages = {
 
   push: {
     title: 'Benachrichtigungen',
-    detail: 'Ein Hinweis, wenn du dran bist — nur in Partien „jeder wann er will“. Nie während einer Live-Partie.',
+    detail: 'Ein Hinweis, wenn du dran bist oder die Partie zu Ende ist — nur in Partien „jeder wann er will“. Nie während einer Live-Partie.',
     on: 'Benachrichtigungen einschalten',
     off: 'Ausschalten',
     blocked: 'Dein Browser hat sie für diese Seite blockiert. Schalte sie in seinen Einstellungen wieder ein.',

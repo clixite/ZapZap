@@ -204,7 +204,7 @@ export const it: Messages = {
 
   push: {
     title: 'Notifiche',
-    detail: 'Un avviso quando tocca a te, solo nelle partite «ognuno quando vuole». Mai durante una partita dal vivo.',
+    detail: 'Un avviso quando tocca a te o la partita finisce, solo nelle partite «ognuno quando vuole». Mai durante una partita dal vivo.',
     on: 'Attivare le notifiche',
     off: 'Disattivare',
     blocked: 'Il tuo browser le ha bloccate per questo sito. Riattivale nelle sue impostazioni.',

@@ -203,7 +203,7 @@ export const sv: Messages = {
 
   push: {
     title: 'Aviseringar',
-    detail: 'En knuff när det är din tur, bara i partier där var och en spelar när det passar. Aldrig i direktspel.',
+    detail: 'En knuff när det är din tur eller partiet är slut, bara i partier där var och en spelar när det passar. Aldrig i direktspel.',
     on: 'Slå på aviseringar',
     off: 'Slå av',
     blocked: 'Din webbläsare har blockerat dem för den här sidan. Slå på dem igen i inställningarna.',
