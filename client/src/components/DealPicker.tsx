@@ -20,7 +20,7 @@ export interface DealPickerProps {
   view: GameView;
   onDeal: (handSize: number) => void;
   busy: boolean;
-  /** Écran couché : le choix passe avant le tableau, pour tenir sans défiler. */
+  /** Tapis trop court pour tout montrer : le choix passe avant le tableau. Voir `dealFits`. */
   compact?: boolean;
 }
 
@@ -42,9 +42,9 @@ export function DealPicker({ view, onDeal, busy, compact = false }: DealPickerPr
    */
   return (
     <div
-      className={`zz-fade-up flex min-h-full flex-col items-center justify-center px-5 ${
-        // Sous les boutons de coin, qui restent en place pendant la donne.
-        compact ? 'gap-3 pt-14 pb-2' : 'gap-7 py-8'
+      // Sous les repères de coin et au-dessus de la ligne d'état, qui restent en place.
+      className={`zz-fade-up flex min-h-full flex-col items-center justify-center px-5 pt-[calc(var(--zz-edge-top)+3.25rem)] ${
+        compact ? 'gap-3 pb-2' : 'gap-7 pb-12'
       }`}
     >
       <div className={`text-center ${compact ? 'order-first' : ''}`}>

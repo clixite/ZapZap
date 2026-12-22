@@ -139,7 +139,6 @@ export const pt: Messages = {
     chooseCards: 'Escolha uma carta, um conjunto ou uma sequência.',
     handWorth: (n) => `A sua mão vale ${count.point(n)}.`,
     zap: (n) => `ZapZap! (${n} pts)`,
-    zapConfirm: (n) => `Confirmar? (${n} pts — falhado = +30)`,
     seenCards: 'Ver as cartas que já passaram',
     react: 'Enviar uma reação',
     reactions: 'Reações',
@@ -172,6 +171,8 @@ export const pt: Messages = {
     onlyEnds: 'De uma sequência só se leva a primeira ou a última carta.',
     anyCard: 'De uma sequência leva-se qualquer carta.',
     pickOne: 'Que carta leva?',
+    confirm: 'Confirmar?',
+    atStake: (n) => `${n} pts — falhado = +30`,
   },
 
   hand: {

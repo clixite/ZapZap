@@ -136,7 +136,6 @@ export const da: Messages = {
     chooseCards: 'Vælg et kort, et sæt eller en række.',
     handWorth: (n) => `Din hånd er ${n} point værd.`,
     zap: (n) => `ZapZap! (${n} p)`,
-    zapConfirm: (n) => `Bekræft? (${n} p — forbi = +30)`,
     seenCards: 'Se de kort der allerede er gået',
     react: 'Send en reaktion',
     reactions: 'Reaktioner',
@@ -169,6 +168,8 @@ export const da: Messages = {
     onlyEnds: 'Fra en række kan du kun tage det første eller det sidste kort.',
     anyCard: 'Fra en række kan du tage et hvilket som helst kort.',
     pickOne: 'Hvilket kort tager du?',
+    confirm: 'Bekræft?',
+    atStake: (n) => `${n} p — forbi = +30`,
   },
 
   hand: {

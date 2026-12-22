@@ -144,20 +144,18 @@ function Seat({
     ((view.phase === 'dealing' && player.seat === round.dealerSeat) ||
       (view.phase === 'playing' && player.seat === round.currentSeat));
   const isDealer = round !== null && player.seat === round.dealerSeat;
+  const absent = player.away || (!player.connected && !isBotId(player.id));
   // La pose qu'il vient de faire et qui n'est pas encore passée au centre.
   const posing = round?.pendingDiscard?.playerId === player.id ? round.pendingDiscard : null;
 
   return (
     <div
-      className="absolute flex flex-col items-center transition-opacity duration-300"
+      className="absolute flex flex-col items-center"
       style={{
         left: x,
         top: y,
         width: layout.seatW,
         transform: 'translate(-50%, -50%)',
-        // Le joueur actif est le seul à pleine intensité : la table se lit d'un
-        // coup d'œil, sans chercher lequel des cinq avatars est allumé.
-        opacity: round === null || isPending ? 1 : 0.62,
       }}
     >
       <div className="relative">
@@ -173,14 +171,27 @@ function Seat({
         )}
         {/* La lueur vit sur une enveloppe : `Avatar` rogne ce qui dépasse de sa pastille. */}
         <div
-          className={`flex rounded-full ${isPending ? 'zz-turn' : ''}`}
-          style={{
-            // Un joueur absent est estompé : la table doit voir qu'on l'attend
-            // pour rien plutôt que de croire qu'il réfléchit.
-            opacity: player.away || (!player.connected && !isBotId(player.id)) ? 0.45 : 1,
-          }}
+          data-fly={`seat:${player.id}`}
+          className={`flex rounded-full ${isPending ? 'zz-turn' : ''} ${
+            /*
+             * Un absent se voit : la table doit savoir qu'on l'attend pour rien
+             * plutôt que de croire qu'il réfléchit. Il est cerclé d'un tireté et
+             * perd ses couleurs, mais il ne pâlit pas : à 40 % d'opacité, aucun
+             * visage ne se détachait plus de sa pastille. Le tireté reste seul à le
+             * dire pour un avatar déjà gris.
+             *
+             * Ceux qui attendent leur tour ne pâlissent pas non plus. L'anneau, la
+             * lueur et le nom sur fond plein désignent le joueur actif.
+             */
+            absent ? 'outline-2 outline-paper-300 outline-dashed' : ''
+          }`}
         >
-          <Avatar emoji={player.avatar} photo={player.photo} size={layout.avatar} />
+          <Avatar
+            emoji={player.avatar}
+            photo={player.photo}
+            size={layout.avatar}
+            className={absent ? 'grayscale' : undefined}
+          />
         </div>
 
         {/*
@@ -221,7 +232,10 @@ function Seat({
 
         {isDealer && (
           <span
-            className="absolute -top-1 -left-1 flex h-4 w-4 items-center justify-center rounded-full bg-flash-400 text-[9px] font-bold text-storm-950"
+            // En pause, le haut du siège est pris par l'étiquette qui le dit.
+            className={`absolute -left-1 flex h-4 w-4 items-center justify-center rounded-full bg-flash-400 text-[9px] font-bold text-storm-950 ${
+              player.away ? '-bottom-1' : '-top-1'
+            }`}
             title={t.table.dealer}
             aria-hidden="true"
           >
@@ -234,9 +248,9 @@ function Seat({
         <span
           // `mt-2` et non `mt-1` : la pastille du nombre de cartes déborde sous
           // l'avatar, et le pseudo du joueur actif — désormais sur fond plein —
-          // venait la chevaucher.
-          className={`mt-2 max-w-full truncate rounded-full px-1.5 text-[11px] ${
-            isPending ? 'bg-volt-500 font-bold text-storm-950' : 'text-paper-100'
+          // venait la chevaucher. Sans fond, pas de marge : deux lettres de plus.
+          className={`mt-2 max-w-full truncate text-[11px] leading-4 ${
+            isPending ? 'rounded-full bg-volt-500 px-1 font-bold text-storm-950' : 'text-paper-100'
           }`}
         >
           {player.pseudo}
@@ -257,7 +271,7 @@ function Seat({
         30 points, soit exactement ce qu'une annonce ratée coûte.
       */}
       <span
-        className={`rounded-full px-1.5 text-[10px] ${
+        className={`rounded-full px-1.5 text-xs leading-4 whitespace-nowrap ${layout.showName ? '' : 'mt-2'} ${
           player.eliminated
             ? 'text-paper-300'
             : ELIMINATION_SCORE - player.totalScore <= 15
@@ -284,7 +298,7 @@ function Seat({
         sortent. Ici, la pose est sous son avatar tant qu'il n'a pas pioché.
       */}
       {posing && (
-        <span className="zz-fade-up absolute top-full left-1/2 z-10 mt-0.5 flex -translate-x-1/2 items-center gap-1 rounded-full bg-storm-950/90 px-1.5 py-0.5 whitespace-nowrap ring-1 ring-volt-400/60">
+        <span className="absolute top-full left-1/2 z-10 mt-0.5 flex -translate-x-1/2 items-center gap-1 rounded-full bg-storm-950/90 px-1.5 py-0.5 whitespace-nowrap ring-1 ring-volt-400/60">
           <MiniCards cards={posing.combo.cards} size={10} />
         </span>
       )}

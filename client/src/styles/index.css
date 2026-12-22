@@ -160,6 +160,8 @@ body,
  */
 :root {
   --zz-inset-top: env(safe-area-inset-top, 0px);
+  /* Les repères des coins du tapis : l'encoche, plus la marge `EDGE` de la géométrie. */
+  --zz-edge-top: calc(env(safe-area-inset-top, 0px) + 0.75rem);
 }
 
 .zz-safe {
@@ -493,57 +495,6 @@ a {
   }
 }
 
-/**
- * Une carte qui vole du siège de son auteur jusqu'au centre.
- *
- * C'est l'animation qui répond à « qui a posé quoi » sans un mot : le geste
- * part de quelqu'un. Le point de départ est passé en variables plutôt que fixé
- * ici, parce qu'il dépend de la place réelle du joueur à table — calculée, et
- * différente pour chacun puisque chacun se voit en bas.
- *
- * L'élément animé ne porte que le vol ; l'inclinaison de la pose vit sur un
- * enfant. Sans cette séparation, la dernière image de l'animation écraserait
- * l'inclinaison et la combinaison retomberait à plat.
- */
-@keyframes zz-card-fly {
-  from {
-    opacity: 0.25;
-    transform: translate(var(--zz-dx, 0), var(--zz-dy, -28px)) scale(0.62) rotate(-10deg);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
-}
-
-/**
- * La carte qu'on vient de piocher, arrivant dans l'éventail.
- *
- * C'était le trou du langage : sur les deux actions de chaque tour, une seule
- * avait un geste. La carte posée s'envolait vers le centre depuis le siège de
- * son auteur ; la carte piochée, elle, apparaissait — au sens strict, elle
- * était là à l'image suivante. Deux ou trois fois par tour, trente tours par
- * partie : c'est le mouvement le plus fréquent du jeu, et il n'existait pas.
- *
- * Elle descend, parce que les deux tas sont au-dessus de la main : le geste
- * refait le trajet que la carte vient de faire. Et elle arrive légèrement de
- * biais, comme une carte prise entre deux doigts, plutôt qu'en glissant à plat.
- *
- * Portée par une enveloppe intérieure : la carte elle-même porte déjà la
- * transformation de l'éventail — son angle et son creux — et une animation sur
- * le même élément l'écraserait, aplatissant la main le temps du mouvement.
- */
-@keyframes zz-draw-in {
-  from {
-    opacity: 0;
-    transform: translateY(-52px) scale(0.8) rotate(-9deg);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
-}
-
 /** Le tas de pioche quand on y puise : un léger enfoncement. */
 @keyframes zz-press {
   50% {
@@ -559,17 +510,8 @@ a {
   animation: zz-card-in 0.24s var(--ease-out-quint) both;
 }
 
-.zz-card-fly {
-  animation: zz-card-fly 0.3s var(--ease-out-quint) both;
-}
-
 .zz-deal-in {
   animation: zz-deal-in 0.38s var(--ease-out-quint) both;
-}
-
-.zz-draw-in {
-  display: block;
-  animation: zz-draw-in 0.3s var(--ease-out-expo) both;
 }
 
 .zz-press {

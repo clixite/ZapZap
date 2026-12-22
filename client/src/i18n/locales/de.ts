@@ -138,7 +138,6 @@ export const de: Messages = {
     chooseCards: 'Wähle eine Karte, einen Satz oder eine Folge.',
     handWorth: (n) => `Deine Hand ist ${count.point(n)} wert.`,
     zap: (n) => `ZapZap! (${n} Pkt)`,
-    zapConfirm: (n) => `Bestätigen? (${n} Pkt — daneben = +30)`,
     seenCards: 'Bereits gespielte Karten ansehen',
     react: 'Eine Reaktion senden',
     reactions: 'Reaktionen',
@@ -171,6 +170,8 @@ export const de: Messages = {
     onlyEnds: 'Aus einer Folge nimmst du nur die erste oder die letzte Karte.',
     anyCard: 'Aus einer Folge darfst du jede Karte nehmen.',
     pickOne: 'Welche Karte nimmst du?',
+    confirm: 'Bestätigen?',
+    atStake: (n) => `${n} Pkt — daneben = +30`,
   },
 
   hand: {

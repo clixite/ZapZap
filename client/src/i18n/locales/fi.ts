@@ -139,7 +139,6 @@ export const fi: Messages = {
     chooseCards: 'Valitse kortti, sarja tai suora.',
     handWorth: (n) => `Kätesi on ${n} pisteen arvoinen.`,
     zap: (n) => `ZapZap! (${n} p)`,
-    zapConfirm: (n) => `Vahvistatko? (${n} p — ohi = +30)`,
     seenCards: 'Katso jo menneet kortit',
     react: 'Lähetä reaktio',
     reactions: 'Reaktiot',
@@ -172,6 +171,8 @@ export const fi: Messages = {
     onlyEnds: 'Suorasta voit ottaa vain ensimmäisen tai viimeisen kortin.',
     anyCard: 'Suorasta voit ottaa minkä tahansa kortin.',
     pickOne: 'Minkä kortin otat?',
+    confirm: 'Vahvistatko?',
+    atStake: (n) => `${n} p — ohi = +30`,
   },
 
   hand: {

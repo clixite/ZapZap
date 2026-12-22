@@ -138,7 +138,6 @@ export const pl: Messages = {
     chooseCards: 'Wybierz kartę, komplet albo sekwens.',
     handWorth: (n) => `Twoja ręka jest warta ${n} pkt.`,
     zap: (n) => `ZapZap! (${n} pkt)`,
-    zapConfirm: (n) => `Potwierdzasz? (${n} pkt — pudło = +30)`,
     seenCards: 'Zobacz karty, które już przeszły',
     react: 'Wyślij reakcję',
     reactions: 'Reakcje',
@@ -171,6 +170,8 @@ export const pl: Messages = {
     onlyEnds: 'Z sekwensu bierzesz tylko pierwszą albo ostatnią kartę.',
     anyCard: 'Z sekwensu bierzesz dowolną kartę.',
     pickOne: 'Którą kartę bierzesz?',
+    confirm: 'Potwierdzasz?',
+    atStake: (n) => `${n} pkt — pudło = +30`,
   },
 
   hand: {
