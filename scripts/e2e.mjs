@@ -768,6 +768,7 @@ story('les écrans gardent leurs marges', async () => {
     await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets });
     await page.waitForTimeout(300);
     await checkCorners(page, nom, insets);
+    await checkHand(page, nom, insets);
     await capture(page, nom.replaceAll(' ', '-'));
   }
 
@@ -781,6 +782,22 @@ story('les écrans gardent leurs marges', async () => {
 
   await closePlayer(player);
 });
+
+/** La main : aucune carte à moins de douze pixels du bord, ni sur sa voisine de tapis. */
+async function checkHand(page, where, inset) {
+  const found = await page.evaluate((inset) => {
+    const cards = [...document.querySelectorAll('[data-hand] [data-card]')].map((el) => el.getBoundingClientRect());
+    if (cards.length === 0) return null;
+    const panel = document.querySelector('.zz-hand[data-side="true"]')?.getBoundingClientRect();
+    const left = Math.min(...cards.map((c) => c.left)) - (panel ? panel.left : inset.left);
+    const right = innerWidth - inset.right - Math.max(...cards.map((c) => c.right));
+    return { count: cards.length, margin: Math.min(left, right) };
+  }, inset);
+  check(
+    found !== null && found.margin >= 11.5,
+    `${where} : la main ne touche pas les bords (${found === null ? 'introuvable' : `${found.count} cartes, ${Math.round(found.margin)} px`})`,
+  );
+}
 
 /** La sortie et mon score : à douze pixels des bords utiles, et rien dessous. */
 async function checkCorners(page, where, insets) {

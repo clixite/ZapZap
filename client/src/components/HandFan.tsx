@@ -16,7 +16,7 @@ import { say } from '../store/narrator';
 import { setHandSort, useHandSort } from '../store/theme';
 import { walk } from '../walk';
 import { CardFace } from './CardFace';
-import { handLayout } from './tableLayout';
+import { handHeight, handLayout } from './tableLayout';
 
 /**
  * La main, en éventail.
@@ -41,8 +41,8 @@ import { handLayout } from './tableLayout';
  * Deux conséquences pratiques :
  *  - le chevauchement suit l'angle : plus la main est fournie, plus les cartes
  *    se serrent, mais l'index en haut à gauche de chacune reste dégagé ;
- *  - une carte sélectionnée sort de l'arc en montant, sans tourner davantage :
- *    elle se détache sans casser la ligne de l'éventail.
+ *  - une carte sélectionnée sort de l'arc dans son propre axe, comme on la
+ *    tirerait entre deux doigts : ses voisines gardent toute leur place.
  */
 
 export interface HandFanProps {
@@ -61,6 +61,8 @@ export interface HandFanProps {
   dealing?: boolean;
 }
 
+/** À partir de là, la plus longue des phrases tient sur une ligne, en treize langues. */
+const HINT_LINE_W = 390;
 /** Le temps de finir sa sélection : on ne commente pas chaque carte au passage. */
 const HINT_MS = 700;
 /** La phrase sous la main, que « Défausser » cite comme sa description. */
@@ -74,9 +76,15 @@ export function HandFan({
   variants,
   width,
   cardMax,
-  compact = false,
+  compact: besideFelt = false,
   dealing,
 }: HandFanProps) {
+  /*
+   * La phrase d'aide à côté du tri, et non dessous, dès qu'elle ne tient plus sur
+   * une ligne : « Deux cartes ne font une paire… » en prenait deux sur un petit
+   * téléphone, et toute la table remontait de vingt pixels à chaque refus.
+   */
+  const compact = besideFelt || width < HINT_LINE_W;
   /*
    * La main, rangée comme le joueur la tient.
    *
@@ -89,26 +97,13 @@ export function HandFan({
   const hand = useMemo(() => sortHandBy(served, order), [served, order]);
   const count = hand.length;
 
-  const { cardW, cardH, step, angle: maxAngle, width: totalW } = handLayout(width, cardMax, count);
+  const { cardW, step, angle: maxAngle, width: totalW, radius, lift, height } = handLayout(width, cardMax, count);
+  // Une main fixe : le tapis au-dessus ne doit bouger ni quand on pose ni quand on pioche.
+  const reserved = useMemo(() => handHeight(width, cardMax), [width, cardMax]);
+  // De petites cartes flottent au milieu de cette place plutôt que tout en bas.
+  const floor = (reserved - height) / 2;
   const mid = (count - 1) / 2;
-  // Rayon de l'arc : loin sous la main, pour une courbure douce plutôt qu'une
-  // roue. Trois hauteurs de carte donnent la bonne fuite.
-  const radius = cardH * 3;
-
-  /*
-   * Hauteur réellement occupée par l'éventail.
-   *
-   * Deux choses dépassent d'une simple hauteur de carte : le creux de l'arc,
-   * qui fait descendre les cartes des bords, et leur inclinaison, qui pousse
-   * leur coin bas au-delà de leur propre boîte. Sans les réserver, les cartes
-   * passaient sous le panneau et recouvraient le texte d'aide.
-   *
-   * On mesure le creux maximal, puis on remonte tout l'éventail d'autant : la
-   * carte la plus basse affleure le bas du panneau, jamais en dessous.
-   */
-  const maxDip = radius * (1 - Math.cos((maxAngle * Math.PI) / 180));
-  const tiltOverhang = Math.sin((maxAngle * Math.PI) / 180) * cardW * 0.5;
-  const reserved = Math.ceil(cardH + maxDip + tiltOverhang + cardH * 0.24);
+  const dipAt = (angle: number) => radius * (1 - Math.cos((angle * Math.PI) / 180));
 
   const chosen = useMemo(() => hand.filter((c) => selected.includes(cardId(c))), [hand, selected]);
   const kind = chosen.length > 0 ? classify(chosen, comboOptions(variants)) : null;
@@ -184,11 +179,12 @@ export function HandFan({
 
   return (
     <div className="flex w-full flex-col items-center gap-1.5">
-      {sort && !compact && <div className="flex w-full justify-end px-3">{sort}</div>}
+      {/* La place du tri reste prise avec une seule carte : la table ne descend pas d'un cran. */}
+      {count > 0 && !compact && <div className="flex h-9 w-full justify-end px-3">{sort}</div>}
 
       <div
         className="relative"
-        style={{ width: totalW, height: reserved }}
+        style={{ width: totalW, height: count > 0 ? reserved : height }}
         role="toolbar"
         aria-label={t.hand.yourHand}
         data-fly="hand"
@@ -208,19 +204,22 @@ export function HandFan({
           const angle = count > 1 ? (offset / mid || 0) * maxAngle : 0;
           // Le creux de l'arc : les cartes du centre montent, celles des bords
           // descendent — c'est ce décalage qui fait lire une courbe.
-          const dip = radius * (1 - Math.cos((angle * Math.PI) / 180));
+          const dip = dipAt(angle);
 
           return (
             <span
               key={id}
-              className={`absolute bottom-0 origin-bottom transition-transform duration-200 ease-out ${
+              className={`absolute origin-bottom transition-transform duration-200 ease-out ${
                 dealing ? 'zz-deal-in' : ''
               }`}
               style={{
                 left: i * step,
-                // `dip - maxDip` : négatif ou nul, donc l'éventail est calé sur
-                // sa carte la plus basse et rien ne sort du panneau.
-                transform: `translateY(${dip - maxDip - (isSelected ? cardH * 0.24 : 0)}px) rotate(${angle}deg)`,
+                bottom: floor,
+                // Le creux est négatif ou nul, donc l'éventail est calé sur sa carte
+                // la plus basse et rien ne sort du panneau. La carte choisie se lève
+                // après avoir tourné, dans son axe : levée tout droit, elle glissait
+                // de côté sur l'index de sa voisine.
+                transform: `translateY(${dip - dipAt(maxAngle)}px) rotate(${angle}deg) translateY(${isSelected ? -lift : 0}px)`,
                 /*
                  * L'ordre reste naturel, même sélectionnée.
                  *
@@ -265,7 +264,7 @@ export function HandFan({
 
       {compact ? (
         <div
-          className={`flex min-h-9 w-full items-center gap-2 px-3 leading-tight [&_p]:text-xs ${
+          className={`flex h-9 w-full items-center gap-2 px-3 leading-tight [&_p]:px-0 [&_p]:text-xs ${
             sort ? 'justify-between' : 'justify-center'
           }`}
         >
@@ -319,20 +318,20 @@ function ComboHint({
   if (chosen.length === 0 && handTotal === 0 && !interactive) {
     // Avant la donne il n'y a rien à dire : afficher « votre main vaut 0 »
     // ferait croire à une main vide plutôt qu'à une main pas encore servie.
-    return <p className="text-sm text-paper-300">{messages().hand.dealing}</p>;
+    return <p className="px-3 text-center text-sm text-paper-300">{messages().hand.dealing}</p>;
   }
   if (!interactive) {
     return (
-      <p className="text-sm text-paper-300">
+      <p className="px-3 text-center text-sm text-paper-300">
         {messages().hand.worth(handTotal)}
       </p>
     );
   }
   if (chosen.length === 0) {
-    return <p className="text-sm text-paper-300">{messages().hand.choose}</p>;
+    return <p className="px-3 text-center text-sm text-paper-300">{messages().hand.choose}</p>;
   }
   return (
-    <p id={HINT_ID} className={`text-sm ${kind ? 'font-medium text-volt-300' : 'text-flash-300'}`}>
+    <p id={HINT_ID} className={`px-3 text-center text-sm ${kind ? 'font-medium text-volt-300' : 'text-flash-300'}`}>
       {hintFor(chosen, kind)}
     </p>
   );

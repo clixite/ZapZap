@@ -11,11 +11,13 @@ import {
   computeLayout,
   dealFits,
   discardFan,
+  handHeight,
   handLayout,
   spreadLayout,
   stockRect,
   tableFrame,
   type DiscardFan,
+  type TableFrame,
 } from '../src/components/tableLayout';
 
 /**
@@ -59,9 +61,9 @@ interface Box {
 const apart = (a: Box, b: Box) =>
   a.right <= b.left + 1 || b.right <= a.left + 1 || a.bottom <= b.top + 1 || b.bottom <= a.top + 1;
 const seatBoxes = (layout: ReturnType<typeof computeLayout>): Box[] =>
-  layout.seats.map(({ x, y }) => ({
-    left: x - layout.seatW / 2,
-    right: x + layout.seatW / 2,
+  layout.seats.map(({ x, y, w }) => ({
+    left: x - w / 2,
+    right: x + w / 2,
     top: y - layout.seatH / 2,
     bottom: y + layout.seatH / 2,
   }));
@@ -131,7 +133,7 @@ describe('sièges', () => {
             const layout = computeLayout(w, h, opp, inset);
             for (const seat of layout.seats) {
               const top = seat.y - layout.seatH / 2;
-              const half = layout.avatar / 2 + 4;
+              const half = layout.avatar / 2 + (layout.avatar < 48 ? 8 : 4);
               const beside = seat.x - half >= 12 + 44 && seat.x + half <= w - 12 - 68;
               expect(beside || top >= inset + 12 + 44, `${w}×${h}, ${opp + 1} joueurs, encoche ${inset}`).toBe(true);
             }
@@ -190,13 +192,27 @@ describe('sièges', () => {
     }
   });
 
-  it('ne cache pas un score sous la défausse, à quatre sur le plus petit téléphone', () => {
-    // 320×568 : le dernier siège descendait sous le mien, et la paire sur son score.
-    for (const [w, h, opp] of [[320, 230, 3], [375, 226, 4], [390, 226, 4]]) {
-      const layout = computeLayout(w, h, opp);
-      const fan = discardFan(layout, 2);
-      const last = seatBoxes(layout).at(-1)!;
-      expect(fan.top, `${w}×${h}`).toBeGreaterThanOrEqual(last.bottom - 4);
+  it('ne pose jamais une carte sur un adversaire, ni son nom ni son score', () => {
+    // 320×568, cinq joueurs : une suite couvrait le nom et les 88 points du dernier.
+    for (const w of [320, 344, 360, 375, 390, 414, 430]) {
+      for (const h of [226, 230, 256, 270, 283, 290, 298, 325, 355, 398, 502]) {
+        for (const opp of OPPONENTS) {
+          const layout = computeLayout(w, h, opp);
+          const stock = stockRect(layout);
+          // Rangée en haut, un tapis minuscule laisse la carte à prendre frôler un score.
+          const slack = layout.seatsBelowCorners ? 4 : 12;
+          for (const n of [1, 2, 3, 5, 7]) {
+            for (const open of [false, true]) {
+              const { left, right, top } = discardFan(layout, n, open);
+              for (const seat of seatBoxes(layout)) {
+                const where = `${w}×${h}, ${opp + 1} joueurs, ${n} cartes`;
+                expect(top >= seat.bottom - slack || left >= seat.right || right <= seat.left, where).toBe(true);
+                expect(stock.top >= seat.bottom - slack || stock.left >= seat.right || stock.right <= seat.left, where).toBe(true);
+              }
+            }
+          }
+        }
+      }
     }
   });
 
@@ -616,9 +632,11 @@ describe('un ordinateur, une tablette', () => {
   it('ne donne jamais au centre de plus grandes cartes qu’à la main', () => {
     for (const { where, frame, feltW, feltH } of felts) {
       const { cardW } = computeLayout(feltW, feltH, 3, 0, frame.centreMax);
-      for (const n of [3, 5, 7]) {
+      for (const n of [3, 5]) {
         expect(handLayout(frame.handW, frame.cardMax, n).cardW, `${where}, ${n} cartes`).toBeGreaterThanOrEqual(cardW);
       }
+      // Sept cartes côte à côte se serrent pour montrer chacune son index.
+      expect(handLayout(frame.handW, frame.cardMax, 7).cardW, where).toBeGreaterThanOrEqual(cardW * 0.9);
     }
   });
 
@@ -631,30 +649,60 @@ describe('un ordinateur, une tablette', () => {
 });
 
 describe('la main en éventail', () => {
-  const HANDS = [1, 2, 3, 4, 5, 6, 7, 8];
-  const PANELS = [284, 300, 320, 350, 360, 375, 390, 414, 430, 480, 640, 820, 960];
-
-  it('ne dépasse jamais son panneau, coins inclinés compris', () => {
-    for (const w of PANELS) {
-      for (const n of HANDS) {
-        for (const max of [52, 66, 82]) {
-          expect(handLayout(w, max, n).span, `${n} cartes sur ${w} px`).toBeLessThanOrEqual(w - 8);
-        }
-      }
+  const HANDS = [1, 2, 3, 4, 5, 6, 7];
+  /** Debout puis couchés, encoche déduite pour le 750. */
+  const SCREENS: [number, number][] = [
+    [320, 568], [320, 693], [360, 640], [360, 740], [375, 667], [390, 844], [430, 932],
+    [568, 320], [640, 400], [667, 375], [740, 360], [750, 369], [844, 390], [932, 430],
+    [820, 1180], [1280, 800], [1366, 650], [1440, 900],
+  ];
+  const everyHand = (check: (hand: ReturnType<typeof handLayout>, frame: TableFrame, where: string, n: number, w: number) => void) => {
+    for (const [w, h] of SCREENS) {
+      const frame = tableFrame(w, h);
+      for (const n of HANDS) check(handLayout(frame.handW, frame.cardMax, n), frame, `${n} cartes sur ${w}×${h}`, n, w);
     }
+  };
+
+  it('reste à douze pixels du bord, coins inclinés, cartes levées et liseré compris', () => {
+    everyHand((hand, frame, where, n) => {
+      const a = (hand.angle * Math.PI) / 180;
+      // Le coin haut d'une carte de bord, levée d'un quart dans son axe, et son liseré.
+      const corner = hand.cardH * 1.24 * Math.sin(a) + (hand.cardW / 2) * Math.cos(a) + 3.5;
+      const edge = frame.handW / 2 - ((n - 1) * hand.step) / 2 - corner;
+      expect(edge, where).toBeGreaterThanOrEqual(11.99);
+    });
   });
 
-  it('laisse la place d’un doigt entre deux cartes dès 350 px', () => {
-    for (const w of PANELS.filter((p) => p >= 350)) {
-      for (const n of HANDS.filter((h) => h <= 7)) {
-        expect(handLayout(w, 82, n).step, `${n} cartes sur ${w} px`).toBeGreaterThanOrEqual(TOUCH);
-      }
-    }
+  it('laisse la place d’un doigt sur chaque carte, dès 360 px', () => {
+    everyHand((hand, frame, where) => {
+      if (frame.handW >= 360) expect(hand.step, where).toBeGreaterThanOrEqual(TOUCH);
+    });
+    // Sept fois 44 px et deux marges n'entrent pas dans 320 : on le sait, et de combien.
+    expect(handLayout(320, 82, 6).step).toBeGreaterThanOrEqual(TOUCH);
+    expect(handLayout(320, 82, 7).step).toBeGreaterThan(37);
+  });
+
+  it('montre l’index entier de chaque carte, un dix compris', () => {
+    everyHand((hand, _frame, where, n) => {
+      if (n === 1) return;
+      const between = (((2 * hand.angle) / (n - 1)) * Math.PI) / 180;
+      // Au pied de l'index, là où la voisine s'est le moins écartée.
+      const shown = hand.step + (hand.cardH - 0.37 * hand.cardW) * Math.sin(between);
+      expect(shown, where).toBeGreaterThanOrEqual(0.59 * hand.cardW);
+    });
+  });
+
+  it('garde la même hauteur, quel que soit le nombre de cartes', () => {
+    everyHand((hand, frame, where) => {
+      expect(handHeight(frame.handW, frame.cardMax), where).toBeGreaterThanOrEqual(hand.height);
+    });
   });
 
   it('ne rapetisse que si la place manque', () => {
     expect(handLayout(390, 82, 5)).toMatchObject({ cardW: 82, angle: 10 });
-    expect(handLayout(375, 82, 7).cardW).toBeGreaterThanOrEqual(70);
+    expect(handLayout(390, 82, 7).cardW).toBeGreaterThanOrEqual(74);
+    expect(handLayout(375, 82, 7).cardW).toBeGreaterThanOrEqual(64);
+    expect(handLayout(360, 82, 6).cardW).toBeGreaterThanOrEqual(78);
   });
 });
 

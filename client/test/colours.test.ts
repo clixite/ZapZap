@@ -1,5 +1,9 @@
 import { readFileSync } from 'node:fs';
+import { cardFromId } from '@zapzap/shared';
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
+import { CardFace } from '../src/components/CardFace';
 
 /**
  * Les couleurs, mesurées et non jugées à l'œil.
@@ -69,6 +73,51 @@ describe('le mode daltonien', () => {
   it('garde chaque couleur lisible sur la carte', () => {
     for (const suit of Object.values(suits)) {
       expect(contrast(suit, token('paper-50'))).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+});
+
+describe('une carte éteinte', () => {
+  const CARDS = ['H10', 'S10', 'D12', 'C11', 'X1'];
+  /** La carte elle-même, puis sa face : les deux premières balises. */
+  const layers = (id: string) => {
+    const html = renderToStaticMarkup(createElement(CardFace, { card: cardFromId(id), width: 52, dimmed: true }));
+    return [...html.matchAll(/<span[^>]*?style="([^"]*)"/g)].slice(0, 2).map(([, style]) => style);
+  };
+
+  it('ne laisse rien voir au travers : son propre feutre est derrière sa face', () => {
+    for (const [card] of CARDS.map(layers)) {
+      expect(card).toContain('background-color:var(--color-card-ground)');
+      expect(card).not.toMatch(/opacity|filter/);
+    }
+  });
+
+  it('garde son rang et son enseigne lisibles, daltonisme et contraste renforcé compris', () => {
+    const rgb = (hex: string) => [1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), 16));
+    const hex = (c: number[]) => `#${c.map((v) => Math.round(Math.min(255, Math.max(0, v))).toString(16).padStart(2, '0')).join('')}`;
+    const strong = css.slice(css.indexOf('@media (prefers-contrast: more)'));
+
+    for (const id of CARDS) {
+      const face = layers(id)[1];
+      const [opacity, keep] = [/opacity:([\d.]+)/, /saturate\(([\d.]+)\)/].map((of) => Number(of.exec(face)![1]));
+      // Les familles, du repli au nom propre : le mode daltonien les définit toutes.
+      const names = [...face.matchAll(/--color-([\w-]+)/g)].map(([, name]) => name).filter((name) => !name.startsWith('storm'));
+      /** Le filtre `saturate`, puis la transparence sur le feutre de la carte. */
+      const seen = (from: string, alpha: number) => {
+        const c = rgb(from);
+        const grey = 0.213 * c[0] + 0.715 * c[1] + 0.072 * c[2];
+        const ground = rgb(token('card-ground'));
+        return hex(c.map((v, i) => alpha * (grey + keep * (v - grey)) + (1 - alpha) * ground[i]));
+      };
+      const read = (ink: string, paper: string, alpha: number, mode: string) =>
+        expect(contrast(seen(ink, alpha), seen(paper, alpha)), `${id}, ${mode}`).toBeGreaterThanOrEqual(4.5);
+
+      const usual = token(names.at(-1)!);
+      const distinct = names[0].startsWith('suit') ? token(names[0], block) : usual;
+      for (const ink of [usual, distinct]) {
+        read(ink, token('paper-50'), opacity, 'ordinaire');
+        read(ink, token('paper-50', strong), 1, 'contraste renforcé');
+      }
     }
   });
 });
