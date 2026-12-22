@@ -1,5 +1,5 @@
 import type { MouseEvent } from 'react';
-import { handValue, type GameView, type Player } from '@zapzap/shared';
+import { handValue, type Card, type GameView, type Player } from '@zapzap/shared';
 import { useT } from '../i18n';
 import { useGame } from '../store/game';
 import { Avatar } from './Avatar';
@@ -252,18 +252,31 @@ function TurnBanner({
       }`}
     >
       {!myTurn && pending && <Avatar emoji={pending.avatar} photo={pending.photo} size={20} tone="bare" />}
-      <span className="truncate">{text}</span>
+      {myPose ? <OwnPose text={text} cards={myPose.combo.cards} /> : <span className="truncate">{text}</span>}
       {hint && <span className="shrink-0 text-xs font-medium text-paper-300">· {hint}</span>}
-      {myPose && (
-        // Quand la place manque, ces mots cèdent d'abord, la consigne ensuite. Les
-        // cartes jamais : elles sortaient de l'écran.
-        <>
-          <span className="shrink-[99] truncate text-xs font-medium">{t.table.youPlayedShort}</span>
-          <span className="-ml-0.5 shrink-0">
-            <MiniCards cards={myPose.combo.cards} />
-          </span>
-        </>
-      )}
     </div>
+  );
+}
+
+/**
+ * La consigne, et ce que je viens de poser si la place le permet.
+ *
+ * Une seule ligne se voit. Ce qui n'y tient pas passe à la suivante, donc hors
+ * du cadre, d'un bloc : « vous avez posé » d'abord, les cartes ensuite. La
+ * consigne reste entière, et aucun mot n'est tranché.
+ */
+function OwnPose({ text, cards }: { text: string; cards: Card[] }) {
+  const t = useT();
+  return (
+    <span className="flex h-5 w-full flex-wrap justify-center gap-x-2 overflow-hidden">
+      <span className="truncate">{text}</span>
+      {/* Au moins large comme les cartes, au plus comme le tout ; la dernière ligne est celle qu'on voit. */}
+      <span className="flex h-5 max-w-max min-w-min flex-1 flex-wrap content-end justify-end gap-x-1.5 overflow-hidden">
+        <span className="text-xs leading-5 font-medium">{t.table.youPlayedShort}</span>
+        <span className="flex h-5 items-center">
+          <MiniCards cards={cards} />
+        </span>
+      </span>
+    </span>
   );
 }
