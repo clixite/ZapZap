@@ -5,7 +5,7 @@ import type { ActiveGame } from '@zapzap/shared';
 import { createApp, type RoomsPort } from '../src/app';
 import { ADDRESS_BURST, ALPHABET, CODE_LENGTH, CODE_TTL_MS, MAX_TRIES, PREFIX_LENGTH } from '../src/auth/accountCode';
 import { LINK_RETRY_MS } from '../src/auth/magicLink';
-import { signToken, verifyToken } from '../src/auth/tokens';
+import { signToken, readToken } from '../src/auth/tokens';
 import { openDatabase, type Db } from '../src/db/db';
 import { CODE_NOTICE_MS, sweepStale } from '../src/db/housekeeping';
 import { UsersRepo } from '../src/db/users.repo';
@@ -67,7 +67,7 @@ async function show(userId = 'u_alice'): Promise<Shown> {
 async function open(code: string, { proof = PROOF, from = '203.0.113.7' } = {}): Promise<string> {
   const { status, body } = await call('/api/auth/code/open', { 'x-zapzap-device': proof, 'x-forwarded-for': from }, { code });
   const { token, user } = body as unknown as { token?: string; user?: { id: string } };
-  if (token) expect(verifyToken(token)).toBe(user!.id);
+  if (token) expect(readToken(token)?.sub).toBe(user!.id);
   return user?.id ?? `${status} ${body.error}`;
 }
 const peek = (code: string, userId = 'u_zoe') => call('/api/auth/code/peek', bearer(userId), { code });

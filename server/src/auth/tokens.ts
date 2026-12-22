@@ -4,6 +4,11 @@ import { config } from '../config';
 
 export interface TokenPayload {
   sub: string;
+  /** Délivré le, en secondes. */
+  iat?: number;
+  exp?: number;
+  /** Numéro, pour le reconnaître entre tous : voir devices.ts. */
+  jti?: string;
 }
 
 /**
@@ -40,24 +45,30 @@ export function newUserId(): string {
   return `u_${randomUUID()}`;
 }
 
-export function signToken(userId: string): string {
-  return jwt.sign({ sub: userId } satisfies TokenPayload, secret, {
+/**
+ * `after` : la date avant laquelle ce compte n'accepte plus de jeton. La date
+ * tient à la seconde ; un jeton délivré dans celle où les autres ont été retirés
+ * porte donc la suivante.
+ */
+export function signToken(userId: string, after = 0, id?: string): string {
+  const iat = Math.max(Math.floor(Date.now() / 1000), after + 1);
+  return jwt.sign({ sub: userId, iat, ...(id && { jti: id }) } satisfies TokenPayload, secret, {
     algorithm: ALGORITHM,
     expiresIn: TOKEN_TTL,
   });
 }
 
-function read(token: string): (TokenPayload & { iat?: number; exp?: number }) | null {
+/**
+ * Ce que dit un jeton bien signé — pas encore qu'il ouvre le compte : le joueur a
+ * pu déconnecter cet appareil, et seul `UsersRepo.openedBy` le sait.
+ */
+export function readToken(token: string): TokenPayload | null {
   try {
     const payload = jwt.verify(token, secret, { algorithms: [ALGORITHM] });
     return typeof payload === 'object' && typeof payload.sub === 'string' ? { ...payload, sub: payload.sub } : null;
   } catch {
     return null;
   }
-}
-
-export function verifyToken(token: string): string | null {
-  return read(token)?.sub ?? null;
 }
 
 /**
@@ -71,9 +82,9 @@ export function verifyToken(token: string): string | null {
  * L'ancien reste valable jusqu'à sa propre échéance : un autre onglet, ou la
  * réponse perdue d'un réseau qui lâche, ne doit coûter son compte à personne.
  */
-export function renewedToken(token: string): string | null {
-  const claims = read(token);
+export function renewedToken(token: string, after = 0): string | null {
+  const claims = readToken(token);
   if (!claims?.iat || !claims.exp) return null;
   const halfway = claims.iat + (claims.exp - claims.iat) / 2;
-  return Date.now() / 1000 > halfway ? signToken(claims.sub) : null;
+  return Date.now() / 1000 > halfway ? signToken(claims.sub, after) : null;
 }

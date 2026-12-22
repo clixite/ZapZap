@@ -3,7 +3,8 @@ import { Router, type Request, type Response } from 'express';
 import type { Db } from '../db/db';
 import type { UsersRepo } from '../db/users.repo';
 import { RateLimiter } from '../rateLimit';
-import { bearerUserId, hashToken } from './magicLink';
+import { requireUser } from './bearer';
+import { hashToken } from './magicLink';
 import { signToken } from './tokens';
 
 /**
@@ -102,11 +103,8 @@ export function handoffRoutes(db: Db, users: UsersRepo): Router {
    * prolongation ferait perdre le compte à qui une réponse n'arrive pas.
    */
   router.post('/auth/handoff', (req, res) => {
-    const userId = bearerUserId(req);
-    if (!userId || !users.get(userId)) {
-      res.status(401).json({ error: 'INVALID_TOKEN' });
-      return;
-    }
+    const userId = requireUser(req, res, users)?.id;
+    if (!userId) return;
     const ticket = presentedTicket(req);
     const row = ticket ? find(ticket) : undefined;
     const same = row?.user_id === userId;
@@ -149,7 +147,11 @@ export function handoffRoutes(db: Db, users: UsersRepo): Router {
       // Le cookie inconnu reste en place. Si la base est absente ou vide le temps
       // d'un incident, il rendra le compte une fois celle-ci restaurée ; d'ici là
       // il n'ouvre rien, et le premier compte installé ici le remplace.
-      res.status(404).json({ error: 'NO_HANDOFF' });
+      // Sauf le mot « déconnecté », quand le joueur l'a voulu ainsi depuis un autre appareil.
+      const signedOut =
+        ticket !== null &&
+        db.prepare('SELECT 1 FROM signed_out_tickets WHERE ticket_hash = ?').get(hashToken(ticket)) !== undefined;
+      res.status(404).json({ error: 'NO_HANDOFF', ...(signedOut && { signedOut: true }) });
       return;
     }
     // Compté par compte, et seulement quand il y en a un : un billet ne se devine
@@ -160,7 +162,7 @@ export function handoffRoutes(db: Db, users: UsersRepo): Router {
       return;
     }
     keep(req, res, user.id, device === 'browser' ? ticket : newTicket());
-    res.json({ token: signToken(user.id), user });
+    res.json({ token: signToken(user.id, users.tokensSince(user.id)), user });
   });
 
   return router;

@@ -7,7 +7,8 @@ import type { Db } from '../db/db';
 import type { UsersRepo } from '../db/users.repo';
 import { describeError, log } from '../log';
 import type { Mailer } from '../mail/mailer';
-import { newUserId, signToken, verifyToken } from './tokens';
+import { bearerUser } from './bearer';
+import { newUserId, signToken } from './tokens';
 
 /**
  * Le lien magique : un compte sans mot de passe qu'on retrouve sur tout appareil.
@@ -56,12 +57,6 @@ interface LinkRow {
 export function proofHash(req: Request): string | null {
   const proof = req.header('x-zapzap-device') ?? '';
   return PROOF.test(proof) ? hashToken(proof) : null;
-}
-
-export function bearerUserId(req: Request): string | null {
-  const header = req.header('authorization') ?? '';
-  const token = header.startsWith('Bearer ') ? header.slice(7) : '';
-  return token ? verifyToken(token) : null;
 }
 
 export function magicLinkRoutes(db: Db, users: UsersRepo, mailer: Mailer): Router {
@@ -130,7 +125,7 @@ export function magicLinkRoutes(db: Db, users: UsersRepo, mailer: Mailer): Route
     }
 
     // Si la demande vient d'un invité connecté, c'est lui qu'on promouvra.
-    const requesterId = bearerUserId(req);
+    const requesterId = bearerUser(req, users)?.id ?? null;
 
     const token = crypto.randomBytes(32).toString('base64url');
     const tokenHash = hashToken(token);
@@ -176,7 +171,7 @@ export function magicLinkRoutes(db: Db, users: UsersRepo, mailer: Mailer): Route
       res.status(400).json({ error: 'LINK_EXPIRED', message: 'Lien invalide ou expiré.' });
       return;
     }
-    res.json({ token: signToken(user.id), user });
+    res.json({ token: signToken(user.id, users.tokensSince(user.id)), user });
   });
 
   return router;

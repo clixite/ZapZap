@@ -1,6 +1,6 @@
 import jwt from 'jsonwebtoken';
 import { describe, expect, it } from 'vitest';
-import { signToken, verifyToken } from '../src/auth/tokens';
+import { signToken, readToken } from '../src/auth/tokens';
 import { config } from '../src/config';
 
 /**
@@ -10,7 +10,7 @@ import { config } from '../src/config';
 describe('le jeton d’un joueur', () => {
   it('signé par une version antérieure, se relit', () => {
     const old = jwt.sign({ sub: 'u_alice' }, config.jwtSecret, { expiresIn: '365d' });
-    expect(verifyToken(old)).toBe('u_alice');
+    expect(readToken(old)?.sub).toBe('u_alice');
   });
 
   it('se relit par une version antérieure, si l’on doit y revenir', () => {
@@ -24,6 +24,6 @@ describe('le jeton d’un joueur', () => {
       jwt.sign({ sub: 'u_alice' }, '', { algorithm: 'none' }),
       'pas un jeton',
     ];
-    expect(forged.map(verifyToken)).toEqual([null, null, null, null]);
+    expect(forged.map(readToken)).toEqual([null, null, null, null]);
   });
 });

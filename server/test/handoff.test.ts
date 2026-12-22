@@ -4,7 +4,7 @@ import type { AddressInfo } from 'node:net';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createApp } from '../src/app';
 import { HANDOFF_TTL_MS } from '../src/auth/handoff';
-import { signToken, verifyToken } from '../src/auth/tokens';
+import { signToken, readToken } from '../src/auth/tokens';
 import { openDatabase, type Db } from '../src/db/db';
 import { sweepStale } from '../src/db/housekeeping';
 import { UsersRepo } from '../src/db/users.repo';
@@ -68,7 +68,7 @@ class Jar {
   async claim(device: 'app' | 'browser' = 'browser'): Promise<string> {
     const res = await this.call('/api/auth/handoff/claim', { 'x-zapzap-device': device });
     const body = (await res.json()) as { token?: string; user?: { id: string }; error?: string };
-    if (body.token) expect(verifyToken(body.token)).toBe(body.user!.id);
+    if (body.token) expect(readToken(body.token)?.sub).toBe(body.user!.id);
     return body.user?.id ?? `${res.status} ${body.error}`;
   }
 }

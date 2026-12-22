@@ -7,7 +7,8 @@ import type { Db } from './db';
  *
  *  - les liens de connexion, qui portent une adresse e-mail. Passé leur quart
  *    d'heure ils n'ouvrent plus rien, qu'ils aient servi ou non ;
- *  - les billets de reprise d'un compte, passé quatre cents jours sans visite ;
+ *  - les billets de reprise d'un compte, retirés ou non, passé quatre cents jours
+ *    sans visite ;
  *  - les codes à recopier : dix minutes, puis un mois pour que l'appareil qui
  *    les a affichés apprenne s'ils ont servi ;
  *  - les parties mises de côté faute de savoir les relire, avec les pseudos de
@@ -40,10 +41,11 @@ export function sweepStale(db: Db, now: number): boolean {
 
   const links = remove('magic_links', 'expires_at', now);
   const handoffs = remove('handoffs', 'expires_at', now);
+  const signedOut = remove('signed_out_tickets', 'expires_at', now);
   const codes = remove('account_codes', 'expires_at', now - CODE_NOTICE_MS);
   const aside = remove('live_rooms_aside', 'aside_at', now - ASIDE_RETENTION_MS);
   const reports = remove('reports', 'created_at', now - REPORT_RETENTION_MS);
-  return [links, handoffs, codes, aside, reports].includes(PAGE);
+  return [links, handoffs, signedOut, codes, aside, reports].includes(PAGE);
 }
 
 /** Lance le ménage, toutes les heures. Rend de quoi l'arrêter avant de fermer la base. */
