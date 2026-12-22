@@ -6,8 +6,10 @@ import type { GameView, PublicUser } from '@zapzap/shared';
 import { createApp } from '../src/app';
 import { signToken } from '../src/auth/tokens';
 import { openDatabase, type Db } from '../src/db/db';
+import { jpegFromDataUrl } from '../src/db/photos';
 import { UsersRepo } from '../src/db/users.repo';
 import { RoomManager } from '../src/rooms/RoomManager';
+import { jpeg } from './helpers/jpeg';
 
 /**
  * La photo de profil : une adresse dans les vues, des octets servis à part.
@@ -45,10 +47,6 @@ afterEach(async () => {
   db.close();
 });
 
-/** Des octets qui portent la signature d'un JPEG, au poids d'une vraie photo réduite. */
-function jpeg(fill: number, size = 3_900): Buffer {
-  return Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(size, fill), Buffer.from([0xff, 0xd9])]);
-}
 const dataUrl = (bytes: Buffer, type = 'image/jpeg') => `data:${type};base64,${bytes.toString('base64')}`;
 
 function api(path: string, userId: string, init: { method?: string; body?: unknown } = {}): Promise<Response> {
@@ -105,7 +103,7 @@ describe('la photo a une adresse', () => {
       dataUrl(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])),
       dataUrl(Buffer.alloc(0)),
       dataUrl(jpeg(1), 'image/png'),
-      dataUrl(jpeg(1, 60_000)),
+      dataUrl(jpeg(1, { size: 60_000 })),
       42,
     ];
     for (const photo of impostors) {
@@ -113,6 +111,33 @@ describe('la photo a une adresse', () => {
       expect(res.status).toBe(400);
     }
     expect(users.get('u_a')!.photo).toBeNull();
+  });
+
+  it('refuse une image dont les dimensions annoncées n’ont rien d’une pastille', async () => {
+    const tooBig = [
+      jpeg(1, { width: 65_000, height: 65_000 }),
+      jpeg(1, { width: 65_000, sof: 0xc2 }),
+      jpeg(1, { height: 257 }),
+      // Zéro veut dire « on verra plus loin » : c'est une autre façon de ne pas le dire.
+      jpeg(1, { height: 0 }),
+      jpeg(1, { sof: null }),
+      // Coupée au milieu de l'annonce, ou dont un segment ment sur sa longueur.
+      jpeg(1).subarray(0, 95),
+      Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0, 0, 0xff, 0xc0]),
+      // Les vraies dimensions sont celles du procédé, pas celles d'un commentaire.
+      Buffer.concat([
+        Buffer.from([0xff, 0xd8, 0xff, 0xfe, 0, 11, 0xff, 0xc0, 0, 17, 8, 0, 96, 0, 96]),
+        jpeg(1, { width: 9_000 }).subarray(2),
+      ]),
+    ];
+    for (const photo of tooBig) expect(jpegFromDataUrl(dataUrl(photo))).toBeNull();
+    const res = await api('/api/me/photo', 'u_a', { method: 'PUT', body: { photo: dataUrl(tooBig[0]) } });
+    expect(res.status).toBe(400);
+    expect(users.get('u_a')!.photo).toBeNull();
+
+    for (const fine of [jpeg(2, { sof: 0xc2 }), jpeg(3, { width: 192, height: 192 }), jpeg(4, { width: 1, height: 1 })]) {
+      expect(jpegFromDataUrl(dataUrl(fine))).toEqual(fine);
+    }
   });
 
   it('répond un 404 franc, jamais mis en cache, à une adresse inconnue ou mal formée', async () => {
