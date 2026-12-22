@@ -87,9 +87,17 @@ if (!TOKEN) {
 const headers = { Authorization: `Bearer ${TOKEN}`, Accept: 'application/json' };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
+/*
+ * Une seule requête à la fois, toujours : quand deux se croisent, l'API de
+ * l'hébergeur les fait attendre puis répond 500. Un autre outil peut l'interroger
+ * au même moment ; un 500 ne dit donc rien du déploiement.
+ */
 async function api(path, init = {}) {
   const res = await fetch(`${API}${path}`, { ...init, headers: { ...headers, ...init.headers } });
-  if (!res.ok) throw new Error(`HTTP ${res.status} sur ${path} — ${(await res.text()).slice(0, 200)}`);
+  if (!res.ok) {
+    const detail = (await res.text()).slice(0, 200);
+    throw Object.assign(new Error(`HTTP ${res.status} sur ${path} — ${detail}`), { status: res.status });
+  }
   return res.json();
 }
 
@@ -140,7 +148,12 @@ async function readHealth() {
 }
 
 const before = await servedVersion();
-const logBefore = await deployerLog().catch(() => null);
+// Le point de comparaison des verdicts : il vaut quelques essais.
+let logBefore = null;
+for (let i = 0; i < 4 && !logBefore; i++) {
+  if (i > 0) await sleep(POLL_MS / 3);
+  logBefore = await deployerLog().catch(() => null);
+}
 console.log(`▸ Déploiement sur ${SITE}`);
 console.log(`  Version en place : ${before ?? 'inconnue'}`);
 
@@ -148,8 +161,14 @@ await api(`/docker/${PROJECT}/restart`, {
   method: 'POST',
   headers: { 'Content-Type': 'application/json' },
   body: '{}',
-});
-console.log('  Déployeur relancé.');
+}).then(
+  () => console.log('  Déployeur relancé.'),
+  (error) => {
+    if (error.status < 500) throw error;
+    // Peut-être parti quand même. Le relancer l'interromprait en plein travail.
+    console.log(`  ! Relance sans réponse claire (${error.message}). On regarde, sans insister.`);
+  },
+);
 
 if (!WAIT) {
   console.log('  (--no-wait : on ne suit pas la suite.)');
@@ -168,8 +187,8 @@ for (let tour = 1; Date.now() - started < TIMEOUT_MS; tour++) {
   // Même commit, autre réglage : l'image ne change pas, l'estampille non plus,
   // mais le serveur est plus jeune que notre demande.
   const uptime = (await readHealth())?.uptimeS;
-  const log = await deployerLog().catch(() => []);
-  const said = verdict(log, logBefore);
+  const log = await deployerLog().catch(() => null);
+  const said = log && verdict(log, logBefore);
   // Le déployeur dit lui-même qu'il a renoncé, et dans quel état il a laissé le
   // service. Avant de conclure sur la version servie : après un retour
   // automatique, c'est l'ancienne, avec l'air d'avoir redémarré.
@@ -178,13 +197,15 @@ for (let tour = 1; Date.now() - started < TIMEOUT_MS; tour++) {
     for (const line of log.slice(-25)) console.error(`    ${line}`);
     process.exit(1);
   }
-  // Et rien n'avait changé du tout : seul le déployeur peut dire qu'il a fini.
-  replaced = Boolean(now) && (now !== before || Boolean(said) || (uptime !== undefined && uptime < elapsed));
+  // Sauf si le journal manque : ce peut être l'ancienne, qu'on vient de remettre.
+  const restarted = log !== null && uptime !== undefined && uptime < elapsed;
+  // Et si rien n'avait changé du tout, seul le déployeur peut dire qu'il a fini.
+  replaced = Boolean(now) && (now !== before || Boolean(said) || restarted);
   if (replaced) break;
   process.stdout.write(`  ${elapsed}s — ${now === null ? 'bascule en cours' : 'toujours l’ancienne version'}\n`);
   // Un déployeur ancien ne dit pas qu'il échoue : sa dernière ligne le montre.
   if (tour % 4 === 0) {
-    const last = log.at(-1);
+    const last = log?.at(-1);
     if (last) process.stdout.write(`      déployeur : ${last}\n`);
   }
 }

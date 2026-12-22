@@ -23,6 +23,13 @@ let world: {
   /** Ce que sert le site une fois le déployeur relancé. */
   health: Record<string, unknown>;
   stamp: string;
+  /** Requêtes reçues par Hostinger, et les rangs auxquels il répond 500. */
+  calls: number;
+  outages: number[];
+  /** Rang à partir duquel la nouvelle version est servie. */
+  servedFrom: number;
+  /** Deux requêtes se sont croisées : la vraie API y répond par des 500. */
+  overlapped: boolean;
   /** Ce que Hostinger a reçu comme autorisation. */
   tokens: Set<string | undefined>;
 };
@@ -34,24 +41,36 @@ beforeEach(async () => {
     log: [['construction…'], ['construction…']],
     health: { ok: true, commit: SHA.slice(0, 7), uptimeS: 9_999, concerns: [] },
     stamp: '0.8.0 · 02/01 10:00 · abcdef1',
+    calls: 0,
+    outages: [],
+    servedFrom: 0,
+    overlapped: false,
     tokens: new Set(),
   };
+  let pending = 0;
   server = createServer((req, res) => {
     const path = decodeURIComponent(req.url ?? '');
     const json = (body: unknown) => res.setHeader('content-type', 'application/json').end(JSON.stringify(body));
     if (path.includes('/check-runs')) return json({ check_runs: world.runs });
     if (path.includes('/commits/')) return json({ sha: SHA });
-    if (path.startsWith('/api/vps/')) world.tokens.add(req.headers.authorization);
-    if (path.endsWith('/restart')) {
-      world.restarts += 1;
-      return json({});
-    }
-    if (path.endsWith('/logs')) {
-      return json([{ entries: world.log[Math.min(world.restarts, 1)].map((line) => ({ line })) }]);
+    if (path.startsWith('/api/vps/')) {
+      world.tokens.add(req.headers.authorization);
+      world.calls += 1;
+      if (pending > 0) world.overlapped = true;
+      pending += 1;
+      // Un 500 ne dit pas que la relance n'a pas eu lieu : la requête a pu aboutir.
+      if (path.endsWith('/restart')) world.restarts += 1;
+      const failed = world.outages.includes(world.calls);
+      const lines = world.log[Math.min(world.restarts, 1)].map((line) => ({ line }));
+      return setTimeout(() => {
+        pending -= 1;
+        if (failed) return res.writeHead(500).end('{"message":"Server Error"}');
+        return json(path.endsWith('/logs') ? [{ entries: lines }] : {});
+      }, 5);
     }
     if (path === '/api/health') return json(world.health);
     if (path === '/api/auth/mail-status') return json({ enabled: false, provider: 'none' });
-    if (path.endsWith('.js')) return res.end(`v="${world.restarts > 0 ? world.stamp : STAMP_BEFORE}"`);
+    if (path.endsWith('.js')) return res.end(`v="${world.restarts > 0 && world.calls >= world.servedFrom ? world.stamp : STAMP_BEFORE}"`);
     return res.end('<script src="/assets/index-abc.js"></script>');
   });
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
@@ -152,6 +171,47 @@ describe('npm run deploy', () => {
     world.health = { ...world.health, uptimeS: 9_999 };
     world.log = [[], ['ZAPZAP_DEPLOY_OK 2026-01-01T10:00:00Z']];
     expect((await deploy()).code).toBe(0);
+  });
+
+  describe('quand l’API de l’hébergeur répond 500', () => {
+    const ECHEC = 'ZAPZAP_DEPLOY_ECHEC 2026-01-01T10:00:00Z';
+
+    it('patiente, sans jamais envoyer deux requêtes à la fois', async () => {
+      world.outages = [3, 4, 5];
+      world.servedFrom = 6;
+      expect((await deploy()).code).toBe(0);
+      expect(world.calls).toBeGreaterThanOrEqual(6);
+      expect(world.overlapped).toBe(false);
+    });
+
+    it('à la relance, suit quand même le déployeur, sans le relancer', async () => {
+      world.outages = [2];
+      const { code, output } = await deploy();
+      expect(output).toContain('✓ En ligne');
+      expect(code).toBe(0);
+      expect(world.restarts).toBe(1);
+    });
+
+    it('avant la relance, reconnaît encore l’échec du déployeur', async () => {
+      world.outages = [1];
+      world.stamp = STAMP_BEFORE;
+      world.health = { ...world.health, uptimeS: 9_999 };
+      world.log = [[], [ECHEC]];
+      const { code, output } = await deploy();
+      expect(output).toContain('Le déployeur a échoué');
+      expect(code).toBe(1);
+    });
+
+    it('ne prend pas l’ancienne version remise en service pour la nouvelle', async () => {
+      world.outages = [3];
+      world.stamp = STAMP_BEFORE;
+      world.health = { ok: true, uptimeS: 0 };
+      world.log = [[], [ECHEC]];
+      // Assez lent pour que le serveur paraisse plus jeune que la demande.
+      const { code, output } = await run([], { DEPLOY_POLL_MS: '600' });
+      expect(output).toContain('Le déployeur a échoué');
+      expect(code).toBe(1);
+    });
   });
 
   it('passe par le proxy de l’environnement, jeton transmis tel quel', async () => {

@@ -12,8 +12,9 @@
 # même contenu et ACTION renseignée. La laisser dans celui-ci ferait revenir en
 # arrière à chaque déploiement. Voir deploy/INCIDENT.md, point 4.
 #
-# Le nom du projet n'est pas écrit ici, sinon le second remplacerait le premier.
-# À la main, toujours le préciser : `docker compose -p zapzap-deployer -f …`.
+# Ni le nom du projet ni celui du conteneur ne sont écrits ici, sinon le second
+# remplacerait le premier, ou refuserait de démarrer. À la main, toujours préciser
+# le projet : `docker compose -p zapzap-deployer -f …`.
 
 services:
   deployer:
