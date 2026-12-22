@@ -2,11 +2,13 @@ import { createServer, type Server as HttpServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import webpush from 'web-push';
+import { LOCALES } from '../../client/src/i18n/types';
 import { createApp } from '../src/app';
 import { signToken } from '../src/auth/tokens';
 import { openDatabase, type Db } from '../src/db/db';
 import { UsersRepo } from '../src/db/users.repo';
 import { pushServiceUrl } from '../src/push/endpoint';
+import { PUSH_LOCALES, turnMessage } from '../src/push/messages';
 import { MAX_SUBSCRIPTIONS_PER_USER, PushService, PUSH_COOLDOWN_MS } from '../src/push/push';
 
 /**
@@ -146,37 +148,37 @@ describe('abonnements', () => {
 });
 
 describe('silence entre deux notifications', () => {
-  const payload = { title: 't', body: 'b', url: '/' };
+  const compose = () => ({ title: 't', body: 'b', url: '/' });
 
   it('ne retient que les appareils sortis du silence', async () => {
     push.subscribe('u_alice', sub(`${FCM}a`), 'fr');
     // On vient de le prévenir : deux parties qui l'attendent ne font pas deux
     // notifications.
     db.prepare('UPDATE push_subscriptions SET notified_at = ?').run(Date.now());
-    expect(await push.notify('u_alice', payload)).toBe(0);
+    expect(await push.notify('u_alice', compose)).toBe(0);
     expect(sent).toHaveLength(0);
   });
 
   it('laisse passer une fois le silence écoulé', async () => {
     push.subscribe('u_alice', sub(`${FCM}a`), 'fr');
     db.prepare('UPDATE push_subscriptions SET notified_at = ?').run(Date.now() - PUSH_COOLDOWN_MS - 1_000);
-    expect(await push.notify('u_alice', payload)).toBe(1);
-    expect(await push.notify('u_alice', payload)).toBe(0);
+    expect(await push.notify('u_alice', compose)).toBe(1);
+    expect(await push.notify('u_alice', compose)).toBe(0);
   });
 
   it('garde l’abonnement après un échec passager, l’oublie quand il est mort', async () => {
     push.subscribe('u_alice', sub(`${FCM}a`), 'fr');
     vi.mocked(webpush.sendNotification).mockRejectedValueOnce(new Error('Socket timeout'));
-    expect(await push.notify('u_alice', payload)).toBe(0);
+    expect(await push.notify('u_alice', compose)).toBe(0);
     expect(push.hasSubscription('u_alice')).toBe(true);
     vi.mocked(webpush.sendNotification).mockRejectedValueOnce(Object.assign(new Error('Gone'), { statusCode: 410 }));
-    expect(await push.notify('u_alice', payload)).toBe(0);
+    expect(await push.notify('u_alice', compose)).toBe(0);
     expect(push.hasSubscription('u_alice')).toBe(false);
   });
 
   it('borne l’attente du service de push', async () => {
     push.subscribe('u_alice', sub(`${FCM}a`), 'fr');
-    await push.notify('u_alice', payload);
+    await push.notify('u_alice', compose);
     expect(sent[0].timeout).toBeGreaterThan(0);
     expect(sent[0].timeout).toBeLessThanOrEqual(15_000);
   });
@@ -234,7 +236,7 @@ describe('services de push reconnus', () => {
     // La base de production peut contenir des lignes d'avant ce contrôle.
     for (const [i, endpoint] of UNKNOWN.entries()) if (endpoint) insertRaw(`${endpoint}?${i}`);
     insertRaw(`${FCM}connu`);
-    expect(await push.notify('u_alice', { title: 't', body: 'b', url: '/' })).toBe(1);
+    expect(await push.notify('u_alice', () => ({ title: 't', body: 'b', url: '/' }))).toBe(1);
     expect(sent.map((s) => s.endpoint)).toEqual([`${FCM}connu`]);
   });
 });
@@ -281,5 +283,49 @@ describe('par l’API', () => {
     expect(countOf('u_alice')).toBe(1);
     await post('/api/push/unsubscribe', 'u_alice', { endpoint: `${FCM}a` });
     expect(countOf('u_alice')).toBe(0);
+  });
+});
+
+describe('langue de la notification', () => {
+  it('parle toutes les langues de l’application', () => {
+    // Ajouter une langue au client sans l'ajouter ici laisserait partir ses
+    // notifications en français : ce test est le rappel.
+    expect([...PUSH_LOCALES].sort()).toEqual([...LOCALES].sort());
+  });
+
+  it('écrit à chaque appareil dans sa langue', async () => {
+    push.subscribe('u_alice', sub(`${FCM}fr`), 'fr');
+    push.subscribe('u_alice', sub(`${FCM}nl`), 'nl');
+    push.subscribe('u_alice', sub(`${FCM}de`), 'de-BE');
+    push.subscribe('u_alice', sub(`${FCM}xx`), 'xx');
+    await push.notify('u_alice', (locale) => turnMessage(locale, 'ABCD', 3));
+    const titles = Object.fromEntries(sent.map((s) => [s.endpoint.slice(FCM.length), s.payload.title]));
+    expect(titles.fr).toContain('c’est à vous');
+    expect(titles.nl).toContain('jij bent aan zet');
+    expect(titles.de).toContain('du bist dran');
+    // Une langue inconnue retombe sur la langue de référence.
+    expect(titles.xx).toBe(titles.fr);
+  });
+
+  it.each([...LOCALES])('nomme la table et accorde le nombre d’adversaires — %s', (locale) => {
+    const one = turnMessage(locale, 'ABCD', 1);
+    const three = turnMessage(locale, 'ABCD', 3);
+    const five = turnMessage(locale, 'ABCD', 5);
+    for (const message of [one, three, five]) {
+      expect(message.body).toContain('ABCD');
+      expect(message.url).toBe('/table/ABCD');
+      expect(message.body).not.toContain('undefined');
+    }
+    // En suédois, « motståndare » ne change pas au pluriel.
+    if (locale !== 'sv') expect(one.body.replace('1', 'N')).not.toBe(three.body.replace('3', 'N'));
+    expect(three.body).toContain('3');
+    expect(five.body).toContain('5');
+  });
+
+  it('accorde le polonais et le tchèque au petit nombre et au grand', () => {
+    expect(turnMessage('pl', 'ABCD', 3).body).toContain('3 przeciwnicy czekają');
+    expect(turnMessage('pl', 'ABCD', 5).body).toContain('5 przeciwników czeka');
+    expect(turnMessage('cs', 'ABCD', 3).body).toContain('3 soupeři čekají');
+    expect(turnMessage('cs', 'ABCD', 5).body).toContain('5 soupeřů čeká');
   });
 });

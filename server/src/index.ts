@@ -7,6 +7,7 @@ import { config } from './config';
 import { openDatabase } from './db/db';
 import { UsersRepo } from './db/users.repo';
 import { createMailer } from './mail/mailer';
+import { turnMessage } from './push/messages';
 import { PushService } from './push/push';
 import type { Room } from './rooms/Room';
 import { RoomManager } from './rooms/RoomManager';
@@ -75,11 +76,7 @@ const io = new Server(http, {
 function notifyAwaited(room: Room, playerId: string): void {
   const opponents = room.state.players.filter((p) => p.id !== playerId).length;
   void push
-    .notify(playerId, {
-      title: 'ZapZap — c’est à vous',
-      body: `Table ${room.code}, ${opponents} adversaire${opponents > 1 ? 's' : ''} vous attend${opponents > 1 ? 'ent' : ''}.`,
-      url: `/table/${room.code}`,
-    })
+    .notify(playerId, (locale) => turnMessage(locale, room.code, opponents))
     .catch(() => {
       // Le service de push est injoignable : rien à faire de plus ici, les
       // abonnements morts sont nettoyés dans `notify`.

@@ -151,17 +151,20 @@ export class PushService {
   /**
    * Prévient un joueur, sauf si l'un de ses appareils vient déjà de l'être.
    *
+   * `compose` reçoit la langue de chaque appareil : le téléphone en néerlandais
+   * et la tablette en français d'une même personne ne lisent pas le même texte.
+   *
    * Rend le nombre d'appareils réellement notifiés — zéro quand le silence est
    * encore en cours, ce qui permet à l'appelant de ne pas s'inquiéter.
    */
-  async notify(userId: string, payload: PushPayload): Promise<number> {
+  async notify(userId: string, compose: (locale: string) => PushPayload): Promise<number> {
     const now = Date.now();
     const rows = this.db
       .prepare(
-        `SELECT endpoint, p256dh, auth FROM push_subscriptions
+        `SELECT endpoint, p256dh, auth, locale FROM push_subscriptions
          WHERE user_id = ? AND notified_at < ?`,
       )
-      .all(userId, now - PUSH_COOLDOWN_MS) as { endpoint: string; p256dh: string; auth: string }[];
+      .all(userId, now - PUSH_COOLDOWN_MS) as { endpoint: string; p256dh: string; auth: string; locale: string }[];
 
     let sent = 0;
     for (const row of rows) {
@@ -173,7 +176,7 @@ export class PushService {
       try {
         await webpush.sendNotification(
           { endpoint, keys: { p256dh: row.p256dh, auth: row.auth } },
-          JSON.stringify(payload),
+          JSON.stringify(compose(row.locale)),
           { timeout: SEND_TIMEOUT_MS },
         );
         this.db
