@@ -288,8 +288,8 @@ export class UsersRepo {
    * marquer.
    *
    * La photo ne se montre qu'à ceux avec qui l'on a joué sur invitation au moins
-   * une fois. Une partie d'avant ne dit pas ce qu'était sa table : elle ne
-   * prouve rien, et l'avatar reste jusqu'à la prochaine.
+   * une fois. Une partie d'avant ne dit pas ce qu'était sa table, mais ses
+   * joueurs s'y sont déjà vus : elle compte comme une partie entre connaissances.
    */
   getLeaderboard(userId: string, limit = 20): LeaderboardRow[] {
     const rows = this.db
@@ -301,7 +301,7 @@ export class UsersRepo {
                 COUNT(*)      AS games,
                 SUM(other.won) AS wins,
                 AVG(other.my_score) AS average,
-                MIN(COALESCE(mine.strangers, 1)) AS strangers
+                MIN(COALESCE(mine.strangers, 0)) AS strangers
          FROM game_history mine
          JOIN game_history other ON other.game_id = mine.game_id
          JOIN users ON users.id = other.user_id

@@ -151,6 +151,15 @@ describe('au classement', () => {
     ]);
   });
 
+  it('une partie d’avant ne dit pas ce qu’était sa table : elle ne retire de photo à personne', () => {
+    play('1', { visibility: 'public' });
+    db.exec('UPDATE game_history SET strangers = NULL');
+    expect(shown()).toEqual([
+      ['u_a', true],
+      ['u_b', true],
+    ]);
+  });
+
   it('une partie sur invitation suffit pour la montrer', () => {
     play('1', { visibility: 'public' });
     play('2', {});
