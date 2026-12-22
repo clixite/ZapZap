@@ -14,13 +14,17 @@
 # Variables acceptées :
 #   DOMAIN     domaine du service   (défaut : zapzap.clixite-prod.cloud)
 #   PORT       port interne publié  (défaut : 3210)
-#   EMAIL      contact Let's Encrypt
+#   EMAIL      contact Let's Encrypt (défaut : support@clixite.be)
+#   NO_BUILD=1 redémarre sur l'image zapzap:latest déjà présente, sans construire
+#              (c'est ce que fait deploy/rollback.sh)
+#   NEW_SECRET=1    accepte de changer le JWT_SECRET : tous les invités perdent leur compte
+#   NEW_DATABASE=1  accepte de créer une base alors qu'il en existe une autre
 
 set -euo pipefail
 
 DOMAIN="${DOMAIN:-zapzap.clixite-prod.cloud}"
 PORT="${PORT:-3210}"
-EMAIL="${EMAIL:-ns.bruxelles@gmail.com}"
+EMAIL="${EMAIL:-support@clixite.be}"
 APP_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 ENV_FILE="${APP_DIR}/.env"
 
@@ -58,9 +62,16 @@ fi
 # ---------------------------------------------------------------------------
 info "Secrets"
 # ---------------------------------------------------------------------------
+# Le secret du conteneur en service, s'il y en a un. Il vaut tous les comptes : un
+# autre outil a pu le lire ailleurs que dans ce .env, et en générer un second ici
+# les effacerait tous.
+RUNNING_SECRET="$(docker inspect zapzap --format '{{range .Config.Env}}{{println .}}{{end}}' 2>/dev/null \
+  | sed -n 's/^JWT_SECRET=//p' || true)"
 if [[ -f "$ENV_FILE" ]] && grep -q '^JWT_SECRET=' "$ENV_FILE"; then
   echo "  .env existant conservé — le secret n'est pas régénéré."
   echo "  (le régénérer déconnecterait tous les joueurs.)"
+elif [[ -n "$RUNNING_SECRET" && "${NEW_SECRET:-0}" != 1 ]]; then
+  die "${ENV_FILE} n'a pas de JWT_SECRET, alors que ZapZap tourne avec un. Recopiez-le d'abord : docker exec zapzap printenv JWT_SECRET"
 else
   info "Génération du secret de signature"
   cat > "$ENV_FILE" <<EOF
@@ -97,8 +108,55 @@ fi
 info "Construction et démarrage"
 # ---------------------------------------------------------------------------
 cd "$APP_DIR"
-PORT_BINDING="127.0.0.1:${PORT}:3000" \
-  docker compose "${COMPOSE_FILES[@]}" --env-file "$ENV_FILE" up -d --build
+export PORT_BINDING="127.0.0.1:${PORT}:3000"
+
+# Le nom de projet décide du nom du volume. Un conteneur déjà en service impose
+# le sien, quel que soit l'outil qui l'a créé.
+RUNNING_VOLUME=""
+if docker inspect zapzap >/dev/null 2>&1; then
+  PROJECT="$(docker inspect zapzap --format '{{index .Config.Labels "com.docker.compose.project"}}')"
+  [[ -z "$PROJECT" ]] || COMPOSE_FILES+=(-p "$PROJECT")
+  RUNNING_VOLUME="$(docker inspect zapzap \
+    --format '{{range .Mounts}}{{if eq .Destination "/data"}}{{or .Name .Source}}{{end}}{{end}}')"
+fi
+compose() { docker compose "${COMPOSE_FILES[@]}" --env-file "$ENV_FILE" "$@"; }
+
+# Le seul accident irréparable ici : démarrer sur une base vide à côté de la
+# vraie. Le jeu répond, tout paraît normal, et chaque téléphone qui se connecte
+# oublie son compte. On compare donc le volume que Compose va monter à celui qui
+# sert, et on s'arrête au moindre doute, avant d'avoir touché à quoi que ce soit.
+TARGET_VOLUME="$(compose config | awk '/^volumes:/{v=1;next} /^[^ ]/{v=0} v && $1=="name:"{print $2}')"
+if [[ -n "$RUNNING_VOLUME" && "$TARGET_VOLUME" != "$RUNNING_VOLUME" ]]; then
+  die "Les données sont dans « ${RUNNING_VOLUME} », et cette mise à jour monterait « ${TARGET_VOLUME} », vide. Rien n'a été modifié."
+fi
+if [[ -z "$RUNNING_VOLUME" ]] && ! docker volume inspect "$TARGET_VOLUME" >/dev/null 2>&1; then
+  OTHERS="$(docker volume ls --format '{{.Name}}' | grep -E '(^|_)zapzap-data$' || true)"
+  [[ -z "$OTHERS" || "${NEW_DATABASE:-0}" == 1 ]] \
+    || die "« ${TARGET_VOLUME} » n'existe pas, mais il y a déjà : ${OTHERS//$'\n'/, }. Voir deploy/DEPLOY.md, ou NEW_DATABASE=1 pour repartir de zéro."
+fi
+echo "  Données : volume ${TARGET_VOLUME}"
+
+TARGET_SECRET="$(compose config --format json | grep -m1 -o '"JWT_SECRET": *"[^"]*"' | sed 's/^"JWT_SECRET": *"//; s/"$//; s/\$\$/$/g')"
+if [[ -n "$RUNNING_SECRET" && "$TARGET_SECRET" != "$RUNNING_SECRET" && "${NEW_SECRET:-0}" != 1 ]]; then
+  die "Le JWT_SECRET de ${ENV_FILE} n'est pas celui du serveur en place : tous les invités perdraient leur compte. Rien n'a été modifié."
+fi
+
+if [[ -n "$RUNNING_VOLUME" ]]; then
+  # L'image en service perd son étiquette à la construction suivante : on lui en
+  # donne une seconde, c'est elle que deploy/rollback.sh remettra.
+  docker tag "$(docker inspect zapzap --format '{{.Image}}')" "zapzap:avant-$(date -u +%Y%m%d-%H%M%S)" \
+    || warn "L'image en service n'a pas pu être mise de côté."
+  # Trois versions suffisent pour revenir en arrière, et le disque est partagé.
+  docker images zapzap --format '{{.Tag}}' | { grep '^avant-' || true; } | sort -r | tail -n +4 \
+    | while read -r tag; do docker rmi "zapzap:${tag}" >/dev/null || true; done
+  bash deploy/backup.sh || warn "Pas de sauvegarde avant mise à jour : la dernière est celle du serveur."
+fi
+
+if [[ "${NO_BUILD:-0}" == 1 ]]; then
+  compose up -d --no-build
+else
+  GIT_COMMIT="$(git rev-parse HEAD 2>/dev/null || true)" compose up -d --build
+fi
 
 info "Attente du serveur"
 for _ in $(seq 1 60); do
@@ -109,7 +167,13 @@ for _ in $(seq 1 60); do
   sleep 2
 done
 curl -fsS "http://127.0.0.1:${PORT}/api/health" >/dev/null 2>&1 \
-  || die "Le serveur ne répond pas. Voir : docker compose -f deploy/docker-compose.yml logs"
+  || die "Le serveur ne répond pas. Voir : docker logs zapzap — et deploy/INCIDENT.md pour revenir en arrière."
+HEALTH="$(curl -fsS "http://127.0.0.1:${PORT}/api/health" || true)"
+if [[ -n "$RUNNING_VOLUME" && "$HEALTH" == *new-database* ]]; then
+  # Sans attendre qu'on lise ce message : arrêté, le serveur ne fait rien oublier.
+  docker stop zapzap >/dev/null
+  die "Le serveur est reparti sur une base VIDE. Il vient d'être arrêté : voir deploy/INCIDENT.md, point 2."
+fi
 
 # ---------------------------------------------------------------------------
 info "Publication"
