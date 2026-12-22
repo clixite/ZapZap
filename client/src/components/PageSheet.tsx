@@ -1,4 +1,4 @@
-import { Suspense, lazy, useCallback, useEffect, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import type { GameView } from '@zapzap/shared';
 import { useModal } from '../hooks/useModal';
@@ -26,23 +26,32 @@ export type SheetPage = 'regles' | 'profil';
 export function usePageSheet(onClosed?: () => void): { page: SheetPage | null; open: (page: SheetPage) => void } {
   const navigate = useNavigate();
   const location = useLocation();
-  const [page, setPage] = useState<SheetPage | null>(null);
-  const marked = (location.state as { feuille?: SheetPage } | null)?.feuille;
+  const [sheet, setSheet] = useState<{ page: SheetPage; mark: number } | null>(null);
+  /** La marque de cette feuille est arrivée dans l'historique : la perdre, c'est revenir en arrière. */
+  const landed = useRef(false);
+  const marked = (location.state as { feuille?: number } | null)?.feuille;
 
   useEffect(() => {
-    if (page === null || marked === page) return;
-    setPage(null);
+    if (!sheet) return;
+    // L'adresse suit d'un rendu : tant qu'elle n'y est pas, rien n'est fermé.
+    if (marked === sheet.mark) landed.current = true;
+    if (marked === sheet.mark || !landed.current) return;
+    landed.current = false;
+    setSheet(null);
     onClosed?.();
     // Le rappel est lu au moment de la fermeture : seul l'historique la décide.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [marked, page]);
+  }, [marked, sheet]);
 
-  const open = (next: SheetPage) => {
-    setPage(next);
-    navigate(location.pathname + location.search, { state: { feuille: next } });
+  const open = (page: SheetPage) => {
+    // Une marque par ouverture : l'historique garde celles d'avant un rechargement.
+    const mark = Date.now();
+    landed.current = false;
+    setSheet({ page, mark });
+    navigate(location.pathname + location.search, { state: { feuille: mark } });
   };
 
-  return { page, open };
+  return { page: sheet?.page ?? null, open };
 }
 
 export function PageSheet({ page, view }: { page: SheetPage; view: GameView }) {

@@ -131,9 +131,18 @@ const browser = await chromium.launch(existsSync(PRESET_CHROME) ? { executablePa
  * sabotait tout seul.
  */
 const openContexts = new Set();
+let addresses = 0;
 
 async function newContext(options) {
-  const context = await browser.newContext({ ...phone, baseURL: BASE_URL, locale: 'fr-BE', ...options });
+  const context = await browser.newContext({
+    ...phone,
+    baseURL: BASE_URL,
+    locale: 'fr-BE',
+    // Chacun chez soi : le serveur compte les comptes créés par adresse, et la
+    // campagne entière en ouvre plus qu'il n'en accorde à une seule.
+    extraHTTPHeaders: { 'x-forwarded-for': `192.0.2.${(++addresses % 254) + 1}` },
+    ...options,
+  });
   openContexts.add(context);
   context.once('close', () => openContexts.delete(context));
   // Seulement si rien n'est encore choisi : sinon ce script réécrirait « fr »
@@ -641,7 +650,7 @@ story('accueil', async () => {
     'on ne peut pas entrer sans code',
   );
   check(
-    await eventuallyVisible(page.getByRole('button', { name: /robots/ })),
+    await eventuallyVisible(page.getByRole('button', { name: /contre deux robots/ })),
     'le raccourci solo contre robots est proposé',
   );
   await checkNoHorizontalOverflow(page, 'Accueil');
@@ -660,7 +669,7 @@ story('premier joueur : le tutoriel', async () => {
   // Personne n'a jamais joué à ZapZap : ni plis, ni atout, et la manche se
   // termine sur une annonce. Le premier écran doit le dire.
   const player = await newPlayer('Novice');
-  await player.page.getByRole('button', { name: /robots/ }).click();
+  await player.page.getByRole('button', { name: /contre deux robots/ }).click();
   await player.page.waitForURL(/\/table\//, { timeout: 20_000 });
   check(
     await eventuallyVisible(player.page.getByRole('dialog', { name: /Comment on joue/ }), 10_000),
@@ -775,7 +784,7 @@ story('le tutoriel et les règles de la table', async () => {
 
 story('solo contre robots', async () => {
   const player = await newPlayer('Solo');
-  await player.page.getByRole('button', { name: /robots/ }).click();
+  await player.page.getByRole('button', { name: /contre deux robots/ }).click();
   await player.page.waitForURL(/\/table\//, { timeout: 20_000 });
   await dismissTutorial(player.page);
   check(true, 'le raccourci solo mène directement à la table, sans salon');
