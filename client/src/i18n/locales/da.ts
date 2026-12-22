@@ -585,6 +585,15 @@ export const da: Messages = {
     from: (date) => `Muligt her fra den ${date}.`,
   },
 
+  myData: {
+    download: 'Download mine data',
+    what:
+      'Det, serveren gemmer om dig. Filen nævner ingen andre spillere og siger ikke, om nogen har anmeldt dig.',
+    save: 'Gem filen',
+    look: (name) =>
+      `Led efter ${name} i dine downloads. Er den der ikke, kan denne browser ikke gemme den: prøv på en anden enhed.`,
+  },
+
   verify: {
     checking: 'Kontrollerer linket…',
     another: 'Skift konto?',

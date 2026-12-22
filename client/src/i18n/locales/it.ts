@@ -587,6 +587,15 @@ export const it: Messages = {
     from: (date) => `Possibile qui a partire dal giorno ${date}.`,
   },
 
+  myData: {
+    download: 'Scarica i miei dati',
+    what:
+      'Quello che il server conserva su di te. Questo file non nomina nessun altro giocatore e non dice se qualcuno ti ha segnalato.',
+    save: 'Salva il file',
+    look: (name) =>
+      `Cerca ${name} nei tuoi download. Se non c’è, questo browser non riesce a salvarlo: prova su un altro dispositivo.`,
+  },
+
   verify: {
     checking: 'Verifica del link…',
     another: 'Cambiare account?',

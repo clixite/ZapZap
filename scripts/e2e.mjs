@@ -2137,6 +2137,17 @@ story('règles, historique, profil', async () => {
   await page.getByRole('button', { name: /^Enregistrer/ }).click();
   await failure.waitFor({ state: 'hidden', timeout: 5_000 }).catch(() => {});
   check(!(await failure.isVisible()), 'réseau revenu : l’enregistrement passe');
+
+  // Ses données : un vrai fichier, daté, sans son nom dessus.
+  const ask = page.getByRole('button', { name: 'Télécharger mes données' });
+  const [file] = await Promise.all([page.waitForEvent('download', { timeout: 10_000 }), ask.click()]);
+  check(/^zapzap-\d{4}-\d{2}-\d{2}\.json$/.test(file.suggestedFilename()), `ses données arrivent en ${file.suggestedFilename()}`);
+  const { account } = JSON.parse(readFileSync(await file.path(), 'utf8'));
+  check(account.pseudo === 'Curieux' && account.id === (await idOf(page)), 'et ce sont les siennes');
+  check(await eventuallyVisible(page.getByText(/^Cherchez zapzap-.*dans vos téléchargements/)), 'l’écran dit où les chercher');
+  await ask.scrollIntoViewIfNeeded();
+  await checkNoHorizontalOverflow(page, 'Ses données');
+  await capture(page, 'profil-donnees');
   await closePlayer(player);
 });
 
@@ -2662,8 +2673,9 @@ story('déconnecter les autres appareils', async () => {
     await shut.waitFor({ timeout: SETUP_TIMEOUT });
     check(await shut.isDisabled(), `${what} : « Déconnecter les autres » est éteint`);
     check(await back.page.getByRole('button', { name: 'Supprimer mon compte' }).isDisabled(), `${what} : supprimer aussi`);
+    check(await back.page.getByRole('button', { name: 'Télécharger mes données' }).isDisabled(), `${what} : emporter ses données aussi`);
     check((await back.page.getByText(why).count()) === 1, `${what} : l’écran dit pourquoi, une seule fois`);
-    check((await back.page.getByText(wait).count()) >= 2, `${what} : et jusqu’à quand, sous chaque bouton`);
+    check((await back.page.getByText(wait).count()) >= 3, `${what} : et jusqu’à quand, sous chaque bouton`);
   };
   await back.page.goto('/profil');
   await held('Entré par un code');

@@ -587,6 +587,15 @@ export const nl: Messages = {
     from: (date) => `Hier mogelijk vanaf ${date}.`,
   },
 
+  myData: {
+    download: 'Mijn gegevens downloaden',
+    what:
+      'Wat de server over jou bewaart. Dit bestand noemt geen enkele andere speler en zegt niet of iemand je heeft gemeld.',
+    save: 'Bestand opslaan',
+    look: (name) =>
+      `Zoek ${name} in je downloads. Staat het er niet, dan kan deze browser het niet opslaan: probeer het op een ander toestel.`,
+  },
+
   verify: {
     checking: 'Link controleren…',
     another: 'Van account wisselen?',

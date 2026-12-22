@@ -586,6 +586,15 @@ export const pt: Messages = {
     from: (date) => `Possível aqui a partir de ${date}.`,
   },
 
+  myData: {
+    download: 'Transferir os meus dados',
+    what:
+      'O que o servidor guarda sobre si. Este ficheiro não nomeia nenhum outro jogador e não diz se há denúncias sobre si.',
+    save: 'Guardar o ficheiro',
+    look: (name) =>
+      `Procure ${name} nas suas transferências. Se não estiver lá, este navegador não consegue guardá-lo: tente noutro dispositivo.`,
+  },
+
   verify: {
     checking: 'A verificar a ligação…',
     another: 'Mudar de conta?',

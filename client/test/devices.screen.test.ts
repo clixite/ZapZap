@@ -224,8 +224,9 @@ describe('sur un appareil entré par un code, pendant trois jours', () => {
     const text = screen.text();
     expect(text.split(WHY)).toHaveLength(2);
     expect(text.indexOf(WHY)).toBeLessThan(text.indexOf(WHEN));
-    // Déconnecter les autres, rattacher une adresse, supprimer.
-    expect(text.split(WHEN)).toHaveLength(4);
+    // Déconnecter les autres, rattacher une adresse, emporter ses données, supprimer.
+    expect(text.split(WHEN)).toHaveLength(5);
+    expect(screen.button('Télécharger mes données').disabled).toBe(true);
     // Arrondie à la minute d'après : à l'heure dite, c'est bien possible.
     const time = new Intl.DateTimeFormat('fr', { hour: 'numeric', minute: '2-digit' }).format(UNTIL + 30_000);
     expect(text).toMatch(new RegExp(`à partir du 25 décembre\\D+${time}\\.`));

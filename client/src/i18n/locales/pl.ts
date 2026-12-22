@@ -583,6 +583,15 @@ export const pl: Messages = {
     from: (date) => `Tutaj możliwe od ${date}.`,
   },
 
+  myData: {
+    download: 'Pobierz moje dane',
+    what:
+      'To, co serwer przechowuje o Tobie. Ten plik nie wymienia żadnego innego gracza i nie mówi, czy ktoś Cię zgłosił.',
+    save: 'Zapisz plik',
+    look: (name) =>
+      `Poszukaj ${name} w pobranych plikach. Jeśli go tam nie ma, ta przeglądarka nie potrafi go zapisać: spróbuj na innym urządzeniu.`,
+  },
+
   verify: {
     checking: 'Sprawdzanie linku…',
     another: 'Zmienić konto?',

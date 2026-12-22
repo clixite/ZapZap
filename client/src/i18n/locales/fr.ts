@@ -664,6 +664,15 @@ export const fr = {
     from: (date: string) => `Possible ici à partir du ${date}.`,
   },
 
+  myData: {
+    download: 'Télécharger mes données',
+    what:
+      'Ce que le serveur garde sur vous. Ce fichier ne nomme aucun autre joueur et ne dit pas si l’on vous a signalé.',
+    save: 'Enregistrer le fichier',
+    look: (name: string) =>
+      `Cherchez ${name} dans vos téléchargements. S’il n’y est pas, ce navigateur ne sait pas l’enregistrer\u00a0: essayez sur un autre appareil.`,
+  },
+
   /* Vérification du lien magique ------------------------------------ */
   verify: {
     checking: 'Vérification du lien…',

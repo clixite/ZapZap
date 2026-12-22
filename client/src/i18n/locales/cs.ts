@@ -583,6 +583,15 @@ export const cs: Messages = {
     from: (date) => `Tady to půjde od ${date}.`,
   },
 
+  myData: {
+    download: 'Stáhnout moje data',
+    what:
+      'Co o tobě server uchovává. Tenhle soubor nejmenuje žádného jiného hráče a neříká, jestli tě někdo nahlásil.',
+    save: 'Uložit soubor',
+    look: (name) =>
+      `Hledej ${name} ve stažených souborech. Jestli tam není, tenhle prohlížeč ho uložit neumí: zkus to na jiném zařízení.`,
+  },
+
   verify: {
     checking: 'Ověřuji odkaz…',
     another: 'Přepnout účet?',

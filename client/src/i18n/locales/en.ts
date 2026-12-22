@@ -587,6 +587,15 @@ export const en: Messages = {
     from: (date) => `Possible here from ${date}.`,
   },
 
+  myData: {
+    download: 'Download my data',
+    what:
+      'What the server keeps about you. This file names no other player and does not say whether anyone has reported you.',
+    save: 'Save the file',
+    look: (name) =>
+      `Look for ${name} in your downloads. If it isn’t there, this browser can’t save it: try on another device.`,
+  },
+
   verify: {
     checking: 'Checking the link…',
     another: 'Switch accounts?',

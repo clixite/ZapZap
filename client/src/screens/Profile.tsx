@@ -8,6 +8,7 @@ import { CardBackPicker } from '../components/CardBackPicker';
 import { Centered } from '../components/Centered';
 import { HiddenPlayers } from '../components/HiddenPlayers';
 import { LocalePicker } from '../components/LocalePicker';
+import { MyData } from '../components/MyData';
 import { NotKept } from '../components/NotKept';
 import { NotYet, WhyNotYet } from '../components/NotYet';
 import { PushToggle } from '../components/PushToggle';
@@ -24,7 +25,7 @@ import { useSession } from '../store/session';
  *
  * Du plus courant au plus grave : l'identité (pseudo, avatar, photo), la
  * sauvegarde du compte par lien magique — c'est elle qui permet de retrouver ses
- * parties sur un autre appareil —, et la suppression, en
+ * parties sur un autre appareil —, la copie de ses données, et la suppression, en
  * deux temps parce qu'elle emporte l'historique avec elle.
  *
  * `back` remplace le lien vers l'accueil quand le profil s'ouvre par-dessus une
@@ -278,6 +279,8 @@ export function Profile({ back }: { back?: React.ReactNode }) {
         )}
       </section>
       )}
+
+      <MyData />
 
       <section className="flex flex-col gap-2 rounded-2xl border border-danger/40 p-4">
         {/* Un cran plus grand : écran couché, ce rouge passe dans le halo du fond, trop peu contrasté pour un petit titre. */}

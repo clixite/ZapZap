@@ -586,6 +586,15 @@ export const fi: Messages = {
     from: (date) => `Mahdollista täällä ${date} alkaen.`,
   },
 
+  myData: {
+    download: 'Lataa omat tietoni',
+    what:
+      'Mitä palvelin säilyttää sinusta. Tiedosto ei nimeä ketään muuta pelaajaa eikä kerro, onko joku ilmoittanut sinusta.',
+    save: 'Tallenna tiedosto',
+    look: (name) =>
+      `Etsi ${name} latauksistasi. Jos sitä ei ole siellä, tämä selain ei osaa tallentaa sitä: yritä toisella laitteella.`,
+  },
+
   verify: {
     checking: 'Tarkistetaan linkkiä…',
     another: 'Vaihdetaanko tiliä?',

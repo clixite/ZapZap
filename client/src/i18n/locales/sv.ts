@@ -584,6 +584,15 @@ export const sv: Messages = {
     from: (date) => `Möjligt här från den ${date}.`,
   },
 
+  myData: {
+    download: 'Ladda ner mina uppgifter',
+    what:
+      'Det som servern sparar om dig. Filen nämner ingen annan spelare och säger inte om någon har anmält dig.',
+    save: 'Spara filen',
+    look: (name) =>
+      `Leta efter ${name} bland dina hämtade filer. Finns den inte där kan den här webbläsaren inte spara den: försök på en annan enhet.`,
+  },
+
   verify: {
     checking: 'Kontrollerar länken…',
     another: 'Byta konto?',

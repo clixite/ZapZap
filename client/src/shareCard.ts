@@ -1,5 +1,6 @@
 import type { GameView } from '@zapzap/shared';
 import { t } from './i18n';
+import { download } from './saveFile';
 import { sharedWinLine } from './sharedWin';
 
 /**
@@ -151,12 +152,7 @@ export async function shareResult(view: GameView): Promise<ShareOutcome> {
       }
     }
     // Pas de partage de fichiers (ordinateur de bureau) : on télécharge.
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = 'zapzap.png';
-    a.click();
-    URL.revokeObjectURL(url);
+    download(file);
     return 'downloaded';
   }
 

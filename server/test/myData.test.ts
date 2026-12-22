@@ -1,4 +1,6 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { HOLD_MS } from '../src/auth/hold';
+import { signToken } from '../src/auth/tokens';
 import { seat, startServer, type TestServer } from './support/server';
 
 /**
@@ -34,6 +36,18 @@ it('rend son dossier, et le sien seulement, dans un fichier qui se lit', async (
 
 it('ne se demande pas sans compte', async () => {
   expect((await download()).status).toBe(401);
+});
+
+it('un appareil entré par un code attend, comme pour les gestes qui coupent les autres', async () => {
+  const { players } = await seat(server, 'eve');
+  const until = Date.now() + HOLD_MS;
+  const held = signToken(players[0].id, 0, { heldUntil: until });
+  const refused = await download(held);
+  expect(refused.status).toBe(403);
+  expect(await refused.json()).toEqual({ error: 'CODE_DEVICE', until });
+  // Là où le code a été affiché, c'est tout de suite. Et ses essais refusés n'y ont rien pris.
+  for (let i = 0; i < 3; i++) await download(held);
+  expect((await download(players[0].token)).status).toBe(200);
 });
 
 it('se demande trois fois, puis il faut attendre — sans gêner les autres', async () => {

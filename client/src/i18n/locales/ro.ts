@@ -582,6 +582,15 @@ export const ro: Messages = {
     from: (date) => `Posibil aici începând cu ${date}.`,
   },
 
+  myData: {
+    download: 'Descarcă-mi datele',
+    what:
+      'Ce păstrează serverul despre tine. Fișierul nu numește niciun alt jucător și nu spune dacă te-a raportat cineva.',
+    save: 'Salvează fișierul',
+    look: (name) =>
+      `Caută ${name} în descărcări. Dacă nu e acolo, acest browser nu îl poate salva: încearcă pe alt dispozitiv.`,
+  },
+
   verify: {
     checking: 'Se verifică linkul…',
     another: 'Schimbi contul?',

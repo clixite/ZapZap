@@ -587,6 +587,15 @@ export const de: Messages = {
     from: (date) => `Hier möglich ab dem ${date}.`,
   },
 
+  myData: {
+    download: 'Meine Daten herunterladen',
+    what:
+      'Was der Server über dich speichert. Diese Datei nennt keine anderen Spieler und sagt nicht, ob dich jemand gemeldet hat.',
+    save: 'Datei speichern',
+    look: (name) =>
+      `Such ${name} in deinen Downloads. Ist die Datei nicht da, kann dieser Browser sie nicht speichern: Versuch es auf einem anderen Gerät.`,
+  },
+
   verify: {
     checking: 'Link wird geprüft…',
     another: 'Konto wechseln?',
