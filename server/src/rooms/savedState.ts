@@ -37,7 +37,7 @@ const shape = z
         dealerSeat: z.number(),
         currentSeat: z.number(),
         turnStep: z.enum(['discard', 'draw']),
-        hands: z.record(cards),
+        hands: z.record(z.string(), cards),
         stock: cards,
         discardPile: cards,
         log: cards,

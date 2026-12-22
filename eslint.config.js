@@ -30,7 +30,12 @@ export default defineConfig(
     extends: [tseslint.configs.recommended],
     languageOptions: { parserOptions: { projectService: true, tsconfigRootDir: import.meta.dirname } },
     rules: {
-      '@typescript-eslint/no-floating-promises': 'error',
+      // `navigate` ne rend une promesse que sous un routeur de données. Le nôtre
+      // change l'adresse sur-le-champ : il n'y a rien à attendre.
+      '@typescript-eslint/no-floating-promises': [
+        'error',
+        { allowForKnownSafeCalls: [{ from: 'package', package: 'react-router', name: 'NavigateFunction' }] },
+      ],
       // Un gestionnaire Express 4 asynchrone qui rejette laisse la requête sans
       // réponse : c'est ce qu'on cherche. Un `onClick` asynchrone est l'usage
       // courant, et `send` ne rejette jamais.
