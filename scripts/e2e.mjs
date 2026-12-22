@@ -2426,9 +2426,10 @@ story('fin de partie et revanche', async () => {
     await checkTapTargets(host.page, 'Fin de partie');
     await capture(host.page, 'fin-de-partie');
     await host.page.getByRole('button', { name: 'Un problème avec un joueur ?' }).click();
+    await host.page.getByRole('dialog', { name: 'Bruno' }).getByRole('button', { name: 'Comportement gênant' }).click();
     check(
-      await eventuallyVisible(host.page.getByRole('dialog', { name: 'Bruno' })),
-      'on peut encore masquer ou signaler quelqu’un, une fois la partie finie',
+      await eventuallyVisible(host.page.getByText('C’est signalé, merci.')),
+      'on peut encore signaler quelqu’un, une fois la partie finie',
     );
     await host.page.keyboard.press('Escape');
 
