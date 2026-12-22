@@ -10,6 +10,7 @@ import { GuestPurge } from './db/guestPurge';
 import { startHousekeeping } from './db/housekeeping';
 import { UsersRepo } from './db/users.repo';
 import { raiseConcern } from './health';
+import { accessGate, claimDatabase, refuseForeignDatabase } from './instance';
 import { describeError, log } from './log';
 import { createMailer } from './mail/mailer';
 import { metrics, observeSockets } from './metrics';
@@ -32,9 +33,11 @@ const REPORT_EVERY_MS = 5 * 60_000;
 const SHUTDOWN_TIMEOUT_MS = 5_000;
 
 refuseMissingDatabase();
+refuseForeignDatabase();
 // Avant d'ouvrir : c'est l'ouverture qui transforme les tables.
 secureBeforeUpgrade();
 const db = openDatabase();
+claimDatabase(db);
 warnIfSecretChanged(db);
 const users = new UsersRepo(db);
 // Accesseur paresseux : l'application naît avant le gestionnaire de tables.
@@ -72,6 +75,7 @@ const io: GameServer = new Server(http, {
    *    complète, qui remplace aussitôt ce qu'on lui rejouerait.
    */
   perMessageDeflate: false,
+  ...accessGate?.sockets,
 });
 
 function notifyAwaited(room: Room, playerId: string): void {

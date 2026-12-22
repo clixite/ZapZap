@@ -16,6 +16,7 @@ import { hashFromName, jpegFromDataUrl } from './db/photos';
 import { UsersRepo } from './db/users.repo';
 import { healthRoutes } from './health';
 import { inviteRoutes, type InvitePort } from './invitePreview';
+import { accessGate } from './instance';
 import { countHttp } from './metrics';
 import { profileSchema } from './profile';
 import type { PushService } from './push/push';
@@ -72,6 +73,7 @@ export function createApp(
   const photoQuota = new PhotoQuota();
 
   app.use(securityHeaders());
+  if (accessGate) app.use(accessGate.http);
 
   /*
    * Compression : le bundle, les traductions, les polices, l'API.
