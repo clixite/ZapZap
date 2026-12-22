@@ -994,8 +994,14 @@ export class Room {
    * On ne retire pas le joueur tout de suite : un téléphone qui passe du wifi à
    * la 4G, une application mise en arrière-plan, un tunnel — la coupure est le
    * cas courant, l'abandon est l'exception. D'où le délai de grâce.
+   *
+   * Il quitte aussi le salon de diffusion : parti pour une autre table, il en
+   * recevait encore les sons, l'appel à la revanche, qui l'y ramenait, et la
+   * fermeture, qui le sortait de celle où il joue. Lui seul : un autre onglet du
+   * même joueur peut rester devant.
    */
   detach(userId: string, socket: Socket): void {
+    void socket.leave(this.code);
     const set = this.sockets.get(userId);
     if (!set) return;
     set.delete(socket);
