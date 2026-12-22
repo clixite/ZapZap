@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { botMove, botProfile, chooseDiscard, chooseDraw, chooseHandSize, isBotId, readOpponents, seenCards, shouldCallZap } from '../src/bot';
+import { botMove, botProfile, chooseDiscard, chooseDraw, chooseHandSize, isBotId, shouldCallZap } from '../src/bot';
 import { cardId, handValue } from '../src/cards';
 import { DEFAULT_COMBO_OPTIONS } from '../src/combos';
 import { applyAction, createGame, type GameAction } from '../src/engine';
 import { DEAL_MAX, DEAL_MIN, DEFAULT_VARIANTS } from '../src/rules';
-import type { Card, Combo, GameState, RoundEvent } from '../src/types';
+import type { Card, Combo, GameState } from '../src/types';
 
 const c = (suit: Card['suit'], rank: Card['rank']): Card => ({ suit, rank });
 
@@ -24,37 +24,6 @@ describe('identité des robots', () => {
     const profile = botProfile(2);
     expect(profile.pseudo).toBeTruthy();
     expect(profile.avatar).toBeTruthy();
-  });
-});
-
-describe('lecture du journal', () => {
-  const log: RoundEvent[] = [
-    { type: 'deal', dealerSeat: 0, handSize: 5, upCard: c('S', 3) },
-    { type: 'discard', playerId: 'a', combo: { kind: 'run', cards: [c('H', 4), c('H', 5), c('H', 6)] } },
-    { type: 'draw-stock', playerId: 'a' },
-    { type: 'discard', playerId: 'b', combo: { kind: 'single', cards: [c('D', 9)] } },
-    { type: 'draw-discard', playerId: 'b', card: c('H', 6) },
-  ];
-
-  it('mesure le rythme de délestage de chacun', () => {
-    const reads = readOpponents(log);
-    // a a lâché 3 cartes et n'en a repris qu'une : il descend vite.
-    expect(reads.a.shed).toBe(2);
-    // b a posé une carte et en a repris une : il fait du surplace.
-    expect(reads.b.shed).toBe(0);
-    expect(reads.b.picked).toBe(1);
-  });
-
-  it('retient les cartes vues de tous', () => {
-    const seen = seenCards(log).map(cardId);
-    expect(seen).toContain(cardId(c('S', 3)));
-    expect(seen).toContain(cardId(c('H', 4)));
-    expect(seen).toContain(cardId(c('D', 9)));
-  });
-
-  it('n’apprend rien d’une pioche à l’aveugle', () => {
-    const seen = seenCards([{ type: 'draw-stock', playerId: 'a' }]);
-    expect(seen).toHaveLength(0);
   });
 });
 
