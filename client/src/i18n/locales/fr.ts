@@ -519,6 +519,32 @@ export const fr = {
     home: 'Retour à l’accueil',
   },
 
+  /*
+   * Session -----------------------------------------------------------
+   *
+   * Ce que l'application dit d'elle-même quand le serveur se tait. L'écran
+   * d'attente rassure avant d'expliquer : le compte est là, rien à refaire.
+   */
+  session: {
+    recovering: 'On retrouve votre compte',
+    recoveringDetail:
+      'Le serveur ne répond pas pour l’instant, ou vous êtes hors connexion. Votre compte est bien gardé sur cet appareil, et on réessaie tout seul.',
+    retry: 'Réessayer maintenant',
+    linkWaiting: 'Le lien ne peut pas encore être vérifié',
+    linkWaitingDetail:
+      'Le serveur ne répond pas pour l’instant, ou vous êtes hors connexion. Gardez cette page ouverte, on réessaie tout seul.',
+    removed: 'Vous avez été retiré de la table.',
+    closed: 'Cette table a été fermée.',
+    unknownError: 'Quelque chose n’a pas marché. Réessayez.',
+    invalidEmail: 'Cette adresse e-mail n’est pas valide.',
+    mailDisabled: 'L’envoi d’e-mails n’est pas disponible pour le moment.',
+    mailBusy: 'Trop de demandes. Réessayez dans quelques minutes.',
+    crashed: 'Cet écran s’est arrêté',
+    crashedDetail:
+      'Rechargez la page. Si une partie est en cours, elle continue sur le serveur et vous y revenez aussitôt.',
+    reload: 'Recharger',
+  },
+
   /* Vérification du lien magique ------------------------------------ */
   verify: {
     checking: 'Vérification du lien…',
@@ -558,6 +584,7 @@ export const fr = {
     RATE_LIMITED: 'Doucement ! Réessayez dans un instant.',
     INVALID_TOKEN: 'Session expirée, rechargez la page.',
     INVALID_PAYLOAD: 'Requête invalide.',
+    INTERNAL: 'Un souci de notre côté. Réessayez.',
     OFFLINE: 'Pas de connexion au serveur.',
     TIMEOUT: 'Le serveur ne répond pas.',
     TOO_MANY_ACCOUNTS:

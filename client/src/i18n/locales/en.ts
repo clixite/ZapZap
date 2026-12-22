@@ -465,6 +465,26 @@ export const en: Messages = {
     ],
   },
 
+  session: {
+    recovering: 'Finding your account',
+    recoveringDetail:
+      'The server is not responding right now, or you are offline. Your account is safe on this device, and we keep trying on our own.',
+    retry: 'Try again now',
+    linkWaiting: 'The link cannot be checked yet',
+    linkWaitingDetail:
+      'The server is not responding right now, or you are offline. Keep this page open, we keep trying on our own.',
+    removed: 'You have been removed from the table.',
+    closed: 'This table has been closed.',
+    unknownError: 'Something went wrong. Try again.',
+    invalidEmail: 'That email address is not valid.',
+    mailDisabled: 'Emails cannot be sent at the moment.',
+    mailBusy: 'Too many requests. Try again in a few minutes.',
+    crashed: 'This screen has stopped',
+    crashedDetail:
+      'Reload the page. If you’re in a game, it carries on on the server and you’ll be right back in it.',
+    reload: 'Reload',
+  },
+
   verify: {
     checking: 'Checking the link…',
     invalid: 'Invalid or expired link',
@@ -501,6 +521,7 @@ export const en: Messages = {
     RATE_LIMITED: 'Steady on! Try again in a moment.',
     INVALID_TOKEN: 'Session expired, reload the page.',
     INVALID_PAYLOAD: 'Invalid request.',
+    INTERNAL: 'Something went wrong on our side. Try again.',
     OFFLINE: 'No connection to the server.',
     TIMEOUT: 'The server is not responding.',
     TOO_MANY_ACCOUNTS: 'A lot of accounts have just been created from your connection. Try again in a minute.',

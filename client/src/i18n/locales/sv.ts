@@ -463,6 +463,26 @@ export const sv: Messages = {
     ],
   },
 
+  session: {
+    recovering: 'Vi hittar ditt konto igen',
+    recoveringDetail:
+      'Servern svarar inte just nu, eller så är du offline. Ditt konto finns kvar på den här enheten, och vi försöker själva igen.',
+    retry: 'Försök igen nu',
+    linkWaiting: 'Länken kan inte kontrolleras ännu',
+    linkWaitingDetail:
+      'Servern svarar inte just nu, eller så är du offline. Låt sidan vara öppen, vi försöker själva igen.',
+    removed: 'Du har tagits bort från bordet.',
+    closed: 'Det här bordet har stängts.',
+    unknownError: 'Något gick fel. Försök igen.',
+    invalidEmail: 'Den här e-postadressen är inte giltig.',
+    mailDisabled: 'Det går inte att skicka e-post just nu.',
+    mailBusy: 'För många förfrågningar. Försök om några minuter.',
+    crashed: 'Skärmen har hängt sig',
+    crashedDetail:
+      'Ladda om sidan. Om du är mitt i ett spel fortsätter det på servern och du är strax med igen.',
+    reload: 'Ladda om',
+  },
+
   verify: {
     checking: 'Kontrollerar länken…',
     invalid: 'Ogiltig eller utgången länk',
@@ -499,6 +519,7 @@ export const sv: Messages = {
     RATE_LIMITED: 'Lugn! Försök om en stund.',
     INVALID_TOKEN: 'Sessionen har gått ut, ladda om sidan.',
     INVALID_PAYLOAD: 'Ogiltig förfrågan.',
+    INTERNAL: 'Något gick fel hos oss. Försök igen.',
     OFFLINE: 'Ingen anslutning till servern.',
     TIMEOUT: 'Servern svarar inte.',
     TOO_MANY_ACCOUNTS: 'Många konton har just skapats från din anslutning. Försök om en minut.',

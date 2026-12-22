@@ -465,6 +465,26 @@ export const nl: Messages = {
     ],
   },
 
+  session: {
+    recovering: 'We zoeken je account terug',
+    recoveringDetail:
+      'De server antwoordt even niet, of je bent offline. Je account staat veilig op dit toestel en we blijven het zelf proberen.',
+    retry: 'Nu opnieuw proberen',
+    linkWaiting: 'De link kan nog niet worden gecontroleerd',
+    linkWaitingDetail:
+      'De server antwoordt even niet, of je bent offline. Laat deze pagina open, we blijven het zelf proberen.',
+    removed: 'Je bent van de tafel verwijderd.',
+    closed: 'Deze tafel is gesloten.',
+    unknownError: 'Er ging iets mis. Probeer het opnieuw.',
+    invalidEmail: 'Dit e-mailadres is niet geldig.',
+    mailDisabled: 'E-mails versturen kan op dit moment niet.',
+    mailBusy: 'Te veel aanvragen. Probeer het over een paar minuten opnieuw.',
+    crashed: 'Dit scherm is vastgelopen',
+    crashedDetail:
+      'Laad de pagina opnieuw. Als je in een spel zit, gaat dat door op de server en ben je er zo weer bij.',
+    reload: 'Opnieuw laden',
+  },
+
   verify: {
     checking: 'Link controleren…',
     invalid: 'Ongeldige of verlopen link',
@@ -501,6 +521,7 @@ export const nl: Messages = {
     RATE_LIMITED: 'Rustig aan! Probeer het zo weer.',
     INVALID_TOKEN: 'Sessie verlopen, herlaad de pagina.',
     INVALID_PAYLOAD: 'Ongeldige aanvraag.',
+    INTERNAL: 'Er ging iets mis aan onze kant. Probeer het opnieuw.',
     OFFLINE: 'Geen verbinding met de server.',
     TIMEOUT: 'De server antwoordt niet.',
     TOO_MANY_ACCOUNTS: 'Er zijn net veel accounts aangemaakt vanaf jouw verbinding. Probeer over een minuut opnieuw.',

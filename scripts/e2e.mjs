@@ -158,12 +158,13 @@ const someAddress = () => `10.${randomInt(256)}.${randomInt(256)}.${randomInt(1,
  * Contexte séparé et non simple onglet : le compte invité vit dans le stockage
  * local, deux joueurs dans un même contexte seraient la même personne.
  */
-async function newContext(baseURL = BASE_URL) {
+async function newContext(options) {
   const context = await browser.newContext({
     ...phone,
-    baseURL,
+    baseURL: BASE_URL,
     locale: 'fr-BE',
     extraHTTPHeaders: { 'x-forwarded-for': someAddress() },
+    ...options,
   });
   openContexts.add(context);
   context.once('close', () => openContexts.delete(context));
@@ -198,8 +199,8 @@ async function signUp(page, pseudo) {
 }
 
 /** Un joueur : son contexte, son compte, son onglet, et ce que sa page a levé. */
-async function newPlayer(pseudo, baseURL = BASE_URL) {
-  const context = await newContext(baseURL);
+async function newPlayer(pseudo, options) {
+  const context = await newContext(options);
   const page = await context.newPage();
   const errors = [];
   page.on('pageerror', (error) => errors.push(error.message));
@@ -235,15 +236,20 @@ async function addBots(page, count) {
   }
 }
 
-/** Monte une table avec des robots et la lance. Rend le joueur et le code. */
+/** Monte une table avec des robots et la lance. Rend son code. */
+async function openTable(page, bots = 2) {
+  const code = await createTable(page);
+  await addBots(page, bots);
+  await page.getByRole('button', { name: 'Commencer' }).click();
+  await page.waitForURL(/\/table\//, { timeout: SETUP_TIMEOUT });
+  await dismissTutorial(page);
+  return code;
+}
+
+/** Un joueur déjà à table, contre des robots. Rend la page et le code. */
 async function tableWithBots(pseudo, bots = 2) {
   const player = await newPlayer(pseudo);
-  const code = await createTable(player.page);
-  await addBots(player.page, bots);
-  await player.page.getByRole('button', { name: 'Commencer' }).click();
-  await player.page.waitForURL(/\/table\//, { timeout: SETUP_TIMEOUT });
-  await dismissTutorial(player.page);
-  return { player, code };
+  return { player, code: await openTable(player.page, bots) };
 }
 
 /**
@@ -398,6 +404,186 @@ story('compte invité', async () => {
   await context.close();
 });
 
+/**
+ * Ouvrir le jeu quand le serveur ne répond pas.
+ *
+ * Le jeton rangé sur l'appareil est la seule clé d'un compte invité : personne
+ * ne peut le lui rendre. L'application l'effaçait pourtant dès que `/api/me` ne
+ * répondait pas — dans le métro, en avion, pendant un redéploiement — et
+ * proposait de créer un nouveau compte par-dessus l'ancien. Aucune de ces
+ * pannes ne dure ; la perte, si.
+ *
+ * Trois pannes, une seule promesse : le compte est toujours là, l'inscription
+ * ne se montre jamais, et tout revient sans que le joueur recharge quoi que ce
+ * soit. La dernière vérification est le contrepoids — un vrai refus de notre
+ * API doit, lui, ramener à l'inscription, sinon l'appareil resterait bloqué.
+ */
+story('panne du serveur à l’ouverture', async () => {
+  const player = await newPlayer('Fidèle');
+  const { context, page } = player;
+  const signUp = page.getByLabel('Votre pseudo');
+  const home = page.getByRole('link', { name: /Mon profil — Fidèle/ });
+  const waiting = page.getByText('On retrouve votre compte');
+
+  /** À qui appartient le jeton de l'appareil — ou `null` s'il a disparu. */
+  const owner = () =>
+    page.evaluate(() => {
+      const token = localStorage.getItem('zapzap.token');
+      return token ? JSON.parse(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))).sub : null;
+    });
+  const mine = await owner();
+
+  // Le service worker sert l'application hors ligne : c'est lui qui rend le cas
+  // possible en vrai, donc c'est avec lui qu'on le joue.
+  await page.evaluate(() => navigator.serviceWorker.ready);
+  await page.reload();
+  await home.waitFor({ timeout: SETUP_TIMEOUT });
+
+  /* 1. Réseau coupé pour de bon, comme dans un tunnel. */
+  await context.setOffline(true);
+  await page.reload();
+  check(await eventuallyVisible(home), 'réseau coupé : l’accueil s’ouvre avec le dernier profil connu');
+  check(!(await signUp.isVisible()), 'réseau coupé : l’inscription ne se montre pas');
+  check((await owner()) === mine, 'réseau coupé : le compte est toujours sur l’appareil');
+  await capture(page, 'panne-reseau');
+
+  await page.evaluate(() => (window.__sansRecharger = true));
+  await context.setOffline(false);
+  await page
+    .getByRole('status')
+    .filter({ hasText: 'Reconnexion' })
+    .waitFor({ state: 'hidden', timeout: 15_000 })
+    .catch(() => {});
+  await page.getByRole('button', { name: /Créer une table/ }).click({ timeout: 5_000 }).catch(() => {});
+  check(
+    await page.waitForURL(/\/salon\//, { timeout: 15_000 }).then(() => true, () => false),
+    'réseau revenu : on joue, avec le même compte',
+  );
+  check(await page.evaluate(() => window.__sansRecharger === true), 'réseau revenu : sans recharger la page');
+
+  /*
+   * 2. Le proxy répond, le jeu non : c'est à quoi ressemble un redéploiement.
+   *
+   * On retire aussi le profil gardé en mémoire. C'est la situation de tous ceux
+   * qui avaient déjà un compte avant que l'application ne sache le retenir : un
+   * jeton, et rien d'autre à montrer en attendant.
+   */
+  let reply = { status: 502, contentType: 'text/html', body: '<html><h1>502 Bad Gateway</h1></html>' };
+  await context.route('**/api/me', (route) => (reply ? route.fulfill(reply) : route.continue()));
+  await page.evaluate(() => localStorage.removeItem('zapzap.profile'));
+  await page.goto('/');
+  check(await eventuallyVisible(waiting), '502 : l’écran dit qu’on retrouve le compte');
+  check(!(await signUp.isVisible()), '502 : l’inscription ne se montre pas');
+  check((await owner()) === mine, '502 : le compte est toujours sur l’appareil');
+  await capture(page, 'panne-reconnexion');
+  await checkNoHorizontalOverflow(page, 'Reconnexion');
+  await checkTapTargets(page, 'Reconnexion');
+
+  /* 3. Un 401 qui ne vient pas de nous : une page d'erreur, pas un verdict. */
+  reply = { status: 401, contentType: 'text/html', body: '<html><h1>401 Authorization Required</h1></html>' };
+  await page.reload();
+  check(await eventuallyVisible(waiting), '401 du proxy : on attend, on ne conclut pas');
+  check((await owner()) === mine, '401 du proxy : le compte est toujours sur l’appareil');
+
+  /* Et le service revient, sans que personne ne touche à rien. */
+  await page.evaluate(() => (window.__sansRecharger = true));
+  reply = null;
+  check(await eventuallyVisible(home, 20_000), 'service revenu : l’accueil s’ouvre de lui-même');
+  check(await page.evaluate(() => window.__sansRecharger === true), 'service revenu : sans recharger la page');
+  check((await owner()) === mine, 'service revenu : c’est le même compte');
+
+  /* 4. Le contrepoids : quand notre API refuse le jeton, on le croit. */
+  reply = { status: 401, contentType: 'application/json', body: '{"error":"INVALID_TOKEN"}' };
+  await page.reload();
+  check(await eventuallyVisible(signUp), 'refus de notre API : on repart de l’inscription');
+  check((await owner()) === null, 'refus de notre API : le jeton mort est retiré');
+
+  await closePlayer(player);
+});
+
+/**
+ * Le lien magique ramène à un compte — entièrement.
+ *
+ * La connexion de jeu gardait l'identité qu'elle avait présentée en s'ouvrant :
+ * l'écran affichait le compte retrouvé, et l'on s'asseyait à table sous
+ * l'ancien nom. Le lien n'arrive que par e-mail : on répond à sa place.
+ */
+story('le lien magique ouvre l’autre compte', async () => {
+  const player = await newPlayer('Neuve');
+  const { context, page } = player;
+  const old = await page.evaluate(async () => {
+    const body = JSON.stringify({ pseudo: 'Ancienne', avatar: '🦊' });
+    return (await fetch('/api/guest', { method: 'POST', headers: { 'content-type': 'application/json' }, body })).json();
+  });
+  let reply = { status: 502, contentType: 'text/html', body: '<html><h1>502 Bad Gateway</h1></html>' };
+  await context.route('**/api/auth/verify*', async (route) => {
+    // Le temps que la connexion s'ouvre au nom de la première.
+    await new Promise((done) => setTimeout(done, 700));
+    await route.fulfill(reply);
+  });
+
+  await page.goto('/verify?t=un-lien');
+  check(
+    await eventuallyVisible(page.getByText('Le lien ne peut pas encore être vérifié')),
+    'serveur en panne : on attend, on ne déclare pas le lien expiré',
+  );
+  reply = { status: 200, contentType: 'application/json', body: JSON.stringify({ token: old.token, user: old.user }) };
+  check(
+    await eventuallyVisible(page.getByRole('link', { name: /Mon profil — Ancienne/ }), 15_000),
+    'serveur revenu : l’accueil s’ouvre sur le compte retrouvé',
+  );
+  await page.getByRole('button', { name: /Créer une table/ }).click();
+  await page.waitForURL(/\/salon\//, { timeout: SETUP_TIMEOUT });
+  check(await eventuallyVisible(page.getByText('Ancienne').first()), 'à table aussi, on est le compte retrouvé');
+  check(!(await page.getByText('Neuve').first().isVisible()), 'à table, plus trace de l’autre');
+
+  reply = { status: 400, contentType: 'application/json', body: '{"error":"INVALID_LINK"}' };
+  await page.goto('/verify?t=un-vieux-lien');
+  check(await eventuallyVisible(page.getByText('Lien invalide ou expiré')), 'lien refusé par le serveur : on le dit');
+  await closePlayer(player);
+});
+
+/**
+ * Une erreur se lit dans la langue de celui qui la reçoit.
+ *
+ * Le serveur envoie un code et, pour les anciens clients, une phrase en
+ * français. L'écran affichait la phrase : un joueur néerlandophone lisait tout
+ * le jeu dans sa langue, sauf au moment où quelque chose échouait.
+ */
+story('les erreurs parlent la langue du joueur', async () => {
+  const guest = await newPlayer('Lotte');
+  await guest.page.evaluate(() => localStorage.setItem('zapzap.locale', 'nl'));
+  await guest.page.reload();
+  await guest.page.getByRole('button', { name: /Nu spelen/ }).waitFor({ timeout: SETUP_TIMEOUT });
+
+  await guest.page.locator('#join-code').fill('ZZZZ');
+  await guest.page.getByRole('button', { name: 'Binnen', exact: true }).click();
+  check(
+    await eventuallyVisible(guest.page.getByText('Dit spel bestaat niet, of is afgelopen.')),
+    'code inconnu : le refus est en néerlandais',
+  );
+  check(
+    !(await guest.page.getByText('Cette partie n’existe pas').isVisible()),
+    'code inconnu : plus un mot de français',
+  );
+
+  // L'exclusion passe par un autre chemin que les refus : c'est le serveur qui
+  // parle le premier, et l'écran change sous les yeux du joueur.
+  const host = await newPlayer('Hôte');
+  await host.page.getByRole('button', { name: /Créer une table/ }).click();
+  await host.page.waitForURL(/\/salon\//, { timeout: SETUP_TIMEOUT });
+  await guest.page.goto(`/salon/${codeOf(host.page)}`);
+  await host.page.getByRole('button', { name: 'Retirer Lotte' }).click({ timeout: SETUP_TIMEOUT });
+  check(
+    await eventuallyVisible(guest.page.getByText('Je bent van de tafel verwijderd.')),
+    'exclusion : l’accueil dit ce qui s’est passé, en néerlandais',
+  );
+  await capture(guest.page, 'exclusion-nl');
+
+  await closePlayer(host);
+  await closePlayer(guest);
+});
+
 story('changer de langue', async () => {
   const player = await newPlayer('Polyglotte');
   const { page } = player;
@@ -449,6 +635,45 @@ story('changer de langue', async () => {
     'on revient au français d’un geste',
   );
   await closePlayer(player);
+});
+
+/**
+ * Le tout premier écran est dans la langue du téléphone.
+ *
+ * Il s'affichait en français, puis se traduisait : un quart de seconde, mais
+ * c'est la première impression de douze langues sur treize.
+ */
+story('première visite d’un téléphone en néerlandais', async () => {
+  const visit = async (delay) => {
+    const context = await browser.newContext({ ...phone, baseURL: BASE_URL, locale: 'nl-BE', serviceWorkers: 'block' });
+    openContexts.add(context);
+    context.once('close', () => openContexts.delete(context));
+    await context.route('**/assets/nl-*.js', async (route) => {
+      await new Promise((done) => setTimeout(done, delay));
+      await route.continue().catch(() => {});
+    });
+    await context.addInitScript(() => {
+      window.__vus = [];
+      const look = () => {
+        const text = document.getElementById('root')?.innerText.trim();
+        if (text) window.__vus.push(text);
+        requestAnimationFrame(look);
+      };
+      requestAnimationFrame(look);
+    });
+    const page = await context.newPage();
+    await page.goto('/');
+    const translated = await eventuallyVisible(page.getByText('Kies een naam'));
+    const french = await page.evaluate(() => window.__vus.some((text) => text.includes('Choisissez un nom')));
+    await context.close();
+    return { translated, french };
+  };
+
+  const usual = await visit(200);
+  check(usual.translated && !usual.french, 'aucun texte français avant le néerlandais');
+  const slow = await visit(2_500);
+  check(slow.french, 'traduction qui tarde : on montre le français plutôt que rien');
+  check(slow.translated, 'traduction qui tarde : elle s’applique en arrivant');
 });
 
 /**
@@ -980,6 +1205,237 @@ story('reconnexion en pleine partie', async () => {
   await closePlayer(player);
 });
 
+/**
+ * Le réseau d'un joueur, entre les mains du test.
+ *
+ * `setOffline` laisse vivre les WebSocket déjà ouverts : on passe par eux.
+ */
+async function controlledNetwork(page) {
+  const network = { down: false, deaf: false, rewrite: (message) => message, sockets: new Set() };
+  await page.routeWebSocket(/socket\.io/, (ws) => {
+    // Un paquet illisible, et non une fermeture : fermer un WebSocket simulé
+    // avant son ouverture ne prévient pas la page, qui attendrait vingt
+    // secondes. Ceci fait échouer la tentative comme un réseau absent.
+    if (network.down) return ws.send('x');
+    const server = ws.connectToServer();
+    network.sockets.add(ws);
+    ws.onMessage((message) => {
+      if (network.down) return;
+      server.send(network.rewrite(message));
+    });
+    server.onMessage((message) => {
+      // `42` et `43` : les vues et les accusés. Les battements passent toujours.
+      if (network.down || (network.deaf && /^4[23]/.test(String(message)))) return;
+      ws.send(message);
+    });
+    ws.onClose(() => {
+      network.sockets.delete(ws);
+      server.close();
+    });
+  });
+  network.cut = async () => {
+    network.down = true;
+    for (const ws of network.sockets) await ws.close();
+    network.sockets.clear();
+  };
+  return network;
+}
+
+/**
+ * Un geste fait dans un tunnel ne part pas à la sortie.
+ *
+ * Il restait en file et se jouait à la reconnexion, après avoir été annoncé
+ * comme perdu : une carte posée qu'on croyait reprise, et, à deux tables, un
+ * abandon qui touchait celle qu'on ne regardait pas.
+ */
+story('les gestes faits pendant une coupure', async () => {
+  const player = await newPlayer('Tunnel');
+  const { page } = player;
+  const network = await controlledNetwork(page);
+  const hand = () =>
+    page.evaluate(() =>
+      [...document.querySelectorAll('[aria-label="Votre main"] [data-card]')].map((card) => card.dataset.card).join(' '),
+    );
+  const myTables = () =>
+    page.evaluate(async () => {
+      const authorization = `Bearer ${localStorage.getItem('zapzap.token')}`;
+      const body = await (await fetch('/api/me/games', { headers: { authorization } })).json();
+      return body.games.map((game) => game.code);
+    });
+  const seated = async () => {
+    await page.goto('/');
+    const code = await openTable(page);
+    await passDealing(page);
+    return code;
+  };
+  const lost = page.getByText('Pas de connexion au serveur.');
+  const back = () =>
+    page.getByRole('status').filter({ hasText: 'Reconnexion' }).waitFor({ state: 'hidden', timeout: 15_000 });
+
+  const first = await seated();
+  const second = await seated();
+  await page.getByText('À vous', { exact: true }).waitFor({ timeout: 40_000 });
+
+  /* 1. Une défausse hors ligne. */
+  const before = await hand();
+  await network.cut();
+  await page.waitForTimeout(300);
+  await page.locator('[aria-label="Votre main"] [data-card]').first().click();
+  await page.getByRole('button', { name: 'Défausser' }).click();
+  check(await eventuallyVisible(lost, 2_000), 'défausse hors ligne : on le dit tout de suite');
+  check((await hand()) === before, 'défausse hors ligne : la carte revient en main');
+  await capture(page, 'geste-hors-ligne');
+
+  /* 2. Un départ définitif hors ligne. */
+  await page.getByLabel('Menu de la partie').click();
+  await page.getByRole('button', { name: /Quitter définitivement la partie/ }).click();
+  await page.getByRole('button', { name: 'Quitter définitivement', exact: true }).click();
+  await page.waitForTimeout(500);
+  check(codeOf(page) === second, 'départ définitif hors ligne : on reste à table');
+
+  network.down = false;
+  await back();
+  await page.waitForTimeout(1_500);
+  check((await hand()) === before, 'réseau revenu : aucune carte n’est partie toute seule');
+  const kept = await myTables();
+  check(kept.includes(second), 'réseau revenu : la table affichée n’est pas abandonnée');
+  check(kept.includes(first), 'réseau revenu : l’autre table non plus');
+
+  /* 3. Le coup passe, mais la réponse se perd. */
+  await page.getByText('À vous', { exact: true }).waitFor({ timeout: 40_000 });
+  const held = (await hand()).split(' ').length;
+  network.deaf = true;
+  await page.locator('[aria-label="Votre main"] [data-card]').first().click();
+  await page.getByRole('button', { name: 'Défausser' }).click();
+  await page.waitForTimeout(7_500);
+  network.deaf = false;
+  check(
+    await eventuallyVisible(page.getByText('À vous — piochez une carte'), 5_000),
+    'réponse perdue : l’écran retrouve la partie là où elle en est',
+  );
+  check((await hand()).split(' ').length === held - 1, 'réponse perdue : la carte est posée une fois, pas deux');
+  check(!(await page.getByText('Le serveur ne répond pas.').isVisible()), 'réponse perdue : aucun échec annoncé à tort');
+
+  await closePlayer(player);
+});
+
+/**
+ * On revient, et la table n'est plus là.
+ *
+ * Téléphone verrouillé pendant que la partie se terminait : le serveur efface
+ * vite une table finie et vide. L'écran gardait la dernière vue, « À vous »
+ * compris, et plus rien n'y répondait.
+ */
+story('la table a disparu pendant l’absence', async () => {
+  const player = await newPlayer('Absent');
+  const { page } = player;
+  const network = await controlledNetwork(page);
+  await page.goto('/');
+  const code = await openTable(page);
+  await passDealing(page);
+
+  await network.cut();
+  // La table existe encore sur ce serveur : on lui en demande une qui n'existe pas.
+  network.rewrite = (message) => String(message).replace(`"code":"${code}"`, '"code":"ZZZZ"');
+  network.down = false;
+  check(
+    await eventuallyVisible(page.getByRole('button', { name: /Jouer maintenant/ }), 15_000),
+    'on se retrouve à l’accueil, pas devant une table morte',
+  );
+  check(
+    await eventuallyVisible(page.getByText('Cette partie n’existe pas ou est terminée.')),
+    'l’accueil dit ce qui s’est passé',
+  );
+  await closePlayer(player);
+});
+
+/**
+ * Un écran qui casse n'emporte pas l'application.
+ *
+ * Une exception de rendu vidait la page entière, et une application installée
+ * n'a pas de bouton pour recharger. Deux causes réelles : un fichier disparu
+ * depuis une publication, et une vue que ce client ne sait pas lire.
+ */
+story('un écran qui casse', async () => {
+  // Sans service worker : c'est l'invité à sa première visite, le seul à qui un
+  // fichier peut manquer.
+  const player = await newPlayer('Naufrage', { serviceWorkers: 'block' });
+  const { context, page } = player;
+  const crashed = page.getByRole('alert').filter({ hasText: 'Cet écran s’est arrêté' });
+  const reload = page.getByRole('button', { name: 'Recharger' });
+  const history = page.getByRole('link', { name: /historique/i });
+
+  /* 1. Le fichier d'un écran n'existe plus, la page se recharge et trouve le nouveau. */
+  let missing = 1;
+  await context.route('**/assets/History-*.js', (route) =>
+    missing-- > 0 ? route.fulfill({ status: 404, body: 'Not found' }) : route.continue(),
+  );
+  await page.evaluate(() => (window.__avant = true));
+  await history.click();
+  check(
+    await eventuallyVisible(page.getByRole('heading', { name: 'Vos parties' })),
+    'fichier disparu : l’écran demandé finit par s’ouvrir',
+  );
+  check(await page.evaluate(() => window.__avant === undefined), 'fichier disparu : la page s’est rechargée seule');
+
+  /* 2. Recharger n'y a rien changé : on le dit, sans tourner en boucle. */
+  missing = Infinity;
+  await page.goto('/');
+  await page.evaluate(() => (window.__avant = true));
+  await history.click();
+  check(await eventuallyVisible(crashed), 'fichier toujours absent : un message, pas un écran vide');
+  check(await reload.isVisible(), 'fichier toujours absent : un bouton pour recharger');
+  check(await page.evaluate(() => window.__avant === true), 'fichier toujours absent : aucun rechargement en boucle');
+  await checkTapTargets(page, 'Écran cassé');
+  await capture(page, 'ecran-casse');
+  await page.goBack();
+  check(
+    await eventuallyVisible(page.getByRole('button', { name: /Jouer maintenant/ })),
+    'le retour arrière ramène à l’accueil',
+  );
+
+  /* 3. À table, une vue illisible : une fois, puis toujours. */
+  let unreadable = 0;
+  await page.routeWebSocket(/socket\.io/, (ws) => {
+    const server = ws.connectToServer();
+    ws.onMessage((message) => server.send(message));
+    server.onMessage((message) => {
+      const isView = typeof message === 'string' && message.includes('"game:view"');
+      ws.send(isView && unreadable-- > 0 ? message.replace('"handCounts"', '"autreFormat"') : message);
+    });
+  });
+  await page.goto('/');
+  await openTable(page);
+  await passDealing(page);
+  const card = page.locator('[aria-label="Votre main"] [data-card]').first();
+  let exceptions = 0;
+  page.on('console', (message) => {
+    if (message.type() === 'error' && /undefined/.test(message.text())) exceptions++;
+  });
+
+  // Se mettre en pause fait renvoyer une vue par le serveur, au moment voulu.
+  const pause = async () => {
+    await page.getByLabel('Menu de la partie').click();
+    await page.getByRole('button', { name: /Faire une pause|Reprendre ma place/ }).click();
+  };
+  unreadable = 1;
+  await pause();
+  await page.waitForTimeout(1_500);
+  check(exceptions > 0 && !(await crashed.isVisible()), 'une vue illisible : le joueur n’en voit rien');
+  check(await eventuallyVisible(card), 'une vue illisible : la table se redemande et revient seule');
+
+  unreadable = Infinity;
+  await pause();
+  check(await eventuallyVisible(crashed, 15_000), 'des vues toujours illisibles : un message, pas un écran vide');
+  unreadable = 0;
+  await reload.click();
+  check(await eventuallyVisible(card, 20_000), '« Recharger » ramène à la partie');
+
+  // Les exceptions sont provoquées : elles ne comptent pas contre l'application.
+  player.errors.length = 0;
+  await closePlayer(player);
+});
+
 story('règles, historique, profil', async () => {
   const player = await newPlayer('Curieux');
   const { page } = player;
@@ -1012,6 +1468,16 @@ story('règles, historique, profil', async () => {
   await checkNoHorizontalOverflow(page, 'Profil');
   await checkTapTargets(page, 'Profil');
   await capture(page, 'profil');
+
+  // Sans réseau, le bouton ne faisait rien et n'en disait rien.
+  const failure = page.getByRole('alert').filter({ hasText: 'Quelque chose n’a pas marché' });
+  await player.context.setOffline(true);
+  await page.getByRole('button', { name: /^Enregistrer/ }).click();
+  check(await eventuallyVisible(failure), 'hors ligne : l’enregistrement manqué se dit');
+  await player.context.setOffline(false);
+  await page.getByRole('button', { name: /^Enregistrer/ }).click();
+  await failure.waitFor({ state: 'hidden', timeout: 5_000 }).catch(() => {});
+  check(!(await failure.isVisible()), 'réseau revenu : l’enregistrement passe');
   await closePlayer(player);
 });
 
@@ -1266,10 +1732,10 @@ async function startFastServer() {
 story('fin de partie et revanche', async () => {
   const server = await startFastServer();
   try {
-    const host = await newPlayer('Alice', server.url);
+    const host = await newPlayer('Alice', { baseURL: server.url });
     const code = await createTable(host.page);
     await addBots(host.page, 2);
-    const guest = await newPlayer('Bruno', server.url);
+    const guest = await newPlayer('Bruno', { baseURL: server.url });
     await guest.page.goto(`/j/${code}`);
     await host.page.getByText('Bruno', { exact: true }).waitFor({ timeout: SETUP_TIMEOUT });
     await host.page.getByRole('button', { name: 'Commencer' }).click();

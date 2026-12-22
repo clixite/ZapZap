@@ -465,6 +465,26 @@ export const pt: Messages = {
     ],
   },
 
+  session: {
+    recovering: 'A recuperar a sua conta',
+    recoveringDetail:
+      'O servidor não responde de momento, ou está sem ligação. A sua conta está guardada neste dispositivo e continuamos a tentar sozinhos.',
+    retry: 'Tentar agora',
+    linkWaiting: 'A ligação ainda não pode ser verificada',
+    linkWaitingDetail:
+      'O servidor não responde de momento, ou está sem ligação. Deixe esta página aberta, continuamos a tentar sozinhos.',
+    removed: 'Foi retirado da mesa.',
+    closed: 'Esta mesa foi fechada.',
+    unknownError: 'Algo não funcionou. Tente de novo.',
+    invalidEmail: 'Este endereço de e-mail não é válido.',
+    mailDisabled: 'O envio de e-mails não está disponível de momento.',
+    mailBusy: 'Demasiados pedidos. Tente daqui a alguns minutos.',
+    crashed: 'Este ecrã parou',
+    crashedDetail:
+      'Recarregue a página. Se tem um jogo a decorrer, ele continua no servidor e volta já a ele.',
+    reload: 'Recarregar',
+  },
+
   verify: {
     checking: 'A verificar a ligação…',
     invalid: 'Ligação inválida ou expirada',
@@ -501,6 +521,7 @@ export const pt: Messages = {
     RATE_LIMITED: 'Devagar! Tente daqui a pouco.',
     INVALID_TOKEN: 'Sessão expirada, recarregue a página.',
     INVALID_PAYLOAD: 'Pedido inválido.',
+    INTERNAL: 'Algo correu mal do nosso lado. Tente de novo.',
     OFFLINE: 'Sem ligação ao servidor.',
     TIMEOUT: 'O servidor não responde.',
     TOO_MANY_ACCOUNTS: 'Acabaram de ser criadas muitas contas a partir da sua ligação. Tente daqui a um minuto.',

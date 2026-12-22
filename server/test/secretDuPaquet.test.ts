@@ -1,7 +1,7 @@
 import { inspect } from 'node:util';
 import type { Server, Socket } from 'socket.io';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { botProfile, cardId, type GameState } from '@zapzap/shared';
+import { cardId, type GameState } from '@zapzap/shared';
 import { Room } from '../src/rooms/Room';
 
 /**
@@ -32,6 +32,12 @@ function hiddenFrom(state: GameState, playerId: string | null): Set<string> {
   }
   return hidden;
 }
+
+/**
+ * L'humain sans qui la table dort. Il regarde et reste en pause : le serveur
+ * joue pour lui, et la partie va seule jusqu'au bout.
+ */
+const WATCHER = { id: 'u_alice', pseudo: 'Alice', avatar: '⚡' };
 
 /** Tous les noms de champ et toutes les cartes d'un message, à toute profondeur. */
 function contents(value: unknown, keys = new Set<string>(), cards = new Set<string>()) {
@@ -76,7 +82,7 @@ describe('le secret du paquet', () => {
     const room: Room = new Room(
       io,
       'ABCD',
-      botProfile(0),
+      WATCHER,
       {
         onChanged: () => inspectMessage(null, 'game:log', room.state.round?.log ?? []),
         onGameOver: () => finished(),
@@ -91,6 +97,7 @@ describe('le secret du paquet', () => {
       room.attach(id, { emit, join: () => {}, leave: () => {} } as unknown as Socket);
     }
     room.apply({ type: 'START_GAME', playerId: room.state.hostId });
+    room.apply({ type: 'SET_AWAY', playerId: WATCHER.id, away: true });
     await gameOver;
 
     expect(room.state.seed).toMatch(/^ABCD:[0-9a-f]{32}$/);
@@ -104,9 +111,11 @@ describe('le secret du paquet', () => {
     const printed: string[] = [];
     vi.spyOn(console, 'error').mockImplementation((...args) => void printed.push(args.map((a) => inspect(a)).join(' ')));
     const io = { to: () => ({ emit: () => {} }) } as unknown as Server;
-    const room = new Room(io, 'ABCD', botProfile(0), {}, { botDelayMs: 0 });
+    const room = new Room(io, 'ABCD', WATCHER, {}, { botDelayMs: 0 });
     room.addBot();
+    room.attach(WATCHER.id, { emit: () => {}, join: () => {}, leave: () => {} } as unknown as Socket);
     room.apply({ type: 'START_GAME', playerId: room.state.hostId });
+    room.apply({ type: 'SET_AWAY', playerId: WATCHER.id, away: true });
     // Un état abîmé, comme celui qu'une base corrompue pourrait rendre.
     (room.state as { variants: unknown }).variants = null;
     await vi.waitFor(() => expect(printed.length).toBeGreaterThan(0));

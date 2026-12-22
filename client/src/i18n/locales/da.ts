@@ -463,6 +463,26 @@ export const da: Messages = {
     ],
   },
 
+  session: {
+    recovering: 'Vi finder din konto igen',
+    recoveringDetail:
+      'Serveren svarer ikke lige nu, eller også er du offline. Din konto er gemt på denne enhed, og vi prøver selv igen.',
+    retry: 'Prøv igen nu',
+    linkWaiting: 'Linket kan ikke kontrolleres endnu',
+    linkWaitingDetail:
+      'Serveren svarer ikke lige nu, eller også er du offline. Lad siden være åben, vi prøver selv igen.',
+    removed: 'Du er blevet fjernet fra bordet.',
+    closed: 'Dette bord er lukket.',
+    unknownError: 'Noget gik galt. Prøv igen.',
+    invalidEmail: 'Denne e-mailadresse er ikke gyldig.',
+    mailDisabled: 'Det er ikke muligt at sende e-mails lige nu.',
+    mailBusy: 'For mange anmodninger. Prøv igen om et par minutter.',
+    crashed: 'Skærmen er gået i stå',
+    crashedDetail:
+      'Genindlæs siden. Er du i gang med et spil, fortsætter det på serveren, og du er straks med igen.',
+    reload: 'Genindlæs',
+  },
+
   verify: {
     checking: 'Kontrollerer linket…',
     invalid: 'Ugyldigt eller udløbet link',
@@ -499,6 +519,7 @@ export const da: Messages = {
     RATE_LIMITED: 'Rolig! Prøv igen om lidt.',
     INVALID_TOKEN: 'Sessionen er udløbet, genindlæs siden.',
     INVALID_PAYLOAD: 'Ugyldig forespørgsel.',
+    INTERNAL: 'Noget gik galt hos os. Prøv igen.',
     OFFLINE: 'Ingen forbindelse til serveren.',
     TIMEOUT: 'Serveren svarer ikke.',
     TOO_MANY_ACCOUNTS: 'Der er lige oprettet mange konti fra din forbindelse. Prøv igen om et minut.',
