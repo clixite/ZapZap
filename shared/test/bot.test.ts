@@ -259,9 +259,6 @@ describe('partie complète entre robots', () => {
       // Et tout le monde est classé, sortis compris : c'est le classement qui
       // fait la partie suivante.
       expect(state.players.every((p) => p.finishRank !== undefined)).toBe(true);
-      expect([...state.players].map((p) => p.finishRank).sort((a, b) => a! - b!)).toEqual(
-        Array.from({ length: n }, (_, i) => i + 1),
-      );
     }
   });
 

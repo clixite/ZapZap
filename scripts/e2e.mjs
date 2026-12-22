@@ -1337,18 +1337,23 @@ story('un écran qui casse', async () => {
   });
 
   // Se mettre en pause fait renvoyer une vue par le serveur, au moment voulu.
-  const pause = async () => {
+  // Un robot peut jouer entre les deux clics : sa vue fait alors tomber l'écran
+  // avant la nôtre, et le bouton avec. C'est l'effet cherché, on n'insiste pas.
+  const pauseUnreadable = async (views) => {
     await page.getByLabel('Menu de la partie').click();
-    await page.getByRole('button', { name: /Faire une pause|Reprendre ma place/ }).click();
+    unreadable = views;
+    await page
+      .getByRole('button', { name: /Faire une pause/ })
+      .click({ timeout: 3_000 })
+      .catch(() => {});
   };
-  unreadable = 1;
-  await pause();
+  await pauseUnreadable(1);
   await page.waitForTimeout(1_500);
   check(exceptions > 0 && !(await crashed.isVisible()), 'une vue illisible : le joueur n’en voit rien');
   check(await eventuallyVisible(card), 'une vue illisible : la table se redemande et revient seule');
 
-  unreadable = Infinity;
-  await pause();
+  // L'écran relevé a repris notre place : la pause est de nouveau à prendre.
+  await pauseUnreadable(Infinity);
   check(await eventuallyVisible(crashed, 15_000), 'des vues toujours illisibles : un message, pas un écran vide');
   unreadable = 0;
   await reload.click();

@@ -1,5 +1,7 @@
 import { type GameHistoryEntry, type LeaderboardRow, type PublicUser, type UserStats } from '@zapzap/shared';
+import { newUserId } from '../auth/tokens';
 import type { Db } from './db';
+import { eraseFromGame, eraseFromStandings } from './erase';
 import { jpegFromDataUrl, photoAddress, photoHash } from './photos';
 
 export interface UserRow {
@@ -13,7 +15,14 @@ export interface UserRow {
 }
 
 export class UsersRepo {
-  constructor(private db: Db) {}
+  /** Les deux requêtes de chaque connexion. Compilées une fois : cinq mille joueurs arrivent parfois ensemble. */
+  private readonly selectById;
+  private readonly updateSeen;
+
+  constructor(private db: Db) {
+    this.selectById = db.prepare('SELECT * FROM users WHERE id = ?');
+    this.updateSeen = db.prepare('UPDATE users SET seen_at = ? WHERE id = ?');
+  }
 
   private toPublic(row: UserRow): PublicUser {
     return {
@@ -27,7 +36,7 @@ export class UsersRepo {
   }
 
   get(id: string): PublicUser | null {
-    const row = this.db.prepare('SELECT * FROM users WHERE id = ?').get(id) as UserRow | undefined;
+    const row = this.selectById.get(id) as UserRow | undefined;
     return row ? this.toPublic(row) : null;
   }
 
@@ -50,7 +59,7 @@ export class UsersRepo {
   }
 
   touch(id: string): void {
-    this.db.prepare('UPDATE users SET seen_at = ? WHERE id = ?').run(Date.now(), id);
+    this.updateSeen.run(Date.now(), id);
   }
 
   /* ---------------------------------------------------------------- */
@@ -132,9 +141,68 @@ export class UsersRepo {
     }
   }
 
-  /** Suppression complète — photo, stats et historique suivent par ON DELETE CASCADE. */
+  /**
+   * Suppression complète, tout ou rien.
+   *
+   * Photo, statistiques, historique et abonnements suivent le compte par
+   * ON DELETE CASCADE. Le reste n'y est pas rattaché et se retire à la main : son
+   * adresse dans les liens de connexion, son nom dans l'historique des autres et
+   * dans les parties enregistrées. Celles qui sont ouvertes en ce moment sont
+   * l'affaire de `RoomManager.forgetPlayer`.
+   */
   deleteAccount(id: string): void {
-    this.db.prepare('DELETE FROM users WHERE id = ?').run(id);
+    this.db.transaction(() => {
+      this.db
+        .prepare('DELETE FROM magic_links WHERE user_id = @id OR email = (SELECT email FROM users WHERE id = @id)')
+        .run({ id });
+      this.eraseFromHistory(id);
+      this.eraseFromSavedGames(id);
+      this.db.prepare('DELETE FROM users WHERE id = ?').run(id);
+    })();
+  }
+
+  /** Chaque adversaire garde ses parties ; toutes leurs lignes portent le même classement. */
+  private eraseFromHistory(id: string): void {
+    const games = this.db
+      .prepare(
+        `SELECT game_id, my_line AS line, my_rank AS rank, my_score AS score, standings, users.pseudo AS pseudo
+         FROM game_history JOIN users ON users.id = user_id
+         WHERE user_id = ?`,
+      )
+      .all(id) as {
+      game_id: string;
+      line: number | null;
+      rank: number;
+      score: number;
+      standings: string;
+      pseudo: string;
+    }[];
+    const update = this.db.prepare('UPDATE game_history SET standings = ? WHERE game_id = ?');
+    for (const game of games) {
+      const standings = JSON.parse(game.standings) as GameHistoryEntry['standings'];
+      update.run(JSON.stringify(eraseFromStandings(standings, game)), game.game_id);
+    }
+  }
+
+  /**
+   * Les parties en cours, et celles qu'on a mises de côté faute de les relire.
+   *
+   * Ces dernières pourront revenir : elles restent, sans lui. Celle dont le
+   * texte est abîmé au point qu'on ne puisse pas l'en retirer s'efface.
+   */
+  private eraseFromSavedGames(id: string): void {
+    for (const table of ['live_rooms', 'live_rooms_aside']) {
+      const rows = this.db
+        .prepare(`SELECT rowid AS row, state FROM ${table} WHERE instr(state, ?) > 0`)
+        .all(id) as { row: number; state: string }[];
+      for (const { row, state } of rows) {
+        const erased = eraseFromGame(state, id, newUserId());
+        if (erased === null) this.db.prepare(`DELETE FROM ${table} WHERE rowid = ?`).run(row);
+        else this.db.prepare(`UPDATE ${table} SET state = ? WHERE rowid = ?`).run(erased, row);
+      }
+    }
+    // La raison nomme le champ illisible, et ce peut être sa main.
+    this.db.prepare(`UPDATE live_rooms_aside SET reason = replace(reason, ?, '…')`).run(id);
   }
 
   /* ---------------------------------------------------------------- */
@@ -169,14 +237,28 @@ export class UsersRepo {
       .run(id, won ? 1 : 0, zapsCalled, zapsWon, bestRound);
   }
 
-  addHistoryEntry(userId: string, entry: GameHistoryEntry): void {
+  /**
+   * Une partie de plus au palmarès du joueur.
+   *
+   * `gameId` désigne la partie, pas la table : le code resservira. Enregistrer
+   * deux fois la même partie n'en fait pas deux. `line` est la sienne dans
+   * `entry.standings` : elle sert à l'en retirer le jour où il s'en va.
+   */
+  addHistoryEntry(
+    userId: string,
+    entry: GameHistoryEntry,
+    gameId = `${entry.code}-${entry.playedAt}`,
+    line: number | null = null,
+  ): void {
     this.db
       .prepare(
         `INSERT OR REPLACE INTO game_history
-           (code, user_id, played_at, players_count, my_score, my_rank, won, standings)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+           (game_id, my_line, code, user_id, played_at, players_count, my_score, my_rank, won, standings)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
       .run(
+        gameId,
+        line,
         entry.code,
         userId,
         entry.playedAt,
@@ -192,9 +274,10 @@ export class UsersRepo {
    * Le classement des gens avec qui l'on joue.
    *
    * Aucune table de plus : `game_history` porte déjà une ligne par humain et
-   * par partie, donc deux lignes de même code sont deux joueurs de la même
+   * par partie, donc deux lignes de même partie sont deux joueurs de la même
    * table. Une auto-jointure suffit à répondre à « qui ai-je affronté, et
-   * comment nous en sommes-nous sortis ».
+   * comment nous en sommes-nous sortis ». Par identifiant de partie et non par
+   * code : un code resservi amènerait des inconnus.
    *
    * Le tri met les victoires d'abord, puis le nombre de parties — quelqu'un qui
    * gagne une fois sur une partie ne passe pas devant un habitué — et enfin le
@@ -212,7 +295,7 @@ export class UsersRepo {
                 SUM(other.won) AS wins,
                 AVG(other.my_score) AS average
          FROM game_history mine
-         JOIN game_history other ON other.code = mine.code
+         JOIN game_history other ON other.game_id = mine.game_id
          JOIN users ON users.id = other.user_id
          WHERE mine.user_id = ?
          GROUP BY other.user_id

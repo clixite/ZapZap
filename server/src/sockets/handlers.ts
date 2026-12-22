@@ -18,7 +18,7 @@ import type { UsersRepo } from '../db/users.repo';
 import { profileSchema } from '../profile';
 import { RateLimiter } from '../rateLimit';
 import { normalizeCode } from '../rooms/roomCodes';
-import type { RoomManager } from '../rooms/RoomManager';
+import { ServerFullError, type RoomManager } from '../rooms/RoomManager';
 import type { Room } from '../rooms/Room';
 import { verifyToken } from '../auth/tokens';
 
@@ -57,6 +57,7 @@ const MESSAGES: Record<ErrorCode, string> = {
   NOT_IN_ROOM: 'Vous n’êtes à aucune table.',
   NO_OPEN_TABLE: 'Aucune table ouverte pour le moment.',
   TOO_MANY_ROOMS: 'Vous avez déjà plusieurs parties en cours. Finissez-en une d’abord.',
+  SERVER_FULL: 'Toutes les tables sont prises. Réessayez dans quelques minutes.',
   RATE_LIMITED: 'Doucement ! Réessayez dans un instant.',
   INVALID_TOKEN: 'Session expirée, rechargez la page.',
   INVALID_PAYLOAD: 'Requête invalide.',
@@ -85,6 +86,7 @@ function reply<T>(socket: Socket, event: string, ack: unknown, produce: () => Ac
   try {
     result = produce();
   } catch (error) {
+    if (error instanceof ServerFullError) return reply(socket, event, ack, () => fail('SERVER_FULL') as Ack<T>);
     const table = (socket.data.roomCode as string | undefined) ?? 'aucune';
     console.error(`[${event}] table ${table} : ${error instanceof Error ? error.stack : 'exception sans pile'}`);
     result = fail('INTERNAL');

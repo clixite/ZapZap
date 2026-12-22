@@ -165,6 +165,7 @@ export const fr = {
     eliminated: 'éliminé',
     left: 'parti',
     expelled: 'exclu',
+    deletedPlayer: 'Compte supprimé',
     pt: (n: number) => `${n} pt`,
     seatSummary: (pseudo: string, cards: number, score: number) =>
       `${pseudo}, ${cards} carte${cards > 1 ? 's' : ''} en main, ${score} points`,
@@ -235,7 +236,7 @@ export const fr = {
 
   push: {
     title: 'Notifications',
-    detail: 'Un mot quand c’est à vous, uniquement dans les parties « chacun son heure ». Jamais pendant une partie en direct.',
+    detail: 'Un mot quand c’est à vous ou que la partie se termine, uniquement dans les parties « chacun son heure ». Jamais pendant une partie en direct.',
     on: 'Activer les notifications',
     off: 'Désactiver',
     blocked: 'Votre navigateur les a bloquées pour ce site. Réactivez-les dans ses réglages.',
@@ -308,6 +309,10 @@ export const fr = {
     title: 'Partie terminée',
     winner: (pseudo: string) => `${pseudo} l’emporte`,
     youWin: 'Vous gagnez !',
+    // À égalité. `names` est déjà une liste dans la langue : « Bob, Chloé et Volt ».
+    sharedWin: 'Victoire partagée',
+    tiedWith: (names: string) => `Vous gagnez à égalité avec ${names}`,
+    tiedWinners: (names: string) => `${names} l’emportent`,
     rank: (n: number) => `${n}e`,
     first: '1er',
     rematch: 'Revanche — même table',
@@ -408,7 +413,8 @@ export const fr = {
     send: 'Envoyer',
     linkSent: 'Lien envoyé ! Ouvrez votre boîte mail sur cet appareil.',
     redZone: 'Zone rouge',
-    deleteWarning: 'Supprimer le compte efface aussi l’historique et les statistiques. C’est définitif.',
+    deleteWarning:
+      'Nous effaçons votre photo, votre e-mail, vos notifications, vos statistiques et votre historique. Vos parties en cours sont abandonnées, et votre nom disparaît chez vos adversaires. C’est définitif.',
     confirmDeleteFinal: 'Confirmer la suppression définitive',
     keepMyAccount: 'Non, je garde mon compte',
   },
@@ -448,7 +454,7 @@ export const fr = {
         title: 'Le but',
         body: [
           'Contrairement à la belote ou au whist, on ne cherche pas à faire des levées. On cherche à avoir la main la plus faible, pour pouvoir annoncer **ZapZap** avant les autres.',
-          'La partie s’arrête dès qu’un joueur dépasse 100 points — pour tout le monde en même temps. Le plus bas score l’emporte, et on en relance une.',
+          'La partie s’arrête dès qu’un joueur dépasse 100 points — pour tout le monde en même temps. Le plus bas score l’emporte, et on en relance une. À égalité, la victoire est partagée.',
         ],
       },
       {
@@ -591,6 +597,7 @@ export const fr = {
     NOT_IN_ROOM: 'Vous n’êtes à aucune table.',
     NO_OPEN_TABLE: 'Aucune table ouverte pour le moment.',
     TOO_MANY_ROOMS: 'Vous avez déjà plusieurs parties en cours. Finissez-en une d’abord.',
+    SERVER_FULL: 'Toutes les tables sont prises. Réessayez dans quelques minutes.',
     RATE_LIMITED: 'Doucement ! Réessayez dans un instant.',
     INVALID_TOKEN: 'Session expirée, rechargez la page.',
     INVALID_PAYLOAD: 'Requête invalide.',

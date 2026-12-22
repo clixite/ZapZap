@@ -60,6 +60,17 @@ npm run bench:bots
 GAMES=200 PLAYERS=6 npm run bench:bots
 ```
 
+**Banc de charge** — un serveur local, 1 250 tables de quatre joueurs qui jouent
+au rythme d'humains. Le second scénario arrête le serveur en pleine partie, le
+relance, et mesure en combien de temps chacun retrouve sa table. Les réglages
+sont en tête de `scripts/charge.mjs` :
+
+```bash
+npm run build -w server
+npm run bench:charge
+SCENARIO=redemarrage npm run bench:charge
+```
+
 **Parcours de bout en bout** — la suite Playwright est écrite comme une liste
 d'histoires utilisateur : inscription, accueil, salon, invitation par code et par
 lien, exclusion, deux tables ouvertes en même temps, un tour complet, reconnexion,

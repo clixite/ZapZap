@@ -1,5 +1,6 @@
 import type { GameView } from '@zapzap/shared';
 import { t } from './i18n';
+import { sharedWinLine } from './sharedWin';
 
 /**
  * La carte de fin de partie, à partager.
@@ -68,6 +69,16 @@ export function drawShareCard(view: GameView): HTMLCanvasElement {
   ctx.fillStyle = PAPER_300;
   ctx.font = '40px system-ui, sans-serif';
   ctx.fillText(t().gameOver.cardTitle(view.roundIndex + 1), SIZE / 2, 215);
+
+  // À égalité, on nomme les vainqueurs. Trop nombreux pour tenir sur la ligne, ils
+  // sont de toute façon juste dessous, chacun avec son trophée.
+  const winners = sharedWinLine(view.players);
+  if (winners) {
+    ctx.fillStyle = FLASH_400;
+    ctx.font = 'bold 36px system-ui, sans-serif';
+    const fits = ctx.measureText(winners).width <= SIZE - 180;
+    ctx.fillText(fits ? winners : t().gameOver.sharedWin, SIZE / 2, 270);
+  }
 
   // Classement : rang final d'abord, éliminés grisés.
   const standings = [...view.players].sort(

@@ -142,6 +142,7 @@ export const es: Messages = {
     eliminated: 'fuera',
     left: 'se fue',
     expelled: 'expulsado',
+    deletedPlayer: 'Cuenta borrada',
     pt: (n) => `${n} pts`,
     seatSummary: (pseudo, cards, score) =>
       `${pseudo}, ${cards} carta${cards > 1 ? 's' : ''} en la mano, ${score} puntos`,
@@ -210,7 +211,7 @@ export const es: Messages = {
 
   push: {
     title: 'Notificaciones',
-    detail: 'Un aviso cuando te toca, solo en partidas «cada uno a su ritmo». Nunca durante una partida en directo.',
+    detail: 'Un aviso cuando te toca o termina la partida, solo en partidas «cada uno a su ritmo». Nunca durante una partida en directo.',
     on: 'Activar las notificaciones',
     off: 'Desactivar',
     blocked: 'Tu navegador las ha bloqueado para este sitio. Vuelve a activarlas en sus ajustes.',
@@ -279,6 +280,9 @@ export const es: Messages = {
     title: 'Partida terminada',
     winner: (pseudo) => `Gana ${pseudo}`,
     youWin: '¡Ganas tú!',
+    sharedWin: 'Victoria compartida',
+    tiedWith: (names) => `Ganas con los mismos puntos que ${names}`,
+    tiedWinners: (names) => `Ganan ${names}`,
     rank: (n) => `${n}.º`,
     first: '1.º',
     rematch: 'Revancha',
@@ -374,7 +378,8 @@ export const es: Messages = {
     send: 'Enviar',
     linkSent: '¡Enlace enviado! Abre tu correo en este dispositivo.',
     redZone: 'Zona roja',
-    deleteWarning: 'Borrar la cuenta también borra el historial y las estadísticas. No tiene vuelta atrás.',
+    deleteWarning:
+      'Borramos tu foto, tu correo, tus notificaciones, tus estadísticas y tu historial. Abandonas tus partidas en curso y tu nombre desaparece para tus rivales. No tiene vuelta atrás.',
     confirmDeleteFinal: 'Confirmar el borrado definitivo',
     keepMyAccount: 'No, me quedo con mi cuenta',
   },
@@ -414,7 +419,7 @@ export const es: Messages = {
         title: 'El objetivo',
         body: [
           'A diferencia del tute o del whist, aquí no se buscan bazas. Se busca tener la mano más floja, para poder cantar **ZapZap** antes que los demás.',
-          'La partida acaba en cuanto un jugador pasa de 100 puntos — para todos a la vez. Gana la puntuación más baja, y se empieza otra.',
+          'La partida acaba en cuanto un jugador pasa de 100 puntos — para todos a la vez. Gana la puntuación más baja, y se empieza otra. En caso de empate, la victoria se comparte.',
         ],
       },
       {
@@ -528,6 +533,7 @@ export const es: Messages = {
     NOT_IN_ROOM: 'No estás en ninguna mesa.',
     NO_OPEN_TABLE: 'Ninguna mesa abierta por ahora.',
     TOO_MANY_ROOMS: 'Ya tienes varias partidas en curso. Termina una primero.',
+    SERVER_FULL: 'Todas las mesas están ocupadas. Inténtalo de nuevo en unos minutos.',
     RATE_LIMITED: '¡Con calma! Inténtalo dentro de un momento.',
     INVALID_TOKEN: 'Sesión caducada, recarga la página.',
     INVALID_PAYLOAD: 'Petición no válida.',

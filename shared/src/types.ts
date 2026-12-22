@@ -97,8 +97,13 @@ export interface Player {
    * pas avoir joué à temps, dans une partie « chacun son heure ».
    */
   expelled?: boolean;
-  /** Rang final (1 = vainqueur), renseigné à mesure que les joueurs sortent. */
+  /** Rang final (1 = vainqueur, à plusieurs en cas d'égalité), renseigné à mesure que les joueurs sortent. */
   finishRank?: number;
+  /**
+   * Son compte n'existe plus. Le siège reste, pour les scores des autres, mais
+   * son nom n'est plus le sien : à l'écran de dire qui était là, dans sa langue.
+   */
+  deleted?: boolean;
 }
 
 /* ------------------------------------------------------------------ */
@@ -124,6 +129,12 @@ export type RoundEvent =
   | { type: 'draw-stock'; playerId: string }
   | { type: 'draw-discard'; playerId: string; card: Card }
   | { type: 'reshuffle'; cards: number }
+  /**
+   * Départ définitif. Sa main est enterrée sans être montrée : l'événement ne dit
+   * rien de ses cartes. `endedTurn` quand c'était à lui de jouer — son tour se
+   * clôt sans pioche, et la défausse où il pouvait puiser est enterrée aussi.
+   */
+  | { type: 'forfeit'; playerId: string; endedTurn: boolean }
   | { type: 'zap'; playerId: string; handValue: number; success: boolean }
   | { type: 'stalemate'; turns: number };
 
@@ -331,7 +342,8 @@ export interface GameHistoryEntry {
   myScore: number;
   myRank: number;
   won: boolean;
-  standings: { pseudo: string; avatar: string; score: number }[];
+  /** `deleted` : ce joueur a supprimé son compte, son nom n'est plus conservé. */
+  standings: { pseudo: string; avatar: string; score: number; deleted?: boolean }[];
 }
 
 /**

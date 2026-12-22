@@ -20,6 +20,7 @@ export interface RoomsPort {
   gamesOf(userId: string): ActiveGame[];
   expulsionsOf(userId: string): ExpulsionNotice[];
   profileChanged(user: Pick<PublicUser, 'id' | 'pseudo' | 'avatar' | 'photo'>): void;
+  forgetPlayer(userId: string): void;
 }
 
 function bearerToken(req: Request): string {
@@ -322,7 +323,8 @@ export function createApp(
 
   /**
    * Suppression du compte — droit élémentaire, et exigence des magasins
-   * d'applications. Stats et historique partent avec (ON DELETE CASCADE).
+   * d'applications. Rien n'en reste, y compris chez les autres : leurs parties
+   * gardent son siège et ses points, sous un nom neutre.
    */
   app.delete('/api/me', (req, res) => {
     const userId = bearerUserId(req);
@@ -332,7 +334,7 @@ export function createApp(
       return;
     }
     users.deleteAccount(user.id);
-    getRooms()?.profileChanged({ ...user, photo: null });
+    getRooms()?.forgetPlayer(user.id);
     res.json({ ok: true });
   });
 

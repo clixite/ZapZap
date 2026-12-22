@@ -142,6 +142,7 @@ export const it: Messages = {
     eliminated: 'fuori',
     left: 'uscito',
     expelled: 'escluso',
+    deletedPlayer: 'Account eliminato',
     pt: (n) => `${n} pt`,
     seatSummary: (pseudo, cards, score) =>
       `${pseudo}, ${cards} cart${cards > 1 ? 'e' : 'a'} in mano, ${score} punti`,
@@ -210,7 +211,7 @@ export const it: Messages = {
 
   push: {
     title: 'Notifiche',
-    detail: 'Un avviso quando tocca a te, solo nelle partite «ognuno quando vuole». Mai durante una partita dal vivo.',
+    detail: 'Un avviso quando tocca a te o la partita finisce, solo nelle partite «ognuno quando vuole». Mai durante una partita dal vivo.',
     on: 'Attivare le notifiche',
     off: 'Disattivare',
     blocked: 'Il tuo browser le ha bloccate per questo sito. Riattivale nelle sue impostazioni.',
@@ -279,6 +280,9 @@ export const it: Messages = {
     title: 'Partita finita',
     winner: (pseudo) => `Vince ${pseudo}`,
     youWin: 'Hai vinto!',
+    sharedWin: 'Vittoria condivisa',
+    tiedWith: (names) => `Hai vinto a pari merito con ${names}`,
+    tiedWinners: (names) => `Vincono ${names}`,
     rank: (n) => `${n}º`,
     first: '1º',
     rematch: 'Rivincita',
@@ -374,7 +378,8 @@ export const it: Messages = {
     send: 'Invia',
     linkSent: 'Link inviato! Apri la posta su questo dispositivo.',
     redZone: 'Zona rossa',
-    deleteWarning: 'Eliminare l’account cancella anche cronologia e statistiche. È definitivo.',
+    deleteWarning:
+      'Cancelliamo la tua foto, la tua e-mail, le tue notifiche, le tue statistiche e la tua cronologia. Le partite in corso vengono abbandonate e il tuo nome scompare per i tuoi avversari. È definitivo.',
     confirmDeleteFinal: 'Conferma l’eliminazione definitiva',
     keepMyAccount: 'No, tengo il mio account',
   },
@@ -414,7 +419,7 @@ export const it: Messages = {
         title: 'Lo scopo',
         body: [
           'A differenza della briscola o del whist, non si cercano prese. Si cerca di avere la mano più debole, per poter annunciare **ZapZap** prima degli altri.',
-          'La partita finisce appena un giocatore supera i 100 punti — per tutti insieme. Vince il punteggio più basso, e se ne rilancia un’altra.',
+          'La partita finisce appena un giocatore supera i 100 punti — per tutti insieme. Vince il punteggio più basso, e se ne rilancia un’altra. A parità di punti, la vittoria è condivisa.',
         ],
       },
       {
@@ -528,6 +533,7 @@ export const it: Messages = {
     NOT_IN_ROOM: 'Non sei a nessun tavolo.',
     NO_OPEN_TABLE: 'Nessun tavolo aperto al momento.',
     TOO_MANY_ROOMS: 'Hai già diverse partite in corso. Finiscine una prima.',
+    SERVER_FULL: 'Tutti i tavoli sono occupati. Riprova tra qualche minuto.',
     RATE_LIMITED: 'Piano! Riprova tra un istante.',
     INVALID_TOKEN: 'Sessione scaduta, ricarica la pagina.',
     INVALID_PAYLOAD: 'Richiesta non valida.',
