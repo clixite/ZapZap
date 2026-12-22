@@ -18,6 +18,7 @@ import { TableMenu } from '../components/TableMenu';
 import { ZapCallout } from '../components/ZapCallout';
 import { STATUS_H, useFeltLayout, type FeltLayout } from '../components/tableLayout';
 import { vibrate } from '../haptics';
+import { useStagedView } from '../hooks/useStagedView';
 import { useTableSounds } from '../hooks/useTableSounds';
 import { useWakeLock } from '../hooks/useWakeLock';
 import { useGame, useGameChannel, useView } from '../store/game';
@@ -45,7 +46,8 @@ export function Table() {
     const join = useGame((s) => s.join);
   const denied = useGame((s) => s.denied);
   const lastEvent = useGame((s) => s.lastEvent);
-  const view = useView();
+  // Pendant une annonce, `view` retarde sur le serveur : voir `useStagedView`.
+  const { view, caller } = useStagedView(useView());
   const user = useSession((s) => s.user);
   const connected = useSession((s) => s.connected);
   const [selected, setSelected] = useState<string[]>([]);
@@ -172,7 +174,7 @@ export function Table() {
   const round = view.round;
   const pendingSeat = view.phase === 'dealing' ? round?.dealerSeat : round?.currentSeat;
   const pending = view.players.find((p) => p.seat === pendingSeat) ?? null;
-  const myTurn = pending?.id === view.you;
+  const myTurn = pending?.id === view.you && caller === null;
   const canDiscard = view.phase === 'playing' && myTurn && round?.turnStep === 'discard';
 
   const hand = round?.myHand ?? [];
@@ -375,9 +377,10 @@ export function Table() {
         {/*
           La ligne d'annonce, juste au-dessus de la ligne d'état — sauf pendant
           le décompte, où elle passait par-dessus la feuille des scores et
-          barrait le nom d'un joueur au moment précis où on lisait sa main.
+          barrait le nom d'un joueur au moment précis où on lisait sa main. Et
+          sauf pendant le suspense : elle dirait le verdict avant le verdict.
         */}
-        {view.phase !== 'round-scoring' && (
+        {view.phase !== 'round-scoring' && caller === null && (
           <div className="absolute inset-x-0" style={{ bottom: STATUS_H }}>
             <EventTicker view={view} lastEvent={lastEvent} />
           </div>
@@ -496,7 +499,7 @@ export function Table() {
             apprend au joueur à ne plus la lire.
           */
           !(view.phase === 'dealing' && myTurn) && (
-            <TurnBanner view={view} myTurn={myTurn} pending={pending} />
+            <TurnBanner view={view} myTurn={myTurn} pending={pending} caller={caller} />
           )
         )}
         <HandArea
@@ -684,13 +687,28 @@ function originOf(view: GameView, layout: FeltLayout, playerId: string | undefin
  * ont quitté ma main mais ne sont pas encore au centre, et sans ce rappel elles
  * n'existaient nulle part.
  */
-function TurnBanner({ view, myTurn, pending }: { view: GameView; myTurn: boolean; pending: Player | null }) {
+function TurnBanner({
+  view,
+  myTurn,
+  pending,
+  caller,
+}: {
+  view: GameView;
+  myTurn: boolean;
+  pending: Player | null;
+  /** Quelqu'un vient d'annoncer : plus personne ne joue, on attend le verdict. */
+  caller: string | null;
+}) {
   const t = useT();
   const round = view.round;
+  const announcer = view.players.find((p) => p.id === caller) ?? null;
+  if (announcer) pending = announcer;
   const myPose = round?.pendingDiscard?.playerId === view.you ? round.pendingDiscard : null;
 
   let text: string;
-  if (view.phase === 'dealing') {
+  if (announcer) {
+    text = `${announcer.pseudo} ${t.recap.announces}`;
+  } else if (view.phase === 'dealing') {
     text = myTurn ? t.table.yourDeal : t.table.theirDeal(pending?.pseudo ?? '…');
   } else if (view.phase === 'round-scoring') {
     text = t.table.roundOver;
@@ -701,7 +719,7 @@ function TurnBanner({ view, myTurn, pending }: { view: GameView; myTurn: boolean
   }
 
   const hint =
-    !myTurn && view.phase === 'playing'
+    !myTurn && !announcer && view.phase === 'playing'
       ? round?.turnStep === 'discard'
         ? t.table.heDiscards
         : t.table.heDraws

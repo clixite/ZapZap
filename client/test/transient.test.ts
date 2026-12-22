@@ -113,6 +113,14 @@ describe('le son du verdict', () => {
     expect(heard).toEqual(['zapCall', 'zapWin']);
   });
 
+  it('passe avant celui de l’élimination, que le serveur annonce pourtant en premier', () => {
+    const table = mount(Sounds, { event: { type: 'player-eliminated', playerId: 'tom' } as TransientEvent | null });
+    table.update({ event: { ...zap, success: false } });
+    expect(heard).toEqual(['zapCall']);
+    vi.advanceTimersByTime(2_000);
+    expect(heard).toEqual(['zapCall', 'zapFail', 'eliminated']);
+  });
+
   it('se tait si l’on a quitté la table', () => {
     const table = mount(Sounds, { event: zap as TransientEvent | null });
     table.unmount();

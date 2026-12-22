@@ -33,10 +33,16 @@ export function useTableSounds(event: TransientEvent | null, you: string | null)
         });
         break;
       }
-      case 'player-eliminated':
-        play('eliminated');
-        if (event.playerId === you) vibrate('failure');
+      case 'player-eliminated': {
+        // Le serveur le dit **avant** l'annonce qui en est la cause : joué tout
+        // de suite, ce son donnait le résultat pendant la voix.
+        const mine = event.playerId === you;
+        timers.set(mine ? 'out-me' : 'out', VERDICT_AT + 500, () => {
+          play('eliminated');
+          if (mine) vibrate('failure');
+        });
         break;
+      }
       case 'player-joined':
         play('join');
         break;
