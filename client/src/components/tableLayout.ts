@@ -82,6 +82,8 @@ const PAD = 8;
  * retour et son avatar devenait à moitié cliquable.
  */
 export const CORNER_W = 52;
+/** Mon score, dans l'autre coin : plus large qu'un bouton, il couvrait la pastille du dernier siège. */
+export const SCORE_W = 80;
 /** Hauteur de ces mêmes boutons, marge comprise. */
 export const CORNER_H = 52;
 /** Respiration minimale entre deux sièges voisins. */
@@ -201,9 +203,9 @@ function seatsInRow(width: number, height: number, opponents: number, insetTop: 
    * toute la largeur, les deux sièges des bouts sous les boutons, les autres
    * entre eux.
    */
-  const insetBandW = Math.max(120, width - (PAD + CORNER_W) * 2);
+  const insetBandW = Math.max(120, width - SCORE_W * 2);
   const seatsBelowCorners = insetBandW / n - GUTTER < NAME_W;
-  const seatBandX = seatsBelowCorners ? PAD : PAD + CORNER_W;
+  const seatBandX = seatsBelowCorners ? PAD : SCORE_W;
   const seatBandW = seatsBelowCorners ? usableW : insetBandW;
 
   // Le siège doit tenir dans la bande, quel que soit le nombre d'adversaires.

@@ -117,6 +117,22 @@ describe('sièges', () => {
     });
   });
 
+  it('ne met jamais un visage sous mon score', () => {
+    // « 88/100 » fait 72 px : le dernier siège passait dessous, avec sa pastille de cartes.
+    for (const w of WIDTHS) {
+      for (const h of [226, 325, 398, 502, 700]) {
+        for (const opp of OPPONENTS) {
+          const layout = computeLayout(w, h, opp);
+          for (const seat of layout.seats) {
+            const top = seat.y - layout.seatH / 2;
+            const right = seat.x + layout.avatar / 2 + 4;
+            expect(right <= w - 76 || top >= 48, `${w}×${h}, ${opp + 1} joueurs`).toBe(true);
+          }
+        }
+      }
+    }
+  });
+
   it('descend la rangée seulement quand elle ne peut pas contourner', () => {
     // Écran large, deux adversaires : la place ne manque pas, on contourne.
     expect(computeLayout(414, 840, 2).seatsBelowCorners).toBe(false);
