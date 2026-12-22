@@ -5,7 +5,7 @@ import compression from 'compression';
 import express, { type Express, type Request } from 'express';
 import { z } from 'zod';
 import type { ActiveGame, PublicUser } from '@zapzap/shared';
-import { newUserId, signToken, verifyToken } from './auth/tokens';
+import { newUserId, renewedToken, signToken, verifyToken } from './auth/tokens';
 import type { Db } from './db/db';
 import { hashFromName, jpegFromDataUrl } from './db/photos';
 import { UsersRepo } from './db/users.repo';
@@ -21,10 +21,14 @@ export interface RoomsPort {
   profileChanged(user: Pick<PublicUser, 'id' | 'pseudo' | 'avatar' | 'photo'>): void;
 }
 
+function bearerToken(req: Request): string {
+  const header = req.header('authorization') ?? '';
+  return header.startsWith('Bearer ') ? header.slice(7) : '';
+}
+
 /** L'identité portée par l'en-tête Authorization, ou null. */
 function bearerUserId(req: Request): string | null {
-  const header = req.header('authorization') ?? '';
-  const token = header.startsWith('Bearer ') ? header.slice(7) : '';
+  const token = bearerToken(req);
   return token ? verifyToken(token) : null;
 }
 
@@ -177,7 +181,18 @@ export function createApp(
     res.json({ ok: true });
   });
 
-  /** Qui suis-je — avec les statistiques, pour l'écran d'historique. */
+  /**
+   * Qui suis-je — avec les statistiques, pour l'écran d'historique.
+   *
+   * Ce 401 est le seul signal qui fait oublier son jeton à un appareil : il ne
+   * doit sortir d'ici que pour un verdict, jamais pour une panne. Il couvre
+   * aussi le jeton valide dont le compte n'existe plus — supprimé depuis un
+   * autre appareil. C'est voulu : sans lui, cet appareil attendrait sans fin un
+   * compte qui ne reviendra pas, au lieu de pouvoir en créer un autre.
+   *
+   * C'est aussi ici que le jeton se prolonge : l'application passe par cette
+   * route à chaque ouverture. Un ancien client ignore simplement le champ.
+   */
   app.get('/api/me', (req, res) => {
     const userId = bearerUserId(req);
     const user = userId ? users.get(userId) : null;
@@ -185,7 +200,9 @@ export function createApp(
       res.status(401).json({ error: 'INVALID_TOKEN' });
       return;
     }
-    res.json({ user, stats: users.getStats(userId) });
+    const token = renewedToken(bearerToken(req));
+    if (token) res.set('cache-control', 'no-store');
+    res.json({ user, stats: users.getStats(userId), ...(token ? { token } : {}) });
   });
 
   /**

@@ -463,6 +463,25 @@ export const cs: Messages = {
     ],
   },
 
+  session: {
+    recovering: 'Hledáme tvůj účet',
+    recoveringDetail:
+      'Server zatím neodpovídá, nebo jsi offline. Tvůj účet je uložený v tomto zařízení a zkoušíme to dál sami.',
+    retry: 'Zkusit hned',
+    linkWaiting: 'Odkaz zatím nejde ověřit',
+    linkWaitingDetail:
+      'Server zatím neodpovídá, nebo jsi offline. Nech tuhle stránku otevřenou, zkoušíme to dál sami.',
+    removed: 'Byl jsi odebrán od stolu.',
+    closed: 'Tenhle stůl se zavřel.',
+    unknownError: 'Něco se nepovedlo. Zkus to znovu.',
+    invalidEmail: 'Tahle e-mailová adresa není platná.',
+    mailDisabled: 'Odesílání e-mailů teď není k dispozici.',
+    mailBusy: 'Příliš mnoho žádostí. Zkus to za pár minut.',
+    crashed: 'Tahle obrazovka se zasekla',
+    crashedDetail: 'Načti stránku znovu. Pokud hraješ, hra běží dál na serveru a hned se do ní vrátíš.',
+    reload: 'Načíst znovu',
+  },
+
   verify: {
     checking: 'Ověřuji odkaz…',
     invalid: 'Neplatný nebo vypršelý odkaz',

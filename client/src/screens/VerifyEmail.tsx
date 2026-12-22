@@ -1,9 +1,11 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { verifyMagicLink } from '../api';
 import { useT } from '../i18n';
+import { keepTrying, type Retrying } from '../retry';
 import { useSession } from '../store/session';
 import { IconBolt } from '../components/icons';
+import { Reconnecting } from '../components/Reconnecting';
 
 /**
  * L'atterrissage du lien magique.
@@ -11,34 +13,49 @@ import { IconBolt } from '../components/icons';
  * Le joueur arrive ici depuis sa boîte mail, souvent sur un autre appareil que
  * celui de la demande : on vérifie le jeton, on adopte l'identité, et on
  * l'emmène à l'accueil — ses parties en cours l'y attendent.
+ *
+ * « Lien expiré » est un verdict du serveur, jamais une déduction : sur une
+ * panne, on attend et on réessaie. Sans quoi le joueur jetterait un lien encore
+ * bon, qui est parfois son seul chemin vers son compte.
  */
 export function VerifyEmail() {
   const t = useT();
   const [params] = useSearchParams();
   const navigate = useNavigate();
   const adopt = useSession((s) => s.adopt);
-  const [state, setState] = useState<'pending' | 'error'>('pending');
+  const [state, setState] = useState<'pending' | 'unreachable' | 'refused'>('pending');
+  const verifying = useRef<Retrying | null>(null);
 
   useEffect(() => {
     const token = params.get('t');
     if (!token) {
-      setState('error');
+      setState('refused');
       return;
     }
-    let alive = true;
-    void verifyMagicLink(token).then((result) => {
-      if (!alive) return;
-      if (!result) {
-        setState('error');
-        return;
-      }
-      adopt(result.token, result.user);
-      navigate('/', { replace: true });
-    });
-    return () => {
-      alive = false;
-    };
+    verifying.current = keepTrying(
+      () => verifyMagicLink(token),
+      (reply) => {
+        if (reply.kind === 'known') {
+          adopt(reply.token, reply.user);
+          navigate('/', { replace: true });
+          return true;
+        }
+        setState(reply.kind);
+        return reply.kind === 'refused';
+      },
+    );
+    return () => verifying.current?.stop();
   }, [params, adopt, navigate]);
+
+  if (state === 'unreachable') {
+    return (
+      <Reconnecting
+        title={t.session.linkWaiting}
+        detail={t.session.linkWaitingDetail}
+        onRetry={() => verifying.current?.now()}
+      />
+    );
+  }
 
   return (
     <div className="flex h-full flex-col items-center justify-center gap-3 px-6 text-center">

@@ -463,6 +463,26 @@ export const da: Messages = {
     ],
   },
 
+  session: {
+    recovering: 'Vi finder din konto igen',
+    recoveringDetail:
+      'Serveren svarer ikke lige nu, eller også er du offline. Din konto er gemt på denne enhed, og vi prøver selv igen.',
+    retry: 'Prøv igen nu',
+    linkWaiting: 'Linket kan ikke kontrolleres endnu',
+    linkWaitingDetail:
+      'Serveren svarer ikke lige nu, eller også er du offline. Lad siden være åben, vi prøver selv igen.',
+    removed: 'Du er blevet fjernet fra bordet.',
+    closed: 'Dette bord er lukket.',
+    unknownError: 'Noget gik galt. Prøv igen.',
+    invalidEmail: 'Denne e-mailadresse er ikke gyldig.',
+    mailDisabled: 'Det er ikke muligt at sende e-mails lige nu.',
+    mailBusy: 'For mange anmodninger. Prøv igen om et par minutter.',
+    crashed: 'Skærmen er gået i stå',
+    crashedDetail:
+      'Genindlæs siden. Er du i gang med et spil, fortsætter det på serveren, og du er straks med igen.',
+    reload: 'Genindlæs',
+  },
+
   verify: {
     checking: 'Kontrollerer linket…',
     invalid: 'Ugyldigt eller udløbet link',
