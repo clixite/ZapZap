@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto';
+import { createSecretKey, randomUUID } from 'node:crypto';
 import jwt from 'jsonwebtoken';
 import { config } from '../config';
 
@@ -19,17 +19,26 @@ export interface TokenPayload {
  */
 const TOKEN_TTL = '365d';
 
+/**
+ * Le secret, préparé une fois.
+ *
+ * Donné en texte, `jsonwebtoken` essaie à chaque appel de le lire comme une clé
+ * publique, échoue, puis se rabat sur ceci : l’essentiel du coût d’un jeton, payé
+ * par chaque joueur quand tous reviennent ensemble après un redémarrage.
+ */
+const secret = createSecretKey(Buffer.from(config.jwtSecret));
+
 export function newUserId(): string {
   return `u_${randomUUID()}`;
 }
 
 export function signToken(userId: string): string {
-  return jwt.sign({ sub: userId } satisfies TokenPayload, config.jwtSecret, { expiresIn: TOKEN_TTL });
+  return jwt.sign({ sub: userId } satisfies TokenPayload, secret, { expiresIn: TOKEN_TTL });
 }
 
 export function verifyToken(token: string): string | null {
   try {
-    const payload = jwt.verify(token, config.jwtSecret) as TokenPayload;
+    const payload = jwt.verify(token, secret) as TokenPayload;
     return typeof payload.sub === 'string' ? payload.sub : null;
   } catch {
     return null;
