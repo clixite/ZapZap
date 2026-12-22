@@ -1,4 +1,5 @@
 import { createServer } from 'node:http';
+import type { AddressInfo } from 'node:net';
 import { Server } from 'socket.io';
 import { openAdminDoor, runAdminCommand } from './admin';
 import { magicLinkRoutes } from './auth/magicLink';
@@ -139,7 +140,9 @@ const listenFailed = (error: Error): never => {
 http.once('error', listenFailed);
 http.listen({ port: config.port, backlog: LISTEN_BACKLOG }, () => {
   http.off('error', listenFailed);
-  log('info', 'server.started', { port: config.port, url: config.publicUrl, version: buildId, rooms: rooms?.size ?? 0 });
+  // Celui qu'on a pris, et non celui qu'on a demandé : avec PORT=0, le système choisit.
+  const { port } = http.address() as AddressInfo;
+  log('info', 'server.started', { port, url: config.publicUrl, version: buildId, rooms: rooms?.size ?? 0 });
 });
 
 let stopping = false;
