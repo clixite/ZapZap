@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import type { GameView, Player } from '@zapzap/shared';
+import { buttonClass } from '../components/Button';
 import { Centered } from '../components/Centered';
 import { DealPicker, DealWaiting } from '../components/DealPicker';
 import { FeltOverlays } from '../components/FeltOverlays';
@@ -94,7 +95,7 @@ export function Table() {
           <p>{error ?? t.table.connecting}</p>
           {/* Même porte de sortie qu'au salon : un message d'erreur seul enferme. */}
           {error && (
-            <Link to="/" className="min-h-11 rounded-xl bg-storm-700 px-5 py-3 text-sm font-medium text-paper-100">
+            <Link to="/" className={buttonClass({ tone: 'secondary', size: 'sm' })}>
               {t.table.backHome}
             </Link>
           )}

@@ -421,14 +421,9 @@ export function Home() {
       </section>
 
       {/* Le solo, discret mais direct : un premier essai sans personne. */}
-      <button
-        type="button"
-        onClick={otherwise(playBots)}
-        disabled={busy}
-        className="min-h-11 rounded-xl border border-storm-600 py-3 text-sm font-medium text-paper-100 transition-transform active:scale-[0.99] disabled:opacity-50"
-      >
+      <Button tone="outline" size="sm" onClick={otherwise(playBots)} busy={busy}>
         {t.home.againstBots}
-      </button>
+      </Button>
 
       {tables.length > 0 && (
         <section className="flex flex-col gap-2">

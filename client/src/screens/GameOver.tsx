@@ -124,14 +124,10 @@ export function GameOver() {
         ))}
       </ol>
 
-      <button
-        type="button"
-        onClick={() => void share()}
-        className="flex items-center justify-center gap-2 rounded-xl bg-storm-700 py-3 font-display font-bold"
-      >
+      <Button tone="secondary" onClick={() => void share()}>
         <IconShare size={20} />
         {shared ? t.gameOver.shared : t.gameOver.share}
-      </button>
+      </Button>
 
       <div className="mt-auto flex flex-col gap-2">
         {refused && (
@@ -164,16 +160,16 @@ export function GameOver() {
         >
           {t.gameOver.rematch}
         </Button>
-        <button
-          type="button"
+        <Button
+          tone="secondary"
+          size="lg"
           onClick={() => {
             clear();
             navigate('/');
           }}
-          className="rounded-xl bg-storm-700 py-3.5 font-display text-lg font-bold text-paper-100"
         >
           {t.gameOver.home}
-        </button>
+        </Button>
         {/* Une seule ligne, tout en bas : le podium reste au vainqueur. */}
         {othersAt(view).length > 0 && (
           <button

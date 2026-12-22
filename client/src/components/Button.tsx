@@ -26,7 +26,7 @@ interface Look {
 
 const TONES: Record<Tone, string> = {
   primary: 'bg-volt-500 text-storm-950',
-  secondary: 'bg-storm-700 text-paper-100',
+  secondary: 'bg-storm-700 text-paper-50',
   outline: 'border border-storm-600 text-paper-100',
   ask: 'bg-storm-800 text-danger',
   danger: 'bg-danger-solid text-white',

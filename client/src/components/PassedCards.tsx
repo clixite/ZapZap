@@ -10,6 +10,7 @@ import {
 import { useModal } from '../hooks/useModal';
 import { useT } from '../i18n';
 import { request } from '../socket';
+import { Button } from './Button';
 import { CardFace, rankLabel } from './CardFace';
 import { SheetVoice } from './Narrator';
 
@@ -99,13 +100,9 @@ export function PassedCards({ view, onClose }: { view: GameView; onClose: () => 
           <h2 className="font-display text-lg font-bold">{t.passed.title}</h2>
           <p className="text-xs text-paper-300">{t.passed.detail}</p>
         </div>
-        <button
-          type="button"
-          onClick={onClose}
-          className="ml-3 flex h-11 min-w-11 shrink-0 items-center justify-center rounded-xl bg-storm-700 px-4 text-sm font-medium"
-        >
+        <Button tone="secondary" size="sm" onClick={onClose} className="ml-3 shrink-0">
           {t.passed.close}
-        </button>
+        </Button>
       </header>
 
       <div

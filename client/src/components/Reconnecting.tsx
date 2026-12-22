@@ -1,5 +1,6 @@
 import { useTitle } from '../hooks/useTitle';
 import { useT } from '../i18n';
+import { Button } from './Button';
 import { IconBolt } from './icons';
 
 /**
@@ -19,13 +20,9 @@ export function Reconnecting({ title, detail, onRetry }: { title: string; detail
         <h1 className="font-display text-xl font-bold">{title}</h1>
         <p className="text-sm text-paper-300">{detail}</p>
       </div>
-      <button
-        type="button"
-        onClick={onRetry}
-        className="mt-2 min-h-11 rounded-xl border border-storm-600 px-5 py-3 text-sm font-medium text-paper-100 transition-transform active:scale-[0.99]"
-      >
+      <Button tone="outline" size="sm" onClick={onRetry} className="mt-2">
         {t.session.retry}
-      </button>
+      </Button>
     </div>
   );
 }

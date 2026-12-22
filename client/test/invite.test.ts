@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { Button } from '../src/components/Button';
 import { InviteButtons } from '../src/components/InviteButtons';
 import { inviteUrl, readCode } from '../src/invite';
 import { find, mount } from './miniReact';
@@ -41,7 +42,7 @@ describe('copier le lien', () => {
     vi.stubGlobal('location', { origin: 'https://jeu.example' });
     vi.stubGlobal('navigator', { userAgent: 'iPhone', clipboard: writeText && { writeText } });
     const buttons = mount(InviteButtons, { code: 'KRTL' });
-    const [copy] = find(buttons.output(), (node) => node.type === 'button');
+    const [copy] = find(buttons.output(), (node) => node.type === Button);
     (copy.props.onClick as () => void)();
     await new Promise((resolve) => setTimeout(resolve));
     return find(buttons.output(), (node) => node.type === 'input').map((node) => node.props.value);

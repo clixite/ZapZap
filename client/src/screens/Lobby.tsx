@@ -265,14 +265,16 @@ export function Lobby() {
             </ul>
 
             {isHost && view.players.length < MAX_PLAYERS && (
-              <button
-                type="button"
+              <Button
+                tone="outline"
+                size="sm"
                 onClick={() => void send('room:addBot')}
-                disabled={busy}
-                className="min-h-11 rounded-xl border border-dashed border-storm-500 py-3 text-sm text-paper-300 disabled:opacity-50"
+                busy={busy}
+                // En pointillé : une place vide, à prendre.
+                className="border-dashed"
               >
                 {t.lobby.addBot}
-              </button>
+              </Button>
             )}
           </section>
 

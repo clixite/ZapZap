@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom';
 import { useT } from '../i18n';
 import type { InviteStatus } from '../invite';
-import { buttonClass } from './Button';
+import { Button, buttonClass } from './Button';
 
 /**
  * Une invitation qui ne mène pas à une chaise — et quoi faire à la place.
@@ -42,14 +42,14 @@ export function DeadInvite({
       </div>
       {/* Une place peut se libérer, une connexion revenir ; un code éteint, non. */}
       {status !== 'unknown' && status !== 'started' && (
-        <button type="button" onClick={onRetry} className={`${ACTION} bg-storm-700`}>
+        <Button tone="secondary" onClick={onRetry}>
           {p.retry}
-        </button>
+        </Button>
       )}
       <Link to="/?creer=1" className={buttonClass({ tone: 'primary' })}>
         {t.home.createTable}
       </Link>
-      <Link to="/?rapide=1" className={`${ACTION} bg-storm-700`}>
+      <Link to="/?rapide=1" className={buttonClass({ tone: 'secondary' })}>
         {t.home.playNow}
       </Link>
       <Link to="/" className="inline-flex min-h-11 items-center justify-center text-sm text-paper-300 underline underline-offset-4">
@@ -58,5 +58,3 @@ export function DeadInvite({
     </div>
   );
 }
-
-const ACTION = 'flex min-h-12 items-center justify-center rounded-xl px-5 font-display font-bold';
