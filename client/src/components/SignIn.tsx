@@ -1,12 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { ApiFailure } from '../api';
+import { useTitle } from '../hooks/useTitle';
 import { useT } from '../i18n';
 import { errorText, type ErrorKey } from '../i18n/errors';
 import { useInviteStatus } from '../invite';
+import { AvatarPicker } from './AvatarPicker';
 import { DeadInvite } from './DeadInvite';
 import { LocalePicker } from './LocalePicker';
-import { AVATAR_CHOICES, randomAvatar } from '../store/session';
+import { randomAvatar } from '../store/session';
 
 /**
  * Le compte, en cinq secondes.
@@ -30,6 +32,7 @@ export function SignIn({
   intro?: React.ReactNode;
 }) {
   const t = useT();
+  useTitle('');
   const [pseudo, setPseudo] = useState('');
   const [avatar, setAvatar] = useState(randomAvatar);
   const [busy, setBusy] = useState(false);
@@ -90,23 +93,13 @@ export function SignIn({
         className="rounded-xl bg-storm-800 px-4 py-3 text-center text-lg"
       />
 
-      <div className="flex flex-wrap justify-center gap-2" role="radiogroup" aria-label={t.signIn.avatar}>
-        {AVATAR_CHOICES.map((choice) => (
-          <button
-            key={choice}
-            type="button"
-            role="radio"
-            aria-checked={avatar === choice}
-            aria-label={t.signIn.avatarNamed(choice)}
-            onClick={() => setAvatar(choice)}
-            className={`flex h-11 w-11 items-center justify-center rounded-full text-xl transition-transform ${
-              avatar === choice ? 'bg-volt-500 scale-110' : 'bg-storm-800'
-            }`}
-          >
-            {choice}
-          </button>
-        ))}
-      </div>
+      <AvatarPicker
+        avatar={avatar}
+        label={t.signIn.avatar}
+        nameOf={t.signIn.avatarNamed}
+        onChange={setAvatar}
+        className="justify-center"
+      />
 
       {error && (
         <p id="signin-error" role="alert" className="text-center text-sm text-danger">

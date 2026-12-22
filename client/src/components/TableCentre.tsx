@@ -4,7 +4,7 @@ import { vibrate } from '../haptics';
 import { useTimers } from '../hooks/useTimers';
 import { useT } from '../i18n';
 import { Avatar } from './Avatar';
-import { CardBack, CardFace, CardStack } from './CardFace';
+import { CardBack, CardFace, CardStack, describeCard } from './CardFace';
 import { RunSpread } from './RunSpread';
 import { STACK_LIFT, discardFan, type FeltLayout } from './tableLayout';
 
@@ -94,19 +94,19 @@ export function TableCentre({
 
   /** Une suite trop serrée pour le doigt, dépliée en grand le temps de choisir. */
   const crowded = canDraw && fan.tight;
-  const [spread, setSpread] = useState(false);
+  const [spread, setSpread] = useState<string | null>(null);
   const [settling, setSettling] = useState(false);
   // Le tour est passé : la suite suivante ne doit pas se déplier toute seule.
-  if (spread && !crowded) setSpread(false);
-  const unfold = () => {
+  if (spread !== null && !crowded) setSpread(null);
+  const unfold = (id: string) => {
     vibrate('tap');
-    setSpread(true);
+    setSpread(id);
     setSettling(true);
     timers.set('settle', SETTLE_MS, () => setSettling(false));
   };
   const take = (id: string) => {
     if (settling) return;
-    setSpread(false);
+    setSpread(null);
     onDrawDiscard(id);
   };
 
@@ -122,6 +122,7 @@ export function TableCentre({
       >
         <button
           type="button"
+          data-stock
           onClick={canDraw ? onDrawStock : undefined}
           disabled={!canDraw}
           aria-label={t.table.drawBlind(stockCount)}
@@ -143,6 +144,8 @@ export function TableCentre({
       <Pile
         x={fan.x}
         y={layout.discard.y}
+        // L'étiquette ne dit que « Volt » : à l'oreille, il manque de quoi l'on parle.
+        name={author === null ? t.table.discard : `${t.table.discard} — ${author.isMe ? t.table.youPlayed : author.pseudo}`}
         labelW={fan.labelW}
         labelDx={fan.labelX - fan.x}
         slotH={layout.cardH + STACK_LIFT}
@@ -225,8 +228,9 @@ export function TableCentre({
                     tilt={at.angle}
                     takeable={free}
                     blocked={canDraw && !free}
+                    opens={free && crowded}
                     shaking={shaking === id}
-                    onTouch={() => (!free ? explain(id) : crowded ? unfold() : onDrawDiscard(id))}
+                    onTouch={() => (!free ? explain(id) : crowded ? unfold(id) : onDrawDiscard(id))}
                     onShaken={() => setShaking(null)}
                   />
                 </span>
@@ -239,12 +243,13 @@ export function TableCentre({
 
       {endsOnly && <Why layout={layout} x={fan.x} below={fan.bottom} text={asked ? t.felt.onlyEnds : null} />}
 
-      {crowded && spread && (
+      {crowded && spread !== null && (
         <RunSpread
           layout={layout}
           cards={discardCards.filter((card) => takeable.has(cardId(card)))}
+          touched={spread}
           onTake={take}
-          onClose={() => settling || setSpread(false)}
+          onClose={() => settling || setSpread(null)}
         />
       )}
     </>
@@ -256,6 +261,7 @@ function DiscardCard({
   width,
   takeable,
   blocked,
+  opens,
   shaking,
   onTouch,
   onShaken,
@@ -266,11 +272,14 @@ function DiscardCard({
   takeable: boolean;
   /** Le milieu d'une suite : visible, touchable, pas prenable. */
   blocked: boolean;
+  /** Une suite serrée : la toucher la déplie, on choisit ensuite. */
+  opens: boolean;
   shaking: boolean;
   onTouch: () => void;
   onShaken: () => void;
   tilt: number;
 }) {
+  const t = useT();
   return (
     <span
       data-fly={cardId(card)}
@@ -278,7 +287,15 @@ function DiscardCard({
       className={`block rounded-lg ${takeable ? 'zz-turn' : ''} ${shaking ? 'zz-shake' : ''}`}
       onAnimationEnd={shaking ? onShaken : undefined}
     >
-      <CardFace card={card} width={width} muted={blocked} onClick={takeable || blocked ? onTouch : undefined} />
+      <CardFace
+        card={card}
+        width={width}
+        muted={blocked}
+        onClick={takeable || blocked ? onTouch : undefined}
+        opens={opens}
+        // « Dame de trèfle » seul, à côté de la pioche, ne dit pas qu'on peut la prendre.
+        label={takeable && !opens ? t.spoken.take(describeCard(card)) : undefined}
+      />
     </span>
   );
 }
@@ -367,6 +384,7 @@ function EmptySlot({ width }: { width: number }) {
 function Pile({
   x,
   y,
+  name,
   labelW = 144,
   labelDx = 0,
   slotH,
@@ -377,6 +395,8 @@ function Pile({
 }: {
   x: number;
   y: number;
+  /** Le nom parlé du tas, quand son étiquette ne suffit pas à le désigner. */
+  name?: string;
   /** Au-delà, l'étiquette passerait sur celle du tas voisin. */
   labelW?: number;
   /** Écart entre le milieu de l'étiquette et celui du tas. */
@@ -406,6 +426,8 @@ function Pile({
 }) {
   return (
     <div
+      role={name ? 'group' : undefined}
+      aria-label={name}
       className="absolute flex flex-col items-center gap-1"
       style={{ left: x, top: y, transform: 'translate(-50%, -50%)' }}
     >

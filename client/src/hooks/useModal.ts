@@ -27,6 +27,15 @@ import { useEffect, useRef } from 'react';
  * sur le panneau lui-même — jamais d'office sur le premier bouton : dans nos
  * feuilles, c'est la zone de fond, et Entrée refermait ce qu'on venait d'ouvrir.
  */
+/**
+ * Les fenêtres ouvertes, la dernière au-dessus : elle seule tient le clavier.
+ *
+ * Une suite dépliée ne cache pas la table au lecteur d'écran, qui peut donc ouvrir
+ * le menu par-dessus : il se faisait reprendre le focus à chaque Tab, et Échap
+ * fermait les deux.
+ */
+const opened: object[] = [];
+
 export function useModal<T extends HTMLElement>(onClose: () => void) {
   const ref = useRef<T>(null);
   const close = useRef(onClose);
@@ -54,7 +63,11 @@ export function useModal<T extends HTMLElement>(onClose: () => void) {
       panel.focus();
     }
 
+    const self = {};
+    opened.push(self);
+
     const onKeyDown = (event: KeyboardEvent) => {
+      if (opened[opened.length - 1] !== self) return;
       if (event.key === 'Escape') {
         event.preventDefault();
         close.current();
@@ -79,6 +92,7 @@ export function useModal<T extends HTMLElement>(onClose: () => void) {
     document.addEventListener('keydown', onKeyDown);
     return () => {
       document.removeEventListener('keydown', onKeyDown);
+      opened.splice(opened.indexOf(self), 1);
       // `isConnected` : après une navigation, l'élément d'où l'on venait n'est
       // plus dans le document et lui rendre le focus ne ferait rien de bon.
       if (previous?.isConnected) previous.focus();

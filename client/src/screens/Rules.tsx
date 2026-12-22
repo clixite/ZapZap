@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom';
 import { DEFAULT_VARIANTS, type GameView } from '@zapzap/shared';
+import { useTitle } from '../hooks/useTitle';
 import { useT } from '../i18n';
 import { rulesSummary } from '../tableRules';
 
@@ -28,6 +29,7 @@ export function Rules({
   back?: React.ReactNode;
 }) {
   const t = useT();
+  useTitle(back ? null : t.rules.title);
   const variants = table?.variants ?? DEFAULT_VARIANTS;
 
   return (

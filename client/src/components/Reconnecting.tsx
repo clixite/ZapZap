@@ -1,3 +1,4 @@
+import { useTitle } from '../hooks/useTitle';
 import { useT } from '../i18n';
 import { IconBolt } from './icons';
 
@@ -10,8 +11,9 @@ import { IconBolt } from './icons';
  */
 export function Reconnecting({ title, detail, onRetry }: { title: string; detail: string; onRetry: () => void }) {
   const t = useT();
+  useTitle(title);
   return (
-    <main className="zz-safe mx-auto flex min-h-full w-full max-w-sm flex-col items-center justify-center gap-4 pb-10 text-center">
+    <div className="zz-safe mx-auto flex min-h-full w-full max-w-sm flex-col items-center justify-center gap-4 pb-10 text-center">
       <IconBolt size={36} className="animate-pulse text-volt-300" />
       <div role="status" className="flex flex-col gap-2">
         <h1 className="font-display text-xl font-bold">{title}</h1>
@@ -24,6 +26,6 @@ export function Reconnecting({ title, detail, onRetry }: { title: string; detail
       >
         {t.session.retry}
       </button>
-    </main>
+    </div>
   );
 }

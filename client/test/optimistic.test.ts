@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { Card, GameView, RoundView } from '@zapzap/shared';
+import { cardFromId, type Card, type Combo, type GameView, type RoundView } from '@zapzap/shared';
 import { applyPending, displayedHandValue } from '../src/store/optimistic';
 
 /**
@@ -64,6 +64,16 @@ describe('une pose', () => {
   it('quitte la main et arrive au centre, sous mon nom', () => {
     expect(round.myHand).toEqual([S1]);
     expect(round.pendingDiscard).toMatchObject({ playerId: 'moi', combo: { cards: [H7, D7] } });
+  });
+
+  it('se montre déjà dans l’ordre où le serveur la rangera', () => {
+    // La main est par enseigne, la suite par rang : sans quoi elle se rebattrait à la réponse.
+    const [H2, H3, D1, D4] = ['H2', 'H3', 'D1', 'D4'].map(cardFromId);
+    const run: Combo = { kind: 'run', cards: [D1, H2, H3, D4] };
+    const view = viewWith({ myHand: [H2, H3, D1, D4, C9], legalCombos: [{ kind: 'single', cards: [H2] }, run] });
+    const { pendingDiscard, myHand } = show(view, { kind: 'discard', cardIds: ['H2', 'D4', 'H3', 'D1'] });
+    expect(pendingDiscard!.combo).toEqual(run);
+    expect(myHand).toEqual([C9]);
   });
 
   it('se compte aussi là où l’on compte les mains, et là seulement', () => {

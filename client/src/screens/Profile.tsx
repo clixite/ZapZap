@@ -1,12 +1,15 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { deleteAccount, mailEnabled, requestMagicLink, updateProfile, uploadPhoto } from '../api';
+import { AvatarPicker } from '../components/AvatarPicker';
 import { CardBackPicker } from '../components/CardBackPicker';
 import { LocalePicker } from '../components/LocalePicker';
 import { PushToggle } from '../components/PushToggle';
+import { useTitle } from '../hooks/useTitle';
 import { useT } from '../i18n';
 import { toAvatarPhoto } from '../photo';
-import { AVATAR_CHOICES, useSession } from '../store/session';
+import { say } from '../store/narrator';
+import { useSession } from '../store/session';
 
 /**
  * Le profil.
@@ -21,6 +24,7 @@ import { AVATAR_CHOICES, useSession } from '../store/session';
  */
 export function Profile({ back }: { back?: React.ReactNode }) {
   const t = useT();
+  useTitle(back ? null : t.profile.title);
   const user = useSession((s) => s.user);
   const setUser = useSession((s) => s.setUser);
   const [pseudo, setPseudo] = useState(user?.pseudo ?? '');
@@ -45,6 +49,7 @@ export function Profile({ back }: { back?: React.ReactNode }) {
   const [email, setEmail] = useState('');
   const [mailState, setMailState] = useState<'idle' | 'sending' | 'sent' | string>('idle');
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const deletion = useRef<HTMLButtonElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   /*
    * L'envoi d'e-mails n'est pas toujours configuré sur le serveur.
@@ -65,7 +70,7 @@ export function Profile({ back }: { back?: React.ReactNode }) {
   if (!user) {
     return (
       <div className="flex h-full items-center justify-center px-6 text-center text-paper-300">
-        <Link to="/" className="underline underline-offset-4">
+        <Link to="/" className="flex min-h-11 items-center px-2 underline underline-offset-4">
           {t.history.home}
         </Link>
       </div>
@@ -78,6 +83,7 @@ export function Profile({ back }: { back?: React.ReactNode }) {
     if (updated) {
       setUser(updated);
       setSaved(true);
+      say(t.profile.saved);
       setTimeout(() => setSaved(false), 2000);
     }
   };
@@ -98,11 +104,14 @@ export function Profile({ back }: { back?: React.ReactNode }) {
     setMailState('sending');
     const error = await requestMagicLink(email.trim());
     setMailState(error ?? 'sent');
+    if (!error) say(t.profile.linkSent);
   };
 
   const destroy = async () => {
     if (!confirmDelete) {
       setConfirmDelete(true);
+      // Le bouton change de sens sous le doigt : qui ne voit pas doit l'entendre.
+      say(t.profile.confirmDeleteFinal);
       return;
     }
     if (await deleteAccount()) location.assign('/');
@@ -168,29 +177,18 @@ export function Profile({ back }: { back?: React.ReactNode }) {
           <button
             type="button"
             onClick={() => void uploadPhoto(null).then((u) => u && setUser(u))}
-            className="self-start text-xs text-paper-300 underline underline-offset-2"
+            className="min-h-11 self-start text-xs text-paper-300 underline underline-offset-2"
           >
             {t.profile.removePhoto}
           </button>
         )}
 
-        <div className="flex flex-wrap gap-2" role="radiogroup" aria-label={t.profile.avatarGroup}>
-          {AVATAR_CHOICES.map((choice) => (
-            <button
-              key={choice}
-              type="button"
-              role="radio"
-              aria-checked={avatar === choice}
-              aria-label={t.profile.avatarNamed(choice)}
-              onClick={() => setAvatar(choice)}
-              className={`flex h-11 w-11 items-center justify-center rounded-full text-xl transition-transform ${
-                avatar === choice ? 'bg-volt-500 scale-110' : 'bg-storm-800'
-              }`}
-            >
-              {choice}
-            </button>
-          ))}
-        </div>
+        <AvatarPicker
+          avatar={avatar}
+          label={t.profile.avatarGroup}
+          nameOf={t.profile.avatarNamed}
+          onChange={setAvatar}
+        />
 
         <button
           type="button"
@@ -234,7 +232,7 @@ export function Profile({ back }: { back?: React.ReactNode }) {
               </button>
             </div>
             {mailState === 'sent' && (
-              <p role="status" className="text-sm text-success">
+              <p className="text-sm text-success">
                 {t.profile.linkSent}
               </p>
             )}
@@ -254,6 +252,7 @@ export function Profile({ back }: { back?: React.ReactNode }) {
           {t.profile.deleteWarning}
         </p>
         <button
+          ref={deletion}
           type="button"
           onClick={() => void destroy()}
           className={`rounded-xl py-3 font-display font-bold ${
@@ -266,8 +265,11 @@ export function Profile({ back }: { back?: React.ReactNode }) {
         {confirmDelete && (
           <button
             type="button"
-            onClick={() => setConfirmDelete(false)}
-            className="text-sm text-paper-300 underline underline-offset-2"
+            onClick={() => {
+              deletion.current?.focus();
+              setConfirmDelete(false);
+            }}
+            className="min-h-11 text-sm text-paper-300 underline underline-offset-2"
           >
             {t.profile.keepMyAccount}
           </button>

@@ -79,7 +79,7 @@
   --color-suit-red: #c0343f;
   --color-suit-black: #1c1b26;
   --color-success: #2fbf8f;
-  --color-danger: #f4635a;
+  --color-danger: #f4645b;
   /*
    * Le même rouge, mais assez sombre pour porter du blanc.
    *
@@ -306,7 +306,7 @@ html {
 
 /* Cible tactile confortable (≥44 px recommandé sur mobile) */
 button,
-a[role='button'] {
+a {
   touch-action: manipulation;
 }
 
@@ -674,12 +674,115 @@ a[role='button'] {
   --color-suit-red: #c62828;
   --color-suit-black: #1a1a1a;
   --color-suit-diamond: #1565c0;
-  --color-suit-club: #2e7d32;
+  /* Un vert qui tire au bleu : le vert franc devenait le même kaki que le cœur. */
+  --color-suit-club: #00796b;
 }
 
+/*
+ * « Contraste renforcé », demandé dans les réglages du téléphone.
+ *
+ * Le texte secondaire monte d'un cran, les boutons montrent leur bord, et une
+ * carte hors jeu n'est plus translucide : un tireté la désigne.
+ */
 @media (prefers-contrast: more) {
   :root {
     --color-paper-50: #ffffff;
+    --color-paper-100: #ffffff;
+    --color-paper-300: #eef1f8;
+    --color-danger: #ffb3ad;
+    --color-success: #5fe0b4;
+  }
+
+  button:not([data-card], [role='dialog'] > button),
+  a[class*='rounded-'] {
+    border: 1px solid currentcolor;
+  }
+
+  /* Sans la transparence, un bouton éteint se confondrait avec le même, allumé. */
+  button:disabled:not([data-card]) {
+    opacity: 1;
+    color: var(--color-paper-300);
+    background: transparent;
+    border-style: dashed;
+  }
+
+  [data-card] {
+    opacity: 1 !important;
+  }
+
+  [data-dimmed] > span {
+    outline: 2px dashed var(--color-ink);
+    outline-offset: -4px;
+  }
+}
+
+/*
+ * Contrastes élevés de Windows : le système impose ses couleurs, et retire tous
+ * les fonds et toutes les ombres.
+ *
+ * Il ne restait des boutons qu'un mot, et rien ne disait quel réglage était
+ * actif. Les bords reviennent, et `Highlight` désigne ce qui l'est.
+ */
+@media (forced-colors: active) {
+  button:not([data-card], [role='dialog'] > button),
+  a[class*='rounded-'] {
+    border: 1px solid ButtonBorder;
+  }
+
+  button:disabled {
+    opacity: 1;
+    color: GrayText;
+    border-color: GrayText;
+  }
+
+  :is([role='radio'][aria-checked='true'], [role='option'][aria-selected='true']) {
+    forced-color-adjust: none;
+    color: HighlightText;
+    background: Highlight;
+  }
+
+  [data-card] {
+    opacity: 1 !important;
+  }
+
+  /* Le bord de la carte est dedans : celui du bouton reste au focus. */
+  [data-card] > span {
+    outline: 1px solid CanvasText;
+    outline-offset: -1px;
+  }
+
+  [data-dimmed] > span {
+    outline: 2px dashed GrayText;
+    outline-offset: -2px;
+  }
+
+  [data-card][aria-pressed='true'] > span {
+    outline: 5px solid Highlight;
+    outline-offset: -5px;
+  }
+
+  .zz-turn,
+  .zz-alert {
+    outline: 2px solid Highlight;
+    outline-offset: 1px;
+  }
+
+  .zz-hand {
+    border-top: 1px solid CanvasText;
+  }
+
+  .zz-hand-live {
+    border-top: 4px solid Highlight;
+  }
+
+  /* Le comptage tient dans des points de couleur : pleins ou vides, ils se comptent encore. */
+  .zz-pip {
+    border: 1px solid CanvasText;
+  }
+
+  .zz-pip[data-left='true'] {
+    forced-color-adjust: none;
+    background: CanvasText;
   }
 }
 
@@ -701,6 +804,30 @@ a[role='button'] {
 :focus-visible {
   outline: 2px solid var(--color-volt-400);
   outline-offset: 2px;
+}
+
+/*
+ * Sur une carte, blanc cerné d'encre.
+ *
+ * Le cyan y veut déjà dire « choisie ». Et dans l'éventail, le cerne passe sur
+ * la voisine, blanche elle aussi : sans son bord sombre, il s'y perdait.
+ */
+[data-card]:focus-visible {
+  --zz-focus-ink: 0 0 0 8.5px var(--color-ink);
+  outline: 3px solid var(--color-paper-50);
+  outline-offset: 4px;
+}
+
+/*
+ * Le focus suit la partie, et personne ne l'a demandé au doigt.
+ *
+ * `useFocusFollow` le pose sur la pioche ou sur une carte à chaque étape. Après
+ * un clic ou un tap, certains navigateurs le cernent quand même : on n'affiche
+ * l'anneau que si le dernier geste vient du clavier. Voir `inputMode.ts`.
+ */
+:root[data-input='pointer'] main :is(h1, h2, [data-hand], [data-card], [data-stock]):focus-visible {
+  --zz-focus-ink: 0 0 transparent;
+  outline: none;
 }
 
 /* Une feuille plein écran reçoit le focus à l'ouverture : le cerner n'aide personne. */

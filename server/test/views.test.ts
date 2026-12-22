@@ -161,4 +161,17 @@ describe('la vue d’un joueur', () => {
       else expect(middle).toBe(0);
     }
   });
+
+  it('montre les cartes prenables d’une suite à ses deux bouts, toutes enseignes mêlées', () => {
+    let mixed = 0;
+    for (const state of wholeGame('bouts', { sameSuitRuns: false, minRun: 2 })) {
+      const seat = state.round?.currentSeat;
+      const { round } = viewFor(state, state.players.find((p) => p.seat === seat)?.id ?? IDS[0]);
+      if (!round?.drawOptions || round.lastDiscard?.combo.kind !== 'run') continue;
+      const shown = round.lastDiscard.combo.cards;
+      if (new Set(shown.map((card) => card.suit)).size > 1) mixed++;
+      expect(round.drawOptions.map((option) => option.card)).toEqual([shown[0], shown.at(-1)]);
+    }
+    expect(mixed).toBeGreaterThan(10);
+  });
 });

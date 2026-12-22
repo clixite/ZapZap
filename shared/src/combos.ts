@@ -1,4 +1,4 @@
-import { cardId, isJoker, sortHand } from './cards';
+import { cardId, isJoker, sortHand, sortHandByRank } from './cards';
 import type { Card, Combo, ComboKind } from './types';
 
 /**
@@ -101,6 +101,18 @@ function findRuns(hand: readonly Card[], opts: ComboOptions): Combo[] {
   return out;
 }
 
+/**
+ * Une combinaison, cartes rangées comme la table les lit.
+ *
+ * Une suite se range par rang : ses deux bouts affichés sont alors la tête et la
+ * queue, les seules prenables. L'ordre de la main, par enseigne, la couperait en
+ * morceaux dès qu'elle mêle les couleurs. Un joker n'y a pas de place à tenir :
+ * il ne se pose que seul ou avec l'autre.
+ */
+export function orderedCombo({ kind, cards }: Combo): Combo {
+  return { kind, cards: kind === 'run' ? sortHandByRank(cards) : sortHand(cards) };
+}
+
 /** Toutes les combinaisons posables depuis cette main. */
 export function findCombos(hand: readonly Card[], opts: ComboOptions = DEFAULT_COMBO_OPTIONS): Combo[] {
   const combos: Combo[] = hand.map((card) => ({ kind: 'single' as const, cards: [card] }));
@@ -118,7 +130,7 @@ export function findCombos(hand: readonly Card[], opts: ComboOptions = DEFAULT_C
   }
 
   combos.push(...findRuns(hand, opts));
-  return combos.map((c) => ({ ...c, cards: sortHand(c.cards) }));
+  return combos.map(orderedCombo);
 }
 
 /** La combinaison la mieux nommée pour un jeu de cartes donné, ou `null`. */
