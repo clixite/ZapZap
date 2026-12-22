@@ -2,6 +2,7 @@ import { useMemo } from 'react';
 import { ELIMINATION_SCORE, isBotId, type EmoteId, type GameView, type Player } from '@zapzap/shared';
 import { lengthOf, useLastSeconds } from '../hooks/useTurnClock';
 import { useT } from '../i18n';
+import { Avatar } from './Avatar';
 import { MiniCards } from './CardFace';
 import { EMOTE_GLYPHS } from './LiveFeedback';
 import type { FeltLayout } from './tableLayout';
@@ -170,19 +171,16 @@ function Seat({
             {EMOTE_GLYPHS[bubble]}
           </span>
         )}
+        {/* La lueur vit sur une enveloppe : `Avatar` rogne ce qui dépasse de sa pastille. */}
         <div
-          className={`flex items-center justify-center rounded-full bg-storm-700 ${isPending ? 'zz-turn' : ''}`}
+          className={`flex rounded-full ${isPending ? 'zz-turn' : ''}`}
           style={{
-            width: layout.avatar,
-            height: layout.avatar,
-            fontSize: layout.avatar * 0.5,
             // Un joueur absent est estompé : la table doit voir qu'on l'attend
             // pour rien plutôt que de croire qu'il réfléchit.
             opacity: player.away || (!player.connected && !isBotId(player.id)) ? 0.45 : 1,
           }}
-          aria-hidden="true"
         >
-          {player.avatar}
+          <Avatar emoji={player.avatar} photo={player.photo} size={layout.avatar} />
         </div>
 
         {/*

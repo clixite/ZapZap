@@ -674,7 +674,7 @@ function authorOf(view: GameView, playerId: string | undefined) {
   if (!playerId) return null;
   const player = view.players.find((p) => p.id === playerId);
   if (!player) return null;
-  return { avatar: player.avatar, pseudo: player.pseudo, isMe: player.id === view.you };
+  return { avatar: player.avatar, photo: player.photo, pseudo: player.pseudo, isMe: player.id === view.you };
 }
 
 /**

@@ -32,7 +32,7 @@ export interface TableCentreProps {
   discardPileCount: number;
   lastDiscard: DiscardSlot | null;
   /** Qui a posé ce qui est sur la défausse. `null` pour la carte de la donne. */
-  author: { avatar: string; pseudo: string; isMe: boolean } | null;
+  author: { avatar: string; photo?: string | null; pseudo: string; isMe: boolean } | null;
   /**
    * D'où la pose arrive, en coordonnées du tapis.
    *
@@ -136,7 +136,7 @@ export function TableCentre({
                 ? t.table.youPlayed
                 : (
                     <>
-                      <Avatar emoji={author.avatar} size={18} />
+                      <Avatar emoji={author.avatar} photo={author.photo} size={18} />
                       <span className="truncate">{author.pseudo}</span>
                     </>
                   )
