@@ -465,6 +465,26 @@ export const de: Messages = {
     ],
   },
 
+  session: {
+    recovering: 'Dein Konto wird wiedergefunden',
+    recoveringDetail:
+      'Der Server antwortet gerade nicht, oder du bist offline. Dein Konto ist auf diesem Gerät gespeichert, und wir versuchen es von selbst weiter.',
+    retry: 'Jetzt erneut versuchen',
+    linkWaiting: 'Der Link lässt sich noch nicht prüfen',
+    linkWaitingDetail:
+      'Der Server antwortet gerade nicht, oder du bist offline. Lass diese Seite offen, wir versuchen es von selbst weiter.',
+    removed: 'Du wurdest vom Tisch entfernt.',
+    closed: 'Dieser Tisch wurde geschlossen.',
+    unknownError: 'Etwas hat nicht geklappt. Versuch es nochmal.',
+    invalidEmail: 'Diese E-Mail-Adresse ist ungültig.',
+    mailDisabled: 'E-Mails können im Moment nicht verschickt werden.',
+    mailBusy: 'Zu viele Anfragen. Versuch es in ein paar Minuten nochmal.',
+    crashed: 'Dieser Bildschirm hängt',
+    crashedDetail:
+      'Lade die Seite neu. Falls eine Partie läuft, geht sie auf dem Server weiter, und du bist gleich wieder dabei.',
+    reload: 'Neu laden',
+  },
+
   verify: {
     checking: 'Link wird geprüft…',
     invalid: 'Ungültiger oder abgelaufener Link',

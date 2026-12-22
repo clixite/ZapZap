@@ -463,6 +463,25 @@ export const pl: Messages = {
     ],
   },
 
+  session: {
+    recovering: 'Odzyskujemy Twoje konto',
+    recoveringDetail:
+      'Serwer na razie nie odpowiada albo jesteś offline. Twoje konto jest zapisane na tym urządzeniu, a my sami próbujemy dalej.',
+    retry: 'Spróbuj teraz',
+    linkWaiting: 'Nie można jeszcze sprawdzić linku',
+    linkWaitingDetail:
+      'Serwer na razie nie odpowiada albo jesteś offline. Zostaw tę stronę otwartą, sami próbujemy dalej.',
+    removed: 'Usunięto Cię od stołu.',
+    closed: 'Ten stół został zamknięty.',
+    unknownError: 'Coś poszło nie tak. Spróbuj ponownie.',
+    invalidEmail: 'Ten adres e-mail jest nieprawidłowy.',
+    mailDisabled: 'Wysyłanie e-maili jest w tej chwili niedostępne.',
+    mailBusy: 'Zbyt wiele próśb. Spróbuj za kilka minut.',
+    crashed: 'Ten ekran przestał działać',
+    crashedDetail: 'Odśwież stronę. Jeśli gra trwa, toczy się dalej na serwerze i zaraz do niej wrócisz.',
+    reload: 'Odśwież',
+  },
+
   verify: {
     checking: 'Sprawdzanie linku…',
     invalid: 'Link nieprawidłowy lub wygasły',
