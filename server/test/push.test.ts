@@ -184,6 +184,66 @@ describe('silence entre deux notifications', () => {
   });
 });
 
+describe('échec d’envoi', () => {
+  const compose = () => ({ title: 't', body: 'b', url: '/' });
+  const failWith = (statusCode: number, body = '') =>
+    vi.mocked(webpush.sendNotification).mockRejectedValueOnce(Object.assign(new Error('refusé'), { statusCode, body }));
+
+  it('laisse une ligne avec le statut et le service, jamais l’adresse', async () => {
+    const journal = vi.spyOn(console, 'error').mockImplementation(() => {});
+    push.subscribe('u_alice', sub(`${FCM}adresse-secrete`), 'fr');
+    failWith(500);
+    await push.notify('u_alice', compose);
+    expect(journal).toHaveBeenCalledTimes(1);
+    const line = String(journal.mock.calls[0]);
+    expect(line).toContain('500');
+    expect(line).toContain('fcm.googleapis.com');
+    expect(line).not.toContain('adresse-secrete');
+    expect(push.hasSubscription('u_alice')).toBe(true);
+  });
+
+  it('dit aussi ce qui n’a pas de statut', async () => {
+    const journal = vi.spyOn(console, 'error').mockImplementation(() => {});
+    push.subscribe('u_alice', sub(`${FCM}a`), 'fr');
+    vi.mocked(webpush.sendNotification).mockRejectedValueOnce(Object.assign(new Error('x'), { code: 'ECONNRESET' }));
+    await push.notify('u_alice', compose);
+    expect(String(journal.mock.calls[0])).toContain('ECONNRESET');
+  });
+
+  it('n’inonde pas le journal quand le service entier est en panne', async () => {
+    const journal = vi.spyOn(console, 'error').mockImplementation(() => {});
+    push.subscribe('u_alice', sub(`${FCM}a`), 'fr');
+    for (let i = 0; i < 200; i++) {
+      failWith(503);
+      await push.notify('u_alice', compose);
+    }
+    expect(journal.mock.calls.length).toBeGreaterThan(5);
+    expect(journal.mock.calls.length).toBeLessThan(50);
+  });
+
+  it.each([
+    ['403 de Google', 403, 'the VAPID credentials in the authorization header do not correspond'],
+    ['400 d’Apple', 400, '{"reason":"VapidPkHashMismatch"}'],
+    ['401 de Mozilla', 401, '{"errno":109,"message":"VAPID public key mismatch"}'],
+  ])('oublie l’abonnement fait avec une autre clé : %s', async (_name, status, body) => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    push.subscribe('u_alice', sub(`${FCM}a`), 'fr');
+    failWith(status, body);
+    await push.notify('u_alice', compose);
+    expect(push.hasSubscription('u_alice')).toBe(false);
+  });
+
+  it('garde l’abonnement quand c’est notre signature qui est en cause', async () => {
+    // Horloge décalée, adresse de contact refusée : tous les appareils
+    // répondraient la même chose, et on viderait la table pour notre erreur.
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    push.subscribe('u_alice', sub(`${FCM}a`), 'fr');
+    failWith(403, '{"reason":"BadJwtToken"}');
+    await push.notify('u_alice', compose);
+    expect(push.hasSubscription('u_alice')).toBe(true);
+  });
+});
+
 /** Ce que les navigateurs fabriquent, et ce qu'aucun ne fabriquera jamais. */
 const KNOWN = [
   'https://fcm.googleapis.com/fcm/send/abc:APA91b',

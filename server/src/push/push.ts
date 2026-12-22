@@ -1,6 +1,7 @@
 import webpush from 'web-push';
 import type { Db } from '../db/db';
 import { config } from '../config';
+import { RateLimiter } from '../rateLimit';
 import { pushServiceUrl } from './endpoint';
 
 /**
@@ -61,8 +62,26 @@ export interface PushSubscription {
   keys: { p256dh: string; auth: string };
 }
 
+/**
+ * Le service refuse-t-il **notre clé** pour cet abonnement-là ?
+ *
+ * L'abonnement a été fait avec une autre clé que la nôtre : aucun envoi ne
+ * passera plus jamais. Google répond 403, Apple 400 et Mozilla 401, ces deux-là
+ * en nommant la discordance. Un 403 qui parle du jeton (`BadJwtToken` chez
+ * Apple) est tout autre chose — notre horloge, notre adresse de contact — et
+ * vaudrait pour tous les appareils à la fois : effacer là-dessus viderait la
+ * table des abonnés pour une erreur de réglage.
+ */
+function keyRefused(status: number | undefined, body: string): boolean {
+  if (/mismatch/i.test(body)) return status === 400 || status === 401 || status === 403;
+  return status === 403 && !/jwt/i.test(body);
+}
+
 export class PushService {
   private keys: PushKeys;
+  /** Vingt lignes, puis six par minute : une panne du service entier se lit aussi bien. */
+  private journal = new RateLimiter(20, 1 / 10);
+  private unlogged = 0;
 
   constructor(private db: Db) {
     this.keys = this.loadOrCreateKeys();
@@ -184,13 +203,38 @@ export class PushService {
           .run(now, row.endpoint);
         sent += 1;
       } catch (error) {
-        // 404 et 410 sont définitifs : l'abonnement n'existe plus côté service
-        // de push. Toute autre erreur est passagère — réseau, quota — et
-        // l'abonnement mérite qu'on réessaie plus tard.
-        const status = (error as { statusCode?: number }).statusCode;
-        if (status === 404 || status === 410) this.unsubscribe(userId, row.endpoint);
+        // Réseau, quota : passager, l'abonnement mérite qu'on réessaie plus tard.
+        if (this.isDead(endpoint, error)) this.unsubscribe(userId, row.endpoint);
       }
     }
     return sent;
+  }
+
+  /**
+   * L'abonnement est-il définitivement perdu ? Tout le reste laisse une trace.
+   *
+   * 404 et 410 sont la vie normale d'un abonnement — application désinstallée,
+   * autorisation retirée — et ne méritent pas une ligne. Les autres échecs, si :
+   * quand plus aucune notification ne part, c'est le seul endroit où cela se
+   * voit. Le statut et le service, jamais l'adresse complète : elle permet
+   * d'écrire à l'appareil de quelqu'un.
+   */
+  private isDead(url: string, error: unknown): boolean {
+    const failure = error as { statusCode?: number; body?: unknown; code?: string; message?: string };
+    const status = failure.statusCode;
+    if (status === 404 || status === 410) return true;
+
+    const refused = keyRefused(status, String(failure.body ?? ''));
+    if (this.journal.allow('push')) {
+      const reason = status ? `statut ${status}` : (failure.code ?? failure.message ?? 'sans réponse');
+      const others = this.unlogged > 0 ? ` (${this.unlogged} autres échecs non détaillés)` : '';
+      this.unlogged = 0;
+      console.error(
+        `[push] envoi refusé par ${new URL(url).hostname} : ${reason}${refused ? ', abonnement retiré' : ''}${others}`,
+      );
+    } else {
+      this.unlogged += 1;
+    }
+    return refused;
   }
 }
