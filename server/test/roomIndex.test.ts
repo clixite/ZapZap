@@ -59,7 +59,8 @@ function scanGames(manager: RoomManager, userId: string): string[] {
   const games: Pick<ActiveGame, 'code' | 'myTurn' | 'updatedAt'>[] = [];
   for (const room of allRooms(manager).values()) {
     const { state } = room;
-    if (state.phase === 'game-over' || !room.isMember(userId)) continue;
+    const me = state.players.find((p) => p.id === userId);
+    if (state.phase === 'game-over' || !me || me.forfeited) continue;
     const seat =
       state.phase === 'dealing'
         ? state.round?.dealerSeat
