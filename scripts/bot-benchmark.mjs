@@ -16,13 +16,16 @@
  * Usage :
  *   npm run bench:bots
  *   GAMES=200 PLAYERS=4 npm run bench:bots
+ *   VARIANTS='{"pickMiddle":true}' npm run bench:bots   (réglages de l'hôte)
  */
 
 import { botMove, botProfile } from '../shared/src/bot.ts';
 import { applyAction, createGame } from '../shared/src/engine.ts';
+import { DEFAULT_VARIANTS } from '../shared/src/rules.ts';
 
 const GAMES = Number(process.env.GAMES ?? 60);
 const PLAYERS = Number(process.env.PLAYERS ?? 4);
+const VARIANTS = { ...DEFAULT_VARIANTS, ...JSON.parse(process.env.VARIANTS ?? '{}') };
 const MAX_STEPS = 50_000;
 
 function ok(state, action) {
@@ -36,6 +39,7 @@ function playGame(seed) {
   for (let i = 1; i < PLAYERS; i++) {
     state = ok(state, { type: 'ADD_PLAYER', player: { ...botProfile(i) } });
   }
+  state = ok(state, { type: 'SET_VARIANTS', playerId: botProfile(0).id, variants: VARIANTS });
   state = ok(state, { type: 'START_GAME', playerId: botProfile(0).id });
 
   const stats = { rounds: 0, turns: [], zapsCalled: 0, zapsWon: 0, turnsThisRound: 0 };

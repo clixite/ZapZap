@@ -10,6 +10,7 @@ import {
   computeLayout,
   discardFan,
   handLayout,
+  spreadLayout,
   stockRect,
   tableFrame,
   type DiscardFan,
@@ -386,6 +387,57 @@ describe('la défausse étalée', () => {
     // Quatre cartes et plus : le rang de chacune reste lisible sur un téléphone.
     const five = discardFan(layout, 5);
     expect(five.cards[2].x - five.cards[1].x).toBeGreaterThanOrEqual(five.cardW * 0.25);
+  });
+});
+
+/*
+ * Une suite dont l'hôte a ouvert toutes les cartes.
+ *
+ * Il n'y a pas la place de cinq doigts entre le talon et le bord d'un téléphone.
+ * Soit chaque carte se vise, soit la pose dit qu'elle est serrée et se déplie en
+ * grand : jamais une bande de onze pixels qui ramasse la carte d'à côté.
+ */
+describe('une suite entièrement ouverte', () => {
+  const FELTS: [number, number][] = [
+    ...WIDTHS.flatMap((w) => [226, 290, 328, 400, 478, 604, 844].map((h): [number, number] => [w, h])),
+    // Écrans couchés : la main est à côté, et le tapis plus étroit qu'un téléphone debout.
+    ...[[568, 320], [640, 400], [667, 375], [844, 390]].map(([w, h]): [number, number] => [w - tableFrame(w, h).panelW, h]),
+  ];
+  const cases = FELTS.flatMap(([w, h]) =>
+    OPPONENTS.flatMap((opp) =>
+      [2, 3, 4, 5, 6, 7].map((n) => ({ layout: computeLayout(w, h, opp), n, where: `${w}×${h}, ${opp + 1} joueurs, ${n} cartes` })),
+    ),
+  );
+
+  it('laisse un doigt à chaque carte, ou se dit serrée', () => {
+    const tight = new Set<number>();
+    for (const { layout, n, where } of cases) {
+      const fan = discardFan(layout, n, true);
+      const steps = fan.cards.slice(1).map((card, i) => card.x - fan.cards[i].x);
+      if (!fan.tight) expect(Math.min(...steps), where).toBeGreaterThanOrEqual(TOUCH);
+      expect(fan.cardW, where).toBeGreaterThanOrEqual(TOUCH);
+      expect(fan.left, where).toBeGreaterThan(stockRect(layout).right + 8);
+      expect(fan.right, where).toBeLessThanOrEqual(layout.width);
+      // Le rang se lit encore, même serré : on sait ce qu'on déplie.
+      expect(Math.min(...steps), where).toBeGreaterThanOrEqual(10);
+      if (fan.tight && layout.width >= 320) tight.add(n);
+    }
+    // Téléphone debout, une suite de trois — la plus courante — se prend toujours d'un seul geste.
+    expect(Math.min(...tight)).toBeGreaterThan(3);
+  });
+
+  it('ne serre jamais une suite dont on ne prend que les bouts', () => {
+    for (const { layout, n } of cases) expect(discardFan(layout, n).tight).toBe(false);
+  });
+
+  it('se déplie avec la place d’un doigt pour chaque carte, sans sortir du tapis', () => {
+    for (const { layout, n, where } of cases) {
+      const { cardW, perRow, gap, titleH } = spreadLayout(layout, n);
+      const rows = Math.ceil(n / perRow);
+      expect(cardW, where).toBeGreaterThanOrEqual(TOUCH);
+      expect(perRow * cardW + (perRow - 1) * gap, where).toBeLessThanOrEqual(layout.width - 16);
+      expect(titleH + rows * (cardW * 1.5 + gap), where).toBeLessThanOrEqual(layout.height);
+    }
   });
 });
 

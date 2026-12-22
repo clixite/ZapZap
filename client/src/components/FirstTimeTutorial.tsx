@@ -88,12 +88,12 @@ export function FirstTimeTutorial({
     },
     {
       title: t.tutorial.draw,
-      body: t.tutorial.drawBody,
-      // Une vraie suite, milieu éteint comme sur le tapis : « la tête ou la
-      // queue » se voit au lieu de se deviner.
+      body: t.tutorial.drawBody(variants.pickMiddle === true),
+      // Une vraie suite, comme sur le tapis de cette table : le milieu s'éteint
+      // s'il ne se prend pas, et la règle se voit au lieu de se deviner.
       cards: [
         { suit: 'H', rank: 4 },
-        { suit: 'H', rank: 5, dimmed: true },
+        { suit: 'H', rank: 5, dimmed: !variants.pickMiddle },
         { suit: 'H', rank: 6 },
       ],
     },

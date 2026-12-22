@@ -79,6 +79,7 @@ export const sv: Messages = {
     sameSuit: 'Samma färg',
     anySuit: 'Alla färger',
     minRun: 'Kortaste stege',
+    pickMiddle: 'Ta från mitten',
     cards: (n) => `${n} kort`,
     rebound: 'Studs vid 50 och 100',
     yes: 'Ja',
@@ -166,6 +167,8 @@ export const sv: Messages = {
 
   felt: {
     onlyEnds: 'Ur en stege kan du bara ta det första eller det sista kortet.',
+    anyCard: 'Ur en stege kan du ta vilket kort som helst.',
+    pickOne: 'Vilket kort tar du?',
   },
 
   hand: {
@@ -216,7 +219,8 @@ export const sv: Messages = {
     turnBody: (min, same) =>
       `Lägg ett enstaka kort, en samling med samma valör, eller en stege på minst ${min} kort ${same ? 'i samma färg' : 'i valfria färger'}. En kombination per tur.`,
     draw: 'Du drar alltid ett kort tillbaka',
-    drawBody: 'Blint från talongen, eller från förra turens kasthög — stegens början eller slut. Aldrig din egen kastning.',
+    drawBody: (open) =>
+      `Blint från talongen, eller från förra turens kasthög — ${open ? 'vilket kort som helst i en stege' : 'stegens början eller slut'}. Aldrig din egen kastning.`,
     call: 'ZapZap: vadet',
     callBody: (n) =>
       `Hand på ${n} poäng eller mindre, i början av din tur: du ropar. Ingen under — du får 0. Någon lika eller lägre — du tar 30.`,
@@ -474,7 +478,7 @@ export const sv: Messages = {
         title: 'Din tur: två handlingar',
         body: [
           `**1. Kasta.** Ett ensamt kort, en uppsättning (par, tretal, fyrtal) eller en stege på minst ${v.minRun} kort ${v.sameSuitRuns ? 'i samma färg' : 'i valfria färger'}. Esset är lågt: A-2-3 är en stege, D-K-A inte. En kombination per tur.`,
-          '**2. Dra exakt ett kort.** Från talongen, blint, eller från förra turens kastade kort. På en stege bara kortet i början eller slutet. På en uppsättning vilket som helst.',
+          `**2. Dra exakt ett kort.** Från talongen, blint, eller från förra turens kastade kort. ${v.pickMiddle ? 'På en stege eller en uppsättning vilket som helst.' : 'På en stege bara kortet i början eller slutet. På en uppsättning vilket som helst.'}`,
           '~Du drar alltid, även om du just tömt handen. Det går alltså aldrig att avsluta en tur utan kort — och en hand utan kombination blir aldrig kortare.',
         ],
       },
@@ -590,6 +594,7 @@ export const sv: Messages = {
     orInvite: 'Eller bjud in någon med den här koden',
     ruleZap: (n) => `Man ropar vid ${n} poäng`,
     ruleRuns: (min, same) => `Stegar från ${min}, ${same ? 'samma färg' : 'alla färger'}`,
+    ruleAnyCard: 'Alla kort i en stege får tas',
     ruleJokers: 'Med jokrar',
     ruleNoRebound: 'Utan studs',
     editRules: 'Ändra',

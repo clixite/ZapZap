@@ -81,6 +81,7 @@ export const de: Messages = {
     sameSuit: 'Gleiche Farbe',
     anySuit: 'Alle Farben',
     minRun: 'Kürzeste Folge',
+    pickMiddle: 'Aus der Mitte nehmen',
     cards: (n) => `${n} Karten`,
     rebound: 'Rückprall bei 50 und 100',
     yes: 'Ja',
@@ -168,6 +169,8 @@ export const de: Messages = {
 
   felt: {
     onlyEnds: 'Aus einer Folge nimmst du nur die erste oder die letzte Karte.',
+    anyCard: 'Aus einer Folge darfst du jede Karte nehmen.',
+    pickOne: 'Welche Karte nimmst du?',
   },
 
   hand: {
@@ -218,7 +221,8 @@ export const de: Messages = {
     turnBody: (min, same) =>
       `Lege eine Einzelkarte, einen Satz gleichen Werts oder eine Folge von mindestens ${min} Karten ${same ? 'derselben Farbe' : 'beliebiger Farben'}. Eine Kombination pro Zug.`,
     draw: 'Du ziehst immer eine Karte nach',
-    drawBody: 'Blind vom Talon, oder aus der Ablage des letzten Zuges — Kopf oder Ende einer Folge. Nie deine eigene Ablage.',
+    drawBody: (open) =>
+      `Blind vom Talon, oder aus der Ablage des letzten Zuges — ${open ? 'jede beliebige Karte einer Folge' : 'Kopf oder Ende einer Folge'}. Nie deine eigene Ablage.`,
     call: 'ZapZap: die Wette',
     callBody: (n) =>
       `Hand mit ${n} Punkten oder weniger, zu Zugbeginn: du sagst an. Niemand darunter, du bekommst 0. Jemand gleichauf oder darunter, du bekommst 30.`,
@@ -477,7 +481,7 @@ export const de: Messages = {
         title: 'Dein Zug: zwei Handlungen',
         body: [
           `**1. Ablegen.** Eine einzelne Karte, ein Satz (Paar, Drilling, Vierling) oder eine Folge aus mindestens ${v.minRun} Karten ${v.sameSuitRuns ? 'derselben Farbe' : 'beliebiger Farben'}. Das Ass ist niedrig: A-2-3 ist eine Folge, D-K-A nicht. Eine Kombination pro Zug.`,
-          '**2. Genau eine Karte ziehen.** Blind vom Stapel oder aus dem Ablagestapel des vorherigen Zuges. Bei einer Folge nur die Kopf- oder Endkarte. Bei einem Satz eine beliebige.',
+          `**2. Genau eine Karte ziehen.** Blind vom Stapel oder aus dem Ablagestapel des vorherigen Zuges. ${v.pickMiddle ? 'Bei einer Folge oder einem Satz eine beliebige.' : 'Bei einer Folge nur die Kopf- oder Endkarte. Bei einem Satz eine beliebige.'}`,
           '~Du ziehst immer, auch wenn du dein Blatt gerade geleert hast. Ohne Karten kann ein Zug also nie enden — und ein Blatt ohne Kombination wird nie kürzer.',
         ],
       },
@@ -593,6 +597,7 @@ export const de: Messages = {
     orInvite: 'Oder lade jemanden mit diesem Code ein',
     ruleZap: (n) => `Ansage ab ${n} Punkten`,
     ruleRuns: (min, same) => `Folgen ab ${min}, ${same ? 'gleiche Farbe' : 'alle Farben'}`,
+    ruleAnyCard: 'Jede Karte einer Folge darf genommen werden',
     ruleJokers: 'Mit Jokern',
     ruleNoRebound: 'Ohne Rückprall',
     editRules: 'Ändern',

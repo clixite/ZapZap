@@ -79,6 +79,7 @@ export const da: Messages = {
     sameSuit: 'Samme farve',
     anySuit: 'Alle farver',
     minRun: 'Korteste række',
+    pickMiddle: 'Tag fra midten',
     cards: (n) => `${n} kort`,
     rebound: 'Afbøjning ved 50 og 100',
     yes: 'Ja',
@@ -166,6 +167,8 @@ export const da: Messages = {
 
   felt: {
     onlyEnds: 'Fra en række kan du kun tage det første eller det sidste kort.',
+    anyCard: 'Fra en række kan du tage et hvilket som helst kort.',
+    pickOne: 'Hvilket kort tager du?',
   },
 
   hand: {
@@ -216,7 +219,8 @@ export const da: Messages = {
     turnBody: (min, same) =>
       `Læg et enkelt kort, et sæt med samme værdi, eller en række på mindst ${min} kort ${same ? 'i samme farve' : 'i vilkårlige farver'}. Én kombination pr. tur.`,
     draw: 'Du trækker altid ét kort igen',
-    drawBody: 'Blindt fra bunken, eller fra sidste turs kastebunke — rækkens begyndelse eller slutning. Aldrig din egen afkastning.',
+    drawBody: (open) =>
+      `Blindt fra bunken, eller fra sidste turs kastebunke — ${open ? 'et hvilket som helst kort i en række' : 'rækkens begyndelse eller slutning'}. Aldrig din egen afkastning.`,
     call: 'ZapZap: væddemålet',
     callBody: (n) =>
       `Hånd på ${n} point eller mindre, i starten af din tur: du melder. Ingen under — du får 0. Nogen lige eller lavere — du tager 30.`,
@@ -474,7 +478,7 @@ export const da: Messages = {
         title: 'Din tur: to handlinger',
         body: [
           `**1. Smid af.** Et enkelt kort, et sæt (par, tre eller fire ens) eller en sekvens på mindst ${v.minRun} kort ${v.sameSuitRuns ? 'i samme farve' : 'i vilkårlige farver'}. Esset er lavt: A-2-3 er en sekvens, D-K-A ikke. Én kombination pr. tur.`,
-          '**2. Træk præcis ét kort.** Fra bunken, i blinde, eller fra sidste turs afsmidning. På en sekvens kun kortet i hver ende. På et sæt et hvilket som helst.',
+          `**2. Træk præcis ét kort.** Fra bunken, i blinde, eller fra sidste turs afsmidning. ${v.pickMiddle ? 'På en sekvens eller et sæt et hvilket som helst.' : 'På en sekvens kun kortet i hver ende. På et sæt et hvilket som helst.'}`,
           '~Du trækker altid, også hvis du lige har tømt hånden. Det er derfor umuligt at slutte en tur uden kort — og en hånd uden kombination bliver aldrig kortere.',
         ],
       },
@@ -590,6 +594,7 @@ export const da: Messages = {
     orInvite: 'Eller inviter nogen med denne kode',
     ruleZap: (n) => `Der meldes ved ${n} point`,
     ruleRuns: (min, same) => `Rækker fra ${min}, ${same ? 'samme farve' : 'alle farver'}`,
+    ruleAnyCard: 'Alle kort i en række kan tages',
     ruleJokers: 'Med jokere',
     ruleNoRebound: 'Uden afbøjning',
     editRules: 'Ændr',

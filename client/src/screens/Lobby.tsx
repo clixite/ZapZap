@@ -355,6 +355,16 @@ export function Lobby() {
                     onChange={(v) => setVariants({ minRun: Number(v) as 2 | 3 })}
                   />
                   <Choice
+                    label={t.lobby.pickMiddle}
+                    note={view.variants.pickMiddle ? t.felt.anyCard : t.felt.onlyEnds}
+                    value={view.variants.pickMiddle ? 'on' : 'off'}
+                    options={[
+                      ['off', t.lobby.no],
+                      ['on', t.lobby.yes],
+                    ]}
+                    onChange={(v) => setVariants({ pickMiddle: v === 'on' })}
+                  />
+                  <Choice
                     label={t.lobby.rebound}
                     value={view.variants.rebound ? 'on' : 'off'}
                     options={[

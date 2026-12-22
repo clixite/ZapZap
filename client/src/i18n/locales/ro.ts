@@ -82,6 +82,7 @@ export const ro: Messages = {
     sameSuit: 'Aceeași culoare',
     anySuit: 'Orice culoare',
     minRun: 'Scara minimă',
+    pickMiddle: 'Luat din mijloc',
     cards: (n) => `${n} cărți`,
     rebound: 'Ricoșeu la 50 și 100',
     yes: 'Da',
@@ -170,6 +171,8 @@ export const ro: Messages = {
 
   felt: {
     onlyEnds: 'Dintr-o scară poți lua doar prima sau ultima carte.',
+    anyCard: 'Dintr-o scară poți lua orice carte.',
+    pickOne: 'Ce carte iei?',
   },
 
   hand: {
@@ -215,8 +218,8 @@ export const ro: Messages = {
     turnBody: (min, same) =>
       `Lași o carte singură, un set de aceeași valoare, sau o scară de cel puțin ${min} cărți ${same ? 'de aceeași culoare' : 'de orice culoare'}. O singură combinație pe rând.`,
     draw: 'Tragi mereu o carte înapoi',
-    drawBody:
-      'Orbește din pachet, sau din groapa rândului precedent — capul ori coada unei scări. Niciodată propria ta aruncare.',
+    drawBody: (open) =>
+      `Orbește din pachet, sau din groapa rândului precedent — ${open ? 'orice carte dintr-o scară' : 'capul ori coada unei scări'}. Niciodată propria ta aruncare.`,
     call: 'ZapZap: pariul',
     callBody: (n) =>
       `Mână de ${n} puncte sau mai puțin, la începutul rândului: anunți. Nimeni sub tine, iei 0. Cineva la egalitate sau mai jos, iei 30.`,
@@ -475,7 +478,7 @@ export const ro: Messages = {
         title: 'Rândul tău: două acțiuni',
         body: [
           `**1. Aruncă.** O carte singură, un set (pereche, trei sau patru la fel) sau o chintă de cel puțin ${v.minRun} cărți ${v.sameSuitRuns ? 'de aceeași culoare' : 'de orice culoare'}. Asul e mic: A-2-3 e chintă, D-R-A nu. O singură combinație pe tură.`,
-          '**2. Trage exact o carte.** Din talon, pe nevăzute, sau din aruncarea turei precedente. Dintr-o chintă, doar cartea de la un capăt. Dintr-un set, oricare.',
+          `**2. Trage exact o carte.** Din talon, pe nevăzute, sau din aruncarea turei precedente. ${v.pickMiddle ? 'Dintr-o chintă sau dintr-un set, oricare.' : 'Dintr-o chintă, doar cartea de la un capăt. Dintr-un set, oricare.'}`,
           '~Tragi întotdeauna, chiar dacă tocmai ți-ai golit mâna. E deci imposibil să închei o tură fără cărți — iar o mână fără combinație nu se scurtează niciodată.',
         ],
       },
@@ -590,6 +593,7 @@ export const ro: Messages = {
     orInvite: 'Sau invită pe cineva cu acest cod',
     ruleZap: (n) => `Se anunță la ${n} puncte`,
     ruleRuns: (min, same) => `Scări de la ${min}, ${same ? 'aceeași culoare' : 'orice culoare'}`,
+    ruleAnyCard: 'Orice carte dintr-o scară se poate lua',
     ruleJokers: 'Cu jokeri',
     ruleNoRebound: 'Fără ricoșeu',
     editRules: 'Modifică',

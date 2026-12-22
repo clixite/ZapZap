@@ -390,6 +390,7 @@ export function Table() {
               onDrawStock={() => void draw({ source: 'stock' })}
               onDrawDiscard={(id) => void draw({ source: 'discard', cardId: id })}
               busy={busy}
+              openRuns={view.variants.pickMiddle === true}
             />
           )}
 

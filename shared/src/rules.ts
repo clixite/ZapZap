@@ -46,7 +46,7 @@ export const MAX_TURNS_PER_PLAYER = 30;
 /* ------------------------------------------------------------------ */
 
 /**
- * Les six réglages de l'hôte.
+ * Les réglages de l'hôte.
  *
  * Tous vont dans le sens de l'assouplissement : ils servent à adapter le jeu à
  * la table — des enfants, des débutants, une partie courte — jamais à le rendre
@@ -63,6 +63,15 @@ export interface ZapVariants {
   rebound: boolean;
   /** Deux jokers dans le paquet, valant 0 point. */
   jokers: boolean;
+  /**
+   * Prendre n'importe quelle carte de la suite posée au tour précédent, et pas
+   * seulement la tête ou la queue.
+   *
+   * Facultatif, et absent vaut « non » : les parties enregistrées avant ce
+   * réglage ne le portent pas, et une application encore ouverte dans un onglet
+   * ne l'envoie pas.
+   */
+  pickMiddle?: boolean;
 }
 
 /*
@@ -87,6 +96,7 @@ export const DEFAULT_VARIANTS: ZapVariants = {
   sameSuitRuns: true,
   rebound: true,
   jokers: false,
+  pickMiddle: false,
 };
 
 export function isZapVariants(value: unknown): value is ZapVariants {
@@ -97,13 +107,18 @@ export function isZapVariants(value: unknown): value is ZapVariants {
     (v.minRun === 2 || v.minRun === 3) &&
     typeof v.sameSuitRuns === 'boolean' &&
     typeof v.rebound === 'boolean' &&
-    typeof v.jokers === 'boolean'
+    typeof v.jokers === 'boolean' &&
+    (v.pickMiddle === undefined || typeof v.pickMiddle === 'boolean')
   );
 }
 
-/** Les réglages de combinaison qui découlent des variantes de la table. */
+/** Ce qu'on peut poser et reprendre, d'après les variantes de la table. */
 export function comboOptions(variants: ZapVariants): ComboOptions {
-  return { minRun: variants.minRun, sameSuitRuns: variants.sameSuitRuns };
+  return {
+    minRun: variants.minRun,
+    sameSuitRuns: variants.sameSuitRuns,
+    pickMiddle: variants.pickMiddle ?? false,
+  };
 }
 
 export function isDealChoice(value: unknown): value is number {
