@@ -1217,7 +1217,7 @@ story('salon : code, invitation, réglages', async () => {
   // Chaque réglage doit se voir prendre effet : un réglage qui ne remonte pas
   // est pire que pas de réglage du tout.
   for (const [label, value] of [
-    ['On annonce à', '7 points'],
+    ['On annonce avec au plus', '7 points'],
     ['Suites', 'Toutes couleurs'],
     ['Suite minimale', '2 cartes'],
     ['Prendre au milieu', 'Oui'],
