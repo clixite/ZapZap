@@ -13,6 +13,8 @@ export type ErrorCode =
   | 'RATE_LIMITED'
   | 'INVALID_TOKEN'
   | 'INVALID_PAYLOAD'
+  /** Le serveur a échoué, pas le joueur : la demande était recevable. */
+  | 'INTERNAL'
   /*
    * Les deux seuls codes que le serveur n'émet jamais : ils décrivent son
    * silence. Le client fabrique lui-même l'accusé de réception quand la
@@ -73,15 +75,20 @@ export interface ClientToServerEvents {
   'room:quickMatch': (ack: (res: Ack<{ code: string; created: boolean }>) => void) => void;
   /** Les tables publiques qui attendent des joueurs. */
   'room:openTables': (ack: (res: Ack<{ tables: OpenTable[] }>) => void) => void;
-  'room:leave': (ack: (res: Ack) => void) => void;
+  /**
+   * Le code nomme la table à quitter. Les clients d'avant ne l'envoient pas —
+   * l'accusé vient alors en premier — et le serveur s'en tient à la table que
+   * l'onglet regarde. Il ne devine jamais.
+   */
+  'room:leave': (payload: { code: string }, ack: (res: Ack) => void) => void;
   /**
    * Quitter pour de bon, partie commencée comprise.
    *
    * `room:leave` rend le siège au salon, mais une fois la partie lancée il ne
    * fait que marquer absent : la table continuait d'attendre un joueur qui ne
-   * reviendrait pas. Celui-ci sort vraiment.
+   * reviendrait pas. Celui-ci sort vraiment. Même forme que `room:leave`.
    */
-  'room:forfeit': (ack: (res: Ack) => void) => void;
+  'room:forfeit': (payload: { code: string }, ack: (res: Ack) => void) => void;
   /** Mettre sa place en pause, ou la reprendre : un robot joue l'intervalle. */
   'game:away': (payload: { away: boolean }, ack: (res: Ack) => void) => void;
   'room:kick': (payload: { playerId: string }, ack: (res: Ack) => void) => void;

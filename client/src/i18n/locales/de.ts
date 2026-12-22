@@ -501,6 +501,7 @@ export const de: Messages = {
     RATE_LIMITED: 'Langsam! Versuch es gleich nochmal.',
     INVALID_TOKEN: 'Sitzung abgelaufen, lade die Seite neu.',
     INVALID_PAYLOAD: 'Ungültige Anfrage.',
+    INTERNAL: 'Bei uns ist etwas schiefgelaufen. Versuche es noch einmal.',
     OFFLINE: 'Keine Verbindung zum Server.',
     TIMEOUT: 'Der Server antwortet nicht.',
     TOO_MANY_ACCOUNTS: 'Von deinem Anschluss wurden gerade viele Konten erstellt. Versuch es in einer Minute nochmal.',

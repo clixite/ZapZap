@@ -499,6 +499,7 @@ export const sv: Messages = {
     RATE_LIMITED: 'Lugn! Försök om en stund.',
     INVALID_TOKEN: 'Sessionen har gått ut, ladda om sidan.',
     INVALID_PAYLOAD: 'Ogiltig förfrågan.',
+    INTERNAL: 'Något gick fel hos oss. Försök igen.',
     OFFLINE: 'Ingen anslutning till servern.',
     TIMEOUT: 'Servern svarar inte.',
     TOO_MANY_ACCOUNTS: 'Många konton har just skapats från din anslutning. Försök om en minut.',

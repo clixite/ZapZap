@@ -501,6 +501,7 @@ export const pt: Messages = {
     RATE_LIMITED: 'Devagar! Tente daqui a pouco.',
     INVALID_TOKEN: 'Sessão expirada, recarregue a página.',
     INVALID_PAYLOAD: 'Pedido inválido.',
+    INTERNAL: 'Algo correu mal do nosso lado. Tente de novo.',
     OFFLINE: 'Sem ligação ao servidor.',
     TIMEOUT: 'O servidor não responde.',
     TOO_MANY_ACCOUNTS: 'Acabaram de ser criadas muitas contas a partir da sua ligação. Tente daqui a um minuto.',

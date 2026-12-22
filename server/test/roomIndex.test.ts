@@ -219,7 +219,11 @@ function playOut(seed: number, steps: number): Record<string, number> {
       // Et rien ne reste derrière : ni place d'un joueur parti, ni salon fermé.
       size: {
         rooms: allRooms(manager).size,
-        seats: [...allRooms(manager).values()].reduce((sum, room) => sum + room.humanCount(), 0),
+        seats: [...allRooms(manager).values()].reduce(
+          // Assis, pas forcément présent : un siège gardé reste le sien.
+          (sum, room) => sum + room.state.players.filter((p) => !isBotId(p.id)).length,
+          0,
+        ),
       },
     };
     expect(answered, `graine ${seed}, pas ${step} (${name})`).toEqual(truth);
