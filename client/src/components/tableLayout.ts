@@ -727,6 +727,10 @@ const HAND_W_MAX = 82;
 /** Couché, la main a sa colonne pour elle : elle ne prend rien au tapis. */
 const HAND_W_MAX_SIDE = 96;
 const HAND_W_MAX_WIDE = 116;
+/** Sept cartes à 44 px l'une, marges comprises : voir `handLayout`. */
+const SEVEN_CARDS_W = 360;
+/** Le tapis qu'un téléphone de 320 px offre debout : la table s'y assied déjà. */
+const SIDE_FELT_MIN = 300;
 /** Hauteur d'éventail par pixel de largeur de carte : ratio, creux et sélection. */
 const FAN_H_PER_W = CARD_RATIO * 1.36;
 
@@ -738,8 +742,12 @@ export function tableFrame(width: number, height: number): TableFrame {
   const largest = wide ? HAND_W_MAX_WIDE : side ? HAND_W_MAX_SIDE : HAND_W_MAX;
   const cardMax = Math.round(Math.max(HAND_W_MIN, Math.min(largest, fanH / FAN_H_PER_W)));
   // Jamais plus de la moitié : à 640 px, le tapis doit garder ses deux tas.
-  const panelMax = laptop ? 480 : 440;
-  const panelW = side ? Math.round(Math.min(width / 2, Math.max(300, Math.min(panelMax, width * 0.45)))) : width;
+  const panelMax = laptop ? 540 : 440;
+  // Assez large pour sept cartes et la place d'un doigt sur chacune, tant qu'il
+  // reste au tapis de quoi asseoir la table.
+  const panelW = side
+    ? Math.round(Math.min(Math.max(width / 2, width - SIDE_FELT_MIN), Math.max(SEVEN_CARDS_W, Math.min(panelMax, width * 0.45))))
+    : width;
   return {
     side,
     panelW,
@@ -752,23 +760,42 @@ export function tableFrame(width: number, height: number): TableFrame {
 export interface HandLayout {
   cardW: number;
   cardH: number;
-  /** Décalage d'une carte à la suivante. */
+  /** Décalage d'une carte à la suivante : ce qu'il en reste à toucher. */
   step: number;
   /** Inclinaison des cartes de bord, en degrés. */
   angle: number;
+  /** Rayon de l'arc que suivent les cartes. */
+  radius: number;
+  /** De combien une carte choisie sort de l'éventail, dans son propre axe. */
+  lift: number;
   /** De la première à la dernière carte, inclinaison non comprise. */
   width: number;
-  /** Encombrement réel, coins inclinés compris. */
+  /** Encombrement réel, coins inclinés et cartes choisies compris. */
   span: number;
+  height: number;
 }
 
+/** Le liseré d'une carte choisie : il fait partie de ce qu'on voit au bord. */
+const SELECTED_RING = 3.5;
 /** Air gardé entre l'éventail et chaque bord de son panneau. */
-const HAND_MARGIN = 6;
+const HAND_MARGIN = EDGE + SELECTED_RING;
+/** En dessous, ce ne serait plus un éventail mais une rangée. */
+const TILT_MIN = 3.5;
+/** Au-dessus, une carte se lit sans peine : autant garder un bel éventail. */
+const HAND_ROOMY = 80;
+/** L'index d'un dix, le plus large, et jusqu'où il descend : en part de la largeur de carte. */
+const INDEX_W = 0.6;
+const INDEX_BOTTOM = CARD_RATIO - 0.37;
+/** De combien une carte choisie se lève, en part de sa hauteur. */
+const LIFT = 0.24;
+const HAND_CARDS_MAX = 7;
 
-/** Ce qu'une carte inclinée autour de son pied occupe, d'un côté de son axe. */
+const radians = (degrees: number) => (degrees * Math.PI) / 180;
+
+/** Ce qu'une carte inclinée autour de son pied, puis levée, occupe d'un côté de son axe. */
 function fanEdge(cardW: number, degrees: number): number {
-  const a = (degrees * Math.PI) / 180;
-  return cardW * CARD_RATIO * Math.sin(a) + (cardW / 2) * Math.cos(a);
+  const a = radians(degrees);
+  return cardW * CARD_RATIO * (1 + LIFT) * Math.sin(a) + (cardW / 2) * Math.cos(a);
 }
 
 /**
@@ -776,9 +803,12 @@ function fanEdge(cardW: number, degrees: number): number {
  *
  * Il se calculait sur des cartes droites. Or celles des bords sont inclinées, et
  * leur coin haut sort de la boîte : à sept cartes, l'index de la première était
- * rogné sur un iPhone SE et la page s'élargissait de vingt pixels. On cède
- * l'inclinaison d'abord — jusqu'à la moitié —, puis la taille, et l'écart entre
- * deux cartes en tout dernier : c'est lui que vise le doigt.
+ * rogné sur un iPhone SE et la page s'élargissait de vingt pixels. Puis il
+ * s'arrêtait à six pixels du bord, et semblait encore tomber de l'écran.
+ *
+ * On cède l'inclinaison d'abord, puis la taille, et l'écart entre deux cartes en
+ * tout dernier : c'est lui que vise le doigt. À sept cartes, il garde ses 44 px
+ * dès 360 px de large ; sur 320, même des cartes droites n'y tiendraient pas.
  */
 export function handLayout(panelW: number, cardMax: number, count: number): HandLayout {
   const n = Math.max(1, count);
@@ -788,14 +818,24 @@ export function handLayout(panelW: number, cardMax: number, count: number): Hand
   const open = n > 1 ? Math.min(26, n * 4) / 2 : 0;
   const share = n > 5 ? 0.44 : n > 3 ? 0.58 : 0.72;
 
+  /** Le pas qu'il faut au doigt, à l'œil, et pour lire l'index que la voisine découvre. */
+  const stepFor = (w: number, degrees: number) => {
+    const spread = INDEX_BOTTOM * Math.sin(radians((2 * degrees) / Math.max(1, n - 1)));
+    return Math.ceil(Math.max(TOUCH, w * share, w * (INDEX_W - spread)));
+  };
+
   let cardW = cardMax;
-  let step = 0;
   let angle = open;
+  let step = 0;
   for (; ; cardW--) {
-    step = Math.max(TOUCH, Math.round(cardW * share));
     angle = open;
+    step = stepFor(cardW, angle);
     const span = () => (n - 1) * step + 2 * fanEdge(cardW, angle);
-    while (span() > room && angle > open / 2) angle -= 0.5;
+    const flattest = cardW > HAND_ROOMY ? Math.max(TILT_MIN, open / 2) : TILT_MIN;
+    while (span() > room && angle > flattest) {
+      angle -= 0.5;
+      step = stepFor(cardW, angle);
+    }
     if (span() <= room) break;
     if (cardW <= HAND_W_MIN) {
       // Plus rien d'autre à céder : sept cartes sur un écran de 320 px.
@@ -804,14 +844,41 @@ export function handLayout(panelW: number, cardMax: number, count: number): Hand
     }
   }
 
+  const cardH = cardW * CARD_RATIO;
+  // Loin sous la main, pour une courbure douce plutôt qu'une roue.
+  const radius = cardH * 3;
+  const lift = cardH * LIFT;
+  /*
+   * Le creux de l'arc fait descendre les cartes des bords, et leur inclinaison
+   * pousse leur coin bas sous leur propre boîte. Sans les compter, elles
+   * recouvraient le texte d'aide.
+   */
+  const dip = radius * (1 - Math.cos(radians(angle)));
+  const corner = (cardW / 2) * Math.sin(radians(angle));
+
   return {
     cardW,
-    cardH: cardW * CARD_RATIO,
+    cardH,
     step,
     angle,
+    radius,
+    lift,
     width: (n - 1) * step + cardW,
     span: (n - 1) * step + 2 * fanEdge(cardW, angle),
+    height: Math.ceil(cardH + lift + dip + corner),
   };
+}
+
+/**
+ * La hauteur gardée à la main, quel que soit le nombre de cartes.
+ *
+ * Elle suivait l'éventail du moment, et le tapis prend ce qu'elle laisse : à
+ * chaque pose et à chaque pioche, toute la table glissait — de quatre pixels en
+ * général, de cinquante quand la septième carte partait sur un petit téléphone.
+ */
+export function handHeight(panelW: number, cardMax: number): number {
+  const counts = Array.from({ length: HAND_CARDS_MAX }, (_, i) => i + 1);
+  return Math.max(...counts.map((n) => handLayout(panelW, cardMax, n).height));
 }
 
 export interface Size {
