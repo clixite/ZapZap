@@ -761,6 +761,17 @@ a[role='button'] {
   outline-offset: 2px;
 }
 
+/*
+ * Le focus suit la partie, et personne ne l'a demandé au doigt.
+ *
+ * `useFocusFollow` le pose sur la pioche ou sur une carte à chaque étape. Après
+ * un clic ou un tap, certains navigateurs le cernent quand même : on n'affiche
+ * l'anneau que si le dernier geste vient du clavier. Voir `inputMode.ts`.
+ */
+:root[data-input='pointer'] main :is(h2, [data-hand], [data-card], [data-stock]):focus-visible {
+  outline: none;
+}
+
 /* Une feuille plein écran reçoit le focus à l'ouverture : le cerner n'aide personne. */
 [role='dialog']:focus-visible {
   outline: none;

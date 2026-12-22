@@ -27,6 +27,7 @@ import {
   type TableFrame,
 } from '../components/tableLayout';
 import { vibrate } from '../haptics';
+import { useFocusFollow, type Stage } from '../hooks/useFocusFollow';
 import { useNarration } from '../hooks/useNarration';
 import { useStagedView } from '../hooks/useStagedView';
 import { useTableSounds } from '../hooks/useTableSounds';
@@ -183,6 +184,8 @@ export function Table() {
     if (view?.phase === 'game-over') navigate(`/fin/${view.code}`, { replace: true });
   }, [view?.phase, view?.code, navigate]);
 
+  useFocusFollow(stageOf(view, caller !== null), !busy);
+
   const [screenRef, screen] = useElementSize({ width: 360, height: 640 });
   const frame = tableFrame(screen.width, screen.height);
   const [feltRef, layout] = useFeltLayout(Math.max(0, (view?.players.length ?? 1) - 1), frame.centreMax);
@@ -246,7 +249,7 @@ export function Table() {
   };
 
   return (
-    <div
+    <main
       ref={screenRef}
       // Couché, l'encoche passe sur les côtés et la barre d'accueil sous le
       // tapis : le panneau de la main ne les absorbe plus à lui seul.
@@ -256,6 +259,7 @@ export function Table() {
           : 'flex-col'
       }`}
     >
+      <h1 className="sr-only">{t.spoken.table(view.code)}</h1>
       {/*
         Le feutre remplit l'écran, la table tient dedans.
 
@@ -598,8 +602,24 @@ export function Table() {
           {error}
         </button>
       )}
-    </div>
+    </main>
   );
+}
+
+/** Ce qu'on attend de moi, pour que le focus sache où aller : voir `useFocusFollow`. */
+function stageOf(view: GameView | null, suspense: boolean): Stage {
+  const round = view?.round;
+  if (!view || !round) return null;
+  if (view.phase === 'round-scoring') return 'recap';
+  const me = view.players.find((p) => p.id === view.you);
+  const seat = view.phase === 'dealing' ? round.dealerSeat : round.currentSeat;
+  const mine = me !== undefined && me.seat === seat && !me.away && !suspense;
+  if (view.phase === 'dealing') return mine && round.dealChoices ? 'deal' : null;
+  if (view.phase !== 'playing') return null;
+  if (!mine) return 'watch';
+  if (round.turnStep === 'discard') return 'discard';
+  // Le talon ne s'allume qu'avec la vue du serveur, un instant après la pose.
+  return round.drawOptions ? 'draw' : null;
 }
 
 function HandArea({

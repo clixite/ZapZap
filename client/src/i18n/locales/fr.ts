@@ -444,6 +444,7 @@ export const fr = {
   // Ce que dit le lecteur d’écran pendant une partie, et que l’écran montre autrement.
   // Des phrases courtes : elles s’enchaînent, et le joueur attend la fin pour jouer.
   spoken: {
+    table: (code: string) => `Table ${code}`,
     card: (rank: string, suit: string) => `${rank} de ${suit}`,
     joker: 'Joker',
     yourDiscard: 'À vous de défausser.',

@@ -411,6 +411,7 @@ export const ro: Messages = {
   },
 
   spoken: {
+    table: (code) => `Masa ${code}`,
     card: (rank, suit) => `${rank} de ${suit}`,
     joker: 'Joker',
     yourDiscard: 'E rândul tău să lași cărți.',

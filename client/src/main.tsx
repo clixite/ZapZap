@@ -4,6 +4,7 @@ import { App } from './App';
 import { initAudio } from './audio';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { initI18n } from './i18n';
+import { watchInput } from './inputMode';
 import { initInstall } from './install';
 import { initPwa } from './pwa';
 import './styles/index.css';
@@ -13,6 +14,7 @@ initPwa();
 // Avant le premier rendu : `beforeinstallprompt` part très tôt et ne se
 // rejoue pas — un écouteur posé après coup ne l'entend jamais.
 initInstall();
+watchInput();
 initAudio();
 
 /*

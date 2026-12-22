@@ -413,6 +413,7 @@ export const pl: Messages = {
   },
 
   spoken: {
+    table: (code) => `Stół ${code}`,
     card: (rank, suit) => `${rank} ${suit}`,
     joker: 'Joker',
     yourDiscard: 'Twoja kolej, wyłóż karty.',

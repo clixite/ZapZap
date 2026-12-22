@@ -413,6 +413,7 @@ export const fi: Messages = {
   },
 
   spoken: {
+    table: (code) => `Pöytä ${code}`,
     card: (rank, suit) => `${suit} ${rank}`,
     joker: 'Jokeri',
     yourDiscard: 'Sinun vuorosi laskea kortteja.',

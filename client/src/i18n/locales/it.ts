@@ -415,6 +415,7 @@ export const it: Messages = {
   },
 
   spoken: {
+    table: (code) => `Tavolo ${code}`,
     card: (rank, suit) => `${rank} di ${suit}`,
     joker: 'Jolly',
     yourDiscard: 'Tocca a te scartare.',

@@ -415,6 +415,7 @@ export const pt: Messages = {
   },
 
   spoken: {
+    table: (code) => `Mesa ${code}`,
     card: (rank, suit) => `${rank} de ${suit}`,
     joker: 'Joker',
     yourDiscard: 'É a sua vez de descartar.',

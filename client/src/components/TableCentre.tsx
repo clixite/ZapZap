@@ -96,6 +96,7 @@ export function TableCentre({
       >
         <button
           type="button"
+          data-stock
           onClick={canDraw ? onDrawStock : undefined}
           disabled={!canDraw}
           aria-label={t.table.drawBlind(stockCount)}
