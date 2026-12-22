@@ -1,3 +1,5 @@
+import type { ZapVariants } from '@zapzap/shared';
+
 /**
  * Le français : la langue de référence.
  *
@@ -219,11 +221,13 @@ export const fr = {
     goal: 'Le but : la main la plus faible',
     goalBody: 'Chaque carte vaut ses points — l’As 1, les figures 10. On ne cherche pas à gagner des cartes, on cherche à s’en débarrasser.',
     turn: 'Votre tour : posez, puis piochez',
-    turnBody: 'Vous posez une carte seule, un ensemble de même rang, ou une suite d’au moins trois cartes de même couleur. Une seule combinaison par tour.',
+    turnBody: (min: number, same: boolean) =>
+      `Vous posez une carte seule, un ensemble de même rang, ou une suite d’au moins ${min} cartes ${same ? 'de même couleur' : 'de toutes couleurs'}. Une seule combinaison par tour.`,
     draw: 'On repioche toujours une carte',
     drawBody: 'Au talon à l’aveugle, ou dans la défausse du tour précédent — la tête ou la queue d’une suite. Jamais votre propre défausse.',
     call: 'ZapZap : le pari',
-    callBody: 'Main à 5 points ou moins, en début de tour : vous annoncez. Personne en dessous, vous marquez 0. Quelqu’un vous égale ou vous bat, vous prenez 30.',
+    callBody: (n: number) =>
+      `Main à ${n} points ou moins, en début de tour : vous annoncez. Personne en dessous, vous marquez 0. Quelqu’un vous égale ou vous bat, vous prenez 30.`,
   },
 
   push: {
@@ -434,7 +438,7 @@ export const fr = {
     back: '← Retour',
     title: 'Comment on joue',
     subtitle: 'De 2 à 6 joueurs, 20 à 40 minutes.',
-    sections: [
+    sections: (v: ZapVariants) => [
       {
         title: 'Le but',
         body: [
@@ -459,7 +463,7 @@ export const fr = {
       {
         title: 'Votre tour : deux actions',
         body: [
-          '**1. Défaussez.** Une carte seule, un ensemble (paire, brelan, carré), ou une suite d’au moins 3 cartes de même couleur. L’As est bas : A-2-3 est une suite, Dame-Roi-As non. Une seule combinaison par tour.',
+          `**1. Défaussez.** Une carte seule, un ensemble (paire, brelan, carré), ou une suite d’au moins ${v.minRun} cartes ${v.sameSuitRuns ? 'de même couleur' : 'de toutes couleurs'}. L’As est bas : A-2-3 est une suite, Dame-Roi-As non. Une seule combinaison par tour.`,
           '**2. Repiochez exactement une carte.** Au talon, à l’aveugle, ou dans la défausse du tour précédent. Sur une suite, seulement la carte de tête ou de queue. Sur un ensemble, n’importe laquelle.',
           '~Vous repiochez toujours, même si vous venez de vider votre main. Il est donc impossible de finir un tour sans carte — et une main sans combinaison ne raccourcit jamais.',
         ],
@@ -467,25 +471,29 @@ export const fr = {
       {
         title: 'L’annonce',
         body: [
-          'En début de tour, avant de défausser, si votre main vaut 5 points ou moins : vous pouvez annoncer. Tout le monde abat son jeu.',
+          `En début de tour, avant de défausser, si votre main vaut ${v.zapThreshold} points ou moins : vous pouvez annoncer. Tout le monde abat son jeu.`,
           '**Personne en dessous ?** Vous marquez 0, chacun marque le total de sa main.',
           '**Quelqu’un fait aussi bien ou mieux ?** Vous prenez 30 points. Ceux qui vous battent marquent 0, les autres leur main.',
-          '!L’égalité profite toujours au contre-attaquant, jamais à l’annonceur. Annoncer à 5 pile est un vrai pari.',
+          `!L’égalité profite toujours au contre-attaquant, jamais à l’annonceur. Annoncer à ${v.zapThreshold} pile est un vrai pari.`,
         ],
       },
-      {
-        title: 'Le rebond',
-        body: [
-          'Si votre score tombe **exactement** sur 50, il redescend à 25. S’il tombe exactement sur 100, il redescend à 50 et vous n’êtes pas éliminé.',
-          '~C’est ce qui relance les parties qui s’enlisent — et il arrive qu’on cherche à prendre exactement le nombre de points qui sauve.',
-        ],
-      },
+      ...(v.rebound
+        ? [
+          {
+            title: 'Le rebond',
+            body: [
+              'Si votre score tombe **exactement** sur 50, il redescend à 25. S’il tombe exactement sur 100, il redescend à 50 et vous n’êtes pas éliminé.',
+              '~C’est ce qui relance les parties qui s’enlisent — et il arrive qu’on cherche à prendre exactement le nombre de points qui sauve.',
+            ],
+          },
+          ]
+        : []),
       {
         title: 'Quelques réflexes',
         body: [
           '-Purgez les figures en priorité. Trois figures, c’est 30 points si quelqu’un annonce.',
           '-Piochez à l’aveugle par défaut. Prendre dans la défausse renseigne toute la table sur ce que vous construisez.',
-          '-Comptez les cartes des autres. Un joueur qui pose trois cartes par tour et n’en remonte qu’une descend vite : n’annoncez pas à 5 contre lui.',
+          `-Comptez les cartes des autres. Un joueur qui pose trois cartes par tour et n’en remonte qu’une descend vite : n’annoncez pas à ${v.zapThreshold} contre lui.`,
           '-Ne gardez jamais une combinaison pour plus tard. Une paire de Rois, c’est 20 points qui dorment.',
           '-Quand vous donnez, servez court si vous menez au score.',
         ],
@@ -580,6 +588,14 @@ export const fr = {
     ruleNoRebound: 'Sans rebond',
     editRules: 'Modifier',
     closeRules: 'Replier',
+    // Dite seulement aux tables qui jouent avec : voir `classify` dans le moteur.
+    jokerRule: 'Deux jokers sont dans le paquet. Ils valent 0, se posent seuls ou tous les deux ensemble, et ne remplacent jamais une autre carte.',
+    // En tête des règles, ouvertes depuis une table ; depuis l’accueil, ce sont celles de référence.
+    tableRules: 'À cette table',
+    defaultRules: 'Ce sont les règles de référence. L’hôte d’une table peut changer le seuil d’annonce, les suites, le rebond et les jokers.',
+    // Au salon, pour qui n’a jamais joué : apprendre en attendant, plutôt que pendant son tour.
+    newHere: 'Première partie ?',
+    gotIt: 'Compris',
   },
 };
 

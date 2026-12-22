@@ -194,11 +194,13 @@ export const it: Messages = {
     goal: 'L’obiettivo: la mano più bassa',
     goalBody: 'Ogni carta vale i suoi punti — asso 1, figure 10. Non cerchi di vincere carte, cerchi di liberartene.',
     turn: 'Il tuo turno: cala, poi pesca',
-    turnBody: 'Cala una carta singola, un tris dello stesso valore, o una scala di almeno tre carte dello stesso seme. Una combinazione per turno.',
+    turnBody: (min, same) =>
+      `Cala una carta singola, un tris dello stesso valore, o una scala di almeno ${min} carte ${same ? 'dello stesso seme' : 'di semi qualsiasi'}. Una combinazione per turno.`,
     draw: 'Peschi sempre una carta',
     drawBody: 'Alla cieca dal mazzo, o dagli scarti del turno precedente — testa o coda di una scala. Mai il tuo stesso scarto.',
     call: 'ZapZap: la scommessa',
-    callBody: 'Mano a 5 punti o meno, a inizio turno: dichiari. Nessuno sotto, fai 0. Qualcuno alla pari o sotto, prendi 30.',
+    callBody: (n) =>
+      `Mano a ${n} punti o meno, a inizio turno: dichiari. Nessuno sotto, fai 0. Qualcuno alla pari o sotto, prendi 30.`,
   },
 
   push: {
@@ -400,7 +402,7 @@ export const it: Messages = {
     back: '← Indietro',
     title: 'Come si gioca',
     subtitle: 'Da 2 a 6 giocatori, dai 20 ai 40 minuti.',
-    sections: [
+    sections: (v) => [
       {
         title: 'Lo scopo',
         body: [
@@ -425,7 +427,7 @@ export const it: Messages = {
       {
         title: 'Il tuo turno: due azioni',
         body: [
-          '**1. Scarta.** Una carta singola, un gruppo (coppia, tris, poker) o una scala di almeno 3 carte dello stesso seme. L’Asso è basso: A-2-3 è una scala, D-R-A no. Una sola combinazione per turno.',
+          `**1. Scarta.** Una carta singola, un gruppo (coppia, tris, poker) o una scala di almeno ${v.minRun} carte ${v.sameSuitRuns ? 'dello stesso seme' : 'di semi qualsiasi'}. L’Asso è basso: A-2-3 è una scala, D-R-A no. Una sola combinazione per turno.`,
           '**2. Pesca esattamente una carta.** Dal tallone, alla cieca, o dagli scarti del turno precedente. Su una scala, solo la carta di testa o di coda. Su un gruppo, una qualsiasi.',
           '~Peschi sempre, anche se hai appena svuotato la mano. È quindi impossibile finire un turno senza carte — e una mano senza combinazioni non si accorcia mai.',
         ],
@@ -433,25 +435,29 @@ export const it: Messages = {
       {
         title: 'L’annuncio',
         body: [
-          'A inizio turno, prima di scartare, se la tua mano vale 5 punti o meno: puoi annunciare. Tutti scoprono.',
+          `A inizio turno, prima di scartare, se la tua mano vale ${v.zapThreshold} punti o meno: puoi annunciare. Tutti scoprono.`,
           '**Nessuno sotto di te?** Tu segni 0, ognuno segna il totale della sua mano.',
           '**Qualcuno pari o meglio?** Tu prendi 30 punti. Chi ti batte segna 0, gli altri la loro mano.',
-          '!La parità favorisce sempre chi contrattacca, mai chi annuncia. Annunciare a 5 esatti è una vera scommessa.',
+          `!La parità favorisce sempre chi contrattacca, mai chi annuncia. Annunciare a ${v.zapThreshold} esatti è una vera scommessa.`,
         ],
       },
-      {
-        title: 'Il rimbalzo',
-        body: [
-          'Se il tuo punteggio finisce **esattamente** su 50, torna a 25. Se finisce esattamente su 100, torna a 50 e non sei eliminato.',
-          '~È quello che rilancia le partite che si impantanano — e capita che qualcuno punti proprio ai punti che lo salvano.',
-        ],
-      },
+      ...(v.rebound
+        ? [
+          {
+            title: 'Il rimbalzo',
+            body: [
+              'Se il tuo punteggio finisce **esattamente** su 50, torna a 25. Se finisce esattamente su 100, torna a 50 e non sei eliminato.',
+              '~È quello che rilancia le partite che si impantanano — e capita che qualcuno punti proprio ai punti che lo salvano.',
+            ],
+          },
+          ]
+        : []),
       {
         title: 'Qualche abitudine',
         body: [
           '-Scarica prima le figure. Tre figure fanno 30 punti se qualcuno annuncia.',
           '-Pesca alla cieca per impostazione predefinita. Prendere dagli scarti dice a tutto il tavolo cosa stai costruendo.',
-          '-Conta le carte degli altri. Chi cala tre carte a turno e ne ripesca una sola scende in fretta: non annunciare a 5 contro di lui.',
+          `-Conta le carte degli altri. Chi cala tre carte a turno e ne ripesca una sola scende in fretta: non annunciare a ${v.zapThreshold} contro di lui.`,
           '-Non tenere mai una combinazione per dopo. Una coppia di Re sono 20 punti che dormono.',
           '-Quando distribuisci, dai corto se sei in testa.',
         ],
@@ -519,6 +525,11 @@ export const it: Messages = {
     ruleNoRebound: 'Senza rimbalzo',
     editRules: 'Modifica',
     closeRules: 'Chiudi',
+    jokerRule: 'Nel mazzo ci sono due jolly. Valgono 0, si calano da soli o tutti e due insieme, e non sostituiscono mai un’altra carta.',
+    tableRules: 'A questo tavolo',
+    defaultRules: 'Queste sono le regole di riferimento. Chi ospita il tavolo può cambiare la soglia, le scale, il rimbalzo e i jolly.',
+    newHere: 'Prima partita?',
+    gotIt: 'Capito',
   },
 };
 

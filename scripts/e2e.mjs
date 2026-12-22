@@ -524,6 +524,31 @@ story('jouer maintenant sans personne en ligne', async () => {
   await closePlayer(quitter);
 });
 
+story('le tutoriel et les règles de la table', async () => {
+  // Apprendre une règle que la table ne joue pas, c'est pire que ne rien apprendre.
+  const player = await newPlayer('Curieuse');
+  const { page } = player;
+  await page.getByRole('button', { name: /Créer une table/ }).click();
+  await page.waitForURL(/\/salon\//, { timeout: SETUP_TIMEOUT });
+  await page.getByRole('button', { name: /Annonce à 5 points/ }).click();
+  for (const value of ['7 points', 'Toutes couleurs', '2 cartes', 'Avec']) {
+    await page.getByRole('radio', { name: value, exact: true }).click();
+    await page.waitForTimeout(180);
+  }
+  await page.getByRole('button', { name: /Première partie/ }).click();
+  const dialog = page.getByRole('dialog', { name: /Comment on joue/ });
+  check(await eventuallyVisible(dialog), 'le salon propose le tutoriel, sans attendre son tour à table');
+  await page.getByRole('button', { name: 'Suivant' }).click();
+  check(await eventuallyVisible(dialog.getByText(/au moins 2 cartes de toutes couleurs/)), 'il dit les suites de cette table');
+  check(await eventuallyVisible(dialog.getByText(/Deux jokers/)), 'il explique les jokers quand la table en a');
+  await page.getByRole('button', { name: 'Suivant' }).click();
+  await page.getByRole('button', { name: 'Suivant' }).click();
+  check(await eventuallyVisible(dialog.getByText(/Main à 7 points ou moins/)), 'il dit le seuil de cette table');
+  await page.getByRole('button', { name: 'Compris' }).click();
+  check(!(await page.getByRole('button', { name: /Première partie/ }).isVisible()), 'et ne se propose plus une fois lu');
+  await closePlayer(player);
+});
+
 story('solo contre robots', async () => {
   const player = await newPlayer('Solo');
   await player.page.getByRole('button', { name: /robots/ }).click();

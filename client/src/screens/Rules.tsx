@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom';
+import { DEFAULT_VARIANTS } from '@zapzap/shared';
 import { useT } from '../i18n';
 
 /**
@@ -25,9 +26,10 @@ export function Rules() {
         </Link>
         <h1 className="mt-3 font-display text-3xl font-bold">{t.rules.title}</h1>
         <p className="mt-1 text-sm text-paper-300">{t.rules.subtitle}</p>
+        <p className="mt-3 rounded-xl bg-storm-800 px-4 py-2.5 text-sm text-paper-300">{t.parcours.defaultRules}</p>
       </header>
 
-      {t.rules.sections.map((section) => (
+      {t.rules.sections(DEFAULT_VARIANTS).map((section) => (
         <section key={section.title} className="flex flex-col gap-2">
           <h2 className="font-display text-lg font-bold text-volt-300">{section.title}</h2>
           <Body lines={section.body} />

@@ -341,7 +341,7 @@ export function Table() {
         <ZapCallout event={lastEvent} nameOf={pseudoOf} />
 
         {showTutorial && view.phase !== 'game-over' && (
-          <FirstTimeTutorial onClose={() => setShowTutorial(false)} />
+          <FirstTimeTutorial variants={view.variants} onClose={() => setShowTutorial(false)} />
         )}
 
         {showMenu && (

@@ -194,11 +194,13 @@ export const de: Messages = {
     goal: 'Das Ziel: die schwächste Hand',
     goalBody: 'Jede Karte zählt ihre Punkte — Ass 1, Bilder 10. Du willst keine Karten gewinnen, du willst sie loswerden.',
     turn: 'Dein Zug: legen, dann ziehen',
-    turnBody: 'Lege eine Einzelkarte, einen Satz gleichen Werts oder eine Folge von mindestens drei Karten einer Farbe. Eine Kombination pro Zug.',
+    turnBody: (min, same) =>
+      `Lege eine Einzelkarte, einen Satz gleichen Werts oder eine Folge von mindestens ${min} Karten ${same ? 'derselben Farbe' : 'beliebiger Farben'}. Eine Kombination pro Zug.`,
     draw: 'Du ziehst immer eine Karte nach',
     drawBody: 'Blind vom Talon, oder aus der Ablage des letzten Zuges — Kopf oder Ende einer Folge. Nie deine eigene Ablage.',
     call: 'ZapZap: die Wette',
-    callBody: 'Hand mit 5 Punkten oder weniger, zu Zugbeginn: du sagst an. Niemand darunter, du bekommst 0. Jemand gleichauf oder darunter, du bekommst 30.',
+    callBody: (n) =>
+      `Hand mit ${n} Punkten oder weniger, zu Zugbeginn: du sagst an. Niemand darunter, du bekommst 0. Jemand gleichauf oder darunter, du bekommst 30.`,
   },
 
   push: {
@@ -400,7 +402,7 @@ export const de: Messages = {
     back: '← Zurück',
     title: 'So wird gespielt',
     subtitle: '2 bis 6 Spieler, 20 bis 40 Minuten.',
-    sections: [
+    sections: (v) => [
       {
         title: 'Das Ziel',
         body: [
@@ -425,7 +427,7 @@ export const de: Messages = {
       {
         title: 'Dein Zug: zwei Handlungen',
         body: [
-          '**1. Ablegen.** Eine einzelne Karte, ein Satz (Paar, Drilling, Vierling) oder eine Folge aus mindestens 3 Karten derselben Farbe. Das Ass ist niedrig: A-2-3 ist eine Folge, D-K-A nicht. Eine Kombination pro Zug.',
+          `**1. Ablegen.** Eine einzelne Karte, ein Satz (Paar, Drilling, Vierling) oder eine Folge aus mindestens ${v.minRun} Karten ${v.sameSuitRuns ? 'derselben Farbe' : 'beliebiger Farben'}. Das Ass ist niedrig: A-2-3 ist eine Folge, D-K-A nicht. Eine Kombination pro Zug.`,
           '**2. Genau eine Karte ziehen.** Blind vom Stapel oder aus dem Ablagestapel des vorherigen Zuges. Bei einer Folge nur die Kopf- oder Endkarte. Bei einem Satz eine beliebige.',
           '~Du ziehst immer, auch wenn du dein Blatt gerade geleert hast. Ohne Karten kann ein Zug also nie enden — und ein Blatt ohne Kombination wird nie kürzer.',
         ],
@@ -433,25 +435,29 @@ export const de: Messages = {
       {
         title: 'Die Ansage',
         body: [
-          'Zu Beginn deines Zuges, vor dem Ablegen, wenn dein Blatt 5 Punkte oder weniger wert ist: du darfst ansagen. Alle decken auf.',
+          `Zu Beginn deines Zuges, vor dem Ablegen, wenn dein Blatt ${v.zapThreshold} Punkte oder weniger wert ist: du darfst ansagen. Alle decken auf.`,
           '**Niemand darunter?** Du bekommst 0, alle anderen ihr Blatt.',
           '**Jemand gleichauf oder besser?** Du bekommst 30 Punkte. Wer dich schlägt bekommt 0, der Rest sein Blatt.',
-          '!Gleichstand geht immer zugunsten des Gegenspielers, nie des Ansagers. Bei genau 5 anzusagen ist ein echtes Wagnis.',
+          `!Gleichstand geht immer zugunsten des Gegenspielers, nie des Ansagers. Bei genau ${v.zapThreshold} anzusagen ist ein echtes Wagnis.`,
         ],
       },
-      {
-        title: 'Der Rückfall',
-        body: [
-          'Landet dein Punktestand **genau** auf 50, fällt er auf 25 zurück. Landet er genau auf 100, fällt er auf 50 und du scheidest nicht aus.',
-          '~Das bringt festgefahrene Partien wieder in Gang — und manchmal zielt jemand tatsächlich auf genau die rettende Punktzahl.',
-        ],
-      },
+      ...(v.rebound
+        ? [
+          {
+            title: 'Der Rückfall',
+            body: [
+              'Landet dein Punktestand **genau** auf 50, fällt er auf 25 zurück. Landet er genau auf 100, fällt er auf 50 und du scheidest nicht aus.',
+              '~Das bringt festgefahrene Partien wieder in Gang — und manchmal zielt jemand tatsächlich auf genau die rettende Punktzahl.',
+            ],
+          },
+          ]
+        : []),
       {
         title: 'Ein paar Gewohnheiten',
         body: [
           '-Wirf zuerst die Bilder ab. Drei Bilder sind 30 Punkte, wenn jemand ansagt.',
           '-Zieh im Zweifel blind. Aus dem Ablagestapel zu nehmen verrät dem ganzen Tisch, was du baust.',
-          '-Zähl die Karten der anderen. Wer drei Karten pro Zug ablegt und eine zurückzieht, sinkt schnell: sag gegen ihn nicht bei 5 an.',
+          `-Zähl die Karten der anderen. Wer drei Karten pro Zug ablegt und eine zurückzieht, sinkt schnell: sag gegen ihn nicht bei ${v.zapThreshold} an.`,
           '-Heb nie eine Kombination für später auf. Ein Königspaar sind 20 schlafende Punkte.',
           '-Wenn du gibst: gib kurz, wenn du in Führung liegst.',
         ],
@@ -519,6 +525,11 @@ export const de: Messages = {
     ruleNoRebound: 'Ohne Rückprall',
     editRules: 'Ändern',
     closeRules: 'Einklappen',
+    jokerRule: 'Zwei Joker sind im Spiel. Sie zählen 0, werden einzeln oder beide zusammen abgelegt und ersetzen nie eine andere Karte.',
+    tableRules: 'An diesem Tisch',
+    defaultRules: 'Das sind die Standardregeln. Der Gastgeber kann Ansagegrenze, Folgen, Rückprall und Joker ändern.',
+    newHere: 'Erste Partie?',
+    gotIt: 'Verstanden',
   },
 };
 

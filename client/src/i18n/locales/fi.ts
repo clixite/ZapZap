@@ -193,11 +193,13 @@ export const fi: Messages = {
     goal: 'Tavoite: heikoin käsi',
     goalBody: 'Jokainen kortti on pisteidensä arvoinen — ässä 1, kuvakortit 10. Et kerää kortteja, vaan pääset niistä eroon.',
     turn: 'Vuorosi: laske, sitten nosta',
-    turnBody: 'Laske yksi kortti, samanarvoinen sarja tai vähintään kolmen kortin suora yhdessä maassa. Yksi yhdistelmä per vuoro.',
+    turnBody: (min, same) =>
+      `Laske yksi kortti, samanarvoinen sarja tai vähintään ${min} kortin suora ${same ? 'samaa maata' : 'mistä tahansa maista'}. Yksi yhdistelmä per vuoro.`,
     draw: 'Nostat aina yhden kortin takaisin',
     drawBody: 'Sokkona pakasta tai edellisen vuoron poistopinosta — suoran alku tai loppu. Ei koskaan omaa pudotustasi.',
     call: 'ZapZap: veto',
-    callBody: 'Käsi 5 pisteessä tai alle, vuorosi alussa: huudat. Kukaan ei alempana — saat 0. Joku tasoissa tai alempana — otat 30.',
+    callBody: (n) =>
+      `Käsi ${n} pisteessä tai alle, vuorosi alussa: huudat. Kukaan ei alempana — saat 0. Joku tasoissa tai alempana — otat 30.`,
   },
 
   push: {
@@ -398,7 +400,7 @@ export const fi: Messages = {
     back: '← Takaisin',
     title: 'Näin pelataan',
     subtitle: '2–6 pelaajaa, 20–40 minuuttia.',
-    sections: [
+    sections: (v) => [
       {
         title: 'Tavoite',
         body: [
@@ -423,7 +425,7 @@ export const fi: Messages = {
       {
         title: 'Vuorosi: kaksi tekoa',
         body: [
-          '**1. Poista kortti.** Yksittäinen kortti, sarja (pari, kolmoset, neloset) tai vähintään 3 kortin suora samaa maata. Ässä on matala: A-2-3 on suora, R-K-A ei. Yksi yhdistelmä vuorossa.',
+          `**1. Poista kortti.** Yksittäinen kortti, sarja (pari, kolmoset, neloset) tai vähintään ${v.minRun} kortin suora ${v.sameSuitRuns ? 'samaa maata' : 'mistä tahansa maista'}. Ässä on matala: A-2-3 on suora, R-K-A ei. Yksi yhdistelmä vuorossa.`,
           '**2. Nosta täsmälleen yksi kortti.** Pakasta sokkona tai edellisen vuoron poistopinosta. Suorasta vain pään tai hännän kortti. Sarjasta mikä tahansa.',
           '~Nostat aina, vaikka olisit juuri tyhjentänyt kätesi. Vuoroa ei siis voi lopettaa ilman kortteja — eikä käsi ilman yhdistelmää lyhene koskaan.',
         ],
@@ -431,25 +433,29 @@ export const fi: Messages = {
       {
         title: 'Ilmoitus',
         body: [
-          'Vuorosi alussa, ennen poistoa, jos kätesi arvo on 5 pistettä tai vähemmän: voit ilmoittaa. Kaikki näyttävät korttinsa.',
+          `Vuorosi alussa, ennen poistoa, jos kätesi arvo on ${v.zapThreshold} pistettä tai vähemmän: voit ilmoittaa. Kaikki näyttävät korttinsa.`,
           '**Kukaan ei ole alle?** Saat 0, muut saavat kätensä summan.',
           '**Joku yhtä hyvä tai parempi?** Otat 30 pistettä. Sinut voittaneet saavat 0, loput kätensä.',
-          '!Tasapeli suosii aina vastaanilmoittajaa, ei koskaan ilmoittajaa. Tasan 5:llä ilmoittaminen on todellinen uhkapeli.',
+          `!Tasapeli suosii aina vastaanilmoittajaa, ei koskaan ilmoittajaa. Tasan ${v.zapThreshold}:llä ilmoittaminen on todellinen uhkapeli.`,
         ],
       },
-      {
-        title: 'Kimmahdus',
-        body: [
-          'Jos pistemääräsi osuu **täsmälleen** 50:een, se putoaa takaisin 25:een. Jos se osuu täsmälleen 100:aan, se putoaa 50:een etkä putoa pelistä.',
-          '~Se herättää jumiin jääneet pelit henkiin — ja joskus joku tähtää juuri siihen pelastavaan pistemäärään.',
-        ],
-      },
+      ...(v.rebound
+        ? [
+          {
+            title: 'Kimmahdus',
+            body: [
+              'Jos pistemääräsi osuu **täsmälleen** 50:een, se putoaa takaisin 25:een. Jos se osuu täsmälleen 100:aan, se putoaa 50:een etkä putoa pelistä.',
+              '~Se herättää jumiin jääneet pelit henkiin — ja joskus joku tähtää juuri siihen pelastavaan pistemäärään.',
+            ],
+          },
+          ]
+        : []),
       {
         title: 'Muutama tapa',
         body: [
           '-Pudota kuvakortit ensin. Kolme kuvakorttia on 30 pistettä, jos joku ilmoittaa.',
           '-Nosta oletuksena sokkona. Poistopinosta ottaminen kertoo koko pöydälle, mitä rakennat.',
-          '-Laske muiden kortit. Se joka laskee kolme korttia vuorossa ja nostaa yhden, laskeutuu nopeasti: älä ilmoita 5:llä häntä vastaan.',
+          `-Laske muiden kortit. Se joka laskee kolme korttia vuorossa ja nostaa yhden, laskeutuu nopeasti: älä ilmoita ${v.zapThreshold}:llä häntä vastaan.`,
           '-Älä koskaan säästä yhdistelmää myöhemmäksi. Kuningaspari on 20 nukkuvaa pistettä.',
           '-Kun jaat, jaa lyhyt käsi jos johdat.',
         ],
@@ -517,6 +523,11 @@ export const fi: Messages = {
     ruleNoRebound: 'Ei kimmotusta',
     editRules: 'Muuta',
     closeRules: 'Sulje',
+    jokerRule: 'Pakassa on kaksi jokeria. Ne ovat 0 pisteen arvoisia, ne lasketaan yksin tai molemmat yhdessä, eivätkä ne koskaan korvaa toista korttia.',
+    tableRules: 'Tässä pöydässä',
+    defaultRules: 'Nämä ovat perussäännöt. Pöydän isäntä voi muuttaa huutorajaa, suoria, kimmotusta ja jokereita.',
+    newHere: 'Ensimmäinen peli?',
+    gotIt: 'Selvä',
   },
 };
 

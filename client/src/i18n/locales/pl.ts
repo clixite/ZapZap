@@ -193,11 +193,13 @@ export const pl: Messages = {
     goal: 'Cel: najsłabsza ręka',
     goalBody: 'Każda karta jest warta swoje punkty — as 1, figury 10. Nie chodzi o zbieranie kart, tylko o pozbywanie się ich.',
     turn: 'Twoja kolej: wyłóż, potem dobierz',
-    turnBody: 'Wyłóż jedną kartę, komplet tej samej figury albo sekwens co najmniej trzech kart w jednym kolorze. Jeden układ na kolejkę.',
+    turnBody: (min, same) =>
+      `Wyłóż jedną kartę, komplet tej samej figury albo sekwens co najmniej ${min} kart ${same ? 'w tym samym kolorze' : 'w dowolnych kolorach'}. Jeden układ na kolejkę.`,
     draw: 'Zawsze dobierasz jedną kartę',
     drawBody: 'W ciemno z talii albo ze stosu zrzutów z poprzedniej kolejki — początek lub koniec sekwensu. Nigdy własnego zrzutu.',
     call: 'ZapZap: zakład',
-    callBody: 'Ręka na 5 punktów lub mniej, na początku kolejki: ogłaszasz. Nikt niżej — masz 0. Ktoś równo lub niżej — bierzesz 30.',
+    callBody: (n) =>
+      `Ręka na ${n} punktów lub mniej, na początku kolejki: ogłaszasz. Nikt niżej — masz 0. Ktoś równo lub niżej — bierzesz 30.`,
   },
 
   push: {
@@ -398,7 +400,7 @@ export const pl: Messages = {
     back: '← Wstecz',
     title: 'Jak się gra',
     subtitle: 'Od 2 do 6 graczy, 20 do 40 minut.',
-    sections: [
+    sections: (v) => [
       {
         title: 'Cel gry',
         body: [
@@ -423,7 +425,7 @@ export const pl: Messages = {
       {
         title: 'Twoja kolej: dwie czynności',
         body: [
-          '**1. Zrzuć.** Pojedynczą kartę, zestaw (para, trójka, kareta) albo sekwens co najmniej 3 kart w tym samym kolorze. As jest niski: A-2-3 to sekwens, D-K-A nie. Jedna kombinacja na turę.',
+          `**1. Zrzuć.** Pojedynczą kartę, zestaw (para, trójka, kareta) albo sekwens co najmniej ${v.minRun} kart ${v.sameSuitRuns ? 'w tym samym kolorze' : 'w dowolnych kolorach'}. As jest niski: A-2-3 to sekwens, D-K-A nie. Jedna kombinacja na turę.`,
           '**2. Dobierz dokładnie jedną kartę.** Ze stosu, w ciemno, albo ze zrzutu z poprzedniej tury. Z sekwensu tylko kartę z początku lub z końca. Z zestawu dowolną.',
           '~Dobierasz zawsze, nawet jeśli właśnie opróżniłeś rękę. Nie da się więc skończyć tury bez kart — a ręka bez kombinacji nigdy się nie skraca.',
         ],
@@ -431,25 +433,29 @@ export const pl: Messages = {
       {
         title: 'Zapowiedź',
         body: [
-          'Na początku swojej tury, przed zrzutem, jeśli twoja ręka jest warta 5 punktów lub mniej: możesz zapowiedzieć. Wszyscy odkrywają karty.',
+          `Na początku swojej tury, przed zrzutem, jeśli twoja ręka jest warta ${v.zapThreshold} punktów lub mniej: możesz zapowiedzieć. Wszyscy odkrywają karty.`,
           '**Nikt niżej?** Ty zapisujesz 0, każdy inny sumę swojej ręki.',
           '**Ktoś tyle samo albo mniej?** Bierzesz 30 punktów. Ci, którzy cię pobili, zapisują 0, reszta swoją rękę.',
-          '!Remis zawsze sprzyja kontrującemu, nigdy zapowiadającemu. Zapowiedź przy równych 5 to prawdziwy hazard.',
+          `!Remis zawsze sprzyja kontrującemu, nigdy zapowiadającemu. Zapowiedź przy równych ${v.zapThreshold} to prawdziwy hazard.`,
         ],
       },
-      {
-        title: 'Odbicie',
-        body: [
-          'Jeśli twój wynik trafi **dokładnie** w 50, spada do 25. Jeśli trafi dokładnie w 100, spada do 50 i nie odpadasz.',
-          '~To ożywia partie, które grzęzną — i czasem ktoś naprawdę celuje w tę jedną ratującą liczbę punktów.',
-        ],
-      },
+      ...(v.rebound
+        ? [
+          {
+            title: 'Odbicie',
+            body: [
+              'Jeśli twój wynik trafi **dokładnie** w 50, spada do 25. Jeśli trafi dokładnie w 100, spada do 50 i nie odpadasz.',
+              '~To ożywia partie, które grzęzną — i czasem ktoś naprawdę celuje w tę jedną ratującą liczbę punktów.',
+            ],
+          },
+          ]
+        : []),
       {
         title: 'Kilka nawyków',
         body: [
           '-Najpierw pozbądź się figur. Trzy figury to 30 punktów, jeśli ktoś zapowie.',
           '-Domyślnie dobieraj w ciemno. Branie ze zrzutu mówi całemu stołowi, co budujesz.',
-          '-Licz karty innych. Kto wykłada trzy karty na turę i dobiera jedną, schodzi szybko: nie zapowiadaj przy 5 przeciwko niemu.',
+          `-Licz karty innych. Kto wykłada trzy karty na turę i dobiera jedną, schodzi szybko: nie zapowiadaj przy ${v.zapThreshold} przeciwko niemu.`,
           '-Nigdy nie chowaj kombinacji na później. Para Króli to 20 uśpionych punktów.',
           '-Gdy rozdajesz, rozdawaj krótko, jeśli prowadzisz.',
         ],
@@ -517,6 +523,11 @@ export const pl: Messages = {
     ruleNoRebound: 'Bez odbicia',
     editRules: 'Zmień',
     closeRules: 'Zwiń',
+    jokerRule: 'W talii są dwa jokery. Są warte 0, wykłada się je pojedynczo albo oba razem i nigdy nie zastępują innej karty.',
+    tableRules: 'Przy tym stole',
+    defaultRules: 'To zasady podstawowe. Gospodarz stołu może zmienić próg ogłaszania, sekwensy, odbicie i jokery.',
+    newHere: 'Pierwsza gra?',
+    gotIt: 'Rozumiem',
   },
 };
 

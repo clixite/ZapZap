@@ -194,11 +194,13 @@ export const en: Messages = {
     goal: 'The goal: the weakest hand',
     goalBody: 'Every card is worth its points — ace 1, court cards 10. You are not trying to win cards, you are trying to get rid of them.',
     turn: 'Your turn: lay down, then draw',
-    turnBody: 'Lay a single card, a set of the same rank, or a run of at least three cards in one suit. One combination per turn.',
+    turnBody: (min, same) =>
+      `Lay a single card, a set of the same rank, or a run of at least ${min} cards ${same ? 'in the same suit' : 'in any suit'}. One combination per turn.`,
     draw: 'You always draw one card back',
     drawBody: 'Blind from the stock, or from the previous turn\'s discard — the head or the tail of a run. Never your own discard.',
     call: 'ZapZap: the bet',
-    callBody: 'Hand at 5 points or less, at the start of your turn: you call. Nobody below, you score 0. Anyone level or lower, you take 30.',
+    callBody: (n) =>
+      `Hand at ${n} points or less, at the start of your turn: you call. Nobody below, you score 0. Anyone level or lower, you take 30.`,
   },
 
   push: {
@@ -400,7 +402,7 @@ export const en: Messages = {
     back: '← Back',
     title: 'How to play',
     subtitle: '2 to 6 players, 20 to 40 minutes.',
-    sections: [
+    sections: (v) => [
       {
         title: 'The goal',
         body: [
@@ -425,7 +427,7 @@ export const en: Messages = {
       {
         title: 'Your turn: two actions',
         body: [
-          '**1. Discard.** A single card, a set (pair, three or four of a kind), or a run of at least 3 cards in the same suit. The Ace is low: A-2-3 is a run, Q-K-A is not. One combination per turn.',
+          `**1. Discard.** A single card, a set (pair, three or four of a kind), or a run of at least ${v.minRun} cards ${v.sameSuitRuns ? 'in the same suit' : 'in any suit'}. The Ace is low: A-2-3 is a run, Q-K-A is not. One combination per turn.`,
           '**2. Draw exactly one card.** From the stock, blind, or from the previous turn\u2019s discard. On a run, only the head or the tail card. On a set, any of them.',
           '~You always draw, even if you have just emptied your hand. So you can never finish a turn with no cards — and a hand with no combination never gets shorter.',
         ],
@@ -433,25 +435,29 @@ export const en: Messages = {
       {
         title: 'The call',
         body: [
-          'At the start of your turn, before discarding, if your hand is worth 5 points or less: you may call. Everyone reveals.',
+          `At the start of your turn, before discarding, if your hand is worth ${v.zapThreshold} points or less: you may call. Everyone reveals.`,
           '**Nobody lower?** You score 0, everyone else scores their hand.',
           '**Someone matches or beats you?** You take 30 points. Those who beat you score 0, the rest score their hand.',
-          '!A tie always favours the counter-caller, never the caller. Calling at exactly 5 is a real gamble.',
+          `!A tie always favours the counter-caller, never the caller. Calling at exactly ${v.zapThreshold} is a real gamble.`,
         ],
       },
-      {
-        title: 'The bounce',
-        body: [
-          'If your score lands on **exactly** 50, it drops back to 25. If it lands on exactly 100, it drops back to 50 and you are not eliminated.',
-          '~That is what revives games that stall — and players do sometimes aim for the precise number of points that saves them.',
-        ],
-      },
+      ...(v.rebound
+        ? [
+          {
+            title: 'The bounce',
+            body: [
+              'If your score lands on **exactly** 50, it drops back to 25. If it lands on exactly 100, it drops back to 50 and you are not eliminated.',
+              '~That is what revives games that stall — and players do sometimes aim for the precise number of points that saves them.',
+            ],
+          },
+          ]
+        : []),
       {
         title: 'A few habits',
         body: [
           '-Dump the face cards first. Three of them is 30 points if someone calls.',
           '-Draw blind by default. Taking from the discard tells the whole table what you are building.',
-          '-Count the others\u2019 cards. A player laying three cards a turn and drawing one back is going down fast: do not call at 5 against them.',
+          `-Count the others\u2019 cards. A player laying three cards a turn and drawing one back is going down fast: do not call at ${v.zapThreshold} against them.`,
           '-Never save a combination for later. A pair of Kings is 20 points asleep in your hand.',
           '-When you deal, deal short if you are ahead on score.',
         ],
@@ -519,6 +525,11 @@ export const en: Messages = {
     ruleNoRebound: 'No bounce',
     editRules: 'Change',
     closeRules: 'Close',
+    jokerRule: 'Two jokers are in the deck. They are worth 0, are played alone or both together, and never stand in for another card.',
+    tableRules: 'At this table',
+    defaultRules: 'These are the standard rules. A table’s host can change the call limit, the runs, the bounce and the jokers.',
+    newHere: 'First game?',
+    gotIt: 'Got it',
   },
 };
 

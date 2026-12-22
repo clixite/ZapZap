@@ -193,11 +193,13 @@ export const cs: Messages = {
     goal: 'Cíl: nejslabší ruka',
     goalBody: 'Každá karta má své body — eso 1, figury 10. Nejde o získávání karet, ale o zbavování se jich.',
     turn: 'Tvůj tah: vylož, pak lízni',
-    turnBody: 'Vylož jednu kartu, skupinu stejné hodnoty nebo postupku aspoň tří karet v jedné barvě. Jedna kombinace za tah.',
+    turnBody: (min, same) =>
+      `Vylož jednu kartu, skupinu stejné hodnoty nebo postupku aspoň ${min} karet ${same ? 'stejné barvy' : 'libovolných barev'}. Jedna kombinace za tah.`,
     draw: 'Vždy si lízneš jednu kartu',
     drawBody: 'Naslepo z balíčku, nebo z odhazovací hromádky z minulého tahu — začátek či konec postupky. Nikdy vlastní odhoz.',
     call: 'ZapZap: sázka',
-    callBody: 'Ruka na 5 bodů či míň, na začátku tahu: hlásíš. Nikdo níž — máš 0. Někdo stejně či níž — bereš 30.',
+    callBody: (n) =>
+      `Ruka na ${n} bodů či míň, na začátku tahu: hlásíš. Nikdo níž — máš 0. Někdo stejně či níž — bereš 30.`,
   },
 
   push: {
@@ -398,7 +400,7 @@ export const cs: Messages = {
     back: '← Zpět',
     title: 'Jak se hraje',
     subtitle: '2 až 6 hráčů, 20 až 40 minut.',
-    sections: [
+    sections: (v) => [
       {
         title: 'Cíl hry',
         body: [
@@ -423,7 +425,7 @@ export const cs: Messages = {
       {
         title: 'Tvůj tah: dvě akce',
         body: [
-          '**1. Odhoď.** Jednu kartu, skupinu (pár, trojici, čtveřici) nebo postupku aspoň 3 karet stejné barvy. Eso je nízké: A-2-3 je postupka, D-K-A ne. Jedna kombinace za tah.',
+          `**1. Odhoď.** Jednu kartu, skupinu (pár, trojici, čtveřici) nebo postupku aspoň ${v.minRun} karet ${v.sameSuitRuns ? 'stejné barvy' : 'libovolných barev'}. Eso je nízké: A-2-3 je postupka, D-K-A ne. Jedna kombinace za tah.`,
           '**2. Lízni přesně jednu kartu.** Z balíčku naslepo, nebo z odhozu z minulého tahu. Z postupky jen kartu z kraje. Ze skupiny kteroukoli.',
           '~Líznout musíš vždy, i když jsi právě vyprázdnil ruku. Tah tedy nikdy nekončí bez karet — a ruka bez kombinace se nikdy nezkrátí.',
         ],
@@ -431,25 +433,29 @@ export const cs: Messages = {
       {
         title: 'Hlášení',
         body: [
-          'Na začátku svého tahu, před odhozem, pokud tvoje ruka platí 5 bodů nebo míň: můžeš ohlásit. Všichni odkryjí karty.',
+          `Na začátku svého tahu, před odhozem, pokud tvoje ruka platí ${v.zapThreshold} bodů nebo míň: můžeš ohlásit. Všichni odkryjí karty.`,
           '**Nikdo níž?** Zapisuješ si 0, každý ostatní součet své ruky.',
           '**Někdo stejně nebo líp?** Bereš 30 bodů. Kdo tě porazil zapisuje 0, ostatní svou ruku.',
-          '!Remíza vždycky nahrává protihráči, nikdy hlásícímu. Ohlásit na rovných 5 je opravdová sázka.',
+          `!Remíza vždycky nahrává protihráči, nikdy hlásícímu. Ohlásit na rovných ${v.zapThreshold} je opravdová sázka.`,
         ],
       },
-      {
-        title: 'Odraz',
-        body: [
-          'Když tvoje skóre dopadne **přesně** na 50, spadne zpátky na 25. Když dopadne přesně na 100, spadne na 50 a nevypadáváš.',
-          '~To rozhýbe hry, které se zaseknou — a občas někdo opravdu míří na to jedno zachraňující číslo.',
-        ],
-      },
+      ...(v.rebound
+        ? [
+          {
+            title: 'Odraz',
+            body: [
+              'Když tvoje skóre dopadne **přesně** na 50, spadne zpátky na 25. Když dopadne přesně na 100, spadne na 50 a nevypadáváš.',
+              '~To rozhýbe hry, které se zaseknou — a občas někdo opravdu míří na to jedno zachraňující číslo.',
+            ],
+          },
+          ]
+        : []),
       {
         title: 'Pár návyků',
         body: [
           '-Zbav se nejdřív obrázků. Tři obrázky jsou 30 bodů, když někdo ohlásí.',
           '-Líznat naslepo je výchozí volba. Brát z odhozu prozradí celému stolu, co stavíš.',
-          '-Počítej karty ostatních. Kdo pokládá tři karty za tah a jednu si lízne, jde dolů rychle: proti němu na 5 nehlas.',
+          `-Počítej karty ostatních. Kdo pokládá tři karty za tah a jednu si lízne, jde dolů rychle: proti němu na ${v.zapThreshold} nehlas.`,
           '-Nikdy si nešetři kombinaci na později. Pár králů je 20 spících bodů.',
           '-Když rozdáváš, rozdávej krátce, pokud vedeš.',
         ],
@@ -517,6 +523,11 @@ export const cs: Messages = {
     ruleNoRebound: 'Bez odrazu',
     editRules: 'Změnit',
     closeRules: 'Sbalit',
+    jokerRule: 'V balíčku jsou dva žolíci. Platí 0, vykládají se samostatně nebo oba společně a nikdy nenahrazují jinou kartu.',
+    tableRules: 'U tohoto stolu',
+    defaultRules: 'Tohle jsou základní pravidla. Hostitel stolu může změnit hranici hlášení, postupky, odraz a žolíky.',
+    newHere: 'První hra?',
+    gotIt: 'Rozumím',
   },
 };
 

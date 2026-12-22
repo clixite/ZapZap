@@ -194,11 +194,13 @@ export const nl: Messages = {
     goal: 'Het doel: de zwakste hand',
     goalBody: 'Elke kaart telt haar punten — aas 1, plaatjes 10. Je wilt geen kaarten winnen, je wilt ze kwijt.',
     turn: 'Jouw beurt: leggen, dan trekken',
-    turnBody: 'Leg één kaart, een set van dezelfde waarde, of een reeks van minstens drie kaarten in één kleur. Eén combinatie per beurt.',
+    turnBody: (min, same) =>
+      `Leg één kaart, een set van dezelfde waarde, of een reeks van minstens ${min} kaarten ${same ? 'in dezelfde kleur' : 'in willekeurige kleuren'}. Eén combinatie per beurt.`,
     draw: 'Je trekt altijd één kaart terug',
     drawBody: 'Blind van de stok, of uit de aflegstapel van de vorige beurt — kop of staart van een reeks. Nooit je eigen aflegging.',
     call: 'ZapZap: de gok',
-    callBody: 'Hand op 5 punten of minder, aan het begin van je beurt: je roept. Niemand eronder, je scoort 0. Iemand gelijk of lager, je krijgt er 30.',
+    callBody: (n) =>
+      `Hand op ${n} punten of minder, aan het begin van je beurt: je roept. Niemand eronder, je scoort 0. Iemand gelijk of lager, je krijgt er 30.`,
   },
 
   push: {
@@ -400,7 +402,7 @@ export const nl: Messages = {
     back: '← Terug',
     title: 'Hoe je speelt',
     subtitle: '2 tot 6 spelers, 20 tot 40 minuten.',
-    sections: [
+    sections: (v) => [
       {
         title: 'Het doel',
         body: [
@@ -425,7 +427,7 @@ export const nl: Messages = {
       {
         title: 'Jouw beurt: twee handelingen',
         body: [
-          '**1. Leg af.** Eén kaart, een set (paar, drie- of vierkaart) of een reeks van minstens 3 kaarten in dezelfde kleur. De aas is laag: A-2-3 is een reeks, V-H-A niet. Eén combinatie per beurt.',
+          `**1. Leg af.** Eén kaart, een set (paar, drie- of vierkaart) of een reeks van minstens ${v.minRun} kaarten ${v.sameSuitRuns ? 'in dezelfde kleur' : 'in willekeurige kleuren'}. De aas is laag: A-2-3 is een reeks, V-H-A niet. Eén combinatie per beurt.`,
           '**2. Pak precies één kaart.** Blind van de stapel, of uit de aflegstapel van de vorige beurt. Bij een reeks alleen de kop- of staartkaart. Bij een set om het even welke.',
           '~Je pakt altijd, ook als je je hand net leeg hebt gespeeld. Je kunt dus nooit zonder kaarten eindigen — en een hand zonder combinatie wordt nooit korter.',
         ],
@@ -433,25 +435,29 @@ export const nl: Messages = {
       {
         title: 'De call',
         body: [
-          'Aan het begin van je beurt, vóór je aflegt, als je hand 5 punten of minder waard is: je mag roepen. Iedereen legt open.',
+          `Aan het begin van je beurt, vóór je aflegt, als je hand ${v.zapThreshold} punten of minder waard is: je mag roepen. Iedereen legt open.`,
           '**Niemand lager?** Jij scoort 0, alle anderen scoren hun hand.',
           '**Iemand even goed of beter?** Jij krijgt 30 punten. Wie je klopt scoort 0, de rest hun hand.',
-          '!Gelijkspel is altijd in het voordeel van de tegenroeper, nooit van de roeper. Roepen op precies 5 is een echte gok.',
+          `!Gelijkspel is altijd in het voordeel van de tegenroeper, nooit van de roeper. Roepen op precies ${v.zapThreshold} is een echte gok.`,
         ],
       },
-      {
-        title: 'De terugval',
-        body: [
-          'Komt je score **precies** op 50, dan zakt hij terug naar 25. Komt hij precies op 100, dan zakt hij naar 50 en lig je er niet uit.',
-          '~Dat blaast vastgelopen partijen weer leven in — en soms mikt iemand echt op dat ene reddende aantal punten.',
-        ],
-      },
+      ...(v.rebound
+        ? [
+          {
+            title: 'De terugval',
+            body: [
+              'Komt je score **precies** op 50, dan zakt hij terug naar 25. Komt hij precies op 100, dan zakt hij naar 50 en lig je er niet uit.',
+              '~Dat blaast vastgelopen partijen weer leven in — en soms mikt iemand echt op dat ene reddende aantal punten.',
+            ],
+          },
+          ]
+        : []),
       {
         title: 'Een paar gewoontes',
         body: [
           '-Ruim eerst de plaatjes op. Drie plaatjes is 30 punten als iemand roept.',
           '-Pak standaard blind. Uit de aflegstapel pakken vertelt de hele tafel wat je bouwt.',
-          '-Tel de kaarten van de anderen. Wie drie kaarten per beurt aflegt en er één terugpakt, zakt snel: roep niet op 5 tegen hem.',
+          `-Tel de kaarten van de anderen. Wie drie kaarten per beurt aflegt en er één terugpakt, zakt snel: roep niet op ${v.zapThreshold} tegen hem.`,
           '-Bewaar nooit een combinatie voor later. Een paar Heren is 20 punten die liggen te slapen.',
           '-Als jij geeft: geef kort wanneer je op kop staat.',
         ],
@@ -519,6 +525,11 @@ export const nl: Messages = {
     ruleNoRebound: 'Zonder terugkaatsen',
     editRules: 'Wijzigen',
     closeRules: 'Inklappen',
+    jokerRule: 'Er zitten twee jokers in het spel. Ze zijn 0 waard, je legt ze alleen of met z’n tweeën, en ze vervangen nooit een andere kaart.',
+    tableRules: 'Aan deze tafel',
+    defaultRules: 'Dit zijn de standaardregels. De gastheer van een tafel kan de roepgrens, de reeksen, het terugkaatsen en de jokers aanpassen.',
+    newHere: 'Eerste keer?',
+    gotIt: 'Begrepen',
   },
 };
 

@@ -194,11 +194,13 @@ export const es: Messages = {
     goal: 'El objetivo: la mano más baja',
     goalBody: 'Cada carta vale sus puntos — el as 1, las figuras 10. No buscas ganar cartas, buscas soltarlas.',
     turn: 'Tu turno: baja y luego roba',
-    turnBody: 'Baja una carta suelta, un grupo del mismo valor, o una escalera de al menos tres cartas del mismo palo. Una combinación por turno.',
+    turnBody: (min, same) =>
+      `Baja una carta suelta, un grupo del mismo valor, o una escalera de al menos ${min} cartas ${same ? 'del mismo palo' : 'de cualquier palo'}. Una combinación por turno.`,
     draw: 'Siempre robas una carta',
     drawBody: 'A ciegas del mazo, o del descarte del turno anterior — la punta o la cola de una escalera. Nunca tu propio descarte.',
     call: 'ZapZap: la apuesta',
-    callBody: 'Mano de 5 puntos o menos, al empezar tu turno: cantas. Nadie por debajo, marcas 0. Alguien igual o menor, te llevas 30.',
+    callBody: (n) =>
+      `Mano de ${n} puntos o menos, al empezar tu turno: cantas. Nadie por debajo, marcas 0. Alguien igual o menor, te llevas 30.`,
   },
 
   push: {
@@ -400,7 +402,7 @@ export const es: Messages = {
     back: '← Volver',
     title: 'Cómo se juega',
     subtitle: 'De 2 a 6 jugadores, de 20 a 40 minutos.',
-    sections: [
+    sections: (v) => [
       {
         title: 'El objetivo',
         body: [
@@ -425,7 +427,7 @@ export const es: Messages = {
       {
         title: 'Tu turno: dos acciones',
         body: [
-          '**1. Descarta.** Una carta suelta, un grupo (pareja, trío, póker) o una escalera de al menos 3 cartas del mismo palo. El As es bajo: A-2-3 es escalera, Q-K-A no. Una sola combinación por turno.',
+          `**1. Descarta.** Una carta suelta, un grupo (pareja, trío, póker) o una escalera de al menos ${v.minRun} cartas ${v.sameSuitRuns ? 'del mismo palo' : 'de cualquier palo'}. El As es bajo: A-2-3 es escalera, Q-K-A no. Una sola combinación por turno.`,
           '**2. Roba exactamente una carta.** Del mazo, a ciegas, o del descarte del turno anterior. En una escalera, solo la carta de cabeza o de cola. En un grupo, cualquiera.',
           '~Siempre robas, aunque acabes de vaciar la mano. Es imposible terminar un turno sin cartas — y una mano sin combinación nunca se acorta.',
         ],
@@ -433,25 +435,29 @@ export const es: Messages = {
       {
         title: 'El canto',
         body: [
-          'Al empezar tu turno, antes de descartar, si tu mano vale 5 puntos o menos: puedes cantar. Todo el mundo enseña.',
+          `Al empezar tu turno, antes de descartar, si tu mano vale ${v.zapThreshold} puntos o menos: puedes cantar. Todo el mundo enseña.`,
           '**¿Nadie por debajo?** Tú marcas 0, cada cual marca el total de su mano.',
           '**¿Alguien iguala o mejora?** Tú te llevas 30 puntos. Quienes te ganan marcan 0, el resto su mano.',
-          '!El empate siempre favorece a quien contraataca, nunca a quien canta. Cantar con 5 justos es una apuesta de verdad.',
+          `!El empate siempre favorece a quien contraataca, nunca a quien canta. Cantar con ${v.zapThreshold} justos es una apuesta de verdad.`,
         ],
       },
-      {
-        title: 'El rebote',
-        body: [
-          'Si tu marcador cae **exactamente** en 50, baja a 25. Si cae exactamente en 100, baja a 50 y no quedas eliminado.',
-          '~Es lo que reanima las partidas que se atascan — y a veces alguien busca justo los puntos que le salvan.',
-        ],
-      },
+      ...(v.rebound
+        ? [
+          {
+            title: 'El rebote',
+            body: [
+              'Si tu marcador cae **exactamente** en 50, baja a 25. Si cae exactamente en 100, baja a 50 y no quedas eliminado.',
+              '~Es lo que reanima las partidas que se atascan — y a veces alguien busca justo los puntos que le salvan.',
+            ],
+          },
+          ]
+        : []),
       {
         title: 'Algunos hábitos',
         body: [
           '-Suelta las figuras primero. Tres figuras son 30 puntos si alguien canta.',
           '-Roba a ciegas por defecto. Coger del descarte le cuenta a toda la mesa lo que estás construyendo.',
-          '-Cuenta las cartas de los demás. Quien baja tres cartas por turno y solo roba una, baja rápido: no cantes con 5 contra él.',
+          `-Cuenta las cartas de los demás. Quien baja tres cartas por turno y solo roba una, baja rápido: no cantes con ${v.zapThreshold} contra él.`,
           '-Nunca guardes una combinación para después. Una pareja de Reyes son 20 puntos durmiendo.',
           '-Cuando repartas, reparte corto si vas por delante.',
         ],
@@ -519,6 +525,11 @@ export const es: Messages = {
     ruleNoRebound: 'Sin rebote',
     editRules: 'Cambiar',
     closeRules: 'Cerrar',
+    jokerRule: 'Hay dos comodines en la baraja. Valen 0, se bajan solos o los dos juntos, y nunca sustituyen a otra carta.',
+    tableRules: 'En esta mesa',
+    defaultRules: 'Estas son las reglas de referencia. El anfitrión puede cambiar el límite para cantar, las escaleras, el rebote y los comodines.',
+    newHere: '¿Primera partida?',
+    gotIt: 'Entendido',
   },
 };
 

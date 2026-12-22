@@ -194,11 +194,13 @@ export const pt: Messages = {
     goal: 'O objetivo: a mão mais baixa',
     goalBody: 'Cada carta vale os seus pontos — ás 1, figuras 10. Não quer ganhar cartas, quer livrar-se delas.',
     turn: 'A sua vez: baixe e depois tire',
-    turnBody: 'Baixe uma carta solta, um conjunto do mesmo valor, ou uma sequência de pelo menos três cartas do mesmo naipe. Uma combinação por vez.',
+    turnBody: (min, same) =>
+      `Baixe uma carta solta, um conjunto do mesmo valor, ou uma sequência de pelo menos ${min} cartas ${same ? 'do mesmo naipe' : 'de qualquer naipe'}. Uma combinação por vez.`,
     draw: 'Tira-se sempre uma carta',
     drawBody: 'Às cegas do baralho, ou do descarte da vez anterior — a ponta ou a cauda de uma sequência. Nunca o seu próprio descarte.',
     call: 'ZapZap: a aposta',
-    callBody: 'Mão com 5 pontos ou menos, no início da sua vez: anuncia. Ninguém abaixo, faz 0. Alguém a par ou abaixo, leva 30.',
+    callBody: (n) =>
+      `Mão com ${n} pontos ou menos, no início da sua vez: anuncia. Ninguém abaixo, faz 0. Alguém a par ou abaixo, leva 30.`,
   },
 
   push: {
@@ -400,7 +402,7 @@ export const pt: Messages = {
     back: '← Voltar',
     title: 'Como se joga',
     subtitle: 'De 2 a 6 jogadores, 20 a 40 minutos.',
-    sections: [
+    sections: (v) => [
       {
         title: 'O objetivo',
         body: [
@@ -425,7 +427,7 @@ export const pt: Messages = {
       {
         title: 'A tua vez: duas ações',
         body: [
-          '**1. Descarta.** Uma carta sozinha, um conjunto (par, trio, quadra) ou uma sequência de pelo menos 3 cartas do mesmo naipe. O Ás é baixo: A-2-3 é sequência, D-R-A não. Uma só combinação por vez.',
+          `**1. Descarta.** Uma carta sozinha, um conjunto (par, trio, quadra) ou uma sequência de pelo menos ${v.minRun} cartas ${v.sameSuitRuns ? 'do mesmo naipe' : 'de qualquer naipe'}. O Ás é baixo: A-2-3 é sequência, D-R-A não. Uma só combinação por vez.`,
           '**2. Tira exatamente uma carta.** Do baralho, às cegas, ou do descarte da jogada anterior. Numa sequência, só a carta da ponta. Num conjunto, qualquer uma.',
           '~Tiras sempre, mesmo que tenhas acabado de esvaziar a mão. É impossível acabar uma jogada sem cartas — e uma mão sem combinação nunca encurta.',
         ],
@@ -433,25 +435,29 @@ export const pt: Messages = {
       {
         title: 'O anúncio',
         body: [
-          'No início da tua vez, antes de descartar, se a tua mão valer 5 pontos ou menos: podes anunciar. Toda a gente mostra.',
+          `No início da tua vez, antes de descartar, se a tua mão valer ${v.zapThreshold} pontos ou menos: podes anunciar. Toda a gente mostra.`,
           '**Ninguém abaixo?** Marcas 0, cada um marca o total da sua mão.',
           '**Alguém igual ou melhor?** Levas 30 pontos. Quem te bate marca 0, os outros a sua mão.',
-          '!O empate favorece sempre quem contra-ataca, nunca quem anuncia. Anunciar com 5 certos é uma aposta a sério.',
+          `!O empate favorece sempre quem contra-ataca, nunca quem anuncia. Anunciar com ${v.zapThreshold} certos é uma aposta a sério.`,
         ],
       },
-      {
-        title: 'O ressalto',
-        body: [
-          'Se a tua pontuação cair **exatamente** em 50, desce para 25. Se cair exatamente em 100, desce para 50 e não és eliminado.',
-          '~É o que relança os jogos que empancam — e às vezes alguém procura mesmo os pontos que o salvam.',
-        ],
-      },
+      ...(v.rebound
+        ? [
+          {
+            title: 'O ressalto',
+            body: [
+              'Se a tua pontuação cair **exatamente** em 50, desce para 25. Se cair exatamente em 100, desce para 50 e não és eliminado.',
+              '~É o que relança os jogos que empancam — e às vezes alguém procura mesmo os pontos que o salvam.',
+            ],
+          },
+          ]
+        : []),
       {
         title: 'Alguns hábitos',
         body: [
           '-Larga primeiro as figuras. Três figuras são 30 pontos se alguém anunciar.',
           '-Tira às cegas por defeito. Ir buscar ao descarte diz à mesa toda o que estás a construir.',
-          '-Conta as cartas dos outros. Quem baixa três cartas por vez e só tira uma desce depressa: não anuncies com 5 contra ele.',
+          `-Conta as cartas dos outros. Quem baixa três cartas por vez e só tira uma desce depressa: não anuncies com ${v.zapThreshold} contra ele.`,
           '-Nunca guardes uma combinação para depois. Um par de Reis são 20 pontos a dormir.',
           '-Quando dás, dá curto se vais à frente.',
         ],
@@ -519,6 +525,11 @@ export const pt: Messages = {
     ruleNoRebound: 'Sem ressalto',
     editRules: 'Alterar',
     closeRules: 'Fechar',
+    jokerRule: 'Há dois jokers no baralho. Valem 0, jogam-se sozinhos ou os dois juntos, e nunca substituem outra carta.',
+    tableRules: 'Nesta mesa',
+    defaultRules: 'Estas são as regras de referência. O anfitrião pode alterar o limite para anunciar, as sequências, o ressalto e os jokers.',
+    newHere: 'Primeiro jogo?',
+    gotIt: 'Percebi',
   },
 };
 

@@ -193,11 +193,13 @@ export const sv: Messages = {
     goal: 'Målet: den svagaste handen',
     goalBody: 'Varje kort är värt sina poäng — ess 1, klädda kort 10. Du vill inte vinna kort, du vill bli av med dem.',
     turn: 'Din tur: lägg ner, sedan dra',
-    turnBody: 'Lägg ett enstaka kort, en samling med samma valör, eller en stege på minst tre kort i en färg. En kombination per tur.',
+    turnBody: (min, same) =>
+      `Lägg ett enstaka kort, en samling med samma valör, eller en stege på minst ${min} kort ${same ? 'i samma färg' : 'i valfria färger'}. En kombination per tur.`,
     draw: 'Du drar alltid ett kort tillbaka',
     drawBody: 'Blint från talongen, eller från förra turens kasthög — stegens början eller slut. Aldrig din egen kastning.',
     call: 'ZapZap: vadet',
-    callBody: 'Hand på 5 poäng eller mindre, i början av din tur: du ropar. Ingen under — du får 0. Någon lika eller lägre — du tar 30.',
+    callBody: (n) =>
+      `Hand på ${n} poäng eller mindre, i början av din tur: du ropar. Ingen under — du får 0. Någon lika eller lägre — du tar 30.`,
   },
 
   push: {
@@ -398,7 +400,7 @@ export const sv: Messages = {
     back: '← Tillbaka',
     title: 'Så spelar man',
     subtitle: '2 till 6 spelare, 20 till 40 minuter.',
-    sections: [
+    sections: (v) => [
       {
         title: 'Målet',
         body: [
@@ -423,7 +425,7 @@ export const sv: Messages = {
       {
         title: 'Din tur: två handlingar',
         body: [
-          '**1. Kasta.** Ett ensamt kort, en uppsättning (par, tretal, fyrtal) eller en stege på minst 3 kort i samma färg. Esset är lågt: A-2-3 är en stege, D-K-A inte. En kombination per tur.',
+          `**1. Kasta.** Ett ensamt kort, en uppsättning (par, tretal, fyrtal) eller en stege på minst ${v.minRun} kort ${v.sameSuitRuns ? 'i samma färg' : 'i valfria färger'}. Esset är lågt: A-2-3 är en stege, D-K-A inte. En kombination per tur.`,
           '**2. Dra exakt ett kort.** Från talongen, blint, eller från förra turens kastade kort. På en stege bara kortet i början eller slutet. På en uppsättning vilket som helst.',
           '~Du drar alltid, även om du just tömt handen. Det går alltså aldrig att avsluta en tur utan kort — och en hand utan kombination blir aldrig kortare.',
         ],
@@ -431,25 +433,29 @@ export const sv: Messages = {
       {
         title: 'Utropet',
         body: [
-          'I början av din tur, innan du kastar, om din hand är värd 5 poäng eller mindre: du får ropa. Alla visar sina kort.',
+          `I början av din tur, innan du kastar, om din hand är värd ${v.zapThreshold} poäng eller mindre: du får ropa. Alla visar sina kort.`,
           '**Ingen under dig?** Du får 0, alla andra får summan av sin hand.',
           '**Någon lika bra eller bättre?** Du får 30 poäng. De som slår dig får 0, resten sin hand.',
-          '!Lika utfall gynnar alltid motropet, aldrig den som ropar. Att ropa på exakt 5 är en riktig chansning.',
+          `!Lika utfall gynnar alltid motropet, aldrig den som ropar. Att ropa på exakt ${v.zapThreshold} är en riktig chansning.`,
         ],
       },
-      {
-        title: 'Studsen',
-        body: [
-          'Om din poäng hamnar på **exakt** 50 faller den tillbaka till 25. Hamnar den på exakt 100 faller den till 50 och du åker inte ut.',
-          '~Det är vad som får fastnade partier att leva upp igen — och ibland siktar någon just på den räddande poängsumman.',
-        ],
-      },
+      ...(v.rebound
+        ? [
+          {
+            title: 'Studsen',
+            body: [
+              'Om din poäng hamnar på **exakt** 50 faller den tillbaka till 25. Hamnar den på exakt 100 faller den till 50 och du åker inte ut.',
+              '~Det är vad som får fastnade partier att leva upp igen — och ibland siktar någon just på den räddande poängsumman.',
+            ],
+          },
+          ]
+        : []),
       {
         title: 'Några vanor',
         body: [
           '-Gör dig av med klädda kort först. Tre klädda är 30 poäng om någon ropar.',
           '-Dra blint som standard. Att ta från kasthögen berättar för hela bordet vad du bygger.',
-          '-Räkna de andras kort. Den som lägger tre kort per tur och drar ett tillbaka sjunker snabbt: ropa inte på 5 mot honom.',
+          `-Räkna de andras kort. Den som lägger tre kort per tur och drar ett tillbaka sjunker snabbt: ropa inte på ${v.zapThreshold} mot honom.`,
           '-Spara aldrig en kombination till senare. Ett kungapar är 20 poäng som sover.',
           '-När du ger: ge kort giv om du leder.',
         ],
@@ -517,6 +523,11 @@ export const sv: Messages = {
     ruleNoRebound: 'Utan studs',
     editRules: 'Ändra',
     closeRules: 'Stäng',
+    jokerRule: 'Det finns två jokrar i leken. De är värda 0, läggs ensamma eller båda tillsammans, och ersätter aldrig ett annat kort.',
+    tableRules: 'Vid det här bordet',
+    defaultRules: 'Det här är grundreglerna. Bordets värd kan ändra ropgränsen, stegarna, studsen och jokrarna.',
+    newHere: 'Första partiet?',
+    gotIt: 'Jag förstår',
   },
 };
 

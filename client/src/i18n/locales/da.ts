@@ -193,11 +193,13 @@ export const da: Messages = {
     goal: 'Målet: den svageste hånd',
     goalBody: 'Hvert kort tæller sine point — es 1, billedkort 10. Du vil ikke vinde kort, du vil af med dem.',
     turn: 'Din tur: læg, og træk så',
-    turnBody: 'Læg et enkelt kort, et sæt med samme værdi, eller en række på mindst tre kort i én farve. Én kombination pr. tur.',
+    turnBody: (min, same) =>
+      `Læg et enkelt kort, et sæt med samme værdi, eller en række på mindst ${min} kort ${same ? 'i samme farve' : 'i vilkårlige farver'}. Én kombination pr. tur.`,
     draw: 'Du trækker altid ét kort igen',
     drawBody: 'Blindt fra bunken, eller fra sidste turs kastebunke — rækkens begyndelse eller slutning. Aldrig din egen afkastning.',
     call: 'ZapZap: væddemålet',
-    callBody: 'Hånd på 5 point eller mindre, i starten af din tur: du melder. Ingen under — du får 0. Nogen lige eller lavere — du tager 30.',
+    callBody: (n) =>
+      `Hånd på ${n} point eller mindre, i starten af din tur: du melder. Ingen under — du får 0. Nogen lige eller lavere — du tager 30.`,
   },
 
   push: {
@@ -398,7 +400,7 @@ export const da: Messages = {
     back: '← Tilbage',
     title: 'Sådan spiller man',
     subtitle: '2 til 6 spillere, 20 til 40 minutter.',
-    sections: [
+    sections: (v) => [
       {
         title: 'Målet',
         body: [
@@ -423,7 +425,7 @@ export const da: Messages = {
       {
         title: 'Din tur: to handlinger',
         body: [
-          '**1. Smid af.** Et enkelt kort, et sæt (par, tre eller fire ens) eller en sekvens på mindst 3 kort i samme farve. Esset er lavt: A-2-3 er en sekvens, D-K-A ikke. Én kombination pr. tur.',
+          `**1. Smid af.** Et enkelt kort, et sæt (par, tre eller fire ens) eller en sekvens på mindst ${v.minRun} kort ${v.sameSuitRuns ? 'i samme farve' : 'i vilkårlige farver'}. Esset er lavt: A-2-3 er en sekvens, D-K-A ikke. Én kombination pr. tur.`,
           '**2. Træk præcis ét kort.** Fra bunken, i blinde, eller fra sidste turs afsmidning. På en sekvens kun kortet i hver ende. På et sæt et hvilket som helst.',
           '~Du trækker altid, også hvis du lige har tømt hånden. Det er derfor umuligt at slutte en tur uden kort — og en hånd uden kombination bliver aldrig kortere.',
         ],
@@ -431,25 +433,29 @@ export const da: Messages = {
       {
         title: 'Meldingen',
         body: [
-          'I starten af din tur, før du smider af, hvis din hånd er 5 point værd eller mindre: du må melde. Alle viser kort.',
+          `I starten af din tur, før du smider af, hvis din hånd er ${v.zapThreshold} point værd eller mindre: du må melde. Alle viser kort.`,
           '**Ingen under dig?** Du får 0, alle andre får summen af deres hånd.',
           '**Nogen lige så god eller bedre?** Du får 30 point. De, der slår dig, får 0, resten deres hånd.',
-          '!Uafgjort er altid til fordel for modspilleren, aldrig for den, der melder. At melde på præcis 5 er et rigtigt væddemål.',
+          `!Uafgjort er altid til fordel for modspilleren, aldrig for den, der melder. At melde på præcis ${v.zapThreshold} er et rigtigt væddemål.`,
         ],
       },
-      {
-        title: 'Rebounden',
-        body: [
-          'Lander din score på **præcis** 50, falder den tilbage til 25. Lander den på præcis 100, falder den til 50, og du ryger ikke ud.',
-          '~Det er dét, der får fastlåste spil i gang igen — og somme tider sigter nogen netop efter det reddende pointtal.',
-        ],
-      },
+      ...(v.rebound
+        ? [
+          {
+            title: 'Rebounden',
+            body: [
+              'Lander din score på **præcis** 50, falder den tilbage til 25. Lander den på præcis 100, falder den til 50, og du ryger ikke ud.',
+              '~Det er dét, der får fastlåste spil i gang igen — og somme tider sigter nogen netop efter det reddende pointtal.',
+            ],
+          },
+          ]
+        : []),
       {
         title: 'Et par vaner',
         body: [
           '-Kom af med billedkortene først. Tre billeder er 30 point, hvis nogen melder.',
           '-Træk i blinde som udgangspunkt. At tage fra bunken fortæller hele bordet, hvad du bygger.',
-          '-Tæl de andres kort. Den, der lægger tre kort pr. tur og trækker ét tilbage, falder hurtigt: meld ikke på 5 mod ham.',
+          `-Tæl de andres kort. Den, der lægger tre kort pr. tur og trækker ét tilbage, falder hurtigt: meld ikke på ${v.zapThreshold} mod ham.`,
           '-Gem aldrig en kombination til senere. Et kongepar er 20 sovende point.',
           '-Når du giver: giv kort, hvis du fører.',
         ],
@@ -517,6 +523,11 @@ export const da: Messages = {
     ruleNoRebound: 'Uden afbøjning',
     editRules: 'Ændr',
     closeRules: 'Luk',
+    jokerRule: 'Der er to jokere i spillet. De er 0 værd, lægges alene eller begge sammen, og de erstatter aldrig et andet kort.',
+    tableRules: 'Ved dette bord',
+    defaultRules: 'Dette er standardreglerne. Værten ved et bord kan ændre meldegrænsen, rækkerne, afbøjningen og jokerne.',
+    newHere: 'Første spil?',
+    gotIt: 'Forstået',
   },
 };
 

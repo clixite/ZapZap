@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { MAX_PLAYERS, MIN_PLAYERS, isBotId, type ZapVariants } from '@zapzap/shared';
 import { Avatar } from '../components/Avatar';
+import { FirstTimeTutorial, tutorialSeen } from '../components/FirstTimeTutorial';
 import { InviteButtons } from '../components/InviteButtons';
 import { IconBolt } from '../components/icons';
 import { useT } from '../i18n';
@@ -35,6 +36,8 @@ export function Lobby() {
   /** Le coup d'envoi avec robots prend trois demandes : le bouton ne change pas de sens entre-temps. */
   const [starting, setStarting] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
+  const [novice, setNovice] = useState(() => !tutorialSeen());
+  const [showTutorial, setShowTutorial] = useState(false);
 
   useGameChannel();
 
@@ -234,6 +237,28 @@ export function Lobby() {
             )}
           </section>
 
+          {/*
+            Apprendre en attendant.
+
+            À la table, le tutoriel s'ouvre quand la manche est lancée : entre
+            humains, on le lit pendant que le chronomètre tourne et que les
+            autres patientent. Le salon est le bon moment, personne n'attend.
+            Proposé et non imposé : celui qui est venu inviter ses amis n'a pas
+            à fermer quatre écrans d'abord.
+          */}
+          {novice && (
+            <button
+              type="button"
+              onClick={() => setShowTutorial(true)}
+              className="flex min-h-11 w-full items-center justify-between gap-3 rounded-xl border border-volt-500/50 px-4 py-2.5 text-left"
+            >
+              <span className="min-w-0 flex-1 text-sm text-paper-100">{t.parcours.newHere}</span>
+              <span className="shrink-0 text-sm font-medium text-volt-300 underline underline-offset-2">
+                {t.tutorial.title}
+              </span>
+            </button>
+          )}
+
           {/* L'invité ne règle rien, mais il a le droit de savoir à quoi il va jouer. */}
           {!isHost && (
             <section className="flex flex-col gap-2">
@@ -391,6 +416,17 @@ export function Lobby() {
           )}
         </div>
       </footer>
+
+      {showTutorial && (
+        <FirstTimeTutorial
+          variants={view.variants}
+          lastLabel={t.parcours.gotIt}
+          onClose={() => {
+            setShowTutorial(false);
+            setNovice(false);
+          }}
+        />
+      )}
     </div>
   );
 }

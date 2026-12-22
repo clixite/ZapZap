@@ -188,14 +188,14 @@ export const ro: Messages = {
     goalBody:
       'Fiecare carte valorează punctele ei — asul 1, figurile 10. Nu vrei să câștigi cărți, vrei să scapi de ele.',
     turn: 'Rândul tău: lasă, apoi trage',
-    turnBody:
-      'Lași o carte singură, un set de aceeași valoare, sau o scară de cel puțin trei cărți în aceeași culoare. O singură combinație pe rând.',
+    turnBody: (min, same) =>
+      `Lași o carte singură, un set de aceeași valoare, sau o scară de cel puțin ${min} cărți ${same ? 'de aceeași culoare' : 'de orice culoare'}. O singură combinație pe rând.`,
     draw: 'Tragi mereu o carte înapoi',
     drawBody:
       'Orbește din pachet, sau din groapa rândului precedent — capul ori coada unei scări. Niciodată propria ta aruncare.',
     call: 'ZapZap: pariul',
-    callBody:
-      'Mână de 5 puncte sau mai puțin, la începutul rândului: anunți. Nimeni sub tine, iei 0. Cineva la egalitate sau mai jos, iei 30.',
+    callBody: (n) =>
+      `Mână de ${n} puncte sau mai puțin, la începutul rândului: anunți. Nimeni sub tine, iei 0. Cineva la egalitate sau mai jos, iei 30.`,
   },
 
   push: {
@@ -396,7 +396,7 @@ export const ro: Messages = {
     back: '← Înapoi',
     title: 'Cum se joacă',
     subtitle: 'De la 2 la 6 jucători, 20–40 de minute.',
-    sections: [
+    sections: (v) => [
       {
         title: 'Scopul',
         body: [
@@ -421,7 +421,7 @@ export const ro: Messages = {
       {
         title: 'Rândul tău: două acțiuni',
         body: [
-          '**1. Aruncă.** O carte singură, un set (pereche, trei sau patru la fel) sau o chintă de cel puțin 3 cărți de aceeași culoare. Asul e mic: A-2-3 e chintă, D-R-A nu. O singură combinație pe tură.',
+          `**1. Aruncă.** O carte singură, un set (pereche, trei sau patru la fel) sau o chintă de cel puțin ${v.minRun} cărți ${v.sameSuitRuns ? 'de aceeași culoare' : 'de orice culoare'}. Asul e mic: A-2-3 e chintă, D-R-A nu. O singură combinație pe tură.`,
           '**2. Trage exact o carte.** Din talon, pe nevăzute, sau din aruncarea turei precedente. Dintr-o chintă, doar cartea de la un capăt. Dintr-un set, oricare.',
           '~Tragi întotdeauna, chiar dacă tocmai ți-ai golit mâna. E deci imposibil să închei o tură fără cărți — iar o mână fără combinație nu se scurtează niciodată.',
         ],
@@ -429,25 +429,29 @@ export const ro: Messages = {
       {
         title: 'Anunțul',
         body: [
-          'La începutul turei tale, înainte să arunci, dacă mâna ta valorează 5 puncte sau mai puțin: poți anunța. Toată lumea își arată cărțile.',
+          `La începutul turei tale, înainte să arunci, dacă mâna ta valorează ${v.zapThreshold} puncte sau mai puțin: poți anunța. Toată lumea își arată cărțile.`,
           '**Nimeni sub tine?** Tu marchezi 0, fiecare marchează totalul mâinii lui.',
           '**Cineva la fel sau mai bine?** Iei 30 de puncte. Cei care te bat marchează 0, restul mâna lor.',
-          '!Egalitatea favorizează întotdeauna contraatacul, niciodată pe cel care anunță. Să anunți la exact 5 e un pariu adevărat.',
+          `!Egalitatea favorizează întotdeauna contraatacul, niciodată pe cel care anunță. Să anunți la exact ${v.zapThreshold} e un pariu adevărat.`,
         ],
       },
-      {
-        title: 'Ricoșeul',
-        body: [
-          'Dacă scorul tău cade **exact** pe 50, coboară înapoi la 25. Dacă pică exact pe 100, coboară la 50 și nu ești eliminat.',
-          '~Asta relansează partidele care se împotmolesc — și uneori cineva chiar țintește exact numărul de puncte care îl salvează.',
-        ],
-      },
+      ...(v.rebound
+        ? [
+          {
+            title: 'Ricoșeul',
+            body: [
+              'Dacă scorul tău cade **exact** pe 50, coboară înapoi la 25. Dacă pică exact pe 100, coboară la 50 și nu ești eliminat.',
+              '~Asta relansează partidele care se împotmolesc — și uneori cineva chiar țintește exact numărul de puncte care îl salvează.',
+            ],
+          },
+          ]
+        : []),
       {
         title: 'Câteva obiceiuri',
         body: [
           '-Scapă întâi de figuri. Trei figuri înseamnă 30 de puncte dacă anunță cineva.',
           '-Trage pe nevăzute din start. Să iei din aruncare spune întregii mese ce construiești.',
-          '-Numără cărțile celorlalți. Cine pune trei cărți pe tură și trage una singură coboară repede: nu anunța la 5 împotriva lui.',
+          `-Numără cărțile celorlalți. Cine pune trei cărți pe tură și trage una singură coboară repede: nu anunța la ${v.zapThreshold} împotriva lui.`,
           '-Nu păstra niciodată o combinație pentru mai târziu. O pereche de Regi înseamnă 20 de puncte care dorm.',
           '-Când împarți, împarte scurt dacă ești în frunte.',
         ],
@@ -515,6 +519,11 @@ export const ro: Messages = {
     ruleNoRebound: 'Fără ricoșeu',
     editRules: 'Modifică',
     closeRules: 'Închide',
+    jokerRule: 'În pachet sunt doi jokeri. Valorează 0, se joacă singuri sau amândoi împreună și nu înlocuiesc niciodată altă carte.',
+    tableRules: 'La această masă',
+    defaultRules: 'Acestea sunt regulile de referință. Gazda mesei poate schimba pragul de anunț, scările, ricoșeul și jokerii.',
+    newHere: 'Prima partidă?',
+    gotIt: 'Am înțeles',
   },
 };
 
