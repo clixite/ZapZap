@@ -586,6 +586,8 @@ export const da: Messages = {
 
   verify: {
     checking: 'Kontrollerer linket…',
+    another: 'Skift konto?',
+    opens: (name, games) => `Dette link åbner en anden konto: ${name}, ${count.game(games)}.`,
     invalid: 'Ugyldigt eller udløbet link',
     invalidDetail: 'Et magisk link lever kun femten minutter. Bed om et nyt fra din profil.',
     home: 'Tilbage til start',

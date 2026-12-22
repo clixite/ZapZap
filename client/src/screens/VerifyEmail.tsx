@@ -1,19 +1,21 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { verifyMagicLink } from '../api';
+import { ApiFailure, followLink, verifyMagicLink, type LinkPeek } from '../api';
 import { useTitle } from '../hooks/useTitle';
 import { useT } from '../i18n';
 import { keepTrying, type Retrying } from '../retry';
 import { useSession } from '../store/session';
 import { IconBolt } from '../components/icons';
 import { Reconnecting } from '../components/Reconnecting';
+import { ReplaceAccount } from '../components/ReplaceAccount';
 
 /**
  * L'atterrissage du lien magique.
  *
  * Le joueur arrive ici depuis sa boîte mail, souvent sur un autre appareil que
  * celui de la demande : on vérifie le jeton, on adopte l'identité, et on
- * l'emmène à l'accueil — ses parties en cours l'y attendent.
+ * l'emmène à l'accueil — ses parties en cours l'y attendent. Sauf si cet appareil
+ * a déjà un autre compte : c'est à lui de dire s'il le quitte.
  *
  * « Lien expiré » est un verdict du serveur, jamais une déduction : sur une
  * panne, on attend et on réessaie. Sans quoi le joueur jetterait un lien encore
@@ -24,22 +26,30 @@ export function VerifyEmail() {
   const [params] = useSearchParams();
   const navigate = useNavigate();
   const adopt = useSession((s) => s.adopt);
+  const user = useSession((s) => s.user);
   const [state, setState] = useState<'pending' | 'unreachable' | 'refused'>('pending');
+  const [another, setAnother] = useState<LinkPeek | null>(null);
   const verifying = useRef<Retrying | null>(null);
-  useTitle(state === 'refused' ? t.verify.invalid : t.verify.checking);
+  const token = params.get('t');
+  const asking = state !== 'refused' && another !== null && user !== null;
+  useTitle(asking ? t.verify.another : state === 'refused' ? t.verify.invalid : t.verify.checking);
 
   useEffect(() => {
-    const token = params.get('t');
     if (!token) {
       setState('refused');
       return;
     }
     verifying.current = keepTrying(
-      () => verifyMagicLink(token),
+      () => followLink(token),
       (reply) => {
         if (reply.kind === 'known') {
           adopt(reply.token, reply.user);
           navigate('/', { replace: true });
+          return true;
+        }
+        if (reply.kind === 'another') {
+          setAnother(reply);
+          setState('pending');
           return true;
         }
         setState(reply.kind);
@@ -47,7 +57,7 @@ export function VerifyEmail() {
       },
     );
     return () => verifying.current?.stop();
-  }, [params, adopt, navigate]);
+  }, [token, adopt, navigate]);
 
   if (state === 'unreachable') {
     return (
@@ -56,6 +66,29 @@ export function VerifyEmail() {
         detail={t.session.linkWaitingDetail}
         onRetry={() => verifying.current?.now()}
       />
+    );
+  }
+
+  if (asking && token) {
+    return (
+      // Calé en haut : centré, tout remonterait sous le doigt qui coche la case.
+      <div className="zz-safe mx-auto flex w-full max-w-sm flex-col gap-3 pb-10">
+        <h1 className="mt-16 font-display text-xl font-bold">{t.verify.another}</h1>
+        <ReplaceAccount
+          user={user}
+          opens={t.verify.opens(another.opens.pseudo, another.opens.games)}
+          found={another}
+          // Ce lien vient d'arriver par e-mail : ce serveur en envoie.
+          mailed
+          open={async () => {
+            const reply = await verifyMagicLink(token);
+            if (reply.kind === 'known') return reply;
+            if (reply.kind === 'refused') setState('refused');
+            throw new ApiFailure('OFFLINE');
+          }}
+          onKeep={() => navigate('/', { replace: true })}
+        />
+      </div>
     );
   }
 

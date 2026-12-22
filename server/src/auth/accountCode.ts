@@ -1,6 +1,6 @@
 import crypto from 'node:crypto';
 import { Router, type Request, type Response } from 'express';
-import type { ActiveGame, PublicUser } from '@zapzap/shared';
+import type { PublicUser } from '@zapzap/shared';
 import { config } from '../config';
 import type { Db } from '../db/db';
 import type { UsersRepo } from '../db/users.repo';
@@ -8,6 +8,7 @@ import { log } from '../log';
 import { addressKey, RateLimiter } from '../rateLimit';
 import { requireUser } from './bearer';
 import { HOLD_MS } from './hold';
+import { leaving, type GamesOf } from './leaving';
 import { LINK_RETRY_MS, proofHash } from './magicLink';
 import { signToken } from './tokens';
 
@@ -71,11 +72,7 @@ interface CodeRow {
   proof_hash: string | null;
 }
 
-export function accountCodeRoutes(
-  db: Db,
-  users: UsersRepo,
-  gamesOf: (userId: string) => Pick<ActiveGame, 'phase'>[],
-): Router {
+export function accountCodeRoutes(db: Db, users: UsersRepo, gamesOf: GamesOf): Router {
   const router = Router();
   const shows = new RateLimiter(10, 1 / 60);
   const tries = new RateLimiter(ADDRESS_BURST, 1 / 30);
@@ -175,10 +172,7 @@ export function accountCodeRoutes(
     const { id, pseudo } = found.user;
     res.json({
       opens: { id, pseudo, games: users.getStats(id).gamesPlayed },
-      here: {
-        games: users.getStats(userId).gamesPlayed,
-        playing: gamesOf(userId).some((game) => game.phase !== 'lobby'),
-      },
+      here: leaving(users, gamesOf, userId),
     });
   });
 

@@ -17,6 +17,7 @@ import {
   storedProfile,
   storedSignedOut,
   storedToken,
+  type Opened,
   type WayBack,
 } from '../api';
 import { mayHaveLostStorage, rememberAccount } from '../handoff';
@@ -44,11 +45,10 @@ interface SessionState {
   /** Réessayer sans attendre le prochain essai — le bouton de l'écran d'attente. */
   retry: () => void;
   signIn: (pseudo: string, avatar: string) => Promise<void>;
-  /**
-   * Le code recopié d'un autre appareil. `replace` : il y a déjà un compte ici, et
-   * le joueur vient d'accepter de le quitter. `erase` : et de le supprimer.
-   */
-  openCode: (code: string, how?: { replace: true; erase: boolean }) => Promise<void>;
+  /** Le code recopié d'un autre appareil, sans compte ici. */
+  openCode: (code: string) => Promise<void>;
+  /** Le joueur vient d'accepter de quitter le compte d'ici pour celui qu'`open` rend. `erase` : et de le supprimer. */
+  replaceWith: (open: () => Promise<Opened>, erase: boolean) => Promise<void>;
   /**
    * Fermer le compte partout sauf ici. Lève un `ApiFailure` si ce n'est pas fait :
    * recommencer est sans danger.
@@ -109,12 +109,17 @@ export const useSession = create<SessionState>((set, get) => ({
     get().adopt(token, user);
   },
 
-  openCode: async (code, how) => {
+  openCode: async (code) => {
     // Un autre onglet a pu créer un compte entre-temps : personne n'a choisi de le quitter.
-    if (!how?.replace && storedToken()) return get().restore();
+    if (storedToken()) return get().restore();
     const { token, user } = await openAccountCode(code);
+    get().adopt(token, user);
+  },
+
+  replaceWith: async (open, erase) => {
+    const { token, user } = await open();
     // L'autre est ouvert : c'est le dernier moment où l'on tient encore la clé de celui-ci.
-    if (how?.erase && !(await eraseMine())) return;
+    if (erase && !(await eraseMine())) return;
     get().adopt(token, user);
   },
 

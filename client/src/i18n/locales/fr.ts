@@ -666,6 +666,8 @@ export const fr = {
   /* Vérification du lien magique ------------------------------------ */
   verify: {
     checking: 'Vérification du lien…',
+    another: 'Changer de compte\u00a0?',
+    opens: (name: string, games: number) => `Ce lien ouvre un autre compte\u00a0: ${name}, ${count.game(games)}.`,
     invalid: 'Lien invalide ou expiré',
     invalidDetail: 'Un lien magique ne vit que quinze minutes. Redemandez-en un depuis votre profil.',
     home: 'Retour à l’accueil',

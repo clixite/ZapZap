@@ -587,6 +587,8 @@ export const fi: Messages = {
 
   verify: {
     checking: 'Tarkistetaan linkkiä…',
+    another: 'Vaihdetaanko tiliä?',
+    opens: (name, games) => `Tämä linkki avaa toisen tilin: ${name}, ${count.game(games)}.`,
     invalid: 'Virheellinen tai vanhentunut linkki',
     invalidDetail: 'Taikalinkki elää vain viisitoista minuuttia. Pyydä uusi profiilistasi.',
     home: 'Takaisin alkuun',

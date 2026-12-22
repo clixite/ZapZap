@@ -585,6 +585,8 @@ export const sv: Messages = {
 
   verify: {
     checking: 'Kontrollerar länken…',
+    another: 'Byta konto?',
+    opens: (name, games) => `Den här länken öppnar ett annat konto: ${name}, ${count.game(games)}.`,
     invalid: 'Ogiltig eller utgången länk',
     invalidDetail: 'En magisk länk lever bara femton minuter. Be om en ny från din profil.',
     home: 'Tillbaka till start',
