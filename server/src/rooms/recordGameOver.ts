@@ -18,7 +18,8 @@ export function gameIdOf(state: GameState): string {
 /**
  * Fin de partie : chaque humain repart avec sa ligne d'historique et ses
  * statistiques. Les robots ne comptent pas — personne ne consulte le palmarès
- * de Volt.
+ * de Volt. À égalité, chaque premier gagne ; un robot au même score ne retire
+ * rien à personne.
  */
 export function recordGameOver(
   users: UsersRepo,
@@ -39,7 +40,8 @@ export function recordGameOver(
 
   for (const player of state.players) {
     if (isBotId(player.id) || !users.get(player.id)) continue;
-    const rank = player.finishRank ?? ranked.findIndex((p) => p.id === player.id) + 1;
+    const line = ranked.indexOf(player);
+    const rank = player.finishRank ?? line + 1;
     const zaps = room.zapStats[player.id] ?? { called: 0, won: 0 };
     users.recordGameResult(player.id, rank === 1, zaps.called, zaps.won, room.bestRounds[player.id] ?? 0);
     const entry = {
@@ -51,6 +53,6 @@ export function recordGameOver(
       won: rank === 1,
       standings,
     };
-    users.addHistoryEntry(player.id, entry, gameId);
+    users.addHistoryEntry(player.id, entry, gameId, line);
   }
 }

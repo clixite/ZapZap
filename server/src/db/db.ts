@@ -158,6 +158,11 @@ export function openDatabase(path = config.dbPath): Database.Database {
  *
  * `game_id` admet l'absence de valeur : la version précédente, si l'on doit y
  * revenir, écrit sans le connaître.
+ *
+ * `my_line` est la ligne du joueur dans `standings`, à partir de zéro. Le rang ne
+ * la donne plus depuis que l'égalité se partage, et le pseudo change : sans elle,
+ * supprimer un compte pourrait effacer le nom du voisin. Vide pour les parties
+ * d'avant, dont les rangs étaient uniques. Elle ne sort pas du serveur.
  */
 const historyTable = (name: string) => `
   CREATE TABLE IF NOT EXISTS ${name} (
@@ -169,13 +174,15 @@ const historyTable = (name: string) => `
     my_rank      INTEGER NOT NULL,
     won          INTEGER NOT NULL,
     standings    TEXT NOT NULL,
-    game_id      TEXT
+    game_id      TEXT,
+    my_line      INTEGER
   );`;
 
 function openHistory(db: Db): void {
   db.exec(historyTable('game_history'));
-  const columns = db.pragma('table_info(game_history)') as { name: string }[];
-  if (!columns.some((column) => column.name === 'game_id')) rebuildHistory(db);
+  const columns = (db.pragma('table_info(game_history)') as { name: string }[]).map((column) => column.name);
+  if (!columns.includes('game_id')) rebuildHistory(db);
+  else if (!columns.includes('my_line')) db.exec('ALTER TABLE game_history ADD COLUMN my_line INTEGER');
 
   /*
    * Les parties d'avant, et celles qu'une version précédente a écrites depuis.

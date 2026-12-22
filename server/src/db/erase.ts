@@ -41,15 +41,19 @@ export function eraseFromGame(saved: string, userId: string, ghostId: string): s
 /**
  * Un classement final, sans cette personne.
  *
- * Les lignes sont dans l'ordre des rangs, uniques : la sienne est à son rang.
- * Les premières versions laissaient deux joueurs sortis ensemble partager le
- * même ; à score égal, son nom départage.
+ * La partie dit quelle ligne est la sienne. Son rang n'y suffit pas : à égalité,
+ * plusieurs le partagent, et il a pu changer de nom depuis.
+ *
+ * Les parties d'avant ne le disent pas, mais leurs rangs étaient uniques et
+ * leurs lignes rangées dans cet ordre : la sienne est à son rang. Sauf dans les
+ * toutes premières versions, où deux joueurs sortis ensemble partageaient déjà
+ * le même — là, son nom départage, s'il n'en a pas changé.
  */
 export function eraseFromStandings(
   standings: GameHistoryEntry['standings'],
-  { rank, score, pseudo }: { rank: number; score: number; pseudo: string },
+  { line, rank, score, pseudo }: { line: number | null; rank: number; score: number; pseudo: string },
 ): GameHistoryEntry['standings'] {
   const seats = [rank - 1, ...standings.keys()].filter((i) => standings[i]?.score === score);
-  const theirs = seats.find((i) => standings[i]!.pseudo === pseudo) ?? seats[0] ?? rank - 1;
-  return standings.map((line, i) => (i === theirs ? { ...NOBODY, score: line.score } : line));
+  const theirs = line ?? seats.find((i) => standings[i]!.pseudo === pseudo) ?? seats[0] ?? rank - 1;
+  return standings.map((entry, i) => (i === theirs ? { ...NOBODY, score: entry.score } : entry));
 }

@@ -26,8 +26,8 @@ beforeEach(() => {
 });
 afterEach(() => rmSync(folder, { recursive: true, force: true }));
 
-/** Une partie finie entre ces joueurs, du premier au dernier. */
-function finished(code: string, ids: string[], seed = `${code}:${Math.random()}`): GameState {
+/** Une partie finie entre ces joueurs, dans l'ordre des sièges ; sans totaux donnés, du premier au dernier. */
+function finished(code: string, ids: string[], totals = ids.map((_, i) => 40 + i * 30)): GameState {
   const players = ids.map((id, i) => ({
     id,
     pseudo: id,
@@ -35,12 +35,12 @@ function finished(code: string, ids: string[], seed = `${code}:${Math.random()}`
     photo: null,
     seat: i,
     connected: true,
-    totalScore: 40 + i * 30,
+    totalScore: totals[i]!,
     eliminated: false,
     away: false,
-    finishRank: i + 1,
+    finishRank: 1 + totals.filter((total) => total < totals[i]!).length,
   }));
-  return { ...createGame(code, seed, 1, players[0]!), phase: 'game-over', players };
+  return { ...createGame(code, `${code}:${Math.random()}`, 1, players[0]!), phase: 'game-over', players };
 }
 
 function record(db: Db, state: GameState): void {
@@ -123,7 +123,75 @@ describe('un code de table resservi', () => {
   });
 });
 
+describe('une victoire partagée', () => {
+  let db: Db;
+  let users: UsersRepo;
+  beforeEach(() => {
+    db = openDatabase(path);
+    users = new UsersRepo(db);
+    accounts(db, 'u_a', 'u_b', 'u_c');
+  });
+  afterEach(() => db.close());
+
+  const winsOf = (id: string) => users.getLeaderboard('u_c').find((row) => row.userId === id)!.wins;
+  const seenBy = (id: string) =>
+    users.getHistory(id)[0]!.standings.map(({ pseudo, deleted }) => (deleted ? 'effacé' : pseudo));
+
+  it('compte pour chacun des premiers, même à égalité avec un robot', () => {
+    record(db, finished('ABCD', ['bot:1', 'u_a', 'u_c', 'u_b'], [12, 12, 104, 12]));
+    for (const id of ['u_a', 'u_b']) {
+      expect(users.getStats(id).gamesWon).toBe(1);
+      expect(winsOf(id)).toBe(1);
+      expect(users.getHistory(id)[0]).toMatchObject({ myRank: 1, won: true });
+    }
+    expect(users.getStats('u_c').gamesWon).toBe(0);
+    expect(winsOf('u_c')).toBe(0);
+    expect(users.getHistory('u_c')[0]).toMatchObject({ myRank: 4, won: false });
+  });
+
+  it.each([
+    ['le premier', 'u_a', ['effacé', 'u_b', 'u_c']],
+    ['le second', 'u_b', ['u_a', 'effacé', 'u_c']],
+  ])('quand %s des deux supprime son compte après avoir changé de nom, c’est le sien qui part', (_, id, left) => {
+    record(db, finished('ABCD', ['u_a', 'u_b', 'u_c'], [12, 12, 104]));
+    users.updateProfile(id, 'Un-autre-nom', '⚡');
+    users.deleteAccount(id);
+    expect(seenBy('u_c')).toEqual(left);
+  });
+
+  it('même s’il a pris entre-temps le nom de l’autre', () => {
+    record(db, finished('ABCD', ['u_a', 'u_b', 'u_c'], [12, 12, 104]));
+    users.updateProfile('u_b', 'u_a', '⚡');
+    users.deleteAccount('u_b');
+    expect(seenBy('u_c')).toEqual(['u_a', 'effacé', 'u_c']);
+  });
+
+  it('ne dit à personne à quelle ligne correspond quel compte', () => {
+    record(db, finished('ABCD', ['u_a', 'u_b'], [12, 12]));
+    expect(Object.keys(users.getHistory('u_a')[0]!).sort()).toEqual(
+      ['code', 'myRank', 'myScore', 'playedAt', 'playersCount', 'standings', 'won'].sort(),
+    );
+    expect(JSON.stringify(users.getHistory('u_a')[0]!.standings)).not.toMatch(/"(id|userId|line)"/);
+  });
+});
+
 describe('la base d’avant', () => {
+  it('sans la ligne de chacun, s’en remet au rang : il était unique', () => {
+    previousDatabase((db) => {
+      accounts(db, 'u_a', 'u_b', 'u_c');
+      previousGame(db, 'ABCD', 1_000, ['u_a', 'u_b', 'u_c']);
+      // Le moteur d'alors donnait deux rangs à deux totaux égaux.
+      const standings = JSON.stringify(['u_a', 'u_b', 'u_c'].map((pseudo) => ({ pseudo, avatar: '⚡', score: 5 })));
+      db.prepare('UPDATE game_history SET my_score = 5, standings = ?').run(standings);
+    });
+    const db = openDatabase(path);
+    const users = new UsersRepo(db);
+    users.updateProfile('u_b', 'Un-autre-nom', '⚡');
+    users.deleteAccount('u_b');
+    expect(users.getHistory('u_c')[0]!.standings.map((line) => line.pseudo)).toEqual(['u_a', '—', 'u_c']);
+    db.close();
+  });
+
   it('passe au nouvel historique sans perdre une ligne, et sépare les tablées', () => {
     let before: unknown[] = [];
     previousDatabase((db) => {
@@ -139,6 +207,21 @@ describe('la base d’avant', () => {
     expect(rowsOf(db)).toEqual(before);
     expect(rivals(db, 'u_b')).toEqual(['u_a', 'u_b']);
     expect(rivals(db, 'u_a')).toEqual(['u_a', 'u_b', 'u_c']);
+    db.close();
+  });
+
+  it('gagne la ligne de chacun si elle a déjà ses identifiants', () => {
+    let db = openDatabase(path);
+    accounts(db, 'u_a', 'u_b');
+    record(db, finished('ABCD', ['u_a', 'u_b']));
+    db.exec('ALTER TABLE game_history DROP COLUMN my_line');
+    const before = rowsOf(db);
+    db.close();
+
+    db = openDatabase(path);
+    expect(rowsOf(db)).toEqual(before);
+    record(db, finished('WXYZ', ['u_a', 'u_b']));
+    expect(db.prepare('SELECT my_line FROM game_history ORDER BY code, user_id').pluck().all()).toEqual([null, null, 0, 1]);
     db.close();
   });
 

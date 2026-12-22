@@ -158,11 +158,18 @@ export class UsersRepo {
   private eraseFromHistory(id: string): void {
     const games = this.db
       .prepare(
-        `SELECT game_id, my_rank AS rank, my_score AS score, standings, users.pseudo AS pseudo
+        `SELECT game_id, my_line AS line, my_rank AS rank, my_score AS score, standings, users.pseudo AS pseudo
          FROM game_history JOIN users ON users.id = user_id
          WHERE user_id = ?`,
       )
-      .all(id) as { game_id: string; rank: number; score: number; standings: string; pseudo: string }[];
+      .all(id) as {
+      game_id: string;
+      line: number | null;
+      rank: number;
+      score: number;
+      standings: string;
+      pseudo: string;
+    }[];
     const update = this.db.prepare('UPDATE game_history SET standings = ? WHERE game_id = ?');
     for (const game of games) {
       const standings = JSON.parse(game.standings) as GameHistoryEntry['standings'];
@@ -227,17 +234,24 @@ export class UsersRepo {
    * Une partie de plus au palmarès du joueur.
    *
    * `gameId` désigne la partie, pas la table : le code resservira. Enregistrer
-   * deux fois la même partie n'en fait pas deux.
+   * deux fois la même partie n'en fait pas deux. `line` est la sienne dans
+   * `entry.standings` : elle sert à l'en retirer le jour où il s'en va.
    */
-  addHistoryEntry(userId: string, entry: GameHistoryEntry, gameId = `${entry.code}-${entry.playedAt}`): void {
+  addHistoryEntry(
+    userId: string,
+    entry: GameHistoryEntry,
+    gameId = `${entry.code}-${entry.playedAt}`,
+    line: number | null = null,
+  ): void {
     this.db
       .prepare(
         `INSERT OR REPLACE INTO game_history
-           (game_id, code, user_id, played_at, players_count, my_score, my_rank, won, standings)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+           (game_id, my_line, code, user_id, played_at, players_count, my_score, my_rank, won, standings)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
       .run(
         gameId,
+        line,
         entry.code,
         userId,
         entry.playedAt,

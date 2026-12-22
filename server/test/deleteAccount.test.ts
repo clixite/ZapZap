@@ -161,7 +161,7 @@ describe('effacer quelqu’un d’un texte', () => {
   it('reconnaît sa ligne, même quand d’anciennes parties partageaient un rang', () => {
     const line = (pseudo: string, score: number) => ({ pseudo, avatar: '⚡', score });
     const erased = (standings: ReturnType<typeof line>[], me: { rank: number; score: number; pseudo: string }) =>
-      eraseFromStandings(standings, me).findIndex((s) => s.deleted);
+      eraseFromStandings(standings, { line: null, ...me }).findIndex((s) => s.deleted);
 
     expect(erased([line('Bob', 10), line('Volt', 104), line('Zoé', 104)], { rank: 2, score: 104, pseudo: 'Zoé' })).toBe(2);
     // Il a changé de nom depuis : son rang suffit.
