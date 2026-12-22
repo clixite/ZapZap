@@ -50,12 +50,20 @@ describe('pseudo et avatar', () => {
   );
 });
 
+/** La photo telle qu'un navigateur la voit : ce que sert l'adresse portée par le profil. */
+async function shownPhoto(): Promise<string | null> {
+  const { photo } = (await api('GET', '/api/me')).user!;
+  if (photo === null) return null;
+  const res = await fetch(new URL(photo, server.url));
+  return `data:${res.headers.get('content-type')};base64,${Buffer.from(await res.arrayBuffer()).toString('base64')}`;
+}
+
 describe('photo', () => {
   it('s’enregistre, puis s’efface', async () => {
-    expect(await api('PUT', '/api/me/photo', { photo: JPEG })).toMatchObject({ status: 200, user: { photo: JPEG } });
-    expect(server.users.get(ID)!.photo).toBe(JPEG);
-    expect(await api('PUT', '/api/me/photo', { photo: null })).toMatchObject({ status: 200, user: { photo: null } });
-    expect(server.users.get(ID)!.photo).toBeNull();
+    expect((await api('PUT', '/api/me/photo', { photo: JPEG })).status).toBe(200);
+    expect(await shownPhoto()).toBe(JPEG);
+    expect((await api('PUT', '/api/me/photo', { photo: null })).status).toBe(200);
+    expect(await shownPhoto()).toBeNull();
   });
 
   /*
@@ -67,13 +75,13 @@ describe('photo', () => {
     ['une adresse distante', 'https://exemple.be/photo.jpg'],
     ['un SVG', 'data:image/svg+xml;base64,PHN2Zy8+'],
     ['une page', 'data:text/html;base64,PGI+'],
-    ['une image trop lourde', `data:image/jpeg;base64,${'A'.repeat(70_000)}`],
+    ['une image trop lourde', JPEG.replace('=', '').padEnd(70_000, 'A')],
     ['autre chose qu’un texte', 42],
     ['rien du tout', undefined],
   ])('refuse %s et garde l’ancienne', async (_name, photo) => {
-    server.users.updatePhoto(ID, JPEG);
+    await api('PUT', '/api/me/photo', { photo: JPEG });
     expect((await api('PUT', '/api/me/photo', { photo })).status).toBe(400);
-    expect(server.users.get(ID)!.photo).toBe(JPEG);
+    expect(await shownPhoto()).toBe(JPEG);
   });
 });
 
