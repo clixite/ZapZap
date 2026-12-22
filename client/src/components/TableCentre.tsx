@@ -34,13 +34,12 @@ export interface TableCentreProps {
   /** Qui a posé ce qui est sur la défausse. `null` pour la carte de la donne. */
   author: { avatar: string; photo?: string | null; pseudo: string; isMe: boolean } | null;
   /**
-   * D'où la pose arrive, en coordonnées du tapis.
+   * Celle que je viens de prendre, tant que le serveur n'a pas répondu.
    *
-   * Le siège de son auteur, ou le bas de l'écran quand c'est nous. Une carte
-   * qui tombe du ciel ne dit rien ; une carte qui part de quelqu'un dit qui
-   * vient de jouer, avant même qu'on ait lu son nom.
+   * Elle est déjà dans ma main : sa place reste vide ici, sans que les autres se
+   * resserrent pour un quart de seconde.
    */
-  origin: { x: number; y: number } | null;
+  taken?: string;
   /** Cartes prenables, si c'est à moi de piocher. Sinon `null`. */
   drawOptions: DrawOption[] | null;
   onDrawStock: () => void;
@@ -54,7 +53,7 @@ export function TableCentre({
   discardPileCount,
   lastDiscard,
   author,
-  origin,
+  taken,
   drawOptions,
   onDrawStock,
   onDrawDiscard,
@@ -107,7 +106,9 @@ export function TableCentre({
             remet à zéro tout le comptage de la manche.
           */}
           <CardStack width={layout.cardW} count={stockCount}>
-            <CardBack width={layout.cardW} />
+            <span data-fly="stock" className="block">
+              <CardBack width={layout.cardW} />
+            </span>
           </CardStack>
         </button>
       </Pile>
@@ -184,38 +185,23 @@ export function TableCentre({
               return (
                 <span
                   key={id}
-                  // `key` sur l'identifiant de carte : une pose remplace la
-                  // précédente, donc React démonte et remonte — l'animation
-                  // d'entrée se rejoue d'elle-même à chaque nouvelle défausse.
-                  className="zz-card-fly absolute"
-                  style={
-                    {
-                      left: at.x - fan.left - fan.cardW / 2,
-                      top: at.y - fan.top - fan.cardH / 2,
-                      animationDelay: `${i * 60}ms`,
-                      '--zz-dx': `${(origin?.x ?? at.x) - at.x}px`,
-                      '--zz-dy': `${(origin?.y ?? at.y - 28) - at.y}px`,
-                    } as React.CSSProperties
-                  }
+                  className={`absolute transition-transform duration-200 ease-out ${id === taken ? 'invisible' : ''}`}
+                  style={{
+                    left: at.x - fan.left - fan.cardW / 2,
+                    top: at.y - fan.top - fan.cardH / 2,
+                    transform: `translateY(${endsOnly && free ? -fan.lift : 0}px) rotate(${at.angle}deg)`,
+                  }}
                 >
-                  {/* L'inclinaison vit sur un enfant : l'animation de vol occupe
-                      déjà la transformation du parent. */}
-                  <span
-                    className="block transition-transform duration-200 ease-out"
-                    style={{
-                      transform: `translateY(${endsOnly && free ? -fan.lift : 0}px) rotate(${at.angle}deg)`,
-                    }}
-                  >
-                    <DiscardCard
-                      card={card}
-                      width={fan.cardW}
-                      takeable={free}
-                      blocked={canDraw && !free}
-                      shaking={shaking === id}
-                      onTouch={() => (free ? onDrawDiscard(id) : explain(id))}
-                      onShaken={() => setShaking(null)}
-                    />
-                  </span>
+                  <DiscardCard
+                    card={card}
+                    width={fan.cardW}
+                    tilt={at.angle}
+                    takeable={free}
+                    blocked={canDraw && !free}
+                    shaking={shaking === id}
+                    onTouch={() => (free ? onDrawDiscard(id) : explain(id))}
+                    onShaken={() => setShaking(null)}
+                  />
                 </span>
               );
             })
@@ -237,6 +223,7 @@ function DiscardCard({
   shaking,
   onTouch,
   onShaken,
+  tilt,
 }: {
   card: Card;
   width: number;
@@ -246,9 +233,12 @@ function DiscardCard({
   shaking: boolean;
   onTouch: () => void;
   onShaken: () => void;
+  tilt: number;
 }) {
   return (
     <span
+      data-fly={cardId(card)}
+      data-tilt={tilt}
       className={`block rounded-lg ${takeable ? 'zz-turn' : ''} ${shaking ? 'zz-shake' : ''}`}
       onAnimationEnd={shaking ? onShaken : undefined}
     >

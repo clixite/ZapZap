@@ -11,7 +11,7 @@ import { useT } from '../i18n';
 import { EMOTE_GLYPHS, EventTicker, TurnCountdown, useEmoteBubbles } from '../components/LiveFeedback';
 import { IconBack, IconHistory, IconMuted, IconSmile, IconSound } from '../components/icons';
 import { PassedCards } from '../components/PassedCards';
-import { PlayerSeats, orderedOpponents } from '../components/PlayerSeats';
+import { PlayerSeats } from '../components/PlayerSeats';
 import { RoundRecap } from '../components/RoundRecap';
 import { TableCentre } from '../components/TableCentre';
 import { TableMenu } from '../components/TableMenu';
@@ -23,10 +23,10 @@ import {
   tableFrame,
   useElementSize,
   useFeltLayout,
-  type FeltLayout,
   type TableFrame,
 } from '../components/tableLayout';
 import { vibrate } from '../haptics';
+import { useCardFlights } from '../hooks/useCardFlights';
 import { useStagedView } from '../hooks/useStagedView';
 import { useTableSounds } from '../hooks/useTableSounds';
 import { useWakeLock } from '../hooks/useWakeLock';
@@ -52,13 +52,14 @@ export function Table() {
   const send = useGame((s) => s.send);
   const playMove = useGame((s) => s.play);
   const setError = useGame((s) => s.setError);
-    const join = useGame((s) => s.join);
+  const join = useGame((s) => s.join);
   const denied = useGame((s) => s.denied);
   const lastEvent = useGame((s) => s.lastEvent);
+  const inFlight = useGame((s) => s.pending);
   // Pendant une annonce, `view` retarde sur le serveur : voir `useStagedView`.
   const { view, caller } = useStagedView(
     useGame((s) => s.serverView),
-    useGame((s) => s.pending),
+    inFlight,
   );
   const user = useSession((s) => s.user);
   const connected = useSession((s) => s.connected);
@@ -180,6 +181,8 @@ export function Table() {
   const [screenRef, screen] = useElementSize({ width: 360, height: 640 });
   const frame = tableFrame(screen.width, screen.height);
   const [feltRef, layout] = useFeltLayout(Math.max(0, (view?.players.length ?? 1) - 1), frame.centreMax);
+  const drawing = inFlight?.kind === 'draw' ? inFlight : null;
+  const { skyRef, mark } = useCardFlights(view, lastEvent, drawing?.from === 'stock', layout);
 
   if (!view || !user) {
     return <Centered error={error}>{error ?? t.table.connecting}</Centered>;
@@ -208,6 +211,7 @@ export function Table() {
     // le doigt qui doit être récompensé, pas le réseau.
     play('discard');
     vibrate('play');
+    mark();
     setSelected([]);
     await playMove('game:discard', { cardIds: selected }, { kind: 'discard', cardIds: selected });
   };
@@ -215,6 +219,7 @@ export function Table() {
   const draw = async (from: { source: 'stock' } | { source: 'discard'; cardId: string }) => {
     play('draw');
     vibrate('play');
+    mark();
     await playMove('game:draw', from, {
       kind: 'draw',
       from: from.source,
@@ -361,7 +366,7 @@ export function Table() {
               discardPileCount={round.discardPileCount}
               lastDiscard={round.lastDiscard}
               author={authorOf(view, round.lastDiscard?.playerId)}
-              origin={originOf(view, layout, round.lastDiscard?.playerId)}
+              taken={drawing?.cardId}
               drawOptions={round.drawOptions}
               onDrawStock={() => void draw({ source: 'stock' })}
               onDrawDiscard={(id) => void draw({ source: 'discard', cardId: id })}
@@ -582,6 +587,9 @@ export function Table() {
         </div>
       )}
 
+      {/* Les cartes en l'air : au-dessus de la table, sous ses boutons et ses feuilles. */}
+      <div ref={skyRef} className="pointer-events-none fixed inset-0 z-[15] overflow-hidden" aria-hidden="true" />
+
       {/*
         Le refus d'un coup doit s'entendre autant que se voir.
 
@@ -708,21 +716,6 @@ function authorOf(view: GameView, playerId: string | undefined) {
   const player = view.players.find((p) => p.id === playerId);
   if (!player) return null;
   return { avatar: player.avatar, photo: player.photo, pseudo: player.pseudo, isMe: player.id === view.you };
-}
-
-/**
- * D'où part la carte qui arrive au centre.
- *
- * Le siège de son auteur si c'est un adversaire — chacun les voit dans l'ordre
- * du tour à partir de lui, donc la position dépend de qui regarde. Le bas de
- * l'écran si c'est nous : notre main n'est pas sur le tapis, mais c'est bien de
- * là que la carte est partie.
- */
-function originOf(view: GameView, layout: FeltLayout, playerId: string | undefined) {
-  if (!playerId) return null;
-  if (playerId === view.you) return { x: layout.width / 2, y: layout.height };
-  const index = orderedOpponents(view).findIndex((p) => p.id === playerId);
-  return layout.seats[index] ?? null;
 }
 
 /**

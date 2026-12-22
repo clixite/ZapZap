@@ -330,6 +330,7 @@ export function MiniCards({ cards, size = 11 }: { cards: Card[]; size?: number }
       {cards.map((card) => (
         <span
           key={cardId(card)}
+          data-fly={cardId(card)}
           role="img"
           className="rounded-[3px] bg-paper-50 px-[0.28em] font-display leading-[1.35] font-bold"
           style={{ color: inkFor(card) }}

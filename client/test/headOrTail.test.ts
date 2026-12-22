@@ -25,7 +25,6 @@ const props = () => ({
   discardPileCount: 4,
   lastDiscard: run,
   author: null,
-  origin: null,
   drawOptions: ends as DrawOption[] | null,
   onDrawStock: vi.fn(),
   onDrawDiscard: vi.fn(),

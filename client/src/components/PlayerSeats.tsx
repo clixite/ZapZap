@@ -170,6 +170,7 @@ function Seat({
         )}
         {/* La lueur vit sur une enveloppe : `Avatar` rogne ce qui dépasse de sa pastille. */}
         <div
+          data-fly={`seat:${player.id}`}
           className={`flex rounded-full transition-opacity duration-300 ${isPending ? 'zz-turn' : ''}`}
           style={{
             // Un joueur absent est estompé : la table doit voir qu'on l'attend
@@ -285,7 +286,7 @@ function Seat({
         sortent. Ici, la pose est sous son avatar tant qu'il n'a pas pioché.
       */}
       {posing && (
-        <span className="zz-fade-up absolute top-full left-1/2 z-10 mt-0.5 flex -translate-x-1/2 items-center gap-1 rounded-full bg-storm-950/90 px-1.5 py-0.5 whitespace-nowrap ring-1 ring-volt-400/60">
+        <span className="absolute top-full left-1/2 z-10 mt-0.5 flex -translate-x-1/2 items-center gap-1 rounded-full bg-storm-950/90 px-1.5 py-0.5 whitespace-nowrap ring-1 ring-volt-400/60">
           <MiniCards cards={posing.combo.cards} size={10} />
         </span>
       )}

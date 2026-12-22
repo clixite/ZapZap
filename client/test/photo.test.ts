@@ -41,7 +41,6 @@ describe('l’étiquette de la défausse', () => {
         discardPileCount: 0,
         lastDiscard: { playerId: 'lea', combo: { kind: 'single', cards: [cardFromId('H7')] } },
         author: { avatar: '🌊', photo, pseudo: 'Léa', isMe: false },
-        origin: null,
         drawOptions: null,
         onDrawStock: () => {},
         onDrawDiscard: () => {},
