@@ -67,6 +67,15 @@ const LOBBY_GRACE_FACTOR = 10;
 /** Plafond de l'attente entre deux essais d'un coup automatique qui ne passe pas. */
 const AUTOPLAY_RETRY_MAX_MS = 60_000;
 
+/**
+ * L'état de la partie, plus ce que la table doit retrouver après un redémarrage
+ * et qui ne regarde pas les joueurs : `viewOf` le retire de ce qu'elle envoie.
+ */
+type RoomState = GameState & {
+  /** La dernière attente signalée. Voir `notifyAwaited`. */
+  notifiedFor?: string;
+};
+
 /** Un coup que la table doit jouer d'elle-même : lequel, quand, et comment. */
 interface Autoplay {
   key: string;
@@ -86,7 +95,7 @@ interface Autoplay {
  * réarmement de minuteur suivent forcément chaque coup.
  */
 export class Room {
-  state: GameState;
+  state: RoomState;
 
   private sockets = new Map<string, Set<Socket>>();
   /** Coupures récentes : le joueur est encore considéré comme là. */
@@ -232,29 +241,43 @@ export class Room {
    *  - **jamais quelqu'un dont un onglet est connecté à la table.** Il voit son
    *    tour arriver ; le prévenir serait du bruit.
    *
-   * Le front montant est assuré par `lastNotifiedTurn` : `afterChange` est
-   * appelé à chaque coup, y compris pendant le tour de la même personne — sans
-   * lui, poser puis piocher enverrait deux notifications.
+   * Une attente, un appel : `afterChange` passe ici à chaque coup, y compris
+   * pendant le tour de la même personne. La clé porte le numéro du tour — sans
+   * lui, le tour suivant du même joueur passait pour déjà signalé dès que son
+   * adversaire était resté en ligne. Et elle vit avec l'état enregistré : un
+   * redémarrage ne redit pas à tout le monde ce qui a déjà été dit.
    */
-  private notifyAwaitedPlayer(): void {
+  private notifyAwaited(): void {
     if (this.state.pace !== 'async') return;
-    const pending = this.pendingPlayer();
-    if (!pending || isBotId(pending.id) || pending.away) return;
-    if (this.sockets.has(pending.id)) return;
-
-    const key = `${this.state.roundIndex}:${pending.id}:${this.state.round?.turnStep ?? ''}`;
-    if (key === this.lastNotifiedTurn) return;
-    this.lastNotifiedTurn = key;
-    this.callbacks.onTurnAwaited?.(this, pending.id);
+    const { key, players } = this.awaitedOffline();
+    if (players.length === 0 || key === this.state.notifiedFor) return;
+    this.state.notifiedFor = key;
+    for (const player of players) this.callbacks.onTurnAwaited?.(this, player.id);
   }
 
-  private lastNotifiedTurn: string | null = null;
+  /** Ceux dont la table a besoin et qui n'ont pas l'écran sous les yeux. */
+  private awaitedOffline(): { key: string; players: Player[] } {
+    const { roundIndex, phase, round } = this.state;
+    if (phase === 'round-scoring') {
+      // Au décompte, n'importe qui peut relancer : tant qu'un joueur est devant
+      // les scores, on le laisse faire. Le dernier parti, c'est à tous.
+      const awake = this.state.players.filter((p) => this.isAwake(p));
+      const someoneThere = awake.some((p) => this.sockets.has(p.id));
+      return { key: `${roundIndex}:scoring`, players: someoneThere ? [] : awake };
+    }
+    const pending = this.pendingPlayer();
+    const reachable = pending && this.isAwake(pending) && !this.sockets.has(pending.id);
+    return {
+      key: `${roundIndex}:${round?.turnsPlayed}:${pending?.id}:${phase}:${round?.turnStep}`,
+      players: reachable ? [pending] : [],
+    };
+  }
 
   /** Diffusion, minuteur, robots, sauvegarde : dans cet ordre, après chaque coup. */
   private afterChange(): void {
     if (this.disposed) return;
     this.rearm();
-    this.notifyAwaitedPlayer();
+    this.notifyAwaited();
     this.callbacks.onChanged?.(this);
     // Sur le front montant uniquement : après la fin, une simple reconnexion
     // passe encore par apply (SET_CONNECTED) et aurait recompté la partie.
@@ -294,8 +317,9 @@ export class Room {
 
   /** Un robot n'a pas de compte à rebours, même quand il tient le siège d'un humain. */
   private viewOf(userId: string): GameView {
+    const { notifiedFor: _, ...state } = this.state;
     const pending = this.pendingPlayer();
-    return viewFor(this.state, userId, pending && this.playsItself(pending) ? null : this.turnDeadline);
+    return viewFor(state, userId, pending && this.playsItself(pending) ? null : this.turnDeadline);
   }
 
   emitEvent(event: TransientEvent): void {
