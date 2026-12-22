@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { EmoteId, GameView, TransientEvent } from '@zapzap/shared';
+import { useTimers } from '../hooks/useTimers';
 import { t as messages, useT } from '../i18n';
 
 /**
@@ -87,18 +88,14 @@ export function eventText(event: TransientEvent, view: GameView): string | null 
  */
 export function EventTicker({ view, lastEvent }: { view: GameView; lastEvent: TransientEvent | null }) {
   const [text, setText] = useState<string | null>(null);
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const timers = useTimers();
 
   useEffect(() => {
     if (!lastEvent) return;
     const line = eventText(lastEvent, view);
     if (!line) return;
     setText(line);
-    if (timer.current) clearTimeout(timer.current);
-    timer.current = setTimeout(() => setText(null), 3500);
-    return () => {
-      if (timer.current) clearTimeout(timer.current);
-    };
+    timers.set('line', 3500, () => setText(null));
     // La vue change à chaque coup : ne réagir qu'à l'événement, sinon la ligne
     // se réafficherait à chaque diffusion d'état.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -117,20 +114,22 @@ export function EventTicker({ view, lastEvent }: { view: GameView; lastEvent: Tr
 
 /** Suit les émotes et rend, par joueur, la bulle en cours. */
 export function useEmoteBubbles(lastEvent: TransientEvent | null): Record<string, EmoteId> {
+  const timers = useTimers();
   const [bubbles, setBubbles] = useState<Record<string, EmoteId>>({});
 
   useEffect(() => {
     if (lastEvent?.type !== 'emote') return;
     const { playerId, emote } = lastEvent;
     setBubbles((current) => ({ ...current, [playerId]: emote }));
-    const timer = setTimeout(() => {
+    // Une minuterie par joueur : deux réactions croisées ne s'effacent pas l'une
+    // l'autre, et la même envoyée deux fois repart pour un tour.
+    timers.set(playerId, 2600, () => {
       setBubbles((current) => {
         const { [playerId]: _gone, ...rest } = current;
         return rest;
       });
-    }, 2600);
-    return () => clearTimeout(timer);
-  }, [lastEvent]);
+    });
+  }, [lastEvent, timers]);
 
   return bubbles;
 }

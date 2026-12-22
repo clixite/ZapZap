@@ -1,0 +1,112 @@
+import { createRequire } from 'node:module';
+
+/**
+ * Juste assez de React pour faire vivre un composant sans navigateur.
+ *
+ * Les défauts qu'on garde ici tiennent au **cycle de vie** : un effet nettoyé
+ * trop tôt, une minuterie qui ne survit pas à l'événement suivant. Une fonction
+ * pure ne peut pas les montrer, et la suite de tests n'embarque pas de DOM. On
+ * remplace donc les hooks par une version qui suit les mêmes règles — nettoyer
+ * quand une dépendance change, puis rejouer — et on regarde ce que le composant
+ * rend.
+ *
+ * Usage : `vi.mock('react', () => import('./miniReact'))`, puis `mount`.
+ */
+// Le vrai React par `require` : l'importer d'ici reviendrait au bouchon lui-même.
+const real = createRequire(import.meta.url)('react') as typeof import('react');
+export const { isValidElement, memo } = real;
+
+type Cleanup = (() => void) | void;
+interface Cell {
+  value?: unknown;
+  deps?: readonly unknown[];
+  cleanup?: Cleanup;
+  run?: () => Cleanup;
+}
+
+let cells: Cell[] = [];
+let index = 0;
+let rerender: () => void = () => {};
+
+const next = (): Cell => (cells[index++] ??= {});
+const changed = (a: readonly unknown[] | undefined, b: readonly unknown[] | undefined): boolean =>
+  !a || !b || a.length !== b.length || a.some((x, i) => !Object.is(x, b[i]));
+
+export function useState<T>(initial: T | (() => T)): [T, (next: T | ((current: T) => T)) => void] {
+  const cell = next();
+  if (!('value' in cell)) cell.value = initial instanceof Function ? initial() : initial;
+  const mine = rerender;
+  return [
+    cell.value as T,
+    (value) => {
+      const computed = value instanceof Function ? value(cell.value as T) : value;
+      if (Object.is(computed, cell.value)) return;
+      cell.value = computed;
+      mine();
+    },
+  ];
+}
+
+export function useRef<T>(initial: T): { current: T } {
+  const cell = next();
+  cell.value ??= { current: initial };
+  return cell.value as { current: T };
+}
+
+export function useMemo<T>(make: () => T, deps: readonly unknown[]): T {
+  const cell = next();
+  if (changed(cell.deps, deps)) {
+    cell.value = make();
+    cell.deps = deps;
+  }
+  return cell.value as T;
+}
+
+export const useCallback = <T>(fn: T, deps: readonly unknown[]): T => useMemo(() => fn, deps);
+
+export function useEffect(run: () => Cleanup, deps?: readonly unknown[]): void {
+  const cell = next();
+  if (!changed(cell.deps, deps)) return;
+  cell.deps = deps;
+  cell.run = run;
+}
+export const useLayoutEffect = useEffect;
+
+export function useSyncExternalStore<T>(_subscribe: unknown, snapshot: () => T): T {
+  return snapshot();
+}
+
+export function mount<P>(component: (props: P) => unknown, props: P) {
+  const own: Cell[] = [];
+  let current = props;
+  let output: unknown;
+  const render = () => {
+    [cells, index, rerender] = [own, 0, render];
+    output = component(current);
+    for (const cell of own) {
+      if (!cell.run) continue;
+      const run = cell.run;
+      cell.run = undefined;
+      cell.cleanup?.();
+      cell.cleanup = run();
+    }
+  };
+  render();
+  return {
+    output: () => output,
+    /** Tout le texte affiché, dans l'ordre du document. */
+    text: () => textOf(output),
+    update: (patch: Partial<P>) => {
+      current = { ...current, ...patch };
+      render();
+    },
+    unmount: () => own.forEach((cell) => cell.cleanup?.()),
+  };
+}
+
+function textOf(node: unknown): string {
+  if (typeof node === 'string' || typeof node === 'number') return String(node);
+  if (Array.isArray(node)) return node.map(textOf).join(' ');
+  if (real.isValidElement<{ children?: unknown }>(node)) return textOf(node.props.children);
+  return '';
+}

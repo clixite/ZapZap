@@ -18,6 +18,7 @@ import { TableMenu } from '../components/TableMenu';
 import { ZapCallout } from '../components/ZapCallout';
 import { STATUS_H, useFeltLayout, type FeltLayout } from '../components/tableLayout';
 import { vibrate } from '../haptics';
+import { useTableSounds } from '../hooks/useTableSounds';
 import { useWakeLock } from '../hooks/useWakeLock';
 import { useGame, useGameChannel, useView } from '../store/game';
 import { useSession } from '../store/session';
@@ -73,44 +74,7 @@ export function Table() {
   // c'est ne pas toucher son téléphone.
   useWakeLock(view !== null && view.phase !== 'game-over');
 
-  // La bande-son de la table : chaque événement s'entend, l'haptique suit.
-  useEffect(() => {
-    if (!lastEvent || !view) return;
-    switch (lastEvent.type) {
-      case 'dealt':
-        play('deal');
-        break;
-      case 'discarded':
-        if (lastEvent.playerId !== view.you) play('discard');
-        break;
-      case 'drew-stock':
-      case 'drew-discard':
-        if (lastEvent.playerId !== view.you) play('draw');
-        break;
-      case 'zap-called': {
-        // La voix d'abord — c'est l'annonce qu'on entend à une vraie table —
-        // puis le verdict, le temps qu'elle finisse de le dire.
-        play('zapCall');
-        const success = lastEvent.success;
-        const timer = setTimeout(() => {
-          play(success ? 'zapWin' : 'zapFail');
-          vibrate(success ? 'success' : 'failure');
-        }, 950);
-        return () => clearTimeout(timer);
-      }
-      case 'player-eliminated':
-        play('eliminated');
-        if (lastEvent.playerId === view.you) vibrate('failure');
-        break;
-      case 'player-joined':
-        play('join');
-        break;
-      default:
-        break;
-    }
-    // Réagir à l'événement seul : la vue change à chaque diffusion d'état.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [lastEvent]);
+  useTableSounds(lastEvent, view?.you ?? null);
 
   // On ne demande à s'asseoir qu'une fois la connexion établie : au chargement
   // direct de l'écran, la session est encore en train de se rétablir, et une
