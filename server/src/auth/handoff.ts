@@ -2,7 +2,7 @@ import crypto from 'node:crypto';
 import { Router, type Request, type Response } from 'express';
 import type { Db } from '../db/db';
 import type { UsersRepo } from '../db/users.repo';
-import { addressKey, RateLimiter } from '../rateLimit';
+import { RateLimiter } from '../rateLimit';
 import { bearerUserId, hashToken } from './magicLink';
 import { signToken } from './tokens';
 
@@ -60,7 +60,7 @@ function presentedTicket(req: Request): string | null {
  */
 const cookieOptions = (req: Request) => ({ httpOnly: true, secure: req.secure, sameSite: 'lax' as const, path: '/' });
 
-/** Le compte n'existe plus, ou le billet ne vaut plus rien : ce navigateur l'oublie. */
+/** Le compte vient d'être supprimé ici : ce navigateur l'oublie. */
 export function clearHandoff(req: Request, res: Response): void {
   res.clearCookie(cookieName(req), cookieOptions(req));
 }
@@ -143,16 +143,20 @@ export function handoffRoutes(db: Db, users: UsersRepo): Router {
       return;
     }
     const ticket = presentedTicket(req);
-    // Sans cookie, il n'y a rien à deviner : les nouveaux venus ne comptent pas.
-    if (ticket && !claims.allow(addressKey(req.ip))) {
-      res.status(429).json({ error: 'RATE_LIMITED' });
-      return;
-    }
     const row = ticket ? find(ticket) : undefined;
     const user = row ? users.get(row.user_id) : null;
     if (!ticket || !user) {
-      if (ticket) clearHandoff(req, res);
+      // Le cookie inconnu reste en place. Si la base est absente ou vide le temps
+      // d'un incident, il rendra le compte une fois celle-ci restaurée ; d'ici là
+      // il n'ouvre rien, et le premier compte installé ici le remplace.
       res.status(404).json({ error: 'NO_HANDOFF' });
+      return;
+    }
+    // Compté par compte, et seulement quand il y en a un : un billet ne se devine
+    // pas, et compter les refus par adresse ferait attendre l'inscription à toute
+    // une école.
+    if (!claims.allow(user.id)) {
+      res.status(429).json({ error: 'RATE_LIMITED' });
       return;
     }
     keep(req, res, user.id, device === 'browser' ? ticket : newTicket());

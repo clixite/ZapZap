@@ -531,9 +531,7 @@ export const nl: Messages = {
     notKept:
       'Deze browser bewaart niets. Je kunt spelen, maar je account is weg zodra je deze pagina sluit of opnieuw laadt.',
     leftInSafari:
-      'Speelde je al in Safari? Je account staat daar nog. Wil je het hier terug, open ZapZap dan in Safari en zet het opnieuw op je beginscherm.',
-    leftInOldSafari:
-      'Speelde je al in Safari? Je account staat daar nog, en deze versie van iOS kan het niet hierheen brengen. Wil je het houden, speel dan verder in Safari.',
+      'Speelde je al in Safari? Je account staat daar nog. Tik op “Ik heb al een account” om het hier te openen.',
     retry: 'Nu opnieuw proberen',
     linkWaiting: 'De link kan nog niet worden gecontroleerd',
     linkWaitingDetail:
@@ -548,6 +546,31 @@ export const nl: Messages = {
     crashedDetail:
       'Laad de pagina opnieuw. Als je in een spel zit, gaat dat door op de server en ben je er zo weer bij.',
     reload: 'Opnieuw laden',
+  },
+
+  accountCode: {
+    title: 'Dit account elders openen',
+    intro: 'Geïnstalleerde app of andere telefoon: tik daar op “Ik heb al een account” en neem deze code over.',
+    show: 'Toon een code',
+    warning: 'Hij werkt maar één keer, tien minuten lang. Geef hem aan niemand: hij opent je account.',
+    used:
+      'Er is een code gebruikt: dit account staat nu open op een ander toestel. Is dat toestel niet van jou, dan kan iemand anders met je account spelen.',
+    haveCode: 'Ik heb een code van een ander toestel',
+    haveAccount: 'Ik heb al een account',
+    where: 'Open je profiel waar je al speelt en tik op “Toon een code”. Neem hem hier over.',
+    field: 'Code van het andere toestel',
+    open: 'Mijn account terugvinden',
+    createInstead: 'Toch een nieuw account maken',
+    same: 'Deze code opent het account dat je hier al gebruikt.',
+    opens: (name, games) => `Deze code opent een ander account: ${name}, ${count.game(games)}.`,
+    here: (name, games) => `Het account op dit toestel: ${name}, ${count.game(games)}.`,
+    playing:
+      'Er loopt een spel met het account op dit toestel. Als je het account vervangt, kun je dat spel hier niet meer spelen.',
+    lost:
+      'Het account op dit toestel wordt bij het vervangen niet verwijderd, maar je kunt het dan niet meer openen, behalve vanaf een ander toestel waar het al open is.',
+    kept: (email) => `Het account op dit toestel is gekoppeld aan ${email}: een link naar dat adres kan het weer openen.`,
+    keep: (name) => `${name} houden`,
+    replace: (name) => `Vervangen door ${name}`,
   },
 
   verify: {
@@ -594,6 +617,7 @@ export const nl: Messages = {
     TOO_MANY_ACCOUNTS: 'Er zijn net veel accounts aangemaakt vanaf jouw verbinding. Probeer over een minuut opnieuw.',
     ACCOUNT_FAILED: 'Account aanmaken is niet gelukt.',
     MAIL_FAILED: 'Versturen is mislukt. Probeer het later opnieuw.',
+    CODE_REFUSED: 'Deze code is fout of verlopen. Kijk hem na, of toon een nieuwe.',
   },
 
   parcours: {

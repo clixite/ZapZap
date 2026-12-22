@@ -288,7 +288,7 @@ export const fr = {
     unpause: 'Reprendre ma place',
     unpauseDetail: 'Un robot joue vos tours en ce moment.',
     mainMenu: 'Retour au menu principal',
-    mainMenuInGame: 'Votre place vous attend. Vous la retrouverez dans « Mes parties en cours ».',
+    mainMenuInGame: 'Votre place vous attend. Vous la retrouverez dans «\u00a0Mes parties en cours\u00a0».',
     mainMenuLobby: 'Vous gardez votre place à cette table.',
     rules: 'Les règles',
     profile: 'Mon profil',
@@ -604,9 +604,7 @@ export const fr = {
     notKept:
       'Ce navigateur n’enregistre rien. Vous pouvez jouer, mais votre compte sera perdu dès que vous fermerez ou rechargerez cette page.',
     leftInSafari:
-      'Vous jouiez déjà dans Safari ? Votre compte y est resté. Pour le reprendre ici, ouvrez ZapZap dans Safari, puis ajoutez-le de nouveau à l’écran d’accueil.',
-    leftInOldSafari:
-      'Vous jouiez déjà dans Safari ? Votre compte y est resté, et cette version d’iOS ne permet pas de l’apporter ici. Pour le garder, continuez dans Safari.',
+      'Vous jouiez déjà dans Safari\u00a0? Votre compte y est resté. Touchez «\u00a0J’ai déjà un compte\u00a0» pour l’ouvrir ici.',
     retry: 'Réessayer maintenant',
     linkWaiting: 'Le lien ne peut pas encore être vérifié',
     linkWaitingDetail:
@@ -621,6 +619,34 @@ export const fr = {
     crashedDetail:
       'Rechargez la page. Si une partie est en cours, elle continue sur le serveur et vous y revenez aussitôt.',
     reload: 'Recharger',
+  },
+
+  /* Le même compte sur un autre appareil ------------------------- */
+  accountCode: {
+    title: 'Retrouver ce compte ailleurs',
+    intro:
+      'Application installée ou autre téléphone\u00a0: touchez-y «\u00a0J’ai déjà un compte\u00a0», puis recopiez ce code.',
+    show: 'Afficher un code',
+    warning: 'Il sert une seule fois, pendant dix minutes. Ne le donnez à personne\u00a0: il ouvre votre compte.',
+    used:
+      'Un code a servi\u00a0: ce compte est maintenant ouvert sur un autre appareil. Si cet appareil n’est pas le vôtre, quelqu’un d’autre peut jouer avec votre compte.',
+    haveCode: 'J’ai un code d’un autre appareil',
+    haveAccount: 'J’ai déjà un compte',
+    where:
+      'Là où vous jouez déjà, ouvrez votre profil et touchez «\u00a0Afficher un code\u00a0». Recopiez-le ici.',
+    field: 'Code de l’autre appareil',
+    open: 'Retrouver mon compte',
+    createInstead: 'Créer plutôt un nouveau compte',
+    same: 'Ce code ouvre le compte que vous utilisez déjà ici.',
+    opens: (name: string, games: number) => `Ce code ouvre un autre compte\u00a0: ${name}, ${count.game(games)}.`,
+    here: (name: string, games: number) => `Le compte de cet appareil\u00a0: ${name}, ${count.game(games)}.`,
+    playing:
+      'Une partie est en cours avec le compte de cet appareil. Si vous le remplacez, vous ne pourrez plus la jouer ici.',
+    lost:
+      'Remplacer le compte de cet appareil ne le supprime pas, mais vous n’aurez plus aucun moyen de le rouvrir, sauf depuis un autre appareil où il est déjà ouvert.',
+    kept: (email: string) => `Le compte de cet appareil est rattaché à ${email}\u00a0: un lien envoyé à cette adresse peut le rouvrir.`,
+    keep: (name: string) => `Garder ${name}`,
+    replace: (name: string) => `Remplacer par ${name}`,
   },
 
   /* Vérification du lien magique ------------------------------------ */
@@ -671,6 +697,7 @@ export const fr = {
       'Beaucoup de comptes viennent d’être créés depuis votre connexion. Réessayez dans une minute.',
     ACCOUNT_FAILED: 'Impossible de créer le compte.',
     MAIL_FAILED: 'L’envoi a échoué. Réessayez plus tard.',
+    CODE_REFUSED: 'Ce code est faux ou périmé. Vérifiez-le, ou affichez-en un nouveau.',
   },
 
   /* Parcours : du lien reçu à la table, et autour de la manche ---- */

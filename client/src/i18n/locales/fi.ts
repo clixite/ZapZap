@@ -531,9 +531,7 @@ export const fi: Messages = {
     notKept:
       'Tämä selain ei tallenna mitään. Voit pelata, mutta menetät tilisi heti, kun suljet tämän sivun tai lataat sen uudelleen.',
     leftInSafari:
-      'Pelasitko jo Safarissa? Tilisi on yhä siellä. Saat sen tänne, kun avaat ZapZapin Safarissa ja lisäät sen uudelleen Koti-valikkoon.',
-    leftInOldSafari:
-      'Pelasitko jo Safarissa? Tilisi on yhä siellä, eikä tämä iOS-versio pysty tuomaan sitä tänne. Säilytät sen, kun jatkat Safarissa.',
+      'Pelasitko jo Safarissa? Tilisi on yhä siellä. Avaa se täällä napauttamalla ”Minulla on jo tili”.',
     retry: 'Yritä heti uudelleen',
     linkWaiting: 'Linkkiä ei voi vielä tarkistaa',
     linkWaitingDetail:
@@ -548,6 +546,30 @@ export const fi: Messages = {
     crashedDetail:
       'Lataa sivu uudelleen. Jos peli on kesken, se jatkuu palvelimella ja pääset heti takaisin mukaan.',
     reload: 'Lataa uudelleen',
+  },
+
+  accountCode: {
+    title: 'Avaa tämä tili muualla',
+    intro: 'Asennettu sovellus tai toinen puhelin: napauta siellä ”Minulla on jo tili” ja kirjoita tämä koodi.',
+    show: 'Näytä koodi',
+    warning: 'Se toimii vain kerran, kymmenen minuutin ajan. Älä anna sitä kenellekään: se avaa tilisi.',
+    used:
+      'Koodi on käytetty: tämä tili on nyt auki toisella laitteella. Jos laite ei ole sinun, joku muu voi pelata tililläsi.',
+    haveCode: 'Minulla on koodi toiselta laitteelta',
+    haveAccount: 'Minulla on jo tili',
+    where: 'Avaa profiilisi siellä, missä jo pelaat, ja napauta ”Näytä koodi”. Kirjoita se tähän.',
+    field: 'Koodi toiselta laitteelta',
+    open: 'Hae tilini',
+    createInstead: 'Luo sittenkin uusi tili',
+    same: 'Tämä koodi avaa tilin, jota jo käytät täällä.',
+    opens: (name, games) => `Tämä koodi avaa toisen tilin: ${name}, ${count.game(games)}.`,
+    here: (name, games) => `Tämän laitteen tili: ${name}, ${count.game(games)}.`,
+    playing: 'Tämän laitteen tilillä on peli kesken. Jos vaihdat tilin, et voi enää pelata sitä täällä.',
+    lost:
+      'Tilin vaihtaminen ei poista tämän laitteen tiliä, mutta et voi enää avata sitä muuten kuin toiselta laitteelta, jolla se on jo auki.',
+    kept: (email) => `Tämän laitteen tili on liitetty osoitteeseen ${email}: siihen lähetetty linkki voi avata sen uudelleen.`,
+    keep: (name) => `Pidä tili ${name}`,
+    replace: (name) => `Vaihda tiliin ${name}`,
   },
 
   verify: {
@@ -594,6 +616,7 @@ export const fi: Messages = {
     TOO_MANY_ACCOUNTS: 'Yhteydestäsi luotiin juuri monta tiliä. Yritä minuutin päästä.',
     ACCOUNT_FAILED: 'Tilin luonti ei onnistunut.',
     MAIL_FAILED: 'Lähetys epäonnistui. Yritä myöhemmin uudelleen.',
+    CODE_REFUSED: 'Koodi on väärä tai vanhentunut. Tarkista se tai näytä uusi.',
   },
 
   parcours: {

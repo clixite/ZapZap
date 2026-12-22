@@ -15,16 +15,6 @@ import { keepTrying, type Retrying } from './retry';
  */
 export const mayHaveLostStorage = (): boolean => isIos() || navigator.vendor === 'Apple Computer, Inc.';
 
-/**
- * iOS ne copie les cookies à l'installation que depuis sa version 17.2.
- *
- * Un iPad se présente comme un Mac et tait sa version : on le suppose à jour.
- */
-export function cookiesFollowInstall(): boolean {
-  const [, major, minor] = /OS (\d+)_(\d+)(?:_\d+)? like Mac/.exec(navigator.userAgent) ?? [];
-  return !major || Number(major) > 17 || (Number(major) === 17 && Number(minor) >= 2);
-}
-
 let offering: Retrying | null = null;
 let watching = false;
 

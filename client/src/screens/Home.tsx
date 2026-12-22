@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import type { ActiveGame, ExpulsionNotice, OpenTable } from '@zapzap/shared';
 import { fetchActiveGames } from '../api';
+import { CodeUsed } from '../components/CodeUsed';
 import { Expulsions } from '../components/Expulsions';
 import { IconBolt } from '../components/icons';
 import { InstallPrompt } from '../components/InstallPrompt';
@@ -281,6 +282,7 @@ export function Home() {
         </p>
       )}
 
+      <CodeUsed />
       <Expulsions notices={expulsions} onSeen={(code) => setExpulsions((all) => all.filter((n) => n.code !== code))} />
 
       {myGames !== null && myGames.length > 0 && (

@@ -529,9 +529,7 @@ export const pl: Messages = {
     notKept:
       'Ta przeglądarka niczego nie zapisuje. Możesz grać, ale stracisz konto, gdy tylko zamkniesz lub odświeżysz tę stronę.',
     leftInSafari:
-      'Grasz już w Safari? Twoje konto nadal tam jest. Aby odzyskać je tutaj, otwórz ZapZap w Safari i dodaj go jeszcze raz do ekranu głównego.',
-    leftInOldSafari:
-      'Grasz już w Safari? Twoje konto nadal tam jest, a ta wersja iOS nie pozwala przenieść go tutaj. Aby je zachować, graj dalej w Safari.',
+      'Grasz już w Safari? Twoje konto nadal tam jest. Dotknij „Mam już konto”, aby otworzyć je tutaj.',
     retry: 'Spróbuj teraz',
     linkWaiting: 'Nie można jeszcze sprawdzić linku',
     linkWaitingDetail:
@@ -545,6 +543,30 @@ export const pl: Messages = {
     crashed: 'Ten ekran przestał działać',
     crashedDetail: 'Odśwież stronę. Jeśli gra trwa, toczy się dalej na serwerze i zaraz do niej wrócisz.',
     reload: 'Odśwież',
+  },
+
+  accountCode: {
+    title: 'Otwórz to konto gdzie indziej',
+    intro: 'Zainstalowana aplikacja albo inny telefon: dotknij tam „Mam już konto” i przepisz ten kod.',
+    show: 'Pokaż kod',
+    warning: 'Działa tylko raz, przez dziesięć minut. Nie podawaj go nikomu: otwiera twoje konto.',
+    used:
+      'Kod został użyty: to konto jest teraz otwarte na innym urządzeniu. Jeśli to nie twoje urządzenie, ktoś inny może grać na twoim koncie.',
+    haveCode: 'Mam kod z innego urządzenia',
+    haveAccount: 'Mam już konto',
+    where: 'Tam, gdzie już grasz, otwórz swój profil i dotknij „Pokaż kod”. Przepisz go tutaj.',
+    field: 'Kod z drugiego urządzenia',
+    open: 'Odzyskaj moje konto',
+    createInstead: 'Utwórz jednak nowe konto',
+    same: 'Ten kod otwiera konto, którego już tu używasz.',
+    opens: (name, games) => `Ten kod otwiera inne konto: ${name}, ${count.game(games)}.`,
+    here: (name, games) => `Konto na tym urządzeniu: ${name}, ${count.game(games)}.`,
+    playing: 'Na koncie z tego urządzenia trwa partia. Jeśli je zamienisz, nie zagrasz już w nią tutaj.',
+    lost:
+      'Zamiana konta na tym urządzeniu go nie usuwa, ale nie da się go już otworzyć, chyba że z innego urządzenia, na którym jest już otwarte.',
+    kept: (email) => `Konto na tym urządzeniu jest powiązane z ${email}: link wysłany na ten adres może je znowu otworzyć.`,
+    keep: (name) => `Zostaw konto ${name}`,
+    replace: (name) => `Zamień na konto ${name}`,
   },
 
   verify: {
@@ -591,6 +613,7 @@ export const pl: Messages = {
     TOO_MANY_ACCOUNTS: 'Z Twojego łącza założono właśnie wiele kont. Spróbuj za minutę.',
     ACCOUNT_FAILED: 'Nie udało się utworzyć konta.',
     MAIL_FAILED: 'Wysyłka się nie powiodła. Spróbuj później.',
+    CODE_REFUSED: 'Ten kod jest błędny albo wygasł. Sprawdź go albo pokaż nowy.',
   },
 
   parcours: {

@@ -529,9 +529,7 @@ export const cs: Messages = {
     notKept:
       'Tenhle prohlížeč nic neukládá. Hrát můžeš, ale o účet přijdeš, jakmile tuhle stránku zavřeš nebo načteš znovu.',
     leftInSafari:
-      'Hraješ už v Safari? Tvůj účet tam zůstal. Chceš-li ho mít i tady, otevři ZapZap v Safari a znovu ho přidej na plochu.',
-    leftInOldSafari:
-      'Hraješ už v Safari? Tvůj účet tam zůstal a tahle verze iOS ho sem přenést neumí. Chceš-li si ho nechat, hraj dál v Safari.',
+      'Hraješ už v Safari? Tvůj účet tam zůstal. Klepni na „Už mám účet“ a otevři ho tady.',
     retry: 'Zkusit hned',
     linkWaiting: 'Odkaz zatím nejde ověřit',
     linkWaitingDetail:
@@ -545,6 +543,30 @@ export const cs: Messages = {
     crashed: 'Tahle obrazovka se zasekla',
     crashedDetail: 'Načti stránku znovu. Pokud hraješ, hra běží dál na serveru a hned se do ní vrátíš.',
     reload: 'Načíst znovu',
+  },
+
+  accountCode: {
+    title: 'Otevřít tenhle účet jinde',
+    intro: 'Nainstalovaná aplikace nebo jiný telefon: klepni tam na „Už mám účet“ a opiš tenhle kód.',
+    show: 'Ukázat kód',
+    warning: 'Platí jen jednou, deset minut. Nikomu ho nedávej: otevírá tvůj účet.',
+    used:
+      'Kód byl použit: tenhle účet je teď otevřený na jiném zařízení. Jestli to zařízení není tvoje, může s tvým účtem hrát někdo jiný.',
+    haveCode: 'Mám kód z jiného zařízení',
+    haveAccount: 'Už mám účet',
+    where: 'Tam, kde už hraješ, otevři svůj profil a klepni na „Ukázat kód“. Opiš ho sem.',
+    field: 'Kód z druhého zařízení',
+    open: 'Najít můj účet',
+    createInstead: 'Radši vytvořit nový účet',
+    same: 'Tenhle kód otevírá účet, který tu už používáš.',
+    opens: (name, games) => `Tenhle kód otevírá jiný účet: ${name}, ${count.game(games)}.`,
+    here: (name, games) => `Účet na tomhle zařízení: ${name}, ${count.game(games)}.`,
+    playing: 'S účtem na tomhle zařízení právě běží partie. Když ho nahradíš, tady už ji nedohraješ.',
+    lost:
+      'Nahrazením se účet na tomhle zařízení nesmaže, ale už ho nepůjde otevřít, leda z jiného zařízení, kde už otevřený je.',
+    kept: (email) => `Účet na tomhle zařízení je propojený s ${email}: odkaz poslaný na tuhle adresu ho může znovu otevřít.`,
+    keep: (name) => `Nechat účet ${name}`,
+    replace: (name) => `Nahradit účtem ${name}`,
   },
 
   verify: {
@@ -591,6 +613,7 @@ export const cs: Messages = {
     TOO_MANY_ACCOUNTS: 'Z tvého připojení právě vzniklo hodně účtů. Zkus to za minutu.',
     ACCOUNT_FAILED: 'Účet se nepodařilo vytvořit.',
     MAIL_FAILED: 'Odeslání selhalo. Zkus to později.',
+    CODE_REFUSED: 'Tenhle kód je špatný nebo vypršel. Zkontroluj ho, nebo si ukaž nový.',
   },
 
   parcours: {

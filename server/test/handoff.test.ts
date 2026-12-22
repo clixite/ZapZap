@@ -114,8 +114,6 @@ describe('dans Safari, le stockage effacé', () => {
     const kept = safari.copy();
     later(HANDOFF_TTL_MS + 1_000);
     expect(await kept.claim()).toBe(NOTHING);
-    // Refusé, il ne traîne pas dans le navigateur.
-    expect(kept.cookie).toBe('');
     sweepStale(db, Date.now());
     expect(rows()).toBe(0);
   });
@@ -127,6 +125,38 @@ describe('dans Safari, le stockage effacé', () => {
     const app = safari.copy();
     await app.claim('app');
     expect(await app.claim('app')).toBe('u_alice');
+  });
+});
+
+describe('une base perdue, puis restaurée', () => {
+  /** Les comptes et leurs billets disparaissent, puis reviennent d'une sauvegarde. */
+  async function incident(during: () => Promise<void>): Promise<void> {
+    const saved = db.prepare('SELECT * FROM handoffs').all() as { ticket_hash: string; user_id: string; expires_at: number }[];
+    users.deleteAccount('u_alice');
+    expect(rows()).toBe(0);
+    await during();
+    users.create('u_alice', 'Alice', '⚡');
+    for (const row of saved) {
+      db.prepare('INSERT INTO handoffs (ticket_hash, user_id, expires_at) VALUES (?, ?, ?)').run(row.ticket_hash, row.user_id, row.expires_at);
+    }
+  }
+
+  it('le cookie n’ouvrait plus rien, mais il est resté : il rend encore le compte', async () => {
+    const safari = await visited();
+    await incident(async () => {
+      expect(await safari.claim()).toBe(NOTHING);
+      expect((await safari.visit('u_alice')).status).toBe(401);
+    });
+    expect(await safari.claim()).toBe('u_alice');
+  });
+
+  it('un compte créé entre-temps prend sa place', async () => {
+    const safari = await visited();
+    await incident(async () => {
+      expect(await safari.claim()).toBe(NOTHING);
+      await safari.visit('u_bob');
+    });
+    expect(await safari.claim()).toBe('u_bob');
   });
 });
 
@@ -262,17 +292,28 @@ describe('ce que personne ne peut en faire', () => {
     expect(JSON.stringify(db.prepare('SELECT * FROM handoffs').all())).not.toContain(safari.cookie.split('=')[1]);
   });
 
-  it('deviner est freiné par adresse ; arriver sans cookie ne coûte rien à personne', async () => {
+  it('ne rien avoir à retrouver ne fait attendre personne, même derrière une seule adresse', async () => {
     const claim = (jar: Jar, address: string) =>
       jar.call('/api/auth/handoff/claim', { 'x-zapzap-device': 'browser', 'x-forwarded-for': address });
     const guess = () => new Jar(`zapzap-handoff=${randomBytes(32).toString('base64url')}`);
-    // Une école entière découvre le jeu : tous ont leur réponse aussitôt.
+    // Une école entière : les uns découvrent le jeu, les autres gardent un cookie
+    // qui n'ouvre plus rien. L'inscription s'ouvre aussitôt pour tous.
     for (let i = 0; i < 300; i++) expect((await claim(new Jar(), '203.0.113.7')).status).toBe(404);
-    expect((await claim(guess(), '203.0.113.7')).status).toBe(404);
+    for (let i = 0; i < 300; i++) expect((await claim(guess(), '203.0.113.7')).status).toBe(404);
+  });
+
+  it('se faire rendre le même compte en boucle finit par attendre, sans gêner les autres', async () => {
+    const alice = await visited();
+    const bob = await visited('u_bob');
     let refused = 0;
-    for (let i = 0; i < 200; i++) if ((await claim(guess(), '203.0.113.7')).status === 429) refused++;
+    for (let i = 0; i < 200; i++) {
+      const res = await alice.call('/api/auth/handoff/claim', { 'x-zapzap-device': 'browser' });
+      if (res.status === 429) refused++;
+    }
     expect(refused).toBeGreaterThan(0);
-    expect((await claim(guess(), '198.51.100.9')).status).toBe(404);
+    expect(await bob.claim()).toBe('u_bob');
+    later(60_000);
+    expect(await alice.claim()).toBe('u_alice');
   });
 
   it('un cookie illisible n’est pas une panne', async () => {

@@ -527,9 +527,7 @@ export const ro: Messages = {
     notKept:
       'Acest browser nu salvează nimic. Poți juca, dar îți pierzi contul imediat ce închizi sau reîncarci pagina.',
     leftInSafari:
-      'Jucai deja în Safari? Contul tău a rămas acolo. Ca să îl ai și aici, deschide ZapZap în Safari și adaugă-l din nou pe ecranul principal.',
-    leftInOldSafari:
-      'Jucai deja în Safari? Contul tău a rămas acolo, iar această versiune de iOS nu îl poate aduce aici. Ca să îl păstrezi, continuă în Safari.',
+      'Jucai deja în Safari? Contul tău a rămas acolo. Atinge „Am deja un cont” ca să îl deschizi aici.',
     retry: 'Încearcă acum',
     linkWaiting: 'Linkul nu poate fi verificat încă',
     linkWaitingDetail:
@@ -543,6 +541,31 @@ export const ro: Messages = {
     crashed: 'Ecranul s-a blocat',
     crashedDetail: 'Reîncarcă pagina. Dacă ești într-un joc, el continuă pe server și revii imediat la el.',
     reload: 'Reîncarcă',
+  },
+
+  accountCode: {
+    title: 'Deschide acest cont în altă parte',
+    intro: 'Aplicație instalată sau alt telefon: atinge acolo „Am deja un cont”, apoi copiază acest cod.',
+    show: 'Arată un cod',
+    warning: 'Merge o singură dată, timp de zece minute. Nu îl da nimănui: îți deschide contul.',
+    used:
+      'Un cod a fost folosit: acest cont este acum deschis pe alt dispozitiv. Dacă dispozitivul nu e al tău, altcineva poate juca în contul tău.',
+    haveCode: 'Am un cod de pe alt dispozitiv',
+    haveAccount: 'Am deja un cont',
+    where: 'Acolo unde joci deja, deschide-ți profilul și atinge „Arată un cod”. Copiază-l aici.',
+    field: 'Codul de pe celălalt dispozitiv',
+    open: 'Regăsește-mi contul',
+    createInstead: 'Creează mai bine un cont nou',
+    same: 'Acest cod deschide contul pe care îl folosești deja aici.',
+    opens: (name, games) => `Acest cod deschide alt cont: ${name}, ${count.game(games)}.`,
+    here: (name, games) => `Contul de pe acest dispozitiv: ${name}, ${count.game(games)}.`,
+    playing:
+      'O partidă este în curs cu contul de pe acest dispozitiv. Dacă îl înlocuiești, nu o mai poți juca aici.',
+    lost:
+      'Dacă înlocuiești contul de pe acest dispozitiv, el nu este șters, dar nu vei mai avea cum să îl deschizi, decât de pe alt dispozitiv unde este deja deschis.',
+    kept: (email) => `Contul de pe acest dispozitiv este legat de ${email}: un link trimis la această adresă îl poate deschide din nou.`,
+    keep: (name) => `Păstrează ${name}`,
+    replace: (name) => `Înlocuiește cu ${name}`,
   },
 
   verify: {
@@ -589,6 +612,7 @@ export const ro: Messages = {
     TOO_MANY_ACCOUNTS: 'Tocmai s-au creat multe conturi de pe conexiunea ta. Încearcă peste un minut.',
     ACCOUNT_FAILED: 'Contul nu a putut fi creat.',
     MAIL_FAILED: 'Trimiterea a eșuat. Încearcă mai târziu.',
+    CODE_REFUSED: 'Acest cod este greșit sau a expirat. Verifică-l sau arată unul nou.',
   },
 
   parcours: {

@@ -531,9 +531,7 @@ export const es: Messages = {
     notKept:
       'Este navegador no guarda nada. Puedes jugar, pero perderás tu cuenta en cuanto cierres o recargues esta página.',
     leftInSafari:
-      '¿Ya jugabas en Safari? Tu cuenta sigue allí. Para recuperarla aquí, abre ZapZap en Safari y vuelve a añadirlo a la pantalla de inicio.',
-    leftInOldSafari:
-      '¿Ya jugabas en Safari? Tu cuenta sigue allí, y esta versión de iOS no permite traerla aquí. Para conservarla, sigue jugando en Safari.',
+      '¿Ya jugabas en Safari? Tu cuenta sigue allí. Toca «Ya tengo una cuenta» para abrirla aquí.',
     retry: 'Reintentar ahora',
     linkWaiting: 'Aún no se puede comprobar el enlace',
     linkWaitingDetail:
@@ -548,6 +546,31 @@ export const es: Messages = {
     crashedDetail:
       'Recarga la página. Si tienes una partida en curso, sigue en el servidor y volverás a ella enseguida.',
     reload: 'Recargar',
+  },
+
+  accountCode: {
+    title: 'Abrir esta cuenta en otro sitio',
+    intro: 'Aplicación instalada u otro teléfono: toca allí «Ya tengo una cuenta» y copia este código.',
+    show: 'Mostrar un código',
+    warning: 'Sirve una sola vez, durante diez minutos. No se lo des a nadie: abre tu cuenta.',
+    used:
+      'Se ha usado un código: esta cuenta está ahora abierta en otro dispositivo. Si ese dispositivo no es tuyo, otra persona puede jugar con tu cuenta.',
+    haveCode: 'Tengo un código de otro dispositivo',
+    haveAccount: 'Ya tengo una cuenta',
+    where: 'Donde ya juegas, abre tu perfil y toca «Mostrar un código». Cópialo aquí.',
+    field: 'Código del otro dispositivo',
+    open: 'Recuperar mi cuenta',
+    createInstead: 'Prefiero crear una cuenta nueva',
+    same: 'Este código abre la cuenta que ya usas aquí.',
+    opens: (name, games) => `Este código abre otra cuenta: ${name}, ${count.game(games)}.`,
+    here: (name, games) => `La cuenta de este dispositivo: ${name}, ${count.game(games)}.`,
+    playing:
+      'Hay una partida en curso con la cuenta de este dispositivo. Si cambias de cuenta, ya no podrás jugarla aquí.',
+    lost:
+      'Cambiar la cuenta de este dispositivo no la borra, pero no tendrás forma de volver a abrirla, salvo desde otro dispositivo donde ya esté abierta.',
+    kept: (email) => `La cuenta de este dispositivo está vinculada a ${email}: un enlace enviado a esa dirección puede volver a abrirla.`,
+    keep: (name) => `Conservar ${name}`,
+    replace: (name) => `Cambiar a ${name}`,
   },
 
   verify: {
@@ -594,6 +617,7 @@ export const es: Messages = {
     TOO_MANY_ACCOUNTS: 'Se acaban de crear muchas cuentas desde tu conexión. Inténtalo dentro de un minuto.',
     ACCOUNT_FAILED: 'No se ha podido crear la cuenta.',
     MAIL_FAILED: 'El envío ha fallado. Inténtalo más tarde.',
+    CODE_REFUSED: 'Este código es incorrecto o ha caducado. Compruébalo o muestra uno nuevo.',
   },
 
   parcours: {

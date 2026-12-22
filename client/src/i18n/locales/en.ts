@@ -531,9 +531,7 @@ export const en: Messages = {
     notKept:
       'This browser isn’t saving anything. You can play, but your account will be lost as soon as you close or reload this page.',
     leftInSafari:
-      'Already played in Safari? Your account is still there. To bring it here, open ZapZap in Safari, then add it to your home screen again.',
-    leftInOldSafari:
-      'Already played in Safari? Your account is still there, and this version of iOS can’t bring it here. To keep it, carry on in Safari.',
+      'Already played in Safari? Your account is still there. Tap “I already have an account” to open it here.',
     retry: 'Try again now',
     linkWaiting: 'The link cannot be checked yet',
     linkWaitingDetail:
@@ -548,6 +546,31 @@ export const en: Messages = {
     crashedDetail:
       'Reload the page. If you’re in a game, it carries on on the server and you’ll be right back in it.',
     reload: 'Reload',
+  },
+
+  accountCode: {
+    title: 'Open this account elsewhere',
+    intro: 'Installed app or another phone: tap “I already have an account” there, then copy this code.',
+    show: 'Show a code',
+    warning: 'It works only once, for ten minutes. Never give it to anyone: it opens your account.',
+    used:
+      'A code was used: this account is now open on another device. If that device is not yours, someone else can play with your account.',
+    haveCode: 'I have a code from another device',
+    haveAccount: 'I already have an account',
+    where: 'Where you already play, open your profile and tap “Show a code”. Copy it here.',
+    field: 'Code from the other device',
+    open: 'Find my account',
+    createInstead: 'Create a new account instead',
+    same: 'This code opens the account you are already using here.',
+    opens: (name, games) => `This code opens another account: ${name}, ${count.game(games)}.`,
+    here: (name, games) => `The account on this device: ${name}, ${count.game(games)}.`,
+    playing:
+      'A game is in progress with the account on this device. If you replace the account, you can no longer play that game here.',
+    lost:
+      'Replacing the account on this device does not delete it, but you will have no way to open it again, except from another device where it is already open.',
+    kept: (email) => `The account on this device is linked to ${email}: a link sent to that address can open it again.`,
+    keep: (name) => `Keep ${name}`,
+    replace: (name) => `Replace with ${name}`,
   },
 
   verify: {
@@ -594,6 +617,7 @@ export const en: Messages = {
     TOO_MANY_ACCOUNTS: 'A lot of accounts have just been created from your connection. Try again in a minute.',
     ACCOUNT_FAILED: 'Could not create the account.',
     MAIL_FAILED: 'Sending failed. Try again later.',
+    CODE_REFUSED: 'This code is wrong or has expired. Check it, or show a new one.',
   },
 
   parcours: {

@@ -527,9 +527,7 @@ export const sv: Messages = {
     notKept:
       'Den här webbläsaren sparar ingenting. Du kan spela, men ditt konto försvinner så fort du stänger eller laddar om sidan.',
     leftInSafari:
-      'Har du redan spelat i Safari? Ditt konto finns kvar där. För att få hit det öppnar du ZapZap i Safari och lägger till det på hemskärmen igen.',
-    leftInOldSafari:
-      'Har du redan spelat i Safari? Ditt konto finns kvar där, och den här versionen av iOS kan inte ta hit det. Vill du behålla det, fortsätt i Safari.',
+      'Har du redan spelat i Safari? Ditt konto finns kvar där. Tryck på ”Jag har redan ett konto” för att öppna det här.',
     retry: 'Försök igen nu',
     linkWaiting: 'Länken kan inte kontrolleras ännu',
     linkWaitingDetail:
@@ -544,6 +542,32 @@ export const sv: Messages = {
     crashedDetail:
       'Ladda om sidan. Om du är mitt i ett spel fortsätter det på servern och du är strax med igen.',
     reload: 'Ladda om',
+  },
+
+  accountCode: {
+    title: 'Öppna kontot någon annanstans',
+    intro:
+      'Installerad app eller en annan telefon: tryck där på ”Jag har redan ett konto” och skriv in den här koden.',
+    show: 'Visa en kod',
+    warning: 'Den fungerar bara en gång, i tio minuter. Ge den inte till någon: den öppnar ditt konto.',
+    used:
+      'En kod har använts: det här kontot är nu öppet på en annan enhet. Om enheten inte är din kan någon annan spela med ditt konto.',
+    haveCode: 'Jag har en kod från en annan enhet',
+    haveAccount: 'Jag har redan ett konto',
+    where: 'Öppna din profil där du redan spelar och tryck på ”Visa en kod”. Skriv in koden här.',
+    field: 'Kod från den andra enheten',
+    open: 'Hitta mitt konto',
+    createInstead: 'Skapa ett nytt konto i stället',
+    same: 'Den här koden öppnar kontot du redan använder här.',
+    opens: (name, games) => `Den här koden öppnar ett annat konto: ${name}, ${count.game(games)}.`,
+    here: (name, games) => `Kontot på den här enheten: ${name}, ${count.game(games)}.`,
+    playing:
+      'Ett parti pågår med kontot på den här enheten. Om du byter ut kontot kan du inte längre spela partiet här.',
+    lost:
+      'Kontot på den här enheten raderas inte när du byter ut det, men du kan inte öppna det igen, utom från en annan enhet där det redan är öppet.',
+    kept: (email) => `Kontot på den här enheten är kopplat till ${email}: en länk till den adressen kan öppna det igen.`,
+    keep: (name) => `Behåll ${name}`,
+    replace: (name) => `Byt till ${name}`,
   },
 
   verify: {
@@ -590,6 +614,7 @@ export const sv: Messages = {
     TOO_MANY_ACCOUNTS: 'Många konton har just skapats från din anslutning. Försök om en minut.',
     ACCOUNT_FAILED: 'Kontot kunde inte skapas.',
     MAIL_FAILED: 'Sändningen misslyckades. Försök igen senare.',
+    CODE_REFUSED: 'Koden är fel eller har gått ut. Kontrollera den eller visa en ny.',
   },
 
   parcours: {

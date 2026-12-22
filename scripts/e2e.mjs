@@ -2232,8 +2232,15 @@ story('Safari a vidé le stockage', async () => {
   check(await eventuallyVisible(form, 15_000), 'le compte supprimé ne revient pas');
   check((await context.cookies()).length === 0, 'et son cookie est parti avec lui');
   await context.addCookies(kept);
-  await page.reload();
-  check(await eventuallyVisible(form, 15_000), 'même en remettant l’ancien cookie');
+  // Il reste là, n'ouvre rien, et ne coûte qu'une question à chaque ouverture.
+  let asked = 0;
+  page.on('request', (req) => {
+    if (new URL(req.url()).pathname === '/api/auth/handoff/claim') asked++;
+  });
+  for (const time of [1, 2]) {
+    await page.reload();
+    check((await eventuallyVisible(form, 3_000)) && asked === time, `même en remettant l’ancien cookie, ouverture ${time}`);
+  }
 
   // Serveur muet : on attend, sans promettre un compte à qui n'en a peut-être pas.
   await context.route('**/api/auth/handoff/claim', (route) => route.abort('connectionrefused'));
@@ -2293,6 +2300,102 @@ story('l’application installée reprend le compte de Safari', async () => {
   check((await idOf(retry.page)) === account, 'toujours le même');
 
   for (const one of [app, bare, retry, player]) await closePlayer(one);
+});
+
+/**
+ * Un code affiché d'un côté, recopié de l'autre.
+ *
+ * Le propriétaire du compte doit voir que son code a servi ; et qui remplace le
+ * sien doit savoir, avant, qu'il n'y reviendra pas.
+ */
+story('un code à recopier ouvre le compte ailleurs', async () => {
+  const alice = await newPlayer('Alice');
+  const account = await idOf(alice.page);
+  const showButton = alice.page.getByRole('button', { name: 'Afficher un code' });
+  const codeText = alice.page.getByText(/^[2-9A-Z]{4} [2-9A-Z]{4}$/);
+  const showCode = async () => {
+    await showButton.click();
+    await codeText.waitFor({ timeout: SETUP_TIMEOUT });
+    return codeText.innerText();
+  };
+  const notice = alice.page.getByRole('alert').filter({ hasText: 'Un code a servi' });
+
+  await alice.page.goto('/profil');
+  await showButton.waitFor({ timeout: SETUP_TIMEOUT });
+  check((await codeText.count()) === 0, 'aucun code tant qu’on ne le demande pas');
+  const first = await showCode();
+  await checkNoHorizontalOverflow(alice.page, 'Code affiché');
+  await checkTapTargets(alice.page, 'Code affiché');
+  await capture(alice.page, 'code-affiche');
+
+  // Un autre téléphone, sans compte.
+  const other = await newContext();
+  const page = await other.newPage();
+  await page.goto('/');
+  await page.getByRole('button', { name: 'J’ai déjà un compte' }).click();
+  const field = page.getByLabel('Code de l’autre appareil');
+  check(await field.evaluate((node) => node === document.activeElement), 'le champ du code attend la saisie');
+  await field.fill('AAAA AAAA');
+  await page.getByRole('button', { name: 'Retrouver mon compte' }).click();
+  check(await eventuallyVisible(page.getByText(/Ce code est faux ou périmé/)), 'un code faux se dit');
+  await checkNoHorizontalOverflow(page, 'Saisie du code');
+  await checkTapTargets(page, 'Saisie du code');
+  await capture(page, 'code-saisie');
+  await field.fill(first.toLowerCase());
+  await field.press('Enter');
+  check(await eventuallyVisible(page.getByRole('link', { name: /Mon profil — Alice/ }), 15_000), 'le bon, en minuscules, ouvre l’accueil');
+  check((await idOf(page)) === account, 'sur le même compte');
+
+  check(await eventuallyVisible(notice, 15_000), 'l’appareil d’origine voit que son code a servi');
+  check((await codeText.count()) === 0, 'et le code n’est plus affiché');
+  await alice.page.goto('/');
+  check(await eventuallyVisible(notice), 'l’accueil le dit aussi, jusqu’à ce qu’on l’ait lu');
+  await capture(alice.page, 'code-servi');
+  await notice.locator('..').getByRole('button', { name: 'Fermer' }).click();
+  await alice.page.reload();
+  await alice.page.getByRole('button', { name: /Jouer maintenant/ }).waitFor({ timeout: SETUP_TIMEOUT });
+  await alice.page.waitForTimeout(1_000);
+  check((await notice.count()) === 0, 'puis plus jamais');
+  check((await page.getByRole('alert').count()) === 0, 'l’autre appareil, lui, n’annonce rien');
+
+  // Un troisième a déjà un compte, et une partie en cours.
+  const zoe = await newPlayer('Zoé');
+  const hers = await idOf(zoe.page);
+  await zoe.page.getByRole('button', { name: /S’entraîner contre/ }).click();
+  await zoe.page.waitForURL(/\/table\//, { timeout: SETUP_TIMEOUT });
+  await alice.page.goto('/profil');
+  const second = await showCode();
+  const enter = async () => {
+    await zoe.page.getByRole('button', { name: 'J’ai un code d’un autre appareil' }).click();
+    await zoe.page.getByLabel('Code de l’autre appareil').fill(second);
+    await zoe.page.getByRole('button', { name: 'Retrouver mon compte' }).click();
+    await zoe.page.getByRole('button', { name: 'Garder Zoé' }).waitFor({ timeout: SETUP_TIMEOUT });
+  };
+  await zoe.page.goto('/profil');
+  await enter();
+  check(await zoe.page.getByText(/Une partie est en cours avec le compte de cet appareil/).isVisible(), 'avant de remplacer : la partie en cours');
+  check(await zoe.page.getByText(/plus aucun moyen de le rouvrir/).isVisible(), 'et qu’on ne pourra pas y revenir');
+  check(
+    await zoe.page.getByRole('button', { name: 'Garder Zoé' }).evaluate((node) => node === document.activeElement),
+    'le choix sans danger a le focus',
+  );
+  await checkNoHorizontalOverflow(zoe.page, 'Remplacer un compte');
+  await checkTapTargets(zoe.page, 'Remplacer un compte');
+  await capture(zoe.page, 'code-remplacer');
+  await zoe.page.getByRole('button', { name: 'Garder Zoé' }).click();
+  check((await idOf(zoe.page)) === hers, 'garder ne change rien');
+  await alice.page.waitForTimeout(6_000);
+  check((await codeText.count()) === 1 && (await notice.count()) === 0, 'et n’a pas fait croire à Alice que son code avait servi');
+  await enter();
+  await zoe.page.getByRole('button', { name: 'Remplacer par Alice' }).click();
+  check(await eventuallyVisible(zoe.page.getByRole('link', { name: /Mon profil — Alice/ }), 15_000), 'remplacer ouvre l’accueil de l’autre compte');
+  check((await idOf(zoe.page)) === account, 'c’est bien le sien');
+  await zoe.page.reload();
+  await zoe.page.getByRole('button', { name: /Jouer maintenant/ }).waitFor({ timeout: SETUP_TIMEOUT });
+  check((await idOf(zoe.page)) === account, 'et il y reste');
+
+  await other.close();
+  for (const one of [alice, zoe]) await closePlayer(one);
 });
 
 /* -- La fin de partie, sur un serveur pressé --------------------------- */
