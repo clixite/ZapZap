@@ -11,6 +11,7 @@ import { UsersRepo } from './db/users.repo';
 import { profileSchema } from './profile';
 import type { PushService } from './push/push';
 import { RateLimiter } from './rateLimit';
+import { securityHeaders } from './security';
 import { serveClient } from './staticFiles';
 
 /** Ce que l'API attend du gestionnaire de tables — juste la liste par joueur. */
@@ -65,6 +66,8 @@ export function createApp(
 ): Express {
   const app = express();
   const users = new UsersRepo(db);
+
+  app.use(securityHeaders());
 
   /*
    * Compression : le bundle, les traductions, les polices, l'API.
