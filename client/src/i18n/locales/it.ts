@@ -397,7 +397,7 @@ export const it: Messages = {
     linkSent: 'Link inviato! Apri la posta su questo dispositivo.',
     redZone: 'Zona rossa',
     deleteWarning:
-      'Cancelliamo la tua foto, la tua e-mail, le tue notifiche, le tue statistiche e la tua cronologia. Le partite in corso vengono abbandonate e il tuo nome scompare per i tuoi avversari. È definitivo.',
+      'Cancelliamo la tua foto, la tua e-mail, le tue notifiche, le tue statistiche e la tua cronologia. Le partite in corso vengono abbandonate e il tuo nome scompare per i tuoi avversari. È definitivo. Le nostre copie di sicurezza conservano questi dati per un tempo limitato, poi vengono cancellate anch’esse.',
     confirmDeleteFinal: 'Conferma l’eliminazione definitiva',
     keepMyAccount: 'No, tengo il mio account',
   },

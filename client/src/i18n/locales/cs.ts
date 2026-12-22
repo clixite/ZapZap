@@ -395,7 +395,7 @@ export const cs: Messages = {
     linkSent: 'Odkaz odeslán! Otevři si schránku na tomhle zařízení.',
     redZone: 'Červená zóna',
     deleteWarning:
-      'Smažeme tvou fotku, e-mail, oznámení, statistiky i historii. Rozehrané partie tím vzdáváš a tvé jméno zmizí i u soupeřů. Bez možnosti návratu.',
+      'Smažeme tvou fotku, e-mail, oznámení, statistiky i historii. Rozehrané partie tím vzdáváš a tvé jméno zmizí i u soupeřů. Bez možnosti návratu. Naše záložní kopie tyto údaje ještě omezenou dobu uchovávají, pak se smažou také.',
     confirmDeleteFinal: 'Potvrdit trvalé smazání',
     keepMyAccount: 'Ne, účet si nechám',
   },

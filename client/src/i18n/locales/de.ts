@@ -396,7 +396,7 @@ export const de: Messages = {
     linkSent: 'Link gesendet! Öffne dein Postfach auf diesem Gerät.',
     redZone: 'Roter Bereich',
     deleteWarning:
-      'Wir löschen dein Foto, deine E-Mail-Adresse, deine Benachrichtigungen, deine Statistiken und deinen Verlauf. Deine laufenden Partien werden aufgegeben, und dein Name verschwindet bei deinen Gegnern. Das ist endgültig.',
+      'Wir löschen dein Foto, deine E-Mail-Adresse, deine Benachrichtigungen, deine Statistiken und deinen Verlauf. Deine laufenden Partien werden aufgegeben, und dein Name verschwindet bei deinen Gegnern. Das ist endgültig. Unsere Sicherungskopien enthalten diese Daten noch für begrenzte Zeit, dann werden auch sie gelöscht.',
     confirmDeleteFinal: 'Endgültige Löschung bestätigen',
     keepMyAccount: 'Nein, ich behalte mein Konto',
   },

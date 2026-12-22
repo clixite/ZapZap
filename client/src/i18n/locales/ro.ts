@@ -393,7 +393,7 @@ export const ro: Messages = {
     linkSent: 'Link trimis! Deschide-ți e-mailul pe dispozitivul acesta.',
     redZone: 'Zonă roșie',
     deleteWarning:
-      'Îți ștergem fotografia, e-mailul, notificările, statisticile și istoricul. Partidele în curs sunt abandonate, iar numele tău dispare la adversari. Fără cale de întoarcere.',
+      'Îți ștergem fotografia, e-mailul, notificările, statisticile și istoricul. Partidele în curs sunt abandonate, iar numele tău dispare la adversari. Fără cale de întoarcere. Copiile noastre de rezervă păstrează aceste date un timp limitat, apoi sunt șterse și ele.',
     confirmDeleteFinal: 'Confirmă ștergerea definitivă',
     keepMyAccount: 'Nu, îmi păstrez contul',
   },

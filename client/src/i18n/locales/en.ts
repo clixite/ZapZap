@@ -397,7 +397,7 @@ export const en: Messages = {
     linkSent: 'Link sent! Open your inbox on this device.',
     redZone: 'Danger zone',
     deleteWarning:
-      'We erase your photo, your email, your notifications, your statistics and your history. Your current games are forfeited, and your opponents no longer see your name. This cannot be undone.',
+      'We erase your photo, your email, your notifications, your statistics and your history. Your current games are forfeited, and your opponents no longer see your name. This cannot be undone. Our backup copies keep this data for a limited time, then they are erased too.',
     confirmDeleteFinal: 'Confirm permanent deletion',
     keepMyAccount: 'No, keep my account',
   },

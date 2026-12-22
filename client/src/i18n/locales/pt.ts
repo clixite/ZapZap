@@ -397,7 +397,7 @@ export const pt: Messages = {
     linkSent: 'Ligação enviada! Abra o seu correio neste dispositivo.',
     redZone: 'Zona vermelha',
     deleteWarning:
-      'Apagamos a sua fotografia, o seu e-mail, as suas notificações, as suas estatísticas e o seu histórico. Os seus jogos em curso são abandonados e o seu nome desaparece para os seus adversários. Não há volta atrás.',
+      'Apagamos a sua fotografia, o seu e-mail, as suas notificações, as suas estatísticas e o seu histórico. Os seus jogos em curso são abandonados e o seu nome desaparece para os seus adversários. Não há volta atrás. As nossas cópias de segurança guardam estes dados por tempo limitado e depois também são apagadas.',
     confirmDeleteFinal: 'Confirmar a eliminação definitiva',
     keepMyAccount: 'Não, fico com a minha conta',
   },

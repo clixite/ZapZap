@@ -1,5 +1,6 @@
 import { describeError, log } from '../log';
 import type { Db } from './db';
+import { forgetOldDeletions } from './deletions';
 
 /**
  * Le ménage de ce qui ne sert plus à personne.
@@ -16,7 +17,8 @@ import type { Db } from './db';
  *    toute la tablée. On les garde le temps de comprendre pourquoi, pas plus ;
  *  - les signalements, traités ou non. Trois mois : assez pour qu'un joueur qui
  *    recommence se voie, et pour répondre à qui conteste ; au-delà, c'est un
- *    casier.
+ *    casier ;
+ *  - la liste des comptes supprimés, un fichier à côté de la base : voir deletions.ts.
  *
  * Par petites pages, comme le ménage des comptes invités : la base est
  * synchrone, et ce fil est celui qui sert les tables.
@@ -46,6 +48,7 @@ export function sweepStale(db: Db, now: number): boolean {
   const codes = remove('account_codes', 'expires_at', now - CODE_NOTICE_MS);
   const aside = remove('live_rooms_aside', 'aside_at', now - ASIDE_RETENTION_MS);
   const reports = remove('reports', 'created_at', now - REPORT_RETENTION_MS);
+  forgetOldDeletions(db, now);
   return [links, handoffs, signedOut, codes, aside, reports].includes(PAGE);
 }
 

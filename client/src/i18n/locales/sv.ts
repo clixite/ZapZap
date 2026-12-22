@@ -393,7 +393,7 @@ export const sv: Messages = {
     linkSent: 'Länken är skickad! Öppna din inkorg på den här enheten.',
     redZone: 'Röd zon',
     deleteWarning:
-      'Vi raderar ditt foto, din e-post, dina aviseringar, din statistik och din historik. Dina pågående partier ges upp och ditt namn försvinner hos dina motståndare. Det går inte att ångra.',
+      'Vi raderar ditt foto, din e-post, dina aviseringar, din statistik och din historik. Dina pågående partier ges upp och ditt namn försvinner hos dina motståndare. Det går inte att ångra. Våra säkerhetskopior har kvar uppgifterna en begränsad tid, sedan raderas de också.',
     confirmDeleteFinal: 'Bekräfta permanent radering',
     keepMyAccount: 'Nej, jag behåller mitt konto',
   },

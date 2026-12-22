@@ -397,7 +397,7 @@ export const nl: Messages = {
     linkSent: 'Link verstuurd! Open je mailbox op dit toestel.',
     redZone: 'Rode zone',
     deleteWarning:
-      'We wissen je foto, je e-mailadres, je meldingen, je statistieken en je geschiedenis. Je lopende spellen worden opgegeven en je naam verdwijnt bij je tegenstanders. Dit is definitief.',
+      'We wissen je foto, je e-mailadres, je meldingen, je statistieken en je geschiedenis. Je lopende spellen worden opgegeven en je naam verdwijnt bij je tegenstanders. Dit is definitief. Onze reservekopieën bewaren deze gegevens nog een beperkte tijd en worden daarna ook gewist.',
     confirmDeleteFinal: 'Definitieve verwijdering bevestigen',
     keepMyAccount: 'Nee, ik hou mijn account',
   },

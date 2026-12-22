@@ -441,7 +441,7 @@ export const fr = {
     linkSent: 'Lien envoyé ! Ouvrez votre boîte mail sur cet appareil.',
     redZone: 'Zone rouge',
     deleteWarning:
-      'Nous effaçons votre photo, votre e-mail, vos notifications, vos statistiques et votre historique. Vos parties en cours sont abandonnées, et votre nom disparaît chez vos adversaires. C’est définitif.',
+      'Nous effaçons votre photo, votre e-mail, vos notifications, vos statistiques et votre historique. Vos parties en cours sont abandonnées, et votre nom disparaît chez vos adversaires. C’est définitif. Nos copies de secours gardent ces données un temps limité, puis s’effacent à leur tour.',
     confirmDeleteFinal: 'Confirmer la suppression définitive',
     keepMyAccount: 'Non, je garde mon compte',
   },

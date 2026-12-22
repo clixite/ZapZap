@@ -112,12 +112,13 @@ S'il ne reste aucune version sur la machine, l'annulation est la seule voie :
 ### Et la base, que la nouvelle version a déjà transformée ?
 
 **N'y touchez pas : l'ancienne version sait la lire.** Comptes, parties en cours
-et historique sont là, y compris ce qui a été joué entre-temps. Quatre détails :
+et historique sont là, y compris ce qui a été joué entre-temps. Cinq détails :
 les photos de profil des joueurs passés par la nouvelle version laissent un rond
 vide, l'historique d'une partie jouée sous un code déjà servi peut s'ajouter au
 lieu de remplacer, et, tant que l'ancienne version tourne, un appareil déconnecté
-depuis un autre retrouve son compte et un appareil entré par un code n'attend plus
-ses trois jours. Rien n'est perdu : les photos reviennent avec la nouvelle version.
+depuis un autre retrouve son compte, un appareil entré par un code n'attend plus
+ses trois jours, et une suppression de compte n'est pas notée : elle serait à refaire
+après une restauration (point 5). Rien n'est perdu : les photos reviennent avec la nouvelle version.
 
 La copie d'avant la transformation, `avant-mise-a-jour-<date>.db`, ne sert que si
 la transformation elle-même a abîmé quelque chose. La remettre **efface tout ce
@@ -141,6 +142,11 @@ bash deploy/restore.sh <fichier>
 `ACTION: restaurer` énumère les sauvegardes dans son journal. Recréez-le avec, en
 plus, `FICHIER: <celui choisi>` (chemin complet pour ceux de
 `/var/backups/zapzap`), puis supprimez-le.
+
+Les comptes supprimés depuis la sauvegarde sont supprimés de nouveau au démarrage :
+le journal dit `deletions.replayed`. Le serveur les lit dans
+`comptes-supprimes.txt`, à côté de la base. Ne l'effacez pas, et emportez-le si
+vous restaurez sur une autre machine.
 
 Tout ce qui a été joué depuis la sauvegarde est perdu. Vérifiez ensuite avec un
 vrai téléphone qui avait un compte avant la panne.

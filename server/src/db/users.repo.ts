@@ -2,6 +2,7 @@ import { BOT_AVATARS, shownAvatar, type GameHistoryEntry, type LeaderboardRow, t
 import { newUserId, type TokenPayload } from '../auth/tokens';
 import { describeError, log } from '../log';
 import type { Db } from './db';
+import { listDeletion } from './deletions';
 import { eraseFromGame, eraseFromStandings, lineOf, type Seat } from './erase';
 import { HIDDEN_NAME, ModerationRepo } from './moderation.repo';
 import { jpegFromDataUrl, photoAddress, photoHash } from './photos';
@@ -200,8 +201,14 @@ export class UsersRepo {
     }
   }
 
+  /** Supprime le compte, et retient de le refaire si une sauvegarde le ramène : voir deletions.ts. */
+  deleteAccount(id: string): void {
+    this.erase(id);
+    listDeletion(this.db, id);
+  }
+
   /**
-   * Suppression complète, tout ou rien.
+   * L'effacement complet, tout ou rien.
    *
    * Photo, statistiques, historique et abonnements suivent le compte par
    * ON DELETE CASCADE. Le reste n'y est pas rattaché et se retire à la main : son
@@ -209,7 +216,7 @@ export class UsersRepo {
    * dans les parties enregistrées. Celles qui sont ouvertes en ce moment sont
    * l'affaire de `RoomManager.forgetPlayer`.
    */
-  deleteAccount(id: string): void {
+  erase(id: string): void {
     this.db.transaction(() => {
       this.dropLinks(id);
       this.rewriteHistory(id, eraseFromStandings);

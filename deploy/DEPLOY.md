@@ -152,10 +152,13 @@ change pas ; une copie suffit, dans un coffre, ailleurs que les sauvegardes.
 
 **Chaque nuit, le serveur s'en charge.** Il copie sa base vers 3 h (UTC) dans
 `sauvegardes/`, sur le volume de données, contrôle la copie, et garde les sept
-dernières puis une par semaine pendant quatre semaines. Un compte supprimé y
-subsiste donc cinq semaines environ : à écrire dans la politique de
-confidentialité. Cela protège d'une erreur ou d'un fichier abîmé, **pas de la
-perte du disque**.
+dernières puis une par semaine pendant quatre semaines. Cela protège d'une erreur
+ou d'un fichier abîmé, **pas de la perte du disque**.
+
+**Un compte supprimé subsiste dans les copies déjà faites**, et l'écran de
+suppression le dit. En remettre une ne le ramène pas : au démarrage, le serveur
+refait les suppressions notées dans `comptes-supprimes.txt`, à côté de la base (un
+jour et une empreinte par ligne, effacée au bout d'un an).
 
 **Avant chaque nouvelle version aussi.** La première fois qu'une version ouvre la
 base, le serveur en fait une copie, `sauvegardes/avant-mise-a-jour-<date>.db`,

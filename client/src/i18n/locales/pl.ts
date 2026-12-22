@@ -395,7 +395,7 @@ export const pl: Messages = {
     linkSent: 'Link wysłany! Otwórz skrzynkę na tym urządzeniu.',
     redZone: 'Czerwona strefa',
     deleteWarning:
-      'Usuwamy Twoje zdjęcie, adres e-mail, powiadomienia, statystyki i historię. Rezygnujesz z trwających gier, a Twoja nazwa znika u przeciwników. Bez odwrotu.',
+      'Usuwamy Twoje zdjęcie, adres e-mail, powiadomienia, statystyki i historię. Rezygnujesz z trwających gier, a Twoja nazwa znika u przeciwników. Bez odwrotu. Nasze kopie zapasowe przechowują te dane jeszcze przez ograniczony czas, a potem też są usuwane.',
     confirmDeleteFinal: 'Potwierdź trwałe usunięcie',
     keepMyAccount: 'Nie, zostawiam swoje konto',
   },

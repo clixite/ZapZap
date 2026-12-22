@@ -394,7 +394,7 @@ export const da: Messages = {
     linkSent: 'Linket er sendt! Åbn din indbakke på denne enhed.',
     redZone: 'Rød zone',
     deleteWarning:
-      'Vi sletter dit foto, din e-mail, dine notifikationer, din statistik og din historik. Dine igangværende spil opgives, og dit navn forsvinder hos dine modstandere. Det kan ikke fortrydes.',
+      'Vi sletter dit foto, din e-mail, dine notifikationer, din statistik og din historik. Dine igangværende spil opgives, og dit navn forsvinder hos dine modstandere. Det kan ikke fortrydes. Vores sikkerhedskopier gemmer disse data i en begrænset tid, og så slettes de også.',
     confirmDeleteFinal: 'Bekræft permanent sletning',
     keepMyAccount: 'Nej, jeg beholder min konto',
   },

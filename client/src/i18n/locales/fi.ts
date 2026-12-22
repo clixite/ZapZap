@@ -397,7 +397,7 @@ export const fi: Messages = {
     linkSent: 'Linkki lähetetty! Avaa postilaatikkosi tällä laitteella.',
     redZone: 'Punainen alue',
     deleteWarning:
-      'Poistamme kuvasi, sähköpostiosoitteesi, ilmoituksesi, tilastosi ja historiasi. Keskeneräiset pelisi luovutetaan, ja nimesi katoaa vastustajiltasi. Tätä ei voi perua.',
+      'Poistamme kuvasi, sähköpostiosoitteesi, ilmoituksesi, tilastosi ja historiasi. Keskeneräiset pelisi luovutetaan, ja nimesi katoaa vastustajiltasi. Tätä ei voi perua. Varmuuskopiomme säilyttävät nämä tiedot rajatun ajan, ja sitten nekin poistetaan.',
     confirmDeleteFinal: 'Vahvista lopullinen poisto',
     keepMyAccount: 'Ei, pidän tilini',
   },

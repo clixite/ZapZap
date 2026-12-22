@@ -397,7 +397,7 @@ export const es: Messages = {
     linkSent: '¡Enlace enviado! Abre tu correo en este dispositivo.',
     redZone: 'Zona roja',
     deleteWarning:
-      'Borramos tu foto, tu correo, tus notificaciones, tus estadísticas y tu historial. Abandonas tus partidas en curso y tu nombre desaparece para tus rivales. No tiene vuelta atrás.',
+      'Borramos tu foto, tu correo, tus notificaciones, tus estadísticas y tu historial. Abandonas tus partidas en curso y tu nombre desaparece para tus rivales. No tiene vuelta atrás. Nuestras copias de seguridad guardan estos datos un tiempo limitado y después también se borran.',
     confirmDeleteFinal: 'Confirmar el borrado definitivo',
     keepMyAccount: 'No, me quedo con mi cuenta',
   },
