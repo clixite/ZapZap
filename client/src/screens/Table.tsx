@@ -308,7 +308,6 @@ function stageOf(view: GameView | null, suspense: boolean): Stage {
   return round.drawOptions ? 'draw' : null;
 }
 
-/** Qui a posé les cartes visibles au centre — `null` pour la carte de la donne. */
 /** Où se lit la pose qu'un adversaire vient de faire, tant qu'il n'a pas pioché. */
 function poseOf(view: GameView, layout: FeltLayout) {
   const pose = view.round?.pendingDiscard;
@@ -316,6 +315,7 @@ function poseOf(view: GameView, layout: FeltLayout) {
   return pose && layout.seats[seat] ? poseRect(layout, seat, pose.combo.cards.length) : null;
 }
 
+/** Qui a posé les cartes visibles au centre — `null` pour la carte de la donne. */
 function authorOf(view: GameView, playerId: string | undefined) {
   if (!playerId) return null;
   const player = view.players.find((p) => p.id === playerId);
