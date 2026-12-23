@@ -26,7 +26,7 @@ export const ro: Messages = {
     inLobby: 'În sală',
     roundOver: 'Runda s-a încheiat',
     paused: 'În pauză — joacă un robot',
-    expelled: (code) => `Masa ${code}: ai fost exclus, peste 24 de ore fără să joci.`,
+    expelled: (code) => `Masa ${code}: te-am exclus, peste 24 de ore fără să joci.`,
     endedByExpulsion: (code, pseudo) => `Masa ${code}: partida s-a încheiat, ${pseudo} a fost exclus pentru absență.`,
     gameLine: (round, players, score) => `Runda ${round} · ${count.player(players)} · ${score}/100 p`,
     playNow: 'Joacă acum',
@@ -45,7 +45,7 @@ export const ro: Messages = {
 
   signIn: {
     intro: 'Alege un nume și joacă imediat.',
-    invited: (code) => `Ești invitat la masa ${code}. Alege un nume și intră.`,
+    invited: (code) => `Ai o invitație la masa ${code}. Alege un nume și intră.`,
     pseudo: 'Porecla ta',
     avatar: 'Avatarul tău',
     avatarNamed: (glyph) => `Avatar ${glyph}`,
@@ -150,7 +150,7 @@ export const ro: Messages = {
     mute: 'Oprește sunetul',
     unmute: 'Pornește sunetul',
     secondsLeft: (n) => `${n} s până când rândul se joacă singur`,
-    playBefore: (when) => `Joacă până ${when}, altfel ești exclus`,
+    playBefore: (when) => `Joacă până ${when}, altfel riști excluderea`,
     hasUntil: (pseudo, when) => `${pseudo} are timp până ${when}`,
     dealer: 'Cel care împarte',
     paused: 'PAUZĂ',
@@ -231,7 +231,7 @@ export const ro: Messages = {
 
   push: {
     title: 'Notificări',
-    detail: 'Un semn când e rândul tău, când ești pe cale să fii exclus sau se termină partida, doar în partidele „fiecare când poate”. Niciodată într-o partidă în direct.',
+    detail: 'Un semn când e rândul tău, când riști excluderea sau se termină partida, doar în partidele „fiecare când poate”. Niciodată într-o partidă în direct.',
     on: 'Activează notificările',
     off: 'Dezactivează',
     blocked: 'Browserul le-a blocat pentru acest site. Reactivează-le din setările lui.',
@@ -494,7 +494,7 @@ export const ro: Messages = {
           {
             title: 'Ricoșeul',
             body: [
-              'Dacă scorul tău cade **exact** pe 50, coboară înapoi la 25. Dacă pică exact pe 100, coboară la 50 și nu ești eliminat.',
+              'Dacă scorul tău cade **exact** pe 50, coboară înapoi la 25. Dacă pică exact pe 100, coboară la 50 și rămâi în joc.',
               '~Asta relansează partidele care se împotmolesc — și uneori cineva chiar țintește exact numărul de puncte care îl salvează.',
             ],
           },
@@ -531,7 +531,7 @@ export const ro: Messages = {
     linkWaiting: 'Linkul nu poate fi verificat încă',
     linkWaitingDetail:
       'Serverul nu răspunde momentan sau nu ai conexiune. Lasă pagina deschisă, încercăm singuri în continuare.',
-    removed: 'Ai fost scos de la masă.',
+    removed: 'Gazda te-a scos de la masă.',
     closed: 'Această masă a fost închisă.',
     openTablesPaused: (date) =>
       `Prin decizia ZapZap, mesele deschise tuturor sunt închise pentru tine până pe ${date}. Poți juca în continuare cu prietenii tăi, la o masă cu cod.`,
@@ -624,7 +624,7 @@ export const ro: Messages = {
     ILLEGAL_VARIANT: 'Setare nevalidă.',
     ROOM_NOT_FOUND: 'Această partidă nu există, sau s-a terminat.',
     GAME_ALREADY_STARTED: 'Partida a început deja.',
-    EXPELLED: 'Ai fost exclus din această partidă: peste 24 de ore fără să joci.',
+    EXPELLED: 'Te-am exclus din această partidă: peste 24 de ore fără să joci.',
     ALREADY_IN_ROOM: 'Ești deja la o masă.',
     NOT_IN_ROOM: 'Nu ești la nicio masă.',
     NO_OPEN_TABLE: 'Nicio masă deschisă momentan.',

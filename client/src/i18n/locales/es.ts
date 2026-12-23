@@ -149,7 +149,7 @@ export const es: Messages = {
     mute: 'Silenciar',
     unmute: 'Activar el sonido',
     secondsLeft: (n) => `${n} s antes de que el turno se juegue solo`,
-    playBefore: (when) => `Juega antes del ${when} o quedarás expulsado`,
+    playBefore: (when) => `Juega antes del ${when} o te quedas fuera`,
     hasUntil: (pseudo, when) => `${pseudo} tiene hasta el ${when} para jugar`,
     dealer: 'Repartidor',
     paused: 'PAUSA',
@@ -160,8 +160,8 @@ export const es: Messages = {
     pt: (n) => `${n} pts`,
     seatSummary: (pseudo, cards, score) => `${pseudo}, ${count.card(cards)} en la mano, ${count.point(score)}`,
     myScore: (n, max) => `${n}/${max}`,
-    myScoreSpoken: (n, left) => `Tu puntuación: ${count.point(n)}, ${left} antes de quedar eliminado`,
-    nearOut: (n) => `, a ${count.point(n)} de quedar eliminado`,
+    myScoreSpoken: (n, left) => `Tu puntuación: ${count.point(n)}, ${left} antes de la eliminación`,
+    nearOut: (n) => `, a ${count.point(n)} de la eliminación`,
     canZap: ' — puede cantar',
     itsTheirTurn: ', es su turno',
     isPaused: ', en pausa, juega un bot',
@@ -235,7 +235,7 @@ export const es: Messages = {
 
   push: {
     title: 'Notificaciones',
-    detail: 'Un aviso cuando te toca, cuando estás a punto de quedar expulsado o termina la partida, solo en partidas «cada uno a su ritmo». Nunca durante una partida en directo.',
+    detail: 'Un aviso cuando te toca, cuando estás a punto de quedarte fuera o termina la partida, solo en partidas «cada uno a su ritmo». Nunca durante una partida en directo.',
     on: 'Activar las notificaciones',
     off: 'Desactivar',
     blocked: 'Tu navegador las ha bloqueado para este sitio. Vuelve a activarlas en sus ajustes.',
@@ -498,7 +498,7 @@ export const es: Messages = {
           {
             title: 'El rebote',
             body: [
-              'Si tu puntuación cae **exactamente** en 50, baja a 25. Si cae exactamente en 100, baja a 50 y no quedas eliminado.',
+              'Si tu puntuación cae **exactamente** en 50, baja a 25. Si cae exactamente en 100, baja a 50 y sigues en juego.',
               '~Es lo que reanima las partidas que se atascan — y a veces alguien busca justo los puntos que le salvan.',
             ],
           },

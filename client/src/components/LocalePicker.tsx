@@ -57,9 +57,13 @@ export function LocalePicker({ variant = 'row' }: { variant?: 'row' | 'inline' }
               selected ? 'bg-volt-500 font-bold text-storm-950' : 'bg-storm-800 text-paper-100'
             }`}
           >
-            <span className="text-[10px] font-bold tracking-wide uppercase">{code}</span>
+            {/* La coche prend la place du code : à côté du nom en gras, « Nederlands » n'y tenait plus. */}
+            {selected ? (
+              <span aria-hidden="true">✓</span>
+            ) : (
+              <span className="text-[10px] font-bold tracking-wide uppercase">{code}</span>
+            )}
             <span className="min-w-0 flex-1 truncate">{LOCALE_NAMES[code]}</span>
-            {selected && <span aria-hidden="true">✓</span>}
           </button>
         );
       })}

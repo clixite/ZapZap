@@ -33,7 +33,7 @@ export const pl: Messages = {
     withFriends: 'Ze znajomymi',
     createTable: 'Załóż stół',
     createTableDetail: 'Dostajesz kod do wysłania przez WhatsApp lub SMS — i Ty ustalasz zasady.',
-    gotCode: 'Dostałeś kod?',
+    gotCode: 'Masz kod?',
     enter: 'Wejdź',
     againstBots: 'Poćwicz z dwoma botami',
     openTables: 'Stoły otwarte w tej chwili',
@@ -121,7 +121,7 @@ export const pl: Messages = {
     stock: 'Talia',
     discard: 'Stos zrzutów',
     turnedUp: 'Odkryta karta',
-    youPlayed: 'Wyłożyłeś',
+    youPlayed: 'Od Ciebie',
     cardsLeft: count.card,
     headOrTail: 'Początek albo koniec',
     takeable: 'Do wzięcia',
@@ -134,7 +134,7 @@ export const pl: Messages = {
     theirTurn: (pseudo) => `Kolej gracza ${pseudo}`,
     heDiscards: 'zrzuca',
     heDraws: 'dobiera',
-    youPlayedShort: 'wyłożyłeś',
+    youPlayedShort: 'zrzucone',
     pausedBanner: 'Pauza — bot gra za Ciebie',
     resume: 'wróć do gry',
     discardAction: 'Zrzuć',
@@ -242,7 +242,7 @@ export const pl: Messages = {
 
   leaderboard: {
     title: 'Wasz ranking',
-    detail: 'Osoby, z którymi kończyłeś partie. Najniższa średnia jest najlepsza.',
+    detail: 'Osoby z Twoich ukończonych partii. Najniższa średnia jest najlepsza.',
     you: 'Ty',
     wins: plural({ one: 'wygrana', few: 'wygrane', other: 'wygranych' }),
     line: (g, s) => `${count.game(g)} · średnio ${s} pkt`,
@@ -479,7 +479,7 @@ export const pl: Messages = {
         body: [
           `**1. Zrzuć.** Pojedynczą kartę, komplet (para, trójka, kareta) albo sekwens co najmniej ${v.minRun} kart ${v.sameSuitRuns ? 'w tym samym kolorze' : 'w dowolnych kolorach'}. As jest niski: A-2-3 to sekwens, D-K-A nie. Jeden układ na turę.`,
           `**2. Dobierz dokładnie jedną kartę.** Z talii, w ciemno, albo ze stosu zrzutów z poprzedniej tury. ${v.pickMiddle ? 'Z sekwensu lub z kompletu dowolną.' : 'Z sekwensu tylko kartę z początku lub z końca. Z kompletu dowolną.'}`,
-          '~Dobierasz zawsze, nawet jeśli właśnie opróżniłeś rękę. Nie da się więc skończyć tury bez kart — a ręka bez układu nigdy się nie skraca.',
+          '~Dobierasz zawsze, nawet z pustą ręką. Nie da się więc skończyć tury bez kart — a ręka bez układu nigdy się nie skraca.',
         ],
       },
       {
@@ -677,7 +677,7 @@ export const pl: Messages = {
     iosWhy: 'Na iPhonie Safari powiadamia tylko wtedy, gdy ZapZap jest na ekranie głównym. Oto jak to zrobić:',
     iosShare: 'Dotknij ◻ „Udostępnij”, na pasku Safari albo pod „•••”.',
     iosAdd: 'Wybierz „Do ekranu głównego”, a potem „Dodaj”.',
-    iosOpen: 'Otwórz ZapZap nową ikoną: ten sam przycisk, w twoim profilu, włączy powiadomienia.',
+    iosOpen: 'Otwórz ZapZap nową ikoną: ten sam przycisk, w Twoim profilu, włączy powiadomienia.',
     photoSeen: 'Twoje zdjęcie widzą osoby, które grają z Tobą przy stole z kodem, a potem także w swoim rankingu. Przy stole otwartym dla każdego widać Twój rysowany awatar.',
     hiddenPlayer: 'Ukryty',
     aboutPlayer: (pseudo) => `Ukryj lub zgłoś: ${pseudo}`,

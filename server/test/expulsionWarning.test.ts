@@ -88,7 +88,7 @@ describe('avant l’exclusion', () => {
     await pass(3 * MINUTE);
     const message =
       `alice | ZapZap — plus que 4 heures pour jouer | ` +
-      `Table ${code} — jouez, sinon vous serez exclu de la partie. | /table/${code}`;
+      `Table ${code} — jouez, sinon c’est l’exclusion. | /table/${code}`;
     expect(sent).toEqual([message]);
     await pass(3 * HOUR);
     expect(sent).toEqual([message]);

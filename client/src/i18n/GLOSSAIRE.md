@@ -343,7 +343,7 @@ jamais derrière un verbe, qui le ferait changer de forme.
 
 | Notion | Mot | À écarter |
 |---|---|---|
-| registre | Ty, Twój | `=ty` `=ciebie` `=cię` `=ci` `=tobie` `=tobą` `=twój` `=twoja` `=twoje` `=twojej` `=twoją` `=twoich` |
+| registre | Ty, Twój | `=ty` `=ciebie` `=cię` `=ci` `=tobie` `=tobą` `=twój` `=twoja` `=twoje` `=twojej` `=twoją` `=twoich` `=twoim` |
 | pioche | talia (?) | `stos przetasowano` `w stosie` `ze stosu, w ciemno` |
 | défausse | stos zrzutów, zrzucić (?) | |
 | donneur | rozdający | |

@@ -26,11 +26,11 @@ export const pt: Messages = {
     inLobby: 'Na sala',
     roundOver: 'Ronda terminada',
     paused: 'Em pausa — joga um robô',
-    expelled: (code) => `Mesa ${code}: foi excluído, mais de 24 horas sem jogar.`,
+    expelled: (code) => `Mesa ${code}: exclusão após mais de 24 horas sem jogar.`,
     endedByExpulsion: (code, pseudo) => `Mesa ${code}: jogo terminado, ${pseudo} foi excluído por ausência.`,
     gameLine: (round, players, score) => `Ronda ${round} · ${count.player(players)} · ${score}/100 pts`,
     playNow: 'Jogar agora',
-    playNowDetail: 'Sentamo-lo numa mesa aberta. Se não houver, abrimos a sua: espere por jogadores ou comece com robôs.',
+    playNowDetail: 'Damos-lhe um lugar numa mesa aberta. Se não houver, abrimos a sua: espere por jogadores ou comece com robôs.',
     withFriends: 'Entre amigos',
     createTable: 'Criar uma mesa',
     createTableDetail: 'Recebe um código para enviar por WhatsApp ou SMS — e escolhe as regras.',
@@ -45,7 +45,7 @@ export const pt: Messages = {
 
   signIn: {
     intro: 'Escolha um nome e jogue já.',
-    invited: (code) => `Foi convidado para a mesa ${code}. Escolha um nome e entre.`,
+    invited: (code) => `Tem um convite para a mesa ${code}. Escolha um nome e entre.`,
     pseudo: 'A sua alcunha',
     avatar: 'O seu avatar',
     avatarNamed: (glyph) => `Avatar ${glyph}`,
@@ -149,7 +149,7 @@ export const pt: Messages = {
     mute: 'Cortar o som',
     unmute: 'Ligar o som',
     secondsLeft: (n) => `${n} s antes de a vez se jogar sozinha`,
-    playBefore: (when) => `Jogue antes de ${when} ou será excluído`,
+    playBefore: (when) => `Jogue antes de ${when} ou fica de fora`,
     hasUntil: (pseudo, when) => `${pseudo} tem até ${when} para jogar`,
     dealer: 'Quem dá',
     paused: 'PAUSA',
@@ -160,8 +160,8 @@ export const pt: Messages = {
     pt: (n) => `${n} pts`,
     seatSummary: (pseudo, cards, score) => `${pseudo}, ${count.card(cards)} na mão, ${count.point(score)}`,
     myScore: (n, max) => `${n}/${max}`,
-    myScoreSpoken: (n, left) => `A sua pontuação: ${count.point(n)}, ${left} antes de ser eliminado`,
-    nearOut: (n) => `, a ${count.point(n)} de ser eliminado`,
+    myScoreSpoken: (n, left) => `A sua pontuação: ${count.point(n)}, ${left} antes da eliminação`,
+    nearOut: (n) => `, a ${count.point(n)} da eliminação`,
     canZap: ' — pode anunciar',
     itsTheirTurn: ', joga agora',
     isPaused: ', em pausa, joga um robô',
@@ -235,7 +235,7 @@ export const pt: Messages = {
 
   push: {
     title: 'Notificações',
-    detail: 'Um aviso quando é a sua vez, quando está prestes a ser excluído ou o jogo acaba, só nos jogos «cada um a seu tempo». Nunca durante um jogo ao vivo.',
+    detail: 'Um aviso quando é a sua vez, quando está prestes a ficar de fora ou o jogo acaba, só nos jogos «cada um a seu tempo». Nunca durante um jogo ao vivo.',
     on: 'Ativar as notificações',
     off: 'Desativar',
     blocked: 'O seu navegador bloqueou-as para este site. Reative-as nas definições.',
@@ -388,7 +388,7 @@ export const pt: Messages = {
     avatarNamed: (emoji) => `Avatar ${emoji}`,
     saveAccount: 'Guardar a minha conta',
     linkedTo: 'Conta associada a',
-    linkedDetail: 'Os seus jogos acompanham-no em todos os dispositivos.',
+    linkedDetail: 'Os seus jogos estão consigo em todos os dispositivos.',
     noEmail:
       'Sem e-mail, esta conta só se abre a partir de um dispositivo onde já esteja aberta. Uma ligação mágica — sem palavra-passe — torna-a recuperável em qualquer lado.',
     emailPlaceholder: 'nome@exemplo.pt',
@@ -498,7 +498,7 @@ export const pt: Messages = {
           {
             title: 'O ressalto',
             body: [
-              'Se a sua pontuação cair **exatamente** em 50, desce para 25. Se cair exatamente em 100, desce para 50 e não é eliminado.',
+              'Se a sua pontuação cair **exatamente** em 50, desce para 25. Se cair exatamente em 100, desce para 50 e continua em jogo.',
               '~É o que relança os jogos que empancam — e às vezes alguém procura mesmo os pontos que o salvam.',
             ],
           },
@@ -535,7 +535,7 @@ export const pt: Messages = {
     linkWaiting: 'A ligação ainda não pode ser verificada',
     linkWaitingDetail:
       'O servidor não responde de momento, ou está sem ligação. Deixe esta página aberta, continuamos a tentar sozinhos.',
-    removed: 'Foi retirado da mesa.',
+    removed: 'Já não está nesta mesa.',
     closed: 'Esta mesa foi fechada.',
     openTablesPaused: (date) =>
       `Por decisão do ZapZap, as mesas abertas a todos estão fechadas para si até ${date}. Pode continuar a jogar com os seus amigos, numa mesa com código.`,
@@ -628,7 +628,7 @@ export const pt: Messages = {
     ILLEGAL_VARIANT: 'Definição inválida.',
     ROOM_NOT_FOUND: 'Este jogo não existe, ou já acabou.',
     GAME_ALREADY_STARTED: 'O jogo já começou.',
-    EXPELLED: 'Foi excluído deste jogo: mais de 24 horas sem jogar.',
+    EXPELLED: 'Perdeu o seu lugar neste jogo: mais de 24 horas sem jogar.',
     ALREADY_IN_ROOM: 'Já está numa mesa.',
     NOT_IN_ROOM: 'Não está em nenhuma mesa.',
     NO_OPEN_TABLE: 'Nenhuma mesa aberta de momento.',
