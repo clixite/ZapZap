@@ -87,7 +87,7 @@ const said = () => useNarrator.getState().lines.map((line) => line.text);
 
 it('dit ce que le fichier contient, et ce qu’il tait, avant de le donner', () => {
   const screen = open();
-  expect(screen.text()).toContain('Ce fichier ne nomme aucun autre joueur et ne dit pas si l’on vous a signalé.');
+  expect(screen.text()).toContain('Ce fichier ne nomme aucun autre joueur et ne dit pas si un signalement vous vise.');
   expect(screen.button(GET)['aria-describedby']).toBe('my-data');
   expect(asked).toEqual([]);
 });

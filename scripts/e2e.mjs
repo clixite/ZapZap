@@ -1283,7 +1283,7 @@ story('chacun son heure : la règle et l’échéance', async () => {
   await page.waitForURL(/\/table\//, { timeout: 15_000 });
   // Le robot fait son affaire de son tour ; il reste un humain qu'on attend, et
   // la table n'en bouge plus. Lequel des deux, c'est le donneur tiré au sort.
-  const mine = /Jouez avant .*\d\d:\d\d, sinon vous êtes exclu/;
+  const mine = /Jouez avant .*\d\d:\d\d, sinon c’est l’exclusion/;
   const theirs = /(Marie|Paul) a jusqu’à .*\d\d:\d\d pour jouer/;
   const said = (page) => page.getByText(mine).or(page.getByText(theirs));
   check(
@@ -1363,7 +1363,7 @@ story('invité sans compte', async () => {
 
   await guest.goto(`/j/${code}?l=nl`);
   check(
-    await eventuallyVisible(guest.getByText(`Vous êtes invité à la table`), 10_000),
+    await eventuallyVisible(guest.getByText(`On vous invite à la table`), 10_000),
     'le lien d’invitation propose de créer un compte, en nommant la table',
   );
   await capture(guest, 'invitation-sans-compte');

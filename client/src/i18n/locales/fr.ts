@@ -43,7 +43,7 @@ export const fr = {
     inLobby: 'Au salon',
     roundOver: 'Manche terminée',
     paused: 'En pause — un robot joue',
-    expelled: (code: string) => `Table ${code}\u00a0: vous avez été exclu, plus de 24 heures sans jouer.`,
+    expelled: (code: string) => `Table ${code}\u00a0: exclusion après plus de 24 heures sans jouer.`,
     endedByExpulsion: (code: string, pseudo: string) => `Table ${code}\u00a0: partie terminée, ${pseudo} a été exclu pour absence.`,
     gameLine: (round: number, players: number, score: number) =>
       `Manche ${round} · ${count.player(players)} · ${score}/100 pt`,
@@ -64,7 +64,7 @@ export const fr = {
   /* Compte -------------------------------------------------------- */
   signIn: {
     intro: 'Choisissez un nom, on joue tout de suite.',
-    invited: (code: string) => `Vous êtes invité à la table ${code}. Choisissez un nom et entrez.`,
+    invited: (code: string) => `On vous invite à la table ${code}. Choisissez un nom et entrez.`,
     pseudo: 'Votre pseudo',
     avatar: 'Votre avatar',
     avatarNamed: (glyph: string) => `Avatar ${glyph}`,
@@ -175,7 +175,7 @@ export const fr = {
     mute: 'Couper le son',
     unmute: 'Réactiver le son',
     secondsLeft: (n: number) => `${n} s avant que le tour ne se joue tout seul`,
-    playBefore: (when: string) => `Jouez avant ${when}, sinon vous êtes exclu`,
+    playBefore: (when: string) => `Jouez avant ${when}, sinon c’est l’exclusion`,
     hasUntil: (pseudo: string, when: string) => `${pseudo} a jusqu’à ${when} pour jouer`,
     dealer: 'Donneur',
     paused: 'PAUSE',
@@ -269,7 +269,7 @@ export const fr = {
 
   push: {
     title: 'Notifications',
-    detail: 'Un mot quand c’est à vous, quand vous allez être exclu ou que la partie se termine, uniquement dans les parties «\u00a0chacun son heure\u00a0». Jamais pendant une partie en direct.',
+    detail: 'Un mot quand c’est à vous, quand vous risquez l’exclusion ou que la partie se termine, uniquement dans les parties «\u00a0chacun son heure\u00a0». Jamais pendant une partie en direct.',
     on: 'Activer les notifications',
     off: 'Désactiver',
     blocked: 'Votre navigateur les a bloquées pour ce site. Réactivez-les dans ses réglages.',
@@ -544,7 +544,7 @@ export const fr = {
           {
             title: 'Le rebond',
             body: [
-              'Si votre score tombe **exactement** sur 50, il redescend à 25. S’il tombe exactement sur 100, il redescend à 50 et vous n’êtes pas éliminé.',
+              'Si votre score tombe **exactement** sur 50, il redescend à 25. S’il tombe exactement sur 100, il redescend à 50 et vous restez en jeu.',
               '~C’est ce qui relance les parties qui s’enlisent — et il arrive qu’on cherche à prendre exactement le nombre de points qui sauve.',
             ],
           },
@@ -607,7 +607,7 @@ export const fr = {
     linkWaiting: 'Le lien ne peut pas encore être vérifié',
     linkWaitingDetail:
       'Le serveur ne répond pas pour l’instant, ou vous êtes hors connexion. Gardez cette page ouverte, on réessaie tout seul.',
-    removed: 'Vous avez été retiré de la table.',
+    removed: 'L’hôte vous a fait quitter la table.',
     closed: 'Cette table a été fermée.',
     // Écarté pour un temps des tables ouvertes à tous : jusqu’à quand, et ce qui reste possible.
     openTablesPaused: (date: string) =>
@@ -668,7 +668,7 @@ export const fr = {
   myData: {
     download: 'Télécharger mes données',
     what:
-      'Ce que le serveur garde sur vous. Ce fichier ne nomme aucun autre joueur et ne dit pas si l’on vous a signalé.',
+      'Ce que le serveur garde sur vous. Ce fichier ne nomme aucun autre joueur et ne dit pas si un signalement vous vise.',
     save: 'Enregistrer le fichier',
     look: (name: string) =>
       `Cherchez ${name} dans vos téléchargements. S’il n’y est pas, ce navigateur ne sait pas l’enregistrer\u00a0: essayez sur un autre appareil.`,
@@ -708,7 +708,7 @@ export const fr = {
     ILLEGAL_VARIANT: 'Réglage invalide.',
     ROOM_NOT_FOUND: 'Cette partie n’existe pas ou est terminée.',
     GAME_ALREADY_STARTED: 'La partie a déjà commencé.',
-    EXPELLED: 'Vous avez été exclu de cette partie\u00a0: plus de 24 heures sans jouer.',
+    EXPELLED: 'Vous avez perdu votre place dans cette partie\u00a0: plus de 24 heures sans jouer.',
     ALREADY_IN_ROOM: 'Vous êtes déjà à une table.',
     NOT_IN_ROOM: 'Vous n’êtes à aucune table.',
     NO_OPEN_TABLE: 'Aucune table ouverte pour le moment.',
@@ -782,7 +782,7 @@ export const fr = {
     aboutPlayers: 'Masquer ou signaler',
     problem: 'Un problème avec un joueur\u00a0?',
     hide: 'Masquer',
-    hideDetail: 'Pour vous seul, ici et dans vos prochaines parties\u00a0: un nom et un avatar neutres, sans ses réactions.',
+    hideDetail: 'Pour vous uniquement, ici et dans vos prochaines parties\u00a0: un nom et un avatar neutres, sans ses réactions.',
     unhide: 'Ne plus masquer',
     unhideDetail: 'Vous reverrez son nom et son avatar.',
     unhideNamed: (pseudo: string) => `Ne plus masquer ${pseudo}`,

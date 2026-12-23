@@ -31,7 +31,7 @@ const TEXTS = {
     table: 'Stůl',
     waiting: { one: 'soupeř čeká', few: 'soupeři čekají', other: 'soupeřů čeká' },
     timeLeft: (time) => `máš ještě ${time} na tah`,
-    orExpelled: 'zahraj, jinak budeš z partie vyloučen',
+    orExpelled: 'zahraj, jinak ti hrozí vyloučení z partie',
     report: 'Nahlášení k vyřízení',
   },
   da: {
@@ -63,7 +63,7 @@ const TEXTS = {
     table: 'Mesa',
     waiting: { one: 'rival te espera', other: 'rivales te esperan' },
     timeLeft: (time) => `te quedan ${time} para jugar`,
-    orExpelled: 'juega o quedarás expulsado de la partida',
+    orExpelled: 'juega o te quedas fuera de la partida',
     report: 'Una denuncia por revisar',
   },
   fi: {
@@ -79,7 +79,7 @@ const TEXTS = {
     table: 'Table',
     waiting: { one: 'adversaire vous attend', other: 'adversaires vous attendent' },
     timeLeft: (time) => `plus que ${time} pour jouer`,
-    orExpelled: 'jouez, sinon vous serez exclu de la partie',
+    orExpelled: 'jouez, sinon c’est l’exclusion',
     report: 'Un signalement à traiter',
   },
   it: {
@@ -87,7 +87,7 @@ const TEXTS = {
     table: 'Tavolo',
     waiting: { one: 'avversario ti aspetta', other: 'avversari ti aspettano' },
     timeLeft: (time) => `hai ancora ${time} per giocare`,
-    orExpelled: 'gioca, o sarai escluso dalla partita',
+    orExpelled: 'gioca, o scatta l’esclusione',
     report: 'Una segnalazione da esaminare',
   },
   nl: {
@@ -115,7 +115,7 @@ const TEXTS = {
     table: 'Mesa',
     waiting: { one: 'adversário está à sua espera', other: 'adversários estão à sua espera' },
     timeLeft: (time) => `ainda tem ${time} para jogar`,
-    orExpelled: 'jogue ou será excluído do jogo',
+    orExpelled: 'jogue ou fica de fora do jogo',
     report: 'Uma denúncia para analisar',
   },
   ro: {
@@ -123,7 +123,7 @@ const TEXTS = {
     table: 'Masa',
     waiting: { one: 'adversar te așteaptă', other: 'adversari te așteaptă' },
     timeLeft: (time) => `mai ai ${time} ca să joci`,
-    orExpelled: 'joacă, altfel vei fi exclus din partidă',
+    orExpelled: 'joacă, altfel riști excluderea din partidă',
     report: 'O raportare de analizat',
   },
   sv: {

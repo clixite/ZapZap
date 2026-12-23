@@ -269,6 +269,25 @@ describe('le glossaire', () => {
     const familiar = everything('pt').filter(([path, phrase]) => path !== 'invite.text' && FAMILIAR.some((sign) => sign.test(phrase)));
     expect(familiar).toEqual([]);
   });
+
+  /** Ce qui parle d'un autre joueur s'accorde encore : on ne cherche que la deuxième personne, là où elle se reconnaît. */
+  it('ne donne pas de genre à qui on s’adresse', () => {
+    const GENDERED: Partial<Record<Locale, RegExp>> = {
+      fr: /vous (?:n’)?(?:êtes|serez|avez été|allez être)(?: pas)? \p{L}+[éiu]t?(?!\p{L})/iu,
+      it: /(?<!\p{L})(?:sei|sarai|stai per essere)(?: stato)? \p{L}+[aiu][st]o(?!\p{L})/iu,
+      es: /(?<!\p{L})qued(?:as|arás|ar) \p{L}+[ai]do(?!\p{L})/iu,
+      pt: /(?:(?:^|: )foi|(?<!\p{L})será|(?<!\p{L})ser|e não é) \p{L}+[aií]do(?!\p{L})/iu,
+      ro: /(?<!\p{L})(?:ești|ai fost|vei fi|să fii) \p{L}+[aiuo][st](?!\p{L})/iu,
+      pl: /\p{L}ł(?:eś|byś)(?!\p{L})/iu,
+      cs: /(?<!\p{L})(?:(?:abys|jsi)(?: \p{L}+)? \p{L}+l|\p{L}+l jsi|(?:jsi|budeš)(?: \p{L}+){0,2} \p{L}+[eá]n)(?!\p{L})/iu,
+    };
+    const found = LOCALES.flatMap((code) =>
+      everything(code)
+        .filter(([, phrase]) => GENDERED[code]?.test(phrase))
+        .map(([path, phrase]) => `${code} ${path} : ${phrase}`),
+    );
+    expect(found).toEqual([]);
+  });
 });
 
 /**
