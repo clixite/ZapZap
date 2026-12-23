@@ -1,4 +1,5 @@
 import { cardId, type CardId, type GameView, type TransientEvent } from '@zapzap/shared';
+import { curveOf, timeOf } from '../motion';
 
 /**
  * Quelles cartes ont changé de place, et par où elles sont passées.
@@ -74,12 +75,10 @@ export function flightOf(event: TransientEvent, you: string): Flight | null {
 }
 
 /** Mon geste : court. Celui d'un autre : le temps de le voir. */
-const MINE_MS = 260;
-const THEIRS_MS = 380;
+const mineMs = () => timeOf('quick');
+const theirsMs = () => timeOf('enter');
 /** Une pose de plusieurs cartes part en file, pas en bloc. */
 const STAGGER_MS = 40;
-/** Départ franc, arrivée douce : la carte quitte le doigt sans attendre. */
-const EASING = 'cubic-bezier(0.3, 0.2, 0.2, 1)';
 /** Une carte qui entre chez quelqu'un, ou en sort, fait cette part de son avatar. */
 const AT_SEAT = 0.45;
 /** Ma pioche en attente : son dos est en l'air, je ne sais pas encore laquelle c'est. */
@@ -152,7 +151,7 @@ export class Air {
   play(flights: readonly Flight[], mine: boolean): void {
     const before = new Map(this.spots);
     this.mark();
-    const ms = mine ? MINE_MS : THEIRS_MS;
+    const ms = mine ? mineMs() : theirsMs();
     const landing = ms + STAGGER_MS * Math.max(0, flights.filter((f) => f.to === 'pile').length - 1);
     let rank = 0;
     for (const { card, from, to } of flights) {
@@ -187,7 +186,7 @@ export class Air {
     const stock = this.spots.get('stock');
     const hand = this.spots.get('hand');
     if (this.ghosts.has(DRAWN) || !stock || !hand) return;
-    this.move(this.ghost(DRAWN, stock), stock, { ...stock, x: hand.x, y: hand.y - hand.h / 2 }, MINE_MS, 0);
+    this.move(this.ghost(DRAWN, stock), stock, { ...stock, x: hand.x, y: hand.y - hand.h / 2 }, mineMs(), 0);
   }
 
   /** Ma carte sort du talon de dos, et se découvre en entrant dans ma main. */
@@ -251,7 +250,7 @@ export class Air {
         ...(fades ? [{ opacity: 1, offset: 0.7 }] : []),
         { transform: path(ghost, to), opacity: fades ? 0 : 1 },
       ],
-      { duration: ms, delay, easing: EASING, fill: 'both' },
+      { duration: ms, delay, easing: curveOf('travel'), fill: 'both' },
     );
   }
 

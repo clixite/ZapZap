@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom';
 import { DEFAULT_VARIANTS, type GameView } from '@zapzap/shared';
 import { useTitle } from '../hooks/useTitle';
 import { useT } from '../i18n';
+import { buttonClass } from '../components/Button';
 import { rulesSummary } from '../tableRules';
 
 /**
@@ -37,7 +38,7 @@ export function Rules({
       {back}
       <header>
         {!back && (
-          <Link to="/" className="inline-flex min-h-11 items-center text-sm text-paper-300 underline underline-offset-4">
+          <Link to="/" className={buttonClass({ tone: 'quiet', className: '-ml-2' })}>
             {t.rules.back}
           </Link>
         )}

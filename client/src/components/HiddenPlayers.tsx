@@ -5,6 +5,7 @@ import { useT } from '../i18n';
 import { errorText } from '../i18n/errors';
 import { unhidePlayer, useHidden } from '../store/hidden';
 import { Avatar } from './Avatar';
+import { Button } from './Button';
 
 /**
  * Démasquer quelqu'un qu'on ne croise plus.
@@ -64,14 +65,15 @@ export function HiddenPlayers() {
             <li key={id} className="flex items-center gap-3 rounded-xl bg-storm-800 pl-4">
               <Avatar emoji={avatar} size={30} />
               <span className="min-w-0 flex-1 truncate">{pseudo}</span>
-              <button
-                type="button"
+              <Button
+                tone="quiet"
+                size="sm"
                 onClick={() => void unhide(id)}
                 aria-label={t.parcours.unhideNamed(pseudo)}
-                className="min-h-12 shrink-0 px-4 text-xs text-paper-300 underline underline-offset-2"
+                className="mr-2 min-h-12 shrink-0"
               >
                 {t.parcours.unhide}
-              </button>
+              </Button>
             </li>
           ))}
         </ul>

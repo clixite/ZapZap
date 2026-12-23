@@ -7,6 +7,7 @@ import { useT } from '../i18n';
 import { errorText, type ErrorKey } from '../i18n/errors';
 import { useInviteStatus } from '../invite';
 import { AvatarPicker } from './AvatarPicker';
+import { Button } from './Button';
 import { CodeForm } from './CodeForm';
 import { DeadInvite } from './DeadInvite';
 import { LocalePicker } from './LocalePicker';
@@ -71,9 +72,9 @@ export function SignIn({
         <Wordmark />
         <p className="text-center text-sm text-paper-300">{t.accountCode.where}</p>
         <CodeForm onSubmit={(typed) => openCode(typed)} fieldClass="bg-storm-800" />
-        <button type="button" onClick={() => setReturning(false)} className={linkClass}>
+        <Button tone="quiet" onClick={() => setReturning(false)}>
           {t.accountCode.createInstead}
-        </button>
+        </Button>
         <LocalePicker />
       </div>
     );
@@ -132,16 +133,12 @@ export function SignIn({
         </p>
       )}
 
-      <button
-        type="submit"
-        disabled={busy || !pseudo.trim()}
-        className="rounded-xl bg-volt-500 py-3 font-display text-lg font-bold text-storm-950 disabled:opacity-40"
-      >
+      <Button tone="primary" size="lg" type="submit" disabled={!pseudo.trim()} busy={busy}>
         {t.signIn.go}
-      </button>
-      <button type="button" onClick={() => setReturning(true)} className={linkClass}>
+      </Button>
+      <Button tone="quiet" onClick={() => setReturning(true)}>
         {t.accountCode.haveAccount}
-      </button>
+      </Button>
 
       {/*
         Le choix de la langue est proposé dès l'inscription, replié.
@@ -155,8 +152,6 @@ export function SignIn({
     </form>
   );
 }
-
-const linkClass = 'min-h-11 text-sm text-paper-300 underline underline-offset-2';
 
 function Wordmark() {
   return (

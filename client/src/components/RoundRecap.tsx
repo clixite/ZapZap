@@ -2,6 +2,7 @@ import { cardId, ELIMINATION_SCORE, handValue, isEliminated, type GameView } fro
 import { useT } from '../i18n';
 import { recapRows, type ScoreAlert } from '../recap';
 import { Avatar } from './Avatar';
+import { Button } from './Button';
 import { CardFace, MiniCards } from './CardFace';
 
 /**
@@ -86,7 +87,7 @@ export function RoundRecap({ view, onNext, canAdvance, busy }: RoundRecapProps) 
         et deux nombres sans titre — « 12, 71 » — ne disent rien à personne.
       */}
       <table className="w-full border-separate border-spacing-y-1.5 text-left">
-        <thead className="text-[11px] text-paper-300">
+        <thead className="text-xs text-paper-300">
           <tr>
             <td />
             <th scope="col" className="w-12 text-right font-medium">
@@ -159,14 +160,9 @@ export function RoundRecap({ view, onNext, canAdvance, busy }: RoundRecapProps) 
         ne voyait pas le bouton.
       */}
       <div className="sticky bottom-0 z-20 -mx-4 mt-auto bg-gradient-to-t from-storm-900 via-storm-900 to-transparent px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
-        <button
-          type="button"
-          onClick={onNext}
-          disabled={!canAdvance || busy}
-          className="w-full rounded-xl bg-volt-500 py-3 font-display text-lg font-bold text-storm-950 transition-transform active:scale-[0.98] disabled:opacity-40"
-        >
+        <Button tone="primary" size="lg" onClick={onNext} disabled={!canAdvance} busy={busy} className="w-full">
           {canAdvance ? (lastRound ? t.recap.seeResult : t.recap.next) : t.recap.waitingHost}
-        </button>
+        </Button>
       </div>
     </div>
   );

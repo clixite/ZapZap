@@ -6,6 +6,7 @@ import { useFocusFollow } from '../hooks/useFocusFollow';
 import { useTitle } from '../hooks/useTitle';
 import { useT } from '../i18n';
 import { Avatar } from '../components/Avatar';
+import { Button } from '../components/Button';
 import { Centered } from '../components/Centered';
 import { Confetti } from '../components/Confetti';
 import { IconShare } from '../components/icons';
@@ -58,9 +59,9 @@ export function GameOver() {
   if (!view) {
     return (
       <Centered>
-        <button type="button" onClick={() => navigate('/')} className="min-h-11 px-2 underline underline-offset-4">
+        <Button tone="quiet" onClick={() => navigate('/')}>
           {t.gameOver.home}
-        </button>
+        </Button>
       </Centered>
     );
   }
@@ -130,14 +131,10 @@ export function GameOver() {
         ))}
       </ol>
 
-      <button
-        type="button"
-        onClick={() => void share()}
-        className="flex items-center justify-center gap-2 rounded-xl bg-storm-700 py-3 font-display font-bold"
-      >
+      <Button tone="secondary" onClick={() => void share()}>
         <IconShare size={20} />
         {shared ? t.gameOver.shared : t.gameOver.share}
-      </button>
+      </Button>
 
       <div className="mt-auto flex flex-col gap-2">
         {refused && (
@@ -150,10 +147,7 @@ export function GameOver() {
           premier, et les autres restaient alors sans aucun moyen de rejouer
           ensemble. Le serveur garantit qu'il n'en sort qu'une seule table.
         */}
-        <button
-          type="button"
-          onClick={() => void rematch()}
-          disabled={busy}
+        <Button
           /*
             Une seule action pleine, et c'est celle qu'on veut faire.
 
@@ -166,29 +160,28 @@ export function GameOver() {
             La revanche prend l'accent, le retour à l'accueil devient une sortie
             discrète — ce qu'il est.
           */
-          className="rounded-xl bg-volt-500 py-3.5 font-display text-lg font-bold text-storm-950 disabled:opacity-50"
+          tone="primary"
+          size="lg"
+          onClick={() => void rematch()}
+          busy={busy}
         >
           {t.gameOver.rematch}
-        </button>
-        <button
-          type="button"
+        </Button>
+        <Button
+          tone="secondary"
+          size="lg"
           onClick={() => {
             clear();
             navigate('/');
           }}
-          className="rounded-xl bg-storm-700 py-3.5 font-display text-lg font-bold text-paper-100"
         >
           {t.gameOver.home}
-        </button>
+        </Button>
         {/* Une seule ligne, tout en bas : le podium reste au vainqueur. */}
         {othersAt(view).length > 0 && (
-          <button
-            type="button"
-            onClick={() => setProblem(true)}
-            className="min-h-11 text-xs text-paper-300 underline underline-offset-4"
-          >
+          <Button tone="quiet" size="sm" onClick={() => setProblem(true)}>
             {t.parcours.problem}
-          </button>
+          </Button>
         )}
       </div>
       {problem && <PlayerSheet view={view} onClose={() => setProblem(false)} />}

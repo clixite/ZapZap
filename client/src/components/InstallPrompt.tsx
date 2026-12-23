@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useT } from '../i18n';
 import { dismissInstall, promptInstall, useInstall } from '../install';
 import { vibrate } from '../haptics';
+import { Button } from './Button';
 import { IconBolt, IconIosShare } from './icons';
 
 /**
@@ -55,16 +56,16 @@ export function InstallPrompt() {
           )}
         </p>
         {kind === 'prompt' && (
-          <button
-            type="button"
+          <Button
+            tone="primary"
             onClick={() => {
               vibrate('tap');
               void promptInstall();
             }}
-            className="mt-2 min-h-11 rounded-xl bg-volt-500 px-4 font-display font-bold text-storm-950"
+            className="mt-2"
           >
             {t.install.action}
-          </button>
+          </Button>
         )}
       </div>
       <button

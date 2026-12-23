@@ -4,6 +4,7 @@ import { DEFAULT_AVATAR } from '@zapzap/shared';
 import { deleteAccount, mailEnabled, requestMagicLink, updateProfile, uploadPhoto } from '../api';
 import { AccountCode } from '../components/AccountCode';
 import { AvatarPicker } from '../components/AvatarPicker';
+import { Button, buttonClass } from '../components/Button';
 import { CardBackPicker } from '../components/CardBackPicker';
 import { Centered } from '../components/Centered';
 import { HiddenPlayers } from '../components/HiddenPlayers';
@@ -81,7 +82,7 @@ export function Profile({ back }: { back?: React.ReactNode }) {
   if (!user) {
     return (
       <Centered>
-        <Link to="/" className="flex min-h-11 items-center px-2 underline underline-offset-4">
+        <Link to="/" className={buttonClass({ tone: 'quiet' })}>
           {t.history.home}
         </Link>
       </Centered>
@@ -139,7 +140,7 @@ export function Profile({ back }: { back?: React.ReactNode }) {
       {back}
       <header>
         {!back && (
-          <Link to="/" className="inline-flex min-h-11 items-center text-sm text-paper-300 underline underline-offset-4">
+          <Link to="/" className={buttonClass({ tone: 'quiet', className: '-ml-2' })}>
             {t.profile.back}
           </Link>
         )}
@@ -173,7 +174,7 @@ export function Profile({ back }: { back?: React.ReactNode }) {
             ) : (
               <span className="flex h-full w-full items-center justify-center">{avatar}</span>
             )}
-            <span className="absolute inset-x-0 bottom-0 bg-storm-950/70 py-0.5 text-center text-[9px] text-paper-100">
+            <span className="absolute inset-x-0 bottom-0 bg-storm-950/70 pt-0.5 pb-1.5 text-center text-xs leading-none text-paper-100">
               {t.profile.photoBadge}
             </span>
           </button>
@@ -199,13 +200,9 @@ export function Profile({ back }: { back?: React.ReactNode }) {
         </p>
 
         {user.photo && (
-          <button
-            type="button"
-            onClick={() => void sendPhoto(null)}
-            className="min-h-11 self-start text-xs text-paper-300 underline underline-offset-2"
-          >
+          <Button tone="quiet" size="sm" onClick={() => void sendPhoto(null)} className="-ml-2 self-start">
             {t.profile.removePhoto}
-          </button>
+          </Button>
         )}
         {failed === 'photo' && <Failed />}
 
@@ -216,13 +213,9 @@ export function Profile({ back }: { back?: React.ReactNode }) {
           onChange={setAvatar}
         />
 
-        <button
-          type="button"
-          onClick={() => void save()}
-          className="rounded-xl bg-volt-500 py-3 font-display font-bold text-storm-950"
-        >
+        <Button tone="primary" onClick={() => void save()}>
           {saved ? t.profile.saved : t.profile.save}
-        </button>
+        </Button>
         {failed === 'save' && <Failed />}
       </section>
 
@@ -255,14 +248,15 @@ export function Profile({ back }: { back?: React.ReactNode }) {
                 aria-label={t.profile.emailLabel}
                 className="min-w-0 flex-1 rounded-xl bg-storm-900 px-4 py-3"
               />
-              <button
-                type="button"
+              <Button
+                tone="primary"
                 onClick={() => void sendLink()}
-                disabled={mailState === 'sending' || !email.trim()}
-                className="shrink-0 rounded-xl bg-volt-500 px-4 font-display font-bold text-storm-950 disabled:opacity-40"
+                disabled={!email.trim()}
+                busy={mailState === 'sending'}
+                className="shrink-0"
               >
                 {t.profile.send}
-              </button>
+              </Button>
             </div>
             )}
             {mailState === 'sent' && (
@@ -288,31 +282,27 @@ export function Profile({ back }: { back?: React.ReactNode }) {
         <p className="text-sm text-paper-300">
           {t.profile.deleteWarning}
         </p>
-        <button
+        <Button
           ref={deletion}
-          type="button"
+          tone={confirmDelete ? 'danger' : 'ask'}
           aria-describedby={held === null ? undefined : 'delete-wait'}
           disabled={held !== null}
           onClick={() => void destroy()}
-          className={`rounded-xl py-3 font-display font-bold disabled:opacity-40 ${
-            confirmDelete ? 'bg-danger-solid text-white' : 'bg-storm-800 text-danger'
-          }`}
         >
           {confirmDelete ? t.profile.confirmDeleteFinal : t.profile.danger}
-        </button>
+        </Button>
         {held !== null && <NotYet id="delete-wait" until={held} />}
         {notDeleted && <Failed why={notDeleted} />}
         {confirmDelete && (
-          <button
-            type="button"
+          <Button
+            tone="quiet"
             onClick={() => {
               deletion.current?.focus();
               setConfirmDelete(false);
             }}
-            className="min-h-11 text-sm text-paper-300 underline underline-offset-2"
           >
             {t.profile.keepMyAccount}
-          </button>
+          </Button>
         )}
       </section>
     </div>

@@ -6,6 +6,7 @@ import { useT } from '../i18n';
 import { errorText, type ErrorKey } from '../i18n/errors';
 import { say } from '../store/narrator';
 import { useSession } from '../store/session';
+import { Button } from './Button';
 import { NotYet, WhyNotYet } from './NotYet';
 
 /**
@@ -22,10 +23,11 @@ export function SignOutOthers({ onDone, explained = false }: { onDone: () => voi
   const [error, setError] = useState<ErrorKey | null>(null);
   return (
     <>
-      <button
-        type="button"
+      <Button
+        tone="secondary"
         aria-describedby="sign-out-others"
-        disabled={busy || held !== null}
+        disabled={held !== null}
+        busy={busy}
         onClick={async () => {
           setBusy(true);
           setError(null);
@@ -41,10 +43,9 @@ export function SignOutOthers({ onDone, explained = false }: { onDone: () => voi
             setBusy(false);
           }
         }}
-        className="rounded-xl bg-storm-700 px-3 py-3 font-display font-bold disabled:opacity-40"
       >
         {t.devices.signOut}
-      </button>
+      </Button>
       {held !== null ? (
         <div id="sign-out-others" className="flex flex-col gap-1">
           <NotYet until={held} />

@@ -6,7 +6,7 @@ import { useT } from '../i18n';
 import { Avatar } from './Avatar';
 import { CardBack, CardFace, CardStack, describeCard } from './CardFace';
 import { RunSpread } from './RunSpread';
-import { STACK_LIFT, discardFan, type FeltLayout } from './tableLayout';
+import { STACK_LIFT, discardFan, labelTop, type FeltLayout, type Rect } from './tableLayout';
 
 /**
  * Le centre du tapis : la pioche et la défausse, côte à côte.
@@ -37,6 +37,8 @@ export interface TableCentreProps {
    */
   discardPileCount: number;
   lastDiscard: DiscardSlot | null;
+  /** La place de la pose qu'un adversaire vient de faire, avant qu'il pioche. */
+  pose?: Rect | null;
   /** Qui a posé ce qui est sur la défausse. `null` pour la carte de la donne. */
   author: { avatar: string; photo?: string | null; pseudo: string; isMe: boolean } | null;
   /**
@@ -61,6 +63,7 @@ export function TableCentre({
   discardPileCount,
   lastDiscard,
   author,
+  pose = null,
   taken,
   drawOptions,
   onDrawStock,
@@ -81,6 +84,16 @@ export function TableCentre({
   const fan = discardFan(layout, discardCards.length, openRuns && lastDiscard?.combo.kind === 'run');
   // Une suite qu'on peut prendre par les bouts, et par les bouts seulement.
   const endsOnly = canDraw && takeable.size > 0 && takeable.size < discardCards.length;
+
+  /*
+   * L'étiquette d'un tas s'efface sous la pose d'un adversaire, si la place
+   * manque entre les deux : une bulle par-dessus un mot ne laissait lire ni l'un
+   * ni l'autre. Elle revient dès qu'il a pioché. Sept pixels par lettre.
+   */
+  const covered = (x: number, letters: number, avatar = 0) => {
+    const half = (letters * 7 + avatar) / 2;
+    return pose !== null && pose.bottom > labelTop(layout) && pose.left < x + half && pose.right > x - half;
+  };
 
   const timers = useTimers();
   const [asked, setAsked] = useState(false);
@@ -117,6 +130,7 @@ export function TableCentre({
         y={layout.stock.y}
         slotH={layout.cardH + STACK_LIFT}
         showLabel={layout.showPileLabels}
+        covered={covered(layout.stock.x, t.table.stock.length)}
         label={t.table.stock}
         caption={t.table.cardsLeft(stockCount)}
       >
@@ -150,6 +164,11 @@ export function TableCentre({
         labelDx={fan.labelX - fan.x}
         slotH={layout.cardH + STACK_LIFT}
         showLabel={layout.showPileLabels}
+        covered={
+          author && !author.isMe
+            ? covered(fan.labelX, author.pseudo.length, 24)
+            : covered(fan.labelX, (author ? t.table.youPlayed : t.table.turnedUp).length)
+        }
         /*
          * L'étiquette dit *qui*, pas *quoi*.
          *
@@ -215,7 +234,7 @@ export function TableCentre({
               return (
                 <span
                   key={id}
-                  className={`absolute transition-transform duration-200 ease-out ${id === taken ? 'invisible' : ''}`}
+                  className={`absolute transition-transform ${id === taken ? 'invisible' : ''}`}
                   style={{
                     left: at.x - fan.left - fan.cardW / 2,
                     top: at.y - fan.top - fan.cardH / 2,
@@ -314,7 +333,7 @@ const SETTLE_MS = 350;
 const WHY_H = 44;
 const WHY_SIDE = 56;
 /** Largeur d'une étiquette, d'après son texte : « Para llevarte » n'est pas « À prendre ». */
-const tagWidth = (label: string) => label.length * 5.4 + 13;
+const tagWidth = (label: string) => label.length * 6.5 + 13;
 
 /**
  * « À prendre », sous la tête et sous la queue.
@@ -329,7 +348,7 @@ function TakeTags({ width, label }: { width: number; label: string }) {
       {['head', 'tail'].map((end) => (
         <span
           key={end}
-          className="truncate rounded-full bg-volt-400 px-1.5 text-[10px] leading-4 font-bold text-storm-950"
+          className="truncate rounded-full bg-volt-400 px-1.5 text-xs leading-4 font-bold text-storm-950"
           style={{ maxWidth: room }}
         >
           {/* Un mot coupé dirait moins qu'une flèche. */}
@@ -381,14 +400,18 @@ function EmptySlot({ width }: { width: number }) {
   );
 }
 
+/** Un avatar et un pseudo de vingt lettres. */
+const LABEL_MAX = 156;
+
 function Pile({
   x,
   y,
   name,
-  labelW = 144,
+  labelW = LABEL_MAX,
   labelDx = 0,
   slotH,
   showLabel,
+  covered,
   label,
   caption,
   children,
@@ -403,6 +426,7 @@ function Pile({
   labelDx?: number;
   /** Voir `showPileLabels` : sur un feutre court, l'étiquette gêne plus qu'elle n'aide. */
   showLabel: boolean;
+  covered: boolean;
   /**
    * Hauteur réservée au tas, épaisseur comprise.
    *
@@ -428,7 +452,7 @@ function Pile({
     <div
       role={name ? 'group' : undefined}
       aria-label={name}
-      className="absolute flex flex-col items-center gap-1"
+      className="absolute flex flex-col items-center gap-[3px]"
       style={{ left: x, top: y, transform: 'translate(-50%, -50%)' }}
     >
       {/*
@@ -438,17 +462,18 @@ function Pile({
         large que lui.
       */}
       <span
-        className={`flex h-[13px] items-center gap-1.5 text-[11px] leading-[13px] font-medium tracking-wide whitespace-nowrap text-paper-100 ${
-          showLabel ? '' : 'sr-only'
-        }`}
-        style={{ maxWidth: Math.min(144, labelW), transform: labelDx ? `translateX(${labelDx}px)` : undefined }}
+        className={`flex h-[14px] items-center gap-1.5 text-xs leading-[14px] font-medium tracking-wide whitespace-nowrap text-paper-100 ${
+          // Un pixel plus haut : le bord du talon éclairé mordait les lettres.
+          showLabel ? 'relative -top-px' : 'sr-only'
+        } ${covered ? 'invisible' : ''}`}
+        style={{ maxWidth: Math.min(LABEL_MAX, labelW), transform: labelDx ? `translateX(${labelDx}px)` : undefined }}
       >
         {label}
       </span>
       <span className="flex items-end justify-center" style={{ height: slotH }}>
         {children}
       </span>
-      <span className="text-[11px] leading-[13px] whitespace-nowrap text-paper-300">{caption}</span>
+      <span className="text-xs leading-[14px] whitespace-nowrap text-paper-300">{caption}</span>
     </div>
   );
 }

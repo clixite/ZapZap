@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useT } from '../i18n';
 import { disablePush, enablePush, usePushSubscription } from '../push';
+import { Button } from './Button';
 import { IconIosShare } from './icons';
 
 /**
@@ -48,18 +49,17 @@ export function PushToggle() {
       {state === 'denied' ? (
         <p className="mt-3 rounded-lg bg-storm-900 px-3 py-2 text-xs text-paper-300">{t.push.blocked}</p>
       ) : (
-        <button
-          type="button"
+        <Button
+          tone={subscribed ? 'secondary' : 'primary'}
+          size="sm"
           onClick={() => void toggle()}
-          disabled={busy}
+          busy={busy}
           data-push-toggle
           aria-expanded={state === 'install' ? explained : undefined}
-          className={`mt-3 min-h-11 w-full rounded-lg py-2.5 text-sm font-bold transition-colors disabled:opacity-50 ${
-            subscribed ? 'bg-storm-700 text-paper-100' : 'bg-volt-500 text-storm-950'
-          }`}
+          className="mt-3 w-full"
         >
           {subscribed ? t.push.off : t.push.on}
-        </button>
+        </Button>
       )}
 
       {state === 'install' && explained && (

@@ -123,7 +123,8 @@ describe('la suite', () => {
     vi.mocked(request).mockReturnValue(new Promise(() => {}));
     const screen = open('chloé');
     await screen.press(/^Revanche/);
-    expect(screen.button(/^Revanche/).disabled).toBe(true);
+    await expect(screen.press(/^Revanche/)).rejects.toThrow('éteint');
+    expect(request).toHaveBeenCalledOnce();
   });
 
   it('suit la revanche qu’un autre a ouverte, sans rien toucher', () => {

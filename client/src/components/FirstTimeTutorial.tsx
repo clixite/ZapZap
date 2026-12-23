@@ -1,9 +1,9 @@
 import { useState } from 'react';
 import type { ZapVariants } from '@zapzap/shared';
-import { useModal } from '../hooks/useModal';
 import { useT } from '../i18n';
+import { BottomSheet } from './BottomSheet';
+import { Button } from './Button';
 import { CardFace } from './CardFace';
-import { SheetVoice } from './Narrator';
 
 /**
  * Ce qu'on montre à quelqu'un qui n'a jamais joué.
@@ -58,12 +58,6 @@ export function FirstTimeTutorial({
 }) {
   const t = useT();
   const [step, setStep] = useState(0);
-  // Échap passe le tutoriel — et le marque vu : le rouvrir de force à chaque
-  // partie parce qu'on l'a fermé au clavier serait le pire des deux mondes.
-  const panel = useModal<HTMLDivElement>(() => {
-    markTutorialSeen();
-    onClose();
-  });
 
   const steps: { title: string; body: string; cards: { suit: string; rank: number; dimmed?: boolean }[] }[] = [
     {
@@ -112,33 +106,23 @@ export function FirstTimeTutorial({
   const last = step === steps.length - 1;
   const current = steps[step];
 
+  // Le passer le marque vu, à côté et par Échap aussi : le rouvrir de force à
+  // chaque partie parce qu'on l'a fermé au clavier serait le pire des deux mondes.
   const finish = () => {
     markTutorialSeen();
     onClose();
   };
 
   return (
-    <div
-      // `fixed` et non `absolute` : le tutoriel couvre l'écran entier, main
-      // comprise. Assombrir le tapis en laissant la main éclairée donnerait
-      // envie de la toucher pendant qu'on explique comment y jouer.
-      ref={panel}
-      className="fixed inset-0 z-50 flex flex-col justify-end bg-storm-950/85"
-      role="dialog"
-      aria-modal="true"
-      aria-label={t.tutorial.title}
-      aria-describedby="tutorial-step"
-    >
-      <button type="button" className="flex-1" aria-label={t.tutorial.skip} onClick={finish} />
-
-      <div className="zz-fade-up rounded-t-2xl bg-storm-900 p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
+    <BottomSheet label={t.tutorial.title} closeLabel={t.tutorial.skip} describedBy="tutorial-step" onClose={finish}>
+      <div className="-mt-2 px-2 pb-2">
         <div className="flex items-center justify-between">
           <span className="text-xs font-medium tracking-wide text-paper-300 uppercase">
             {t.tutorial.stepOf(step + 1, steps.length)}
           </span>
-          <button type="button" onClick={finish} className="min-h-11 px-2 text-sm text-paper-300 underline">
+          <Button tone="quiet" onClick={finish}>
             {t.tutorial.skip}
-          </button>
+          </Button>
         </div>
 
         <div className="mt-3 flex justify-center gap-1.5" aria-hidden="true">
@@ -164,17 +148,16 @@ export function FirstTimeTutorial({
               />
             ))}
           </div>
-          <button
-            type="button"
+          <Button
+            tone="primary"
             data-autofocus
             onClick={() => (last ? finish() : setStep((s) => s + 1))}
-            className="min-h-11 shrink-0 rounded-xl bg-volt-500 px-5 font-display font-bold text-storm-950"
+            className="shrink-0"
           >
             {last ? (lastLabel ?? t.tutorial.play) : t.tutorial.next}
-          </button>
+          </Button>
         </div>
       </div>
-      <SheetVoice />
-    </div>
+    </BottomSheet>
   );
 }

@@ -1,8 +1,9 @@
 import type { MouseEvent } from 'react';
-import { handValue, type GameView, type Player } from '@zapzap/shared';
+import { handValue, type Card, type GameView, type Player } from '@zapzap/shared';
 import { useT } from '../i18n';
 import { useGame } from '../store/game';
 import { Avatar } from './Avatar';
+import { Button } from './Button';
 import { MiniCards } from './CardFace';
 import { HandFan, HINT_ID } from './HandFan';
 import type { TableFrame } from './tableLayout';
@@ -141,14 +142,14 @@ function HandArea({
             type="button"
             onClick={onZap}
             disabled={busy}
-            className={`zz-zap flex w-32 flex-none flex-col items-center justify-center rounded-xl font-display leading-tight font-bold transition-transform active:scale-[0.98] disabled:opacity-50 ${
+            className={`zz-zap flex w-34 flex-none flex-col items-center justify-center rounded-xl font-display leading-tight font-bold transition-transform active:scale-[0.98] disabled:opacity-50 ${
               zapArmed ? 'bg-danger-solid text-white' : 'bg-flash-400 text-storm-950'
             }`}
           >
             {zapArmed ? (
               <>
                 <span>{t.felt.confirm}</span>{' '}
-                <span className="text-[11px] whitespace-nowrap">{t.felt.atStake(total)}</span>
+                <span className="text-xs whitespace-nowrap">{t.felt.atStake(total)}</span>
               </>
             ) : (
               t.table.zap(total)
@@ -162,15 +163,17 @@ function HandArea({
           visible de l'écran alors qu'il n'y avait rien à défausser.
         */}
         {view.phase === 'playing' && (
-          <button
-            type="button"
+          <Button
+            tone="primary"
+            size="lg"
             onClick={onDiscard}
-            disabled={!interactive || selected.length === 0 || busy}
+            disabled={!interactive || selected.length === 0}
+            busy={busy}
             aria-describedby={selected.length > 0 ? HINT_ID : undefined}
-            className="flex-1 rounded-xl bg-volt-500 font-display text-lg font-bold text-storm-950 transition-transform active:scale-[0.98] disabled:opacity-40"
+            className="flex-1"
           >
             {t.table.discardAction}
-          </button>
+          </Button>
         )}
       </div>
     </div>
@@ -249,15 +252,31 @@ function TurnBanner({
       }`}
     >
       {!myTurn && pending && <Avatar emoji={pending.avatar} photo={pending.photo} size={20} tone="bare" />}
-      <span className="truncate">{text}</span>
+      {myPose ? <OwnPose text={text} cards={myPose.combo.cards} /> : <span className="truncate">{text}</span>}
       {hint && <span className="shrink-0 text-xs font-medium text-paper-300">· {hint}</span>}
-      {myPose && (
-        // Quand la place manque, c'est le rappel qui cède : la consigne d'abord.
-        <span className="flex min-w-0 shrink-[99] items-center gap-1.5">
-          <span className="truncate text-xs font-medium">{t.table.youPlayedShort}</span>
-          <MiniCards cards={myPose.combo.cards} size={11} />
-        </span>
-      )}
     </div>
+  );
+}
+
+/**
+ * La consigne, et ce que je viens de poser si la place le permet.
+ *
+ * Une seule ligne se voit. Ce qui n'y tient pas passe à la suivante, donc hors
+ * du cadre, d'un bloc : « vous avez posé » d'abord, les cartes ensuite. La
+ * consigne reste entière, et aucun mot n'est tranché.
+ */
+function OwnPose({ text, cards }: { text: string; cards: Card[] }) {
+  const t = useT();
+  return (
+    <span className="flex h-5 w-full flex-wrap justify-center gap-x-2 overflow-hidden">
+      <span className="truncate">{text}</span>
+      {/* Au moins large comme les cartes, au plus comme le tout ; la dernière ligne est celle qu'on voit. */}
+      <span className="flex h-5 max-w-max min-w-min flex-1 flex-wrap content-end justify-end gap-x-1.5 overflow-hidden">
+        <span className="text-xs leading-5 font-medium">{t.table.youPlayedShort}</span>
+        <span className="flex h-5 items-center">
+          <MiniCards cards={cards} />
+        </span>
+      </span>
+    </span>
   );
 }

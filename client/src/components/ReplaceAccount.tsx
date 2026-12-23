@@ -6,6 +6,7 @@ import { useHeldUntil } from '../hooks/useHeldUntil';
 import { useT } from '../i18n';
 import { errorText, type ErrorKey } from '../i18n/errors';
 import { useSession } from '../store/session';
+import { Button } from './Button';
 
 /**
  * Quitter le compte de cet appareil pour celui d'un code ou d'un lien.
@@ -48,15 +49,15 @@ export function ReplaceAccount({
         {found.here.playing && <p className="text-danger">{t.accountCode.playing}</p>}
         {reopens && <p className="text-paper-300">{t.accountCode.kept(user.email!)}</p>}
       </div>
-      <button
-        type="button"
+      <Button
+        tone="primary"
         autoFocus
         aria-describedby="account-replace account-lost"
         onClick={onKeep}
-        className="rounded-xl bg-volt-500 px-3 py-3 font-display font-bold wrap-anywhere text-storm-950"
+        className="wrap-anywhere"
       >
         {t.accountCode.keep(user.pseudo)}
-      </button>
+      </Button>
       {/* Après ce geste, plus personne n'aura sa clé : pas même pour le supprimer. */}
       {!reopens && held === null && (
         <label className="flex min-h-11 items-center gap-3 text-sm wrap-anywhere">
@@ -76,9 +77,9 @@ export function ReplaceAccount({
           {erase ? t.profile.deleteWarning : t.accountCode.lost}
         </p>
       )}
-      <button
-        type="button"
-        disabled={busy}
+      <Button
+        tone="ask"
+        busy={busy}
         aria-describedby={reopens ? undefined : 'account-lost'}
         onClick={async () => {
           setBusy(true);
@@ -92,10 +93,10 @@ export function ReplaceAccount({
             setBusy(false);
           }
         }}
-        className="rounded-xl bg-storm-800 px-3 py-3 font-display font-bold wrap-anywhere text-danger disabled:opacity-40"
+        className="wrap-anywhere"
       >
         {erase ? t.accountCode.eraseAndOpen(user.pseudo, theirs) : t.accountCode.replace(theirs)}
-      </button>
+      </Button>
       {error && (
         <p role="alert" className="text-center text-sm text-danger">
           {errorText(error)}

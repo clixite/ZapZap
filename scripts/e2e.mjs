@@ -154,13 +154,15 @@ const NOT_A_FAULT = [
  * texte recouvert, sans rien dire. L'accueil passait ainsi sans être regardé. Le
  * fond prend donc partout sa teinte la plus claire, la pire pour nos textes, et les
  * zones de toucher transparentes posées sur les sièges s'effacent. Sans transition :
- * lue aussitôt, la couleur serait encore celle d'avant.
+ * lue aussitôt, la couleur serait encore celle d'avant. Et sans l'anneau du tour qui
+ * tourne : il en compte le cadre penché, et croyait un pseudo recouvert.
  */
 const FLAT = `
   *, *::before, *::after { transition: none !important }
   body { background: var(--color-storm-700) !important }
   [class*="gradient"] { background-image: none !important }
-  button.absolute.inset-0 { display: none !important }`;
+  button.absolute.inset-0 { display: none !important }
+  [class*="zz-ring"] { animation: none !important }`;
 
 /** Les défauts sérieux de l'écran tel qu'il est, et les textes dont la couleur n'a pas pu être lue. */
 const lookForFaults = (page) =>

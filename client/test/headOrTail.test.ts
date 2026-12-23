@@ -2,9 +2,9 @@ import { cardFromId, type DiscardSlot, type DrawOption } from '@zapzap/shared';
 import { isValidElement, type ReactElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { TableCentre } from '../src/components/TableCentre';
-import { computeLayout } from '../src/components/tableLayout';
+import { computeLayout, poseRect, type Rect } from '../src/components/tableLayout';
 import fr from '../src/i18n/locales/fr';
-import { mount } from './miniReact';
+import { find, mount } from './miniReact';
 
 vi.mock('react', () => import('./miniReact'));
 
@@ -154,4 +154,18 @@ describe('une suite entièrement ouverte', () => {
       expect(shown(table)).toBe(false);
     }
   });
+});
+
+/* À l'étroit, la pose d'un adversaire tombait en travers du mot « Pioche ». */
+it('l’étiquette d’un tas s’efface sous la pose qui la couvrirait, elle seule', () => {
+  const layout = computeLayout(390, 450, 5);
+  const hidden = (pose: Rect | null, at = layout) => {
+    const labels = find(mount(TableCentre, { ...props(), layout: at, pose }).output(), (node) => 'covered' in node.props);
+    return labels.map((node) => node.props.covered);
+  };
+  expect(hidden(null)).toEqual([false, false]);
+  expect(hidden(poseRect(layout, 0, 5))).toEqual([true, false]);
+  expect(hidden(poseRect(layout, 4, 2))).toEqual([false, true]);
+  const roomy = computeLayout(390, 498, 5);
+  expect(hidden(poseRect(roomy, 0, 5), roomy)).toEqual([false, false]);
 });

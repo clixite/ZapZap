@@ -2,6 +2,7 @@ import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { GameView, TransientEvent } from '@zapzap/shared';
 import { Air, flightOf, flightsBetween, sameRound } from '../components/flights';
 import type { FeltLayout } from '../components/tableLayout';
+import { still } from '../motion';
 
 /**
  * Fait voler les cartes d'une place à l'autre, au fil des vues.
@@ -28,7 +29,7 @@ export function useCardFlights(
     if (!air) return;
     const before = seen.current;
     seen.current = view;
-    if (!view || still()) return air.clear();
+    if (!view || grounded()) return air.clear();
     if (before && !sameRound(before, view)) air.clear();
     const flights = before && !document.hidden ? flightsBetween(before, view) : [];
     const pose = `pose:${view.you}`;
@@ -39,13 +40,13 @@ export function useCardFlights(
   useLayoutEffect(() => {
     if (heard.current === event) return;
     heard.current = event;
-    if (!air || !event || !you || still() || document.hidden) return;
+    if (!air || !event || !you || grounded() || document.hidden) return;
     const flight = flightOf(event, you);
     if (flight) air.play([flight], false);
   }, [air, event, you]);
 
   const mark = useCallback(() => {
-    if (!still()) air?.mark();
+    if (!grounded()) air?.mark();
   }, [air]);
 
   return { skyRef, mark };
@@ -55,5 +56,4 @@ export function useCardFlights(
  * Rien ne vole si le joueur a demandé moins de mouvement, ou si son navigateur
  * ne sait pas animer sans nous : les cartes sont déjà à leur place.
  */
-const still = (): boolean =>
-  !('animate' in Element.prototype) || matchMedia('(prefers-reduced-motion: reduce)').matches;
+const grounded = (): boolean => !('animate' in Element.prototype) || still();

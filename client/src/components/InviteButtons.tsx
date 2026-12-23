@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useLocale, useT } from '../i18n';
 import { inviteUrl } from '../invite';
 import { say } from '../store/narrator';
+import { Button, buttonClass } from './Button';
 
 /**
  * Inviter, par le canal que la tablée utilise déjà.
@@ -47,29 +48,21 @@ export function InviteButtons({ code }: { code: string }) {
         href={`https://wa.me/?text=${encodeURIComponent(message)}`}
         target="_blank"
         rel="noreferrer"
-        className="flex h-11 items-center rounded-xl bg-storm-700 px-4 text-sm font-medium"
+        className={buttonClass({ tone: 'secondary', size: 'sm' })}
       >
         {t.invite.whatsapp}
       </a>
-      <a href={smsHref} className="flex h-11 items-center rounded-xl bg-storm-700 px-4 text-sm font-medium">
+      <a href={smsHref} className={buttonClass({ tone: 'secondary', size: 'sm' })}>
         {t.invite.sms}
       </a>
       {typeof navigator.share === 'function' && (
-        <button
-          type="button"
-          onClick={() => void nativeShare()}
-          className="flex h-11 items-center rounded-xl bg-storm-700 px-4 text-sm font-medium"
-        >
+        <Button tone="secondary" size="sm" onClick={() => void nativeShare()}>
           {t.invite.share}
-        </button>
+        </Button>
       )}
-      <button
-        type="button"
-        onClick={() => void copy()}
-        className="flex h-11 items-center rounded-xl bg-storm-700 px-4 text-sm font-medium"
-      >
+      <Button tone="secondary" size="sm" onClick={() => void copy()}>
         {copied ? t.invite.copied : t.invite.copy}
-      </button>
+      </Button>
       {refused && (
         <input
           readOnly

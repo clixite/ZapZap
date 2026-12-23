@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { ApiFailure } from '../api';
 import { useT } from '../i18n';
 import { errorText } from '../i18n/errors';
+import { Button } from './Button';
 
 /** Huit signes, hors espaces et tirets : le serveur accepte les deux. */
 const complete = (typed: string): boolean => typed.replace(/[\s-]/g, '').length >= 8;
@@ -68,13 +69,9 @@ export function CodeForm({
           {problem}
         </p>
       )}
-      <button
-        type="submit"
-        disabled={busy || !complete(code)}
-        className="rounded-xl bg-volt-500 py-3 font-display font-bold text-storm-950 disabled:opacity-40"
-      >
+      <Button tone="primary" type="submit" disabled={!complete(code)} busy={busy}>
         {t.accountCode.open}
-      </button>
+      </Button>
     </form>
   );
 }

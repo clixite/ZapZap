@@ -5,6 +5,7 @@ import { useT } from '../i18n';
 import { errorText, type ErrorKey } from '../i18n/errors';
 import { saveFile } from '../saveFile';
 import { say } from '../store/narrator';
+import { Button } from './Button';
 import { NotYet } from './NotYet';
 
 /** « zapzap-2026-12-23.json », à la date d'ici. Sans le pseudo : un fichier téléchargé traîne. */
@@ -50,15 +51,15 @@ export function MyData() {
       <p id="my-data" className="text-sm text-paper-300">
         {t.myData.what}
       </p>
-      <button
-        type="button"
+      <Button
+        tone="secondary"
         aria-describedby={held === null ? 'my-data' : 'my-data my-data-wait'}
-        disabled={busy || held !== null}
+        disabled={held !== null}
+        busy={busy}
         onClick={() => void save()}
-        className="rounded-xl bg-storm-700 px-3 py-3 font-display font-bold disabled:opacity-40"
       >
         {ready ? t.myData.save : t.myData.download}
-      </button>
+      </Button>
       {held !== null && <NotYet id="my-data-wait" until={held} />}
       {/* Rien ne dit à la page si le fichier est bien arrivé : au joueur de le voir, et de savoir quoi faire sinon. */}
       {saved && <p className="text-sm wrap-anywhere text-paper-100">{t.myData.look(saved)}</p>}

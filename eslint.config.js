@@ -5,6 +5,9 @@ import reactHooks from 'eslint-plugin-react-hooks';
 import globals from 'globals';
 import tseslint from 'typescript-eslint';
 
+/** Une classe écrite en toutes lettres, entre guillemets ou dans un gabarit. */
+const written = (pattern) => `:matches(Literal[value=/${pattern}/], TemplateElement[value.raw=/${pattern}/])`;
+
 /**
  * Ce que le compilateur ne voit pas, et rien d'autre.
  *
@@ -61,8 +64,8 @@ export default defineConfig(
     files: ['client/src/**/*.{ts,tsx}'],
     extends: [reactHooks.configs.flat.recommended, jsxA11y.flatConfigs.recommended],
     languageOptions: { globals: globals.browser },
-    // Un lien du routeur est un lien : sans cela, aucune règle ne le regarde.
-    settings: { 'jsx-a11y': { components: { Link: 'a' } } },
+    // Un lien du routeur est un lien, et notre bouton un bouton : sans cela, aucune règle ne les regarde.
+    settings: { 'jsx-a11y': { components: { Link: 'a', Button: 'button' } } },
     rules: {
       'react-hooks/exhaustive-deps': 'error',
       // Lire ou écrire une référence pendant le rendu : juste tant que React rend
@@ -85,6 +88,19 @@ export default defineConfig(
       'jsx-a11y/no-aria-hidden-on-focusable': 'error',
       'jsx-a11y/no-interactive-element-to-noninteractive-role': 'error',
       'jsx-a11y/no-autofocus': 'warn',
+      // Un bouton principal s'écrit `<Button tone="primary">`. Un choix coché a la
+      // même couleur, et un rôle qui dit que c'en est un. Et rien ne s'écrit sous 12 px.
+      'no-restricted-syntax': [
+        'error',
+        {
+          selector: `JSXOpeningElement[name.name=/^(button|a|Link)$/]:not(:has(> JSXAttribute[name.name="role"])) > JSXAttribute[name.name="className"] ${written('\\bbg-volt-500\\b')}`,
+          message: 'Un bouton principal vient de components/Button.tsx : `<Button tone="primary">`, ou `buttonClass` pour un lien.',
+        },
+        {
+          selector: written('text-\\[(\\d|1[01])(\\.\\d+)?px\\]'),
+          message: 'Rien ne s’écrit sous 12 px : `text-xs` au moins.',
+        },
+      ],
     },
   },
   {

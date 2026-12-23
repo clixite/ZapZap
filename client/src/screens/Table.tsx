@@ -1,18 +1,28 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import type { GameView, Player } from '@zapzap/shared';
+import { buttonClass } from '../components/Button';
 import { Centered } from '../components/Centered';
 import { DealPicker, DealWaiting } from '../components/DealPicker';
 import { FeltOverlays } from '../components/FeltOverlays';
 import { HandPanel } from '../components/HandPanel';
 import { useEmoteBubbles } from '../components/LiveFeedback';
-import { PlayerSeats } from '../components/PlayerSeats';
+import { PlayerSeats, orderedOpponents } from '../components/PlayerSeats';
 import { PlayerSheet } from '../components/PlayerSheet';
 import { RoundRecap } from '../components/RoundRecap';
 import { StatusBar } from '../components/StatusBar';
 import { TableCentre } from '../components/TableCentre';
 import { CardSky, LiveCallout, TableSounds } from '../components/TableEvents';
-import { FELT_MAX_W, STATUS_H, dealFits, tableFrame, useElementSize, useFeltLayout } from '../components/tableLayout';
+import {
+  FELT_MAX_W,
+  STATUS_H,
+  dealFits,
+  poseRect,
+  tableFrame,
+  useElementSize,
+  useFeltLayout,
+  type FeltLayout,
+} from '../components/tableLayout';
 import { useDealing } from '../hooks/useDealing';
 import { useFocusFollow, type Stage } from '../hooks/useFocusFollow';
 import { useNarration } from '../hooks/useNarration';
@@ -94,7 +104,7 @@ export function Table() {
           <p>{error ?? t.table.connecting}</p>
           {/* Même porte de sortie qu'au salon : un message d'erreur seul enferme. */}
           {error && (
-            <Link to="/" className="min-h-11 rounded-xl bg-storm-700 px-5 py-3 text-sm font-medium text-paper-100">
+            <Link to="/" className={buttonClass({ tone: 'secondary', size: 'sm' })}>
               {t.table.backHome}
             </Link>
           )}
@@ -161,6 +171,7 @@ export function Table() {
                 discardPileCount={round.discardPileCount}
                 lastDiscard={round.lastDiscard}
                 author={authorOf(view, round.lastDiscard?.playerId)}
+                pose={poseOf(view, layout)}
                 taken={drawing?.cardId}
                 drawOptions={round.drawOptions}
                 onDrawStock={() => void moves.draw({ source: 'stock' })}
@@ -295,6 +306,13 @@ function stageOf(view: GameView | null, suspense: boolean): Stage {
   if (round.turnStep === 'discard') return 'discard';
   // Le talon ne s'allume qu'avec la vue du serveur, un instant après la pose.
   return round.drawOptions ? 'draw' : null;
+}
+
+/** Où se lit la pose qu'un adversaire vient de faire, tant qu'il n'a pas pioché. */
+function poseOf(view: GameView, layout: FeltLayout) {
+  const pose = view.round?.pendingDiscard;
+  const seat = orderedOpponents(view).findIndex((p) => p.id === pose?.playerId);
+  return pose && layout.seats[seat] ? poseRect(layout, seat, pose.combo.cards.length) : null;
 }
 
 /** Qui a posé les cartes visibles au centre — `null` pour la carte de la donne. */

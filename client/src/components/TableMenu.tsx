@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { GameView } from '@zapzap/shared';
 import { useT } from '../i18n';
 import { BottomSheet, SheetRow } from './BottomSheet';
+import { Button } from './Button';
 import { PageSheet, usePageSheet, type SheetPage } from './PageSheet';
 import { PlayerSheet, othersAt } from './PlayerSheet';
 
@@ -74,13 +75,9 @@ function MenuPanel({
 
   return (
     <BottomSheet label={t.table.menu} onClose={onClose}>
-      <button
-        type="button"
-        onClick={onClose}
-        className="mb-2 w-full rounded-xl bg-volt-500 py-3 font-display text-base font-bold text-storm-950"
-      >
+      <Button tone="primary" onClick={onClose} className="mb-2 w-full">
         {t.menu.resume}
-      </button>
+      </Button>
 
       {inGame && (
         <SheetRow
@@ -113,22 +110,18 @@ function MenuPanel({
             {inGame ? t.menu.quitInGame : t.menu.quitLobby}
           </p>
           <div className="mt-2 flex gap-2">
-            <button
-              type="button"
-              onClick={() => void onQuit()}
-              className="min-h-11 flex-1 rounded-lg bg-danger-solid px-3 font-bold text-white"
-            >
+            <Button tone="danger" size="sm" onClick={() => void onQuit()} className="flex-1">
               {t.menu.quitConfirm}
-            </button>
-            <button
+            </Button>
+            <Button
               ref={undo}
-              type="button"
+              tone="quiet"
               aria-describedby="quit-question"
               onClick={() => setConfirmQuit(false)}
-              className="min-h-11 rounded-lg px-4 text-sm text-paper-300"
+              className="mx-2"
             >
               {t.menu.cancel}
-            </button>
+            </Button>
           </div>
         </div>
       ) : (

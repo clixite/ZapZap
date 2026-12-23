@@ -1,6 +1,7 @@
 import { Suspense, useEffect, useState } from 'react';
 import { Navigate, Route, BrowserRouter as Router, Routes, useLocation, useParams } from 'react-router-dom';
 import { storedToken } from './api';
+import { Button } from './components/Button';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { Narrator } from './components/Narrator';
 import { Reconnecting } from './components/Reconnecting';
@@ -83,13 +84,9 @@ export function App() {
         celui qui préfère ne pas attendre la fin peut la prendre tout de suite.
       */}
       {updateReady && inRound(phase) && (
-        <button
-          type="button"
-          onClick={applyUpdate}
-          className="fixed inset-x-4 top-2 z-50 rounded-xl bg-volt-500 px-4 py-3 text-sm font-bold text-storm-950 shadow-lg"
-        >
+        <Button tone="primary" size="sm" onClick={applyUpdate} className="fixed inset-x-4 top-2 z-50 shadow-lg">
           {t.app.updateReady}
-        </button>
+        </Button>
       )}
       {/* Une seule zone principale, pour tous les écrans : les règles et le profil s'ouvrent aussi dans la table. */}
       <main className="h-full">

@@ -238,6 +238,11 @@ export interface CardFaceProps {
  */
 const DIMMED = { opacity: 0.8, filter: 'saturate(0.2)' } as const;
 
+/** Plus petit, un rang ou une enseigne se devine au lieu de se lire. */
+const LEGIBLE = 12;
+/** Les cartes du décompte et des cartes passées ; celles du tapis en font 34 au moins. */
+const TINY = 32;
+
 export function CardFace({ card, width, selected, dimmed, muted, onClick, label, disabled, opens, autofocus, tabIndex }: CardFaceProps) {
   const height = width * 1.5;
   // L'encre fonce avec le carton : le rang d'une carte hors jeu se lit encore.
@@ -266,20 +271,29 @@ export function CardFace({ card, width, selected, dimmed, muted, onClick, label,
    * la barre de soulignement qui les distingue sur les vrais jeux — elle serait
    * illisible à 46 px de large.
    */
+  // Trop étroite pour les poser côte à côte : l'enseigne passe sous le rang, et
+  // les points s'en vont. À cette taille, c'est l'index qu'on lit, pas le dessin.
+  const tiny = width < TINY;
   const content = (
     <span
-      className={`relative flex h-full w-full flex-col rounded-[7%/4.7%] px-[6%] py-[4%] transition-[filter,opacity] duration-150 ${
+      className={`relative flex h-full w-full flex-col rounded-[7%/4.7%] px-[6%] py-[4%] transition-[filter,opacity] ${
         muted ? 'bg-paper-muted' : 'bg-paper-50'
       }`}
-      style={{ color: ink, fontSize: width * 0.3, ...(dimmed ? DIMMED : undefined), boxShadow: dimmed ? shadow : undefined }}
+      style={{ color: ink, ...(dimmed ? DIMMED : undefined), boxShadow: dimmed ? shadow : undefined }}
     >
-      <span className="flex shrink-0 items-baseline gap-[0.08em] font-display leading-none font-bold">
+      <span
+        data-index
+        className={`flex font-display leading-none font-bold ${
+          tiny ? 'flex-1 flex-col items-center justify-center gap-0.5' : 'shrink-0 items-baseline gap-[0.08em]'
+        }`}
+        style={{ fontSize: Math.max(tiny ? 14 : LEGIBLE, width * 0.3) }}
+      >
         {rankLabel(card)}
-        <span style={{ fontSize: width * 0.19 }} aria-hidden="true">
+        <span style={{ fontSize: Math.max(LEGIBLE, width * 0.19) }} aria-hidden="true">
           {glyph}
         </span>
       </span>
-      <CardBody card={card} width={width} ink={ink} glyph={glyph} />
+      {!tiny && <CardBody card={card} width={width} ink={ink} glyph={glyph} />}
     </span>
   );
 
@@ -290,7 +304,7 @@ export function CardFace({ card, width, selected, dimmed, muted, onClick, label,
     // Le feutre, derrière une carte éteinte : voir `DIMMED`. Il ne part qu'une fois
     // la carte rallumée, sinon la voisine transparaissait le temps du fondu.
     backgroundColor: dimmed ? 'var(--color-card-ground)' : undefined,
-    transition: dimmed ? undefined : 'background-color 0s 150ms, filter 150ms',
+    transition: dimmed ? undefined : 'background-color 0s var(--time-touch), filter var(--time-touch)',
   } as const;
 
   if (!onClick) {
@@ -307,7 +321,7 @@ export function CardFace({ card, width, selected, dimmed, muted, onClick, label,
          * est la décision centrale de chaque tour.
          */
         role="img"
-        className="block rounded-[7%/4.7%] transition-[filter,opacity] duration-150"
+        className="block rounded-[7%/4.7%] transition-[filter,opacity]"
         style={style}
         aria-label={name}
       >
@@ -330,7 +344,7 @@ export function CardFace({ card, width, selected, dimmed, muted, onClick, label,
       aria-disabled={muted}
       aria-haspopup={opens ? 'dialog' : undefined}
       aria-label={name}
-      className="block rounded-[7%/4.7%] transition-[filter,opacity] duration-150 active:brightness-95 disabled:cursor-not-allowed"
+      className="block rounded-[7%/4.7%] transition-[filter,opacity] active:brightness-95 disabled:cursor-not-allowed"
       style={style}
     >
       {content}
@@ -346,15 +360,22 @@ export function CardFace({ card, width, selected, dimmed, muted, onClick, label,
  * propre pose pendant qu'on pioche. Une vraie carte miniature à cette échelle
  * n'est plus lisible ; le rang et le symbole, si.
  */
-export function MiniCards({ cards, size = 11 }: { cards: Card[]; size?: number }) {
+export function MiniCards({ cards, size = LEGIBLE, column = false }: { cards: Card[]; size?: number; column?: boolean }) {
   return (
-    <span className="inline-flex items-center gap-[0.35em]" style={{ fontSize: size }}>
+    <span
+      className={
+        column
+          ? 'grid grid-cols-[auto_auto] justify-items-center gap-x-[0.25em] gap-y-0.5 [&>:last-child:nth-child(odd)]:col-span-2'
+          : 'inline-flex items-center gap-[0.35em]'
+      }
+      style={{ fontSize: size }}
+    >
       {cards.map((card) => (
         <span
           key={cardId(card)}
           data-fly={cardId(card)}
           role="img"
-          className="rounded-[3px] bg-paper-50 px-[0.28em] font-display leading-[1.35] font-bold"
+          className="rounded-[3px] bg-paper-50 px-[0.28em] font-display leading-[1.35] font-bold whitespace-nowrap"
           style={{ color: inkFor(card) }}
           aria-label={describeCard(card)}
         >

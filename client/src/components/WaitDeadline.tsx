@@ -12,7 +12,7 @@ export function WaitDeadline({ at, pseudo }: { at: number; pseudo: string | null
   const locale = useLocale();
   const when = new Intl.DateTimeFormat(locale, { weekday: 'short', hour: '2-digit', minute: '2-digit' }).format(at);
   return (
-    <p className={`text-center text-[11px] leading-tight ${pseudo === null ? 'text-paper-100' : 'text-paper-300'}`}>
+    <p className={`text-center text-xs leading-tight ${pseudo === null ? 'text-paper-100' : 'text-paper-300'}`}>
       {pseudo === null ? t.table.playBefore(when) : t.table.hasUntil(pseudo, when)}
     </p>
   );

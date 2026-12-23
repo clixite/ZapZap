@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { MAX_PLAYERS, MIN_PLAYERS, isBotId, type ZapVariants } from '@zapzap/shared';
 import { Avatar } from '../components/Avatar';
+import { Button, buttonClass } from '../components/Button';
 import { FirstTimeTutorial, tutorialSeen } from '../components/FirstTimeTutorial';
 import { Centered } from '../components/Centered';
 import { DeadInvite } from '../components/DeadInvite';
@@ -160,10 +161,7 @@ export function Lobby() {
             cherche quand on ne sait plus où l'on est.
           */}
           <div className="-mb-2 flex items-center justify-between">
-            <Link
-              to="/"
-              className="flex min-h-11 items-center rounded-xl px-2 text-sm text-paper-300 underline underline-offset-4"
-            >
+            <Link to="/" className={buttonClass({ tone: 'quiet' })}>
               {t.lobby.mainMenu}
             </Link>
             <button
@@ -233,16 +231,17 @@ export function Lobby() {
                     {player.id === view.you && <span className="ml-1 text-xs text-paper-300">{t.lobby.you}</span>}
                   </span>
                   {isHost && player.id !== view.you && (
-                    <button
-                      type="button"
+                    <Button
+                      tone="quiet"
+                      size="sm"
                       onClick={() =>
                         void send(isBotId(player.id) ? 'room:removeBot' : 'room:kick', { playerId: player.id })
                       }
                       aria-label={t.lobby.removeNamed(player.pseudo)}
-                      className="-my-2.5 flex h-11 shrink-0 items-center px-3 text-xs text-paper-300 underline underline-offset-2"
+                      className="-my-2.5 mx-1 shrink-0"
                     >
                       {t.lobby.remove}
-                    </button>
+                    </Button>
                   )}
                   {others.includes(player) ? (
                     <button
@@ -264,14 +263,16 @@ export function Lobby() {
             </ul>
 
             {isHost && view.players.length < MAX_PLAYERS && (
-              <button
-                type="button"
+              <Button
+                tone="outline"
+                size="sm"
                 onClick={() => void send('room:addBot')}
-                disabled={busy}
-                className="min-h-11 rounded-xl border border-dashed border-storm-500 py-3 text-sm text-paper-300 disabled:opacity-50"
+                busy={busy}
+                // En pointillé : une place vide, à prendre.
+                className="border-dashed"
               >
                 {t.lobby.addBot}
-              </button>
+              </Button>
             )}
           </section>
 
@@ -415,13 +416,9 @@ export function Lobby() {
             </section>
           )}
 
-          <button
-            type="button"
-            onClick={() => void leave()}
-            className="min-h-11 py-3 text-sm text-paper-300 underline underline-offset-4"
-          >
+          <Button tone="quiet" onClick={() => void leave()}>
             {t.lobby.leave}
-          </button>
+          </Button>
         </div>
       </div>
 
@@ -446,23 +443,13 @@ export function Lobby() {
               {t.lobby.waitingHost}
             </p>
           ) : alone || starting ? (
-            <button
-              type="button"
-              onClick={() => void startWithBots()}
-              disabled={busy || starting}
-              className="rounded-xl bg-volt-500 py-3.5 font-display text-lg font-bold text-storm-950 disabled:opacity-40"
-            >
+            <Button tone="primary" size="lg" onClick={() => void startWithBots()} busy={busy || starting}>
               {t.parcours.startWithBots}
-            </button>
+            </Button>
           ) : (
-            <button
-              type="button"
-              onClick={() => void send('game:start')}
-              disabled={!enough || busy}
-              className="rounded-xl bg-volt-500 py-3.5 font-display text-lg font-bold text-storm-950 disabled:opacity-40"
-            >
+            <Button tone="primary" size="lg" onClick={() => void send('game:start')} disabled={!enough} busy={busy}>
               {enough ? t.lobby.start : t.lobby.needPlayers(MIN_PLAYERS)}
-            </button>
+            </Button>
           )}
         </div>
       </footer>

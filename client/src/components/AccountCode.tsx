@@ -4,13 +4,13 @@ import { checkCode, codeShown, useCodeWatch } from '../accountCode';
 import { ApiFailure, openAccountCode, peekCode, showCode, type CodePeek } from '../api';
 import { useT } from '../i18n';
 import { errorText, type ErrorKey } from '../i18n/errors';
+import { Button } from './Button';
 import { CodeForm } from './CodeForm';
 import { CodeUsed } from './CodeUsed';
 import { focusOnce } from './focusOnce';
 import { ReplaceAccount } from './ReplaceAccount';
 import { SignOutOthers } from './SignOutOthers';
 
-const linkClass = 'min-h-11 text-sm text-paper-300 underline underline-offset-2';
 const failure = (cause: unknown): ErrorKey => (cause instanceof ApiFailure ? cause.code : 'INTERNAL');
 
 /**
@@ -53,18 +53,18 @@ export function AccountCode({ user, canMail }: { user: PublicUser; canMail: bool
               setFound({ ...peek, code });
             }}
           />
-          <button type="button" onClick={back} className={linkClass}>
+          <Button tone="quiet" onClick={back}>
             {t.profile.cancel}
-          </button>
+          </Button>
         </>
       ) : (
         <>
           <CodeUsed explained />
           <p className="text-sm text-paper-300">{t.accountCode.intro}</p>
           <Show userId={user.id} />
-          <button type="button" onClick={() => setTyping(true)} className={linkClass}>
+          <Button tone="quiet" onClick={() => setTyping(true)}>
             {t.accountCode.haveCode}
-          </button>
+          </Button>
           <Others />
         </>
       )}
@@ -115,9 +115,9 @@ function Show({ userId }: { userId: string }) {
   }
   return (
     <>
-      <button
-        type="button"
-        disabled={busy}
+      <Button
+        tone="primary"
+        busy={busy}
         onClick={async () => {
           setBusy(true);
           setError(null);
@@ -133,10 +133,9 @@ function Show({ userId }: { userId: string }) {
             setBusy(false);
           }
         }}
-        className="rounded-xl bg-volt-500 py-3 font-display font-bold text-storm-950 disabled:opacity-40"
       >
         {t.accountCode.show}
-      </button>
+      </Button>
       {error && (
         <p role="alert" className="text-center text-sm text-danger">
           {errorText(error)}

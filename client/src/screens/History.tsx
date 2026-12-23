@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import type { GameHistoryEntry, UserStats } from '@zapzap/shared';
 import { fetchHistory, fetchMe, readCachedHistory, storedToken } from '../api';
+import { buttonClass } from '../components/Button';
 import { Centered } from '../components/Centered';
 import { IconTrophy } from '../components/icons';
 import { Leaderboard } from '../components/Leaderboard';
@@ -50,7 +51,7 @@ export function History() {
   if (!user) {
     return (
       <Centered>
-        <Link to="/" className="flex min-h-11 items-center px-2 underline underline-offset-4">
+        <Link to="/" className={buttonClass({ tone: 'quiet' })}>
           {t.history.home}
         </Link>
       </Centered>
@@ -62,7 +63,7 @@ export function History() {
   return (
     <div className="zz-safe mx-auto flex w-full max-w-md flex-col gap-5 pb-8">
       <header>
-        <Link to="/" className="inline-flex min-h-11 items-center text-sm text-paper-300 underline underline-offset-4">
+        <Link to="/" className={buttonClass({ tone: 'quiet', className: '-ml-2' })}>
           {t.history.backShort}
         </Link>
         <h1 className="mt-3 font-display text-3xl font-bold">{t.history.yourGames}</h1>
@@ -121,7 +122,7 @@ function Tile({ value, label }: { value: number | string; label: string }) {
   return (
     <div className="flex flex-col items-center rounded-xl bg-storm-800 px-2 py-3 text-center">
       <span className="font-display text-2xl font-bold text-volt-300">{value}</span>
-      <span className="text-[10px] leading-tight text-paper-300">{label}</span>
+      <span className="text-xs leading-tight text-paper-300">{label}</span>
     </div>
   );
 }

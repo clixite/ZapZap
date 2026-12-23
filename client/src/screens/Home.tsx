@@ -3,6 +3,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import type { ActiveGame, ExpulsionNotice, OpenTable } from '@zapzap/shared';
 import { fetchActiveGames } from '../api';
 import { darkGround } from '../components/Avatar';
+import { Button, buttonClass } from '../components/Button';
 import { Centered } from '../components/Centered';
 import { CodeUsed } from '../components/CodeUsed';
 import { Expulsions } from '../components/Expulsions';
@@ -332,12 +333,7 @@ export function Home() {
       )}
 
       {/* 2. Jouer maintenant — l'action par défaut, sans réglage à comprendre. */}
-      <button
-        type="button"
-        onClick={otherwise(() => go('room:quickMatch'))}
-        disabled={busy}
-        className="rounded-2xl bg-volt-500 px-4 py-4 text-left transition-transform active:scale-[0.98] disabled:opacity-50"
-      >
+      <Button tone="primary" size="tile" onClick={otherwise(() => go('room:quickMatch'))} busy={busy}>
         <span className="flex items-center gap-2 font-display text-2xl font-bold text-storm-950">
           {/*
             L'éclair de la marque, dessiné.
@@ -353,7 +349,7 @@ export function Home() {
         <span className="mt-0.5 block text-xs font-medium text-storm-800">
           {t.home.playNowDetail}
         </span>
-      </button>
+      </Button>
 
       {/*
         3. Entre amis — inviter et être invité, côte à côte.
@@ -410,15 +406,11 @@ export function Home() {
               autoCapitalize="characters"
               autoComplete="off"
               spellCheck={false}
-              className="min-w-0 flex-1 rounded-lg bg-storm-950/60 px-3 py-3 text-center font-display text-xl tracking-[0.3em] uppercase placeholder:tracking-[0.3em] placeholder:text-paper-300/60"
+              className="min-w-0 flex-1 rounded-xl bg-storm-950/60 px-3 py-3 text-center font-display text-xl tracking-[0.3em] uppercase placeholder:tracking-[0.3em] placeholder:text-paper-300/60"
             />
-            <button
-              type="submit"
-              disabled={busy || code.length < CODE_LENGTH}
-              className="shrink-0 rounded-lg bg-volt-500 px-5 font-display font-bold text-storm-950 disabled:opacity-30"
-            >
+            <Button tone="primary" type="submit" disabled={code.length < CODE_LENGTH} busy={busy} className="shrink-0">
               {t.home.enter}
-            </button>
+            </Button>
           </div>
           {codeRefused && error && (
             <p id="join-code-error" role="alert" className="text-sm text-danger">
@@ -429,14 +421,9 @@ export function Home() {
       </section>
 
       {/* Le solo, discret mais direct : un premier essai sans personne. */}
-      <button
-        type="button"
-        onClick={otherwise(playBots)}
-        disabled={busy}
-        className="min-h-11 rounded-xl border border-storm-600 py-3 text-sm font-medium text-paper-100 transition-transform active:scale-[0.99] disabled:opacity-50"
-      >
+      <Button tone="outline" size="sm" onClick={otherwise(playBots)} busy={busy}>
         {t.home.againstBots}
-      </button>
+      </Button>
 
       {tables.length > 0 && (
         <section className="flex flex-col gap-2">
@@ -476,15 +463,15 @@ export function Home() {
       */}
       <InstallPrompt />
 
-      <nav className="mt-auto flex justify-center text-sm text-paper-300">
-        <Link to={rulesPath(locale)} className="flex min-h-11 items-center px-2 underline underline-offset-4">
+      <nav className="mt-auto flex justify-center">
+        <Link to={rulesPath(locale)} className={buttonClass({ tone: 'quiet' })}>
           {t.home.howToPlay}
         </Link>
-        <Link to="/historique" className="flex min-h-11 items-center px-2 underline underline-offset-4">
+        <Link to="/historique" className={buttonClass({ tone: 'quiet' })}>
           {t.home.history}
         </Link>
       </nav>
-      <p className="text-center text-[10px] text-paper-300/60">{__APP_VERSION__}</p>
+      <p className="text-center text-xs text-paper-300/60">{__APP_VERSION__}</p>
     </div>
   );
 }
