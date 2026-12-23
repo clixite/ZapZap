@@ -1,7 +1,8 @@
 name: Surveillance
 
-# Prévient quand la production ne répond plus : un échec, et GitHub envoie un
-# e-mail. À qui, et ce que ceci ne voit pas : deploy/DEPLOY.md, « Surveiller ».
+# Second filet : prévient quand la production ne répond plus. Un échec, et GitHub
+# envoie un e-mail. Ses passages ne sont pas garantis, l'alarme est ailleurs :
+# deploy/DEPLOY.md, « Surveiller ».
 #
 # Jamais au passage d'un commit. Un contrôle rouge lié à la publication interdit de
 # déployer, et une panne interdirait alors de déployer son correctif.

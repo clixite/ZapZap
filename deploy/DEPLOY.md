@@ -222,36 +222,43 @@ sauvegarde depuis 26 heures), l'un des trois seuils de capacité
 (`event-loop-busy`, `event-loop-lag`, `many-connections`), ou `new-database` et
 `secret-changed`, à traiter tout de suite. Tout est dans INCIDENT.md.
 
-**De l'extérieur**, un workflow GitHub
-([`surveillance.yml`](../.github/workflows/surveillance.yml)) lit `/api/health`
-tous les quarts d'heure. Il échoue si le code n'est pas `200`, si `concerns` n'est
+**De l'extérieur, l'alarme est un service dédié**, à ouvrir au nom du
+propriétaire. Avec [UptimeRobot](https://uptimerobot.com), gratuit, un contrôle
+toutes les cinq minutes et un e-mail : *New monitor*, type *HTTP(s)*, adresse
+`https://zapzap.clixite-prod.cloud/api/health`. Il prévient quand le jeu ne répond
+plus, et quand il répond de nouveau. Pour être aussi prévenu d'un `concerns`,
+prendre le type *Keyword* et alerter quand `"concerns":[]` est absent.
+
+**En second filet**, un workflow GitHub
+([`surveillance.yml`](../.github/workflows/surveillance.yml)) lit la même adresse.
+Son horaire dit tous les quarts d'heure, mais GitHub ne le garantit pas : les 22 et
+23 décembre 2026, il n'était pas passé une seule fois en trois heures, alors que le
+même contrôle lancé à la main réussissait. Il échoue si le code n'est pas `200`, si `concerns` n'est
 pas vide ou si le certificat expire dans moins de quatorze jours, et seulement
 après cinq essais en trois minutes : une mise en ligne ne le réveille pas. Son
 échec s'accroche au dernier commit, mais n'empêche pas de déployer : `npm run
 deploy` ne compte que les contrôles lancés par la publication.
 
-**À faire une fois, sinon l'alerte peut partir à quelqu'un d'autre.** GitHub écrit
+**À refaire si son horaire change, sinon l'alerte peut partir à quelqu'un d'autre.** GitHub écrit
 à la dernière personne qui a modifié l'horaire du workflow, ou qui l'a réactivé
 ([source](https://docs.github.com/en/actions/concepts/workflows-and-actions/notifications-for-workflow-runs)),
 et les commits de ce dépôt ne sont pas au nom de son propriétaire. Avec le compte
 à prévenir : onglet *Actions* → *Surveillance* → menu « … » → *Disable workflow*,
-puis *Enable workflow*. Et dans [ses réglages](https://github.com/settings/notifications),
+puis *Enable workflow*. C'est fait depuis le 23 décembre 2026. Et dans [ses réglages](https://github.com/settings/notifications),
 sous *Actions*, l'e-mail doit être coché.
 
 Ce que cela ne couvre pas
 ([source](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule)) :
 
 - **Les retards.** Quand GitHub est chargé, un passage est décalé, ou sauté. Une
-  panne peut donc rester invisible bien plus d'un quart d'heure, et une panne de
-  quelques minutes ne se voit pas du tout.
+  panne peut donc rester invisible des heures, et une panne de quelques minutes ne
+  se voit pas du tout.
 - **Le silence.** Sans activité dans le dépôt pendant 60 jours, GitHub éteint le
   workflow. Rien ici ne surveille la surveillance : un coup d'œil à l'onglet
   *Actions* de temps en temps, et *Enable workflow* pour la rallumer.
 - **Le jeu lui-même.** Une page blanche ou une table qui ne démarre pas n'y
   paraissent pas : c'est l'affaire de `smoke-prod.mjs`, après chaque mise en ligne.
 - **L'insistance.** Un e-mail par passage en échec, et rien quand tout revient.
-
-Pour une alerte à la minute, il faut un service dédié, avec les mêmes critères.
 
 ```bash
 docker exec zapzap node -e "fetch('http://127.0.0.1:3000/api/metrics').then(r=>r.json()).then(console.log)"
