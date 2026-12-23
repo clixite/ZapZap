@@ -26,7 +26,7 @@ export const it: Messages = {
     inLobby: 'In sala',
     roundOver: 'Mano finita',
     paused: 'In pausa — gioca un bot',
-    expelled: (code) => `Tavolo ${code}: sei stato escluso, più di 24 ore senza giocare.`,
+    expelled: (code) => `Tavolo ${code}: esclusione dopo più di 24 ore senza giocare.`,
     endedByExpulsion: (code, pseudo) => `Tavolo ${code}: partita finita, ${pseudo} è stato escluso per assenza.`,
     gameLine: (round, players, score) => `Mano ${round} · ${count.player(players)} · ${score}/100 pt`,
     playNow: 'Gioca subito',
@@ -45,7 +45,7 @@ export const it: Messages = {
 
   signIn: {
     intro: 'Scegli un nome e gioca subito.',
-    invited: (code) => `Sei invitato al tavolo ${code}. Scegli un nome ed entra.`,
+    invited: (code) => `Hai un invito per il tavolo ${code}. Scegli un nome ed entra.`,
     pseudo: 'Il tuo soprannome',
     avatar: 'Il tuo avatar',
     avatarNamed: (glyph) => `Avatar ${glyph}`,
@@ -149,7 +149,7 @@ export const it: Messages = {
     mute: 'Togli l’audio',
     unmute: 'Riattiva l’audio',
     secondsLeft: (n) => `${n} s prima che il turno si giochi da solo`,
-    playBefore: (when) => `Gioca entro ${when}, o sarai escluso`,
+    playBefore: (when) => `Gioca entro ${when}, o scatta l’esclusione`,
     hasUntil: (pseudo, when) => `${pseudo} ha tempo fino a ${when}`,
     dealer: 'Mazziere',
     paused: 'PAUSA',
@@ -235,7 +235,7 @@ export const it: Messages = {
 
   push: {
     title: 'Notifiche',
-    detail: 'Un avviso quando tocca a te, quando stai per essere escluso o la partita finisce, solo nelle partite «ognuno quando vuole». Mai durante una partita in diretta.',
+    detail: 'Un avviso quando tocca a te, quando rischi l’esclusione o la partita finisce, solo nelle partite «ognuno quando vuole». Mai durante una partita in diretta.',
     on: 'Attiva le notifiche',
     off: 'Disattiva',
     blocked: 'Il tuo browser le ha bloccate per questo sito. Riattivale nelle sue impostazioni.',
@@ -498,7 +498,7 @@ export const it: Messages = {
           {
             title: 'Il rimbalzo',
             body: [
-              'Se il tuo punteggio finisce **esattamente** su 50, torna a 25. Se finisce esattamente su 100, torna a 50 e non sei eliminato.',
+              'Se il tuo punteggio finisce **esattamente** su 50, torna a 25. Se finisce esattamente su 100, torna a 50 e resti in gioco.',
               '~È quello che rilancia le partite che si impantanano — e capita che qualcuno punti proprio ai punti che lo salvano.',
             ],
           },
@@ -535,7 +535,7 @@ export const it: Messages = {
     linkWaiting: 'Il link non può ancora essere verificato',
     linkWaitingDetail:
       'Il server per ora non risponde, oppure sei offline. Tieni aperta questa pagina, continuiamo a riprovare da soli.',
-    removed: 'Sei stato rimosso dal tavolo.',
+    removed: 'Chi ospita ti ha fatto uscire dal tavolo.',
     closed: 'Questo tavolo è stato chiuso.',
     openTablesPaused: (date) =>
       `Per decisione di ZapZap, i tavoli aperti a tutti sono chiusi per te fino al giorno ${date}. Puoi sempre giocare con i tuoi amici, a un tavolo con codice.`,
@@ -629,7 +629,7 @@ export const it: Messages = {
     ILLEGAL_VARIANT: 'Impostazione non valida.',
     ROOM_NOT_FOUND: 'Questa partita non esiste, o è finita.',
     GAME_ALREADY_STARTED: 'La partita è già cominciata.',
-    EXPELLED: 'Sei stato escluso da questa partita: più di 24 ore senza giocare.',
+    EXPELLED: 'Hai perso il posto in questa partita: più di 24 ore senza giocare.',
     ALREADY_IN_ROOM: 'Sei già a un tavolo.',
     NOT_IN_ROOM: 'Non sei a nessun tavolo.',
     NO_OPEN_TABLE: 'Nessun tavolo aperto al momento.',

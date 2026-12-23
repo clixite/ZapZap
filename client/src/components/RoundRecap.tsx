@@ -105,7 +105,7 @@ export function RoundRecap({ view, onNext, canAdvance, busy }: RoundRecapProps) 
             return (
               <tr key={player.id}>
                 <th scope="row" className={`max-w-0 rounded-l-xl py-1.5 pl-3 font-normal ${tone}`}>
-                  <span className="flex items-center gap-2 text-sm font-medium">
+                  <span className="flex items-center gap-1.5 text-sm font-medium">
                     <Avatar emoji={player.avatar} photo={player.photo} size={22} />
                     <span className="min-w-0 truncate">{player.pseudo}</span>
                     {isCaller && <span className="shrink-0 text-xs text-flash-300">{t.recap.announces}</span>}
